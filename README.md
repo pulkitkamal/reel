@@ -6,14 +6,13 @@ Open it on a phone: https://pulkitkamal.github.io/reel/
 
 What it does now:
 
-- The screen is the picture on top and three short rows of flat dark panels under it, in small lowercase type. Orange is what is chosen, green is a value you set, red is recording only.
-- Row one: the gear (opens the lab), one shape key that steps through 1:1, 4:3 and 16:9, and the zoom scale. Row two: the brightness scale, and in video mode the clock and film speed (press the speed to change it). Both scales have a grip you push; one tap does nothing, two taps put it back.
-- Bottom row: the roll (your clips), photo and video in one panel, flip, and the record key. On the picture: the film's name and its number at the lower left (press it for the films), the dotted circle at the lower right is the light. The gear beside the shapes opens the lab; with the lab open it becomes one tall key that closes it.
-- What is chosen is orange (shape, photo or video, lens look, star, the film in the row, a saved look). Values you set are green. The zoom and brightness scales have a grip you push.
-- Films open as twelve live tiles, with one plain line saying what the loaded film is good for.
-- Films and the lab rise over the foot of the picture, which itself does not move. Press the film name on the picture for a row of live film tiles. Press the gear for the lab, in three short groups chosen at its left: look (saved looks, lens look, star filter and its strength, diffusion, bloom, halation, grain), wear (dark corners, flicker, wobble, dust, light leak, lens flare), more (colour filter, grid, light graph, sound, old film sound, camera whirr, about). Push a ruler up or down; two taps put it back. 100 is the film's own amount.
-- The light graph is a switch in the lab: when on, a small live graph sits at the top left of the picture.
-- Saved looks: the first panel in the lab, "save this look", keeps the film, lens look, star filter and every ruler under a number (up to six). One press brings a look back; the cross removes it.
+- The screen is a camera: the picture, then one brightness ruler, one row of tools (film, effects, shape, fps, lamp), the two words photo and video, and at the bottom the shutter in the middle with your last shot on its left and the turn-the-camera key on its right. Small lowercase type. Orange is what is chosen, green is a value you set, red is recording only.
+- On the picture: the film's name and number at the lower left (press it for the films), the zoom figures 1× 2× 3× 4× in the middle at the foot (tap one, or slide across them for anything in between), and in video the clock at the top.
+- Rulers are a scale of fine marks with a thin white needle. One tap does nothing; slide to change; two quick taps put it back.
+- Films rise as a sheet over the controls: twenty live pictures of your own view, each with its name and one plain line saying what it is good for. Tapping one loads it and leaves the sheet up so the next can be tried; "done" closes it.
+- Effects rise the same way, as a list in three groups: look (saved looks, diffusion, bloom, halation, grain), wear (dark corners, flicker, wobble, dust, lens smudge, light leak, lens flare), more (colour filter, grid, light graph, sound, old film sound, camera whirr, about). The picture does not move when a sheet comes up.
+- The light graph is a switch under effects, more: when on, a small live graph sits at the top left of the picture.
+- Saved looks: "save this look", first under effects, keeps the film and every ruler under a number (up to six). One press brings a look back; the cross removes it.
 - Films carry our own names on screen. The twelve film looks are clario50, silvia200, islands, velo, laurel, crème, verda, mina, temple, sona, latte and grafit (inside the code they keep their old keys). Eight more of our own: cindra (silver, drained), solane (faded gold), lagra (cross-processed), rosel (pink haze), noctar (blue night), umbrin (brown and white), rubra (loud colour), noira (hard black and white, heavy grain).
 - 1:1 and 4:3 use the camera's whole sensor; 16:9 uses the wide video picture.
 - Photo or Video: a small switch beside the picture shape. In Photo the round button turns white and one tap keeps the frame on screen, film look and all, as a JPEG. Photos sit with the clips and save the same way.
@@ -54,12 +53,12 @@ The typeface is Outfit (SIL Open Font Licence), built into the page. VT323 and S
 
 Zoom uses the phone's own zoom wherever the browser offers it, so a zoomed picture stays sharp; anything the phone cannot do is made up by enlarging the picture. The last line in About says which is in use. Adding `?camzoom=0` to the address switches the phone's zoom off, for comparing.
 
-Lens look (in the lab): Clean or Swirl. Swirl is an old fast lens wide open: the middle stays sharp, and towards the edges every point of light spreads into a small lemon shape lying along a circle round the centre, so the background seems to turn; bright points keep their shape, colours part slightly at the rim and the corners go a little dark. It is drawn before the film look, so the grain stays on top. It works on the edges of the picture; it cannot blur a background behind a subject.
+There is no lens look and no star filter any more (swirl, anamorphic and the star filter were taken out).
 
 Halation is the thin red ring that film shows round light strong enough to pass through it and bounce off its back. Only burnt-out light causes it (a lamp, the sun, a white sky behind leaves); ordinary bright things do not.
 
-Lens smudge (a ruler in the lab, under wear, off to begin with): dust on the front glass, far out of focus, as pale discs and specks that show only where bright light crosses the glass. The dirt itself is two pictures supplied by Pulkit, laid together and kept inside the page.
+Lens smudge (a ruler under effects, wear, off to begin with): dust on the front glass, far out of focus, as pale discs and specks. It shows only where burnt-out light is in the frame (a lamp, the sun, a white window); with no such light nothing shows at all. The dirt itself is two pictures supplied by Pulkit, laid together and kept inside the page.
 
 The Super 8 picture is worked out 520 points on its short side, with a light blur for the softness of small film.
 
-Finding your way: the keys carry a word (effects, shape, your shots) and the film name carries "change film". After each photo or clip a card shows it for a few seconds, with "view" to open it and save or share. The first time the camera opens, three short tips point at the film name, the effects key and your shots; taps pass straight through them, and About can show them again.
+Finding your way: every tool carries a word, and the film name carries "change film". After each photo or clip a card shows it for a few seconds, with "view" to open it and save or share; a photo also blinks the picture white for an instant. The first time the camera opens, three short tips point at the film name, the effects key and your shots; taps pass straight through them, and About can show them again.

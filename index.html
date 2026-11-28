@@ -217,19 +217,19 @@ input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--lamp);backg
 .bar .mid{grid-column:2;display:flex;align-items:baseline;gap:8px}
 .bar .rec{grid-column:1;justify-self:start}
 #stockBtn{font-size:24px;line-height:44px;min-width:44px;color:var(--lamp)}
-#fpsRead{font-size:15px;opacity:.88}
+#old-fpsRead{font-size:15px;opacity:.88}
 #zoomRead{grid-column:3;justify-self:end;font-size:15px;transition:opacity .25s}
 #zoomRead.off{opacity:0}
 #cam .hist{left:12px;top:auto;bottom:12px;pointer-events:none}
-#evRead{position:absolute;right:12px;top:54px;min-width:48px;height:30px;padding:0 10px;border-radius:15px;background:rgba(0,0,0,.42);color:var(--lamp);font-size:14px;pointer-events:auto}
+#old-evRead{position:absolute;right:12px;top:54px;min-width:48px;height:30px;padding:0 10px;border-radius:15px;background:rgba(0,0,0,.42);color:var(--lamp);font-size:14px;pointer-events:auto}
 .pills{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:8px;max-width:100%}
 .shape{display:flex;gap:2px;padding:3px;border-radius:21px;background:rgba(0,0,0,.42)}
 .shape[hidden]{display:none}
-#modeSeg button{min-width:58px}
+#old-modeSeg button{min-width:58px}
 .shape button{min-width:50px;height:36px;padding:0 10px;border-radius:18px;font-size:14px;font-weight:560;font-stretch:88%;color:rgba(244,241,232,.82)}
 .shape button[aria-pressed="true"]{background:rgba(244,241,232,.16);color:var(--lamp)}
 #cam.rolling .shape{opacity:.35}
-@media (max-width:359px){.shape button{min-width:44px;padding:0 6px}#modeSeg button{min-width:52px}}
+@media (max-width:359px){.shape button{min-width:44px;padding:0 6px}#old-modeSeg button{min-width:52px}}
 #cam.carded .pills{visibility:hidden}
 .deck{padding:12px 28px 16px}
 .clipsbtn{width:50px;height:50px;border-radius:50%}
@@ -240,15 +240,15 @@ input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--lamp);backg
 .sheet .scale{position:relative;left:auto;right:auto;bottom:auto;height:66px;padding:0;background:none;display:flex;align-items:flex-end;margin:0 0 6px}
 #cam.carded .sheet .scale{visibility:visible}
 .sheet .rocker{justify-self:auto}
-#filmSheet{padding-right:0}
-#filmSheet .head{padding-right:18px}
-#filmSheet .strip{display:flex;flex-direction:row;gap:10px;padding:2px 18px 4px 0;overflow-x:auto;overflow-y:hidden}
-#filmSheet .film canvas{border-radius:6px}
-#filmSheet .film span{font-size:14px}
+#old-filmSheet{padding-right:0}
+#old-filmSheet .head{padding-right:18px}
+#old-filmSheet .strip{display:flex;flex-direction:row;gap:10px;padding:2px 18px 4px 0;overflow-x:auto;overflow-y:hidden}
+#old-filmSheet .film canvas{border-radius:6px}
+#old-filmSheet .film span{font-size:14px}
 @media (orientation:landscape) and (max-height:540px){
   #cam{max-width:none;grid-template-columns:minmax(0,1fr) 108px;grid-template-rows:minmax(0,1fr);grid-template-areas:"finder deck"}
   .deck{grid-template-columns:none;grid-template-rows:1fr auto 1fr;justify-items:center;align-items:center;padding:14px 10px;gap:0}
-  #filmSheet .strip{flex-direction:row}
+  #old-filmSheet .strip{flex-direction:row}
 }
 
 /* ---- feel: things glide and answer the finger at once ---- */
@@ -296,10 +296,10 @@ body{font-family:var(--sans);font-stretch:normal}
 #view{border-radius:4px}
 #cam.bare #view{border-radius:0}
 .labbtn{position:absolute;left:8px;top:6px;min-width:48px;height:44px;padding:0 6px;background:none;color:#fff;font-size:18px;font-weight:500;text-shadow:0 1px 4px rgba(0,0,0,.75)}
-.torch{position:absolute;right:4px;top:4px;width:48px;height:48px;display:grid;place-items:center;background:none;color:#fff;opacity:.92;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
-.torch[aria-pressed="true"]{color:#ffd54a}
-.labbtn:active,.torch:active{opacity:.6}
-#cam.carded .labbtn,#cam.carded .torch,#cam.bare .labbtn,#cam.bare .torch{display:none}
+.old-torch{position:absolute;right:4px;top:4px;width:48px;height:48px;display:grid;place-items:center;background:none;color:#fff;opacity:.92;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.old-torch[aria-pressed="true"]{color:#ffd54a}
+.labbtn:active,.old-torch:active{opacity:.6}
+#cam.carded .labbtn,#cam.carded .old-torch,#cam.bare .labbtn,#cam.bare .old-torch{display:none}
 #cam #pic::after{box-shadow:inset 0 0 0 2px var(--red);border-radius:4px}
 /* the board */
 #cam .deck{display:flex;flex-direction:column;gap:var(--g);margin:0;padding:0 0 2px;background:none;border:0;border-radius:0;box-shadow:none;align-items:stretch;justify-content:flex-start}
@@ -314,13 +314,13 @@ button.pn:active,.pn button:active{background-color:#1f1f1f}
 #shapeSeg button[aria-pressed="true"]{color:var(--hi)}
 .fader .ft{font-style:normal}
 .fader{touch-action:none;-webkit-user-select:none;user-select:none}
-#zoomSl{flex:1}
-#zoomSl .ft{position:absolute;left:16px;right:24px;top:25px;height:9px;
+#old-zoomSl{flex:1}
+#old-zoomSl .ft{position:absolute;left:16px;right:24px;top:25px;height:9px;
   background:linear-gradient(90deg,var(--tx) 0 1.5px,transparent 1.5px) 0 0/100% 100% no-repeat,linear-gradient(90deg,transparent calc(100% - 1.5px),var(--tx) 0) 0 0/100% 100% no-repeat,
     repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 7.692%) 0 3px/100% 4px no-repeat}
-#zoomSl .fk{position:absolute;top:0;width:0;height:0;white-space:nowrap;font-size:12px;line-height:12px;font-weight:400;color:var(--grn);transform:translate(-5px,-17px)}
-#zoomSl .fk::after{content:"";position:absolute;left:5px;top:14px;width:1.5px;height:15px;background:var(--grn)}
-#cam #shapeSeg button,#cam #modeSeg button{min-width:0;padding:0}
+#old-zoomSl .fk{position:absolute;top:0;width:0;height:0;white-space:nowrap;font-size:12px;line-height:12px;font-weight:400;color:var(--grn);transform:translate(-5px,-17px)}
+#old-zoomSl .fk::after{content:"";position:absolute;left:5px;top:14px;width:1.5px;height:15px;background:var(--grn)}
+#cam #shapeSeg button,#cam #old-modeSeg button{min-width:0;padding:0}
 .r2{height:120px}
 .filmcard{flex:0 0 35.6%;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:0 8px 13px 14px}
 #cam .num{font-family:var(--sans);font-style:normal}
@@ -331,29 +331,29 @@ button.pn:active,.pn button:active{background-color:#1f1f1f}
 .filmcard .pg i{width:5px;height:5px;border-radius:50%;background:#333;transition:width .15s,background .15s}
 .filmcard .pg i.on{width:18px;border-radius:3px;background:var(--cy)}
 .mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--g)}
-.clock{flex:1;min-height:0}
-.clock::before{content:"";position:absolute;left:13px;top:13px;width:9px;height:9px;border-radius:50%;background:#333}
-#cam #recLamp{position:absolute;left:13px;top:13px;display:block;width:9px;height:9px;min-width:0;padding:0;background:none;box-shadow:none}
-#cam #recLamp[hidden]{display:none}
-#cam #recLamp i{display:block;width:9px;height:9px;border-radius:50%;background:var(--red);animation:blink 1s steps(2,jump-none) infinite}
-#recTime{position:absolute;left:13px;bottom:11px;font-size:17px;line-height:1;font-weight:300;letter-spacing:.01em;color:#a9a9a9;font-variant-numeric:tabular-nums}
-#cam.rolling #recTime{color:var(--hi)}
-#fpsTap{position:absolute;right:2px;bottom:0;height:44px;padding:0 8px 0 10px;background:none;color:#a9a9a9;display:flex;align-items:flex-end;gap:5px;padding-bottom:11px}
-#fpsTap::before{content:"";position:absolute;left:0;bottom:11px;width:1px;height:14px;background:var(--dim)}
-#cam #fpsRead{font-size:17px;line-height:1;font-weight:300;color:inherit;opacity:1}
-#fpsTap small{font-size:11.5px;line-height:1.2;font-weight:300;color:var(--tx)}
+.old-clock{flex:1;min-height:0}
+.old-clock::before{content:"";position:absolute;left:13px;top:13px;width:9px;height:9px;border-radius:50%;background:#333}
+#cam #old-recLamp{position:absolute;left:13px;top:13px;display:block;width:9px;height:9px;min-width:0;padding:0;background:none;box-shadow:none}
+#cam #old-recLamp[hidden]{display:none}
+#cam #old-recLamp i{display:block;width:9px;height:9px;border-radius:50%;background:var(--red);animation:blink 1s steps(2,jump-none) infinite}
+#old-recTime{position:absolute;left:13px;bottom:11px;font-size:17px;line-height:1;font-weight:300;letter-spacing:.01em;color:#a9a9a9;font-variant-numeric:tabular-nums}
+#cam.rolling #old-recTime{color:var(--hi)}
+#old-fpsTap{position:absolute;right:2px;bottom:0;height:44px;padding:0 8px 0 10px;background:none;color:#a9a9a9;display:flex;align-items:flex-end;gap:5px;padding-bottom:11px}
+#old-fpsTap::before{content:"";position:absolute;left:0;bottom:11px;width:1px;height:14px;background:var(--dim)}
+#cam #old-fpsRead{font-size:17px;line-height:1;font-weight:300;color:inherit;opacity:1}
+#old-fpsTap small{font-size:11.5px;line-height:1.2;font-weight:300;color:var(--tx)}
 #cam .pn.hist{flex:1;min-height:0;overflow:hidden;position:relative;left:auto;top:auto;bottom:auto;width:auto;height:auto;padding:0;border:0;border-radius:4px;background:var(--pn);pointer-events:auto}
 #cam .pn.hist canvas{position:absolute;left:0;right:0;bottom:0;width:100%;height:100%;display:block}
-#briSl{flex:0 0 20.6%}
-#briSl .ic{position:absolute;left:12px;top:12px;color:var(--pu);display:block;line-height:0}
-#cam #evRead{position:absolute;left:6px;bottom:4px;right:auto;top:auto;margin:0;min-width:0;height:36px;padding:0 6px;border-radius:4px;background:none;font-family:var(--sans);font-size:17px;line-height:36px;font-weight:400;color:var(--grn);text-shadow:none}
-#briSl .ft{position:absolute;right:11px;top:12px;bottom:12px;width:14px;background:var(--ticks) 0 0/100% 100% no-repeat}
-#briSl .fk{position:absolute;left:-3px;width:20px;height:1.5px;margin-top:-.75px;background:var(--grn)}
+#old-briSl{flex:0 0 20.6%}
+#old-briSl .ic{position:absolute;left:12px;top:12px;color:var(--pu);display:block;line-height:0}
+#cam #old-evRead{position:absolute;left:6px;bottom:4px;right:auto;top:auto;margin:0;min-width:0;height:36px;padding:0 6px;border-radius:4px;background:none;font-family:var(--sans);font-size:17px;line-height:36px;font-weight:400;color:var(--grn);text-shadow:none}
+#old-briSl .ft{position:absolute;right:11px;top:12px;bottom:12px;width:14px;background:var(--ticks) 0 0/100% 100% no-repeat}
+#old-briSl .fk{position:absolute;left:-3px;width:20px;height:1.5px;margin-top:-.75px;background:var(--grn)}
 .r3{height:60px}
 #cam .thumb{flex:0 0 24%;width:auto;height:auto;overflow:hidden;padding:0;border:0;border-radius:4px;display:block}
 .thumb .th{position:absolute;inset:0;background:center/cover no-repeat;display:block;border-radius:6px}
-#cam #clipCount{position:absolute;right:5px;bottom:5px;left:auto;top:auto;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:rgba(0,0,0,.6);color:var(--hi);font-size:11.5px;line-height:18px;font-weight:400;text-align:center}
-.clipsbtn:not(.has) #clipCount{background:none;color:var(--dim)}
+#cam #old-clipCount{position:absolute;right:5px;bottom:5px;left:auto;top:auto;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:rgba(0,0,0,.6);color:var(--hi);font-size:11.5px;line-height:18px;font-weight:400;text-align:center}
+.clipsbtn:not(.has) #old-clipCount{background:none;color:var(--dim)}
 #cam .deck .key{flex:1;min-width:0;height:auto;width:auto;border:0;border-radius:4px;display:block;text-align:left;font-size:12.5px;font-weight:300;color:var(--tx)}
 .deck .key svg{position:absolute;left:12px;top:11px;color:#6e6e6e}
 .deck .key span{position:absolute;left:13px;bottom:9px}
@@ -366,30 +366,30 @@ button.pn:active,.pn button:active{background-color:#1f1f1f}
 #cam .shoot[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--red)}
 #cam .shoot[aria-pressed="true"]>b{width:23px;height:23px;border-radius:4px;transform:scale(.82)}
 #cam.photo .shoot>b{background:var(--hi)}
-#cam.rolling #shapeSeg,#cam.rolling #soundKey,#cam.rolling .filmcard,#cam.rolling .flipbtn,#cam.rolling .mode,#cam.rolling .thumb,#cam.rolling #fpsTap{opacity:.35}
+#cam.rolling #shapeSeg,#cam.rolling #soundKey,#cam.rolling .filmcard,#cam.rolling .flipbtn,#cam.rolling .mode,#cam.rolling .thumb,#cam.rolling #old-fpsTap{opacity:.35}
 #cam.carded .deck{visibility:hidden}
-@media (max-height:700px){.board{height:148px}.r2{height:104px}.r3{height:54px}.r1{height:40px}#shapeSeg button{height:40px}#zoomSl .ft{top:23px}#zoomSl .fk.grip{height:18px;margin-top:-9px}.filmcard{padding-bottom:10px}.filmcard .pg{margin-top:7px}}
-@media (max-width:359px){#shapeSeg button{font-size:13.5px}#cam .thumb{flex-basis:20%}#cam .shoot{flex-basis:25%}#cam #evRead{left:0;font-size:14.5px}#briSl .ft{right:8px}#fpsTap::before{display:none}#recTime{left:10px}#cam #stockBtn{font-size:17px}#recTime,#cam #fpsRead,#cam #evRead{font-size:15.5px}.key{font-size:12.5px}.key span{left:10px}.key svg{left:9px}#fpsTap{padding-left:9px;padding-right:6px}}
+@media (max-height:700px){.board{height:148px}.r2{height:104px}.r3{height:54px}.r1{height:40px}#shapeSeg button{height:40px}#old-zoomSl .ft{top:23px}#old-zoomSl .fk.grip{height:18px;margin-top:-9px}.filmcard{padding-bottom:10px}.filmcard .pg{margin-top:7px}}
+@media (max-width:359px){#shapeSeg button{font-size:13.5px}#cam .thumb{flex-basis:20%}#cam .shoot{flex-basis:25%}#cam #old-evRead{left:0;font-size:14.5px}#old-briSl .ft{right:8px}#old-fpsTap::before{display:none}#old-recTime{left:10px}#cam #stockBtn{font-size:17px}#old-recTime,#cam #old-fpsRead,#cam #old-evRead{font-size:15.5px}.key{font-size:12.5px}.key span{left:10px}.key svg{left:9px}#old-fpsTap{padding-left:9px;padding-right:6px}}
 @media (orientation:landscape) and (max-height:540px){
   #cam{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr);grid-template-areas:"finder deck"}
   #cam .deck{flex-direction:column;justify-content:center;margin:0;padding:0 2px 0 0;gap:var(--g)}
-  #recTime,#cam #fpsRead,#cam #evRead{font-size:15.5px}#fpsTap{padding-left:8px;padding-right:6px}#cam #evRead{left:0;font-size:14.5px}
-  .board{height:148px}.r2{height:104px}.r3{height:54px}.r1{height:40px}#shapeSeg button{height:40px}#zoomSl .ft{top:23px}.filmcard{padding-bottom:10px}.filmcard .pg{margin-top:7px}
+  #old-recTime,#cam #old-fpsRead,#cam #old-evRead{font-size:15.5px}#old-fpsTap{padding-left:8px;padding-right:6px}#cam #old-evRead{left:0;font-size:14.5px}
+  .board{height:148px}.r2{height:104px}.r3{height:54px}.r1{height:40px}#shapeSeg button{height:40px}#old-zoomSl .ft{top:23px}.filmcard{padding-bottom:10px}.filmcard .pg{margin-top:7px}
 }
 
 /* ---- the board swaps in place: films, or the lab. The picture stays where it is. ---- */
 .bhead{display:flex;align-items:center;gap:var(--g);height:30px;flex:none}
 .bhead .filmnote{flex:1;min-width:0;margin:0;padding:0 10px;min-height:0;height:30px;line-height:30px;border-radius:4px;background:var(--pn);font-size:12.5px;font-weight:300;color:var(--tx);text-transform:lowercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bx{flex:none;width:44px;height:30px;border-radius:4px;background:var(--pn);color:var(--hi);font-size:18px;line-height:1}
-#cam #filmSheet .strip{flex:1;min-height:0;display:flex;flex-direction:row;align-items:stretch;gap:var(--g);padding:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;grid-template-columns:none}
-#cam #filmSheet .film{flex:none;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:0;padding:6px 6px 7px;border-radius:4px;background:var(--pn)}
-#cam #filmSheet .film canvas{aspect-ratio:auto;border-radius:3px;outline:1.5px solid transparent;outline-offset:-1.5px;display:block}
-#cam #filmSheet .film .code{font-family:var(--sans);font-size:12.5px;line-height:1.1;font-weight:400;text-transform:lowercase;color:var(--tx);padding:0 0 0 1px}
-#cam #filmSheet .film .ds{display:none}
-#cam #filmSheet .film[aria-pressed="true"] canvas{outline-color:var(--grn)}
-#cam #filmSheet .film[aria-pressed="true"] .code{color:var(--hi)}
+#cam #old-filmSheet .strip{flex:1;min-height:0;display:flex;flex-direction:row;align-items:stretch;gap:var(--g);padding:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;grid-template-columns:none}
+#cam #old-filmSheet .film{flex:none;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:0;padding:6px 6px 7px;border-radius:4px;background:var(--pn)}
+#cam #old-filmSheet .film canvas{aspect-ratio:auto;border-radius:3px;outline:1.5px solid transparent;outline-offset:-1.5px;display:block}
+#cam #old-filmSheet .film .code{font-family:var(--sans);font-size:12.5px;line-height:1.1;font-weight:400;text-transform:lowercase;color:var(--tx);padding:0 0 0 1px}
+#cam #old-filmSheet .film .ds{display:none}
+#cam #old-filmSheet .film[aria-pressed="true"] canvas{outline-color:var(--grn)}
+#cam #old-filmSheet .film[aria-pressed="true"] .code{color:var(--hi)}
 .lrow{flex:1;min-height:0;display:flex;gap:var(--g);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.lrow::-webkit-scrollbar,#cam #filmSheet .strip::-webkit-scrollbar{display:none}
+.lrow::-webkit-scrollbar,#cam #old-filmSheet .strip::-webkit-scrollbar{display:none}
 .lp{flex:none;width:72px;height:100%;display:block;text-align:left;overflow:hidden}
 .lp .nm{position:absolute;left:10px;right:6px;bottom:10px;font-size:12px;line-height:1.15;font-weight:300;color:var(--tx);text-transform:lowercase}
 .lp.fader{touch-action:pan-x}
@@ -413,8 +413,8 @@ button.pn:active,.pn button:active{background-color:#1f1f1f}
 .lk[aria-pressed="true"] .go b{color:var(--grn)}
 .lk .del{position:absolute;right:0;top:0;width:36px;height:38px;background:none;color:var(--dim);font-size:16px;line-height:1}
 .lk .go:active,.lk .del:active{background:#1f1f1f}
-#lookSave>b{color:var(--hi)}
-#zoomHow{position:absolute;right:10px;top:6px;font-size:10.5px;line-height:1;font-weight:300;color:var(--dim);text-transform:lowercase;pointer-events:none}
+#old-lookSave>b{color:var(--hi)}
+#old-zoomHow{position:absolute;right:10px;top:6px;font-size:10.5px;line-height:1;font-weight:300;color:var(--dim);text-transform:lowercase;pointer-events:none}
 :root{--ticks:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 120' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-width='1.5' vector-effect='non-scaling-stroke'%3E%3Cpath stroke='%238a8a8a' vector-effect='non-scaling-stroke' d='M0 .75h14M0 20.5h14M0 40.25h14M0 60h14M0 79.75h14M0 99.5h14M0 119.25h14'/%3E%3Cpath stroke='%23474747' stroke-width='1' vector-effect='non-scaling-stroke' d='M4 10.6h7M4 30.4h7M4 50.1h7M4 69.9h7M4 89.6h7M4 109.4h7'/%3E%3C/g%3E%3C/svg%3E")}
 @media (display-mode:standalone){html,body{height:100vh}}
 
@@ -429,99 +429,99 @@ button.pn:active,.pn button:active{background-color:#1f1f1f}
 .picname.flash{color:rgba(255,255,255,.95);transition:none}
 .picname{transition:color .9s ease-out}
 #cam .filmtag{display:none}                             /* the pop-up name tag is retired: the name on the picture does its job */
-#cam .torch{left:auto;top:auto;right:6px;bottom:6px}
+#cam .old-torch{left:auto;top:auto;right:6px;bottom:6px}
 #cam.carded .picname,#cam.bare .picname{display:none}
 #cam.rolling .picname{pointer-events:none;color:rgba(255,255,255,.4)}
 .boards{position:relative;flex:none;min-width:0}
 /* the gear keeps its place whatever the board shows; with the lab open it becomes one tall key that closes it */
-.gear{position:absolute;left:0;top:0;z-index:2;width:44px;height:44px;display:grid;place-items:center;color:#7d7d7d}
+.old-gear{position:absolute;left:0;top:0;z-index:2;width:44px;height:44px;display:grid;place-items:center;color:#7d7d7d}
 .r1{padding-left:48px}
-#labBoard{padding-left:48px}
-#cam.labon .gear{height:100%}
-#cam.filmson .gear{display:none}
-.gear:active{background:#232323}
-#cam.labon .gear{color:var(--sel);background:var(--keyb);box-shadow:inset 0 0 0 1px var(--keye),0 2px 6px rgba(0,0,0,.5)}
+#old-labBoard{padding-left:48px}
+#cam.labon .old-gear{height:100%}
+#cam.filmson .old-gear{display:none}
+.old-gear:active{background:#232323}
+#cam.labon .old-gear{color:var(--sel);background:var(--keyb);box-shadow:inset 0 0 0 1px var(--keye),0 2px 6px rgba(0,0,0,.5)}
 #shapeSeg{flex:0 0 40%;padding:2px;gap:0}
 #cam #shapeSeg button{height:auto;border-radius:5px}
-#cam #shapeSeg button[aria-pressed="true"],.deck .mode .mkey[aria-pressed="true"]{color:var(--sel);background:var(--keyb);box-shadow:inset 0 0 0 1px var(--keye),0 2px 6px rgba(0,0,0,.5)}
+#cam #shapeSeg button[aria-pressed="true"],.deck .mode .old-mkey[aria-pressed="true"]{color:var(--sel);background:var(--keyb);box-shadow:inset 0 0 0 1px var(--keye),0 2px 6px rgba(0,0,0,.5)}
 /* sliders: a small label that stays, a scale, and a grip you push */
-#zoomSl .zlab{position:absolute;left:14px;top:5px;font-size:10.5px;line-height:1;font-weight:400;color:var(--grn)}
-#zoomSl .ft{left:22px;right:24px;top:25px;height:10px}
+#old-zoomSl .zlab{position:absolute;left:14px;top:5px;font-size:10.5px;line-height:1;font-weight:400;color:var(--grn)}
+#old-zoomSl .ft{left:22px;right:24px;top:25px;height:10px}
 .grip{position:absolute;border-radius:5px;background:linear-gradient(180deg,#3a4a3f,#232b26);box-shadow:inset 0 0 0 1px #4b5a50,inset 0 1px 0 rgba(255,255,255,.12),0 2px 5px rgba(0,0,0,.6)}
-#zoomSl .fk.grip{top:50%;width:18px;height:20px;margin:-10px 0 0 -9px;transform:none}
-#zoomSl .fk.grip::after{display:none}
-#briSl .fk{left:50%;width:22px;height:20px;margin:-10px 0 0 -11px;border-radius:5px;background:linear-gradient(180deg,#3a4a3f,#232b26);box-shadow:inset 0 0 0 1px #4b5a50,inset 0 1px 0 rgba(255,255,255,.12),0 2px 5px rgba(0,0,0,.6)}
+#old-zoomSl .fk.grip{top:50%;width:18px;height:20px;margin:-10px 0 0 -9px;transform:none}
+#old-zoomSl .fk.grip::after{display:none}
+#old-briSl .fk{left:50%;width:22px;height:20px;margin:-10px 0 0 -11px;border-radius:5px;background:linear-gradient(180deg,#3a4a3f,#232b26);box-shadow:inset 0 0 0 1px #4b5a50,inset 0 1px 0 rgba(255,255,255,.12),0 2px 5px rgba(0,0,0,.6)}
 .lp.fader .fk{left:50%;width:20px;height:14px;margin:-7px 0 0 -10px;border-radius:4px;background:linear-gradient(180deg,#3a4a3f,#232b26);box-shadow:inset 0 0 0 1px #4b5a50,inset 0 1px 0 rgba(255,255,255,.12),0 2px 4px rgba(0,0,0,.6)}
 .fader.held .fk{box-shadow:inset 0 0 0 1px var(--grn),0 2px 5px rgba(0,0,0,.6)}
 /* film card */
-.filmcard .ic,#briSl .ic{color:#6f6f6f}
+.filmcard .ic,#old-briSl .ic{color:#6f6f6f}
 .filmcard .nmrow{display:flex;align-items:flex-start;max-width:100%}
 #filmNo{font-size:10px;line-height:1;font-weight:300;color:var(--tx);margin:1px 0 0 3px}
 #cam #stockBtn{color:var(--hi)}
 /* bottom row */
 #cam .thumb{order:0;flex:0 0 22%}
 .deck .mode{flex:1;display:flex;gap:2px;padding:4px;min-width:0}
-.deck .mode .mkey{position:relative;flex:1;min-width:0;border-radius:5px;background:none;color:var(--tx);font-family:var(--sans);font-size:12.5px;font-weight:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
-.deck .mode .mkey svg{color:#6e6e6e}
-.deck .mode .mkey[aria-pressed="true"] svg{color:var(--sel)}
+.deck .mode .old-mkey{position:relative;flex:1;min-width:0;border-radius:5px;background:none;color:var(--tx);font-family:var(--sans);font-size:12.5px;font-weight:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+.deck .mode .old-mkey svg{color:#6e6e6e}
+.deck .mode .old-mkey[aria-pressed="true"] svg{color:var(--sel)}
 #cam .deck .flipbtn{flex:0 0 15%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center}
 .deck .flipbtn svg,.deck .flipbtn span{position:static}
 #cam .shoot{flex:0 0 27%}
 /* what is chosen is orange, in the boards too */
 .lp.seg3 button[aria-pressed="true"]{color:var(--sel)}
-#cam #filmSheet .film[aria-pressed="true"] canvas{outline-color:var(--sel)}
-#cam #filmSheet .film[aria-pressed="true"] .code{color:var(--sel)}
+#cam #old-filmSheet .film[aria-pressed="true"] canvas{outline-color:var(--sel)}
+#cam #old-filmSheet .film[aria-pressed="true"] .code{color:var(--sel)}
 .lk[aria-pressed="true"] .go b{color:var(--sel)}
-@media (max-height:700px){.gear{height:40px}#cam.labon .gear{height:100%}}
+@media (max-height:700px){.old-gear{height:40px}#cam.labon .old-gear{height:100%}}
 @media (max-width:359px){.picname{font-size:36px}#shapeSeg{flex-basis:44%}#cam .deck .flipbtn{flex-basis:15%}#cam .thumb{flex-basis:20%}#cam .shoot{flex-basis:27%}}
-@media (orientation:landscape) and (max-height:540px){.picname{font-size:36px}.gear{height:40px}#cam.labon .gear{height:100%}}
+@media (orientation:landscape) and (max-height:540px){.picname{font-size:36px}.old-gear{height:40px}#cam.labon .old-gear{height:100%}}
 
 /* ================= simpler (v31): one shape key, both sliders lying down, the clock only for video, no film card, the lab in three short groups ================= */
 .boards{height:92px}
 .board{height:auto}
-#mainBoard{height:92px}
+#old-mainBoard{height:92px}
 .r2{height:44px}
-.shapekey{flex:0 0 62px;display:grid;place-items:center;color:var(--sel);font-size:15px;font-weight:400}
-.shapekey:active{background:#232323}
-#cam.rolling .shapekey{opacity:.35}
+.old-shapekey{flex:0 0 62px;display:grid;place-items:center;color:var(--sel);font-size:15px;font-weight:400}
+.old-shapekey:active{background:#232323}
+#cam.rolling .old-shapekey{opacity:.35}
 .r2{padding-left:0}
-#briSl{flex:1;min-width:0}
-#briSl .ic{left:12px;top:50%;margin-top:-10px}
-#briSl .ic svg{width:20px;height:20px}
-#cam #evRead{left:34px;bottom:auto;top:50%;margin-top:-18px;height:36px;line-height:36px;font-size:14px;padding:0 6px}
-#briSl .ft{left:92px;right:22px;top:25px;bottom:auto;width:auto;height:10px;
+#old-briSl{flex:1;min-width:0}
+#old-briSl .ic{left:12px;top:50%;margin-top:-10px}
+#old-briSl .ic svg{width:20px;height:20px}
+#cam #old-evRead{left:34px;bottom:auto;top:50%;margin-top:-18px;height:36px;line-height:36px;font-size:14px;padding:0 6px}
+#old-briSl .ft{left:92px;right:22px;top:25px;bottom:auto;width:auto;height:10px;
   background:linear-gradient(90deg,var(--tx) 0 1.5px,transparent 1.5px) 0 0/100% 100% no-repeat,linear-gradient(90deg,transparent calc(100% - 1.5px),var(--tx) 0) 0 0/100% 100% no-repeat,linear-gradient(90deg,transparent calc(50% - .75px),var(--tx) calc(50% - .75px) calc(50% + .75px),transparent 0) 0 0/100% 100% no-repeat,
     repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 8.333%) 0 3px/100% 4px no-repeat}
-#briSl .fk{left:0;top:50%;width:18px;height:20px;margin:-10px 0 0 -9px}
-.clock{flex:0 0 47%;min-width:0}
-.clock::before,#cam #recLamp{left:12px;top:50%;margin-top:-4.5px}
-#recTime{left:29px;bottom:auto;top:50%;margin-top:-8px;font-size:16px;line-height:1}
-#fpsTap{right:0;top:0;bottom:0;height:auto;padding:0 10px 0 10px;align-items:center}
-#fpsTap::before{bottom:auto;top:50%;margin-top:-7px}
-#cam #fpsRead{font-size:16px}
-#cam.photo .clock{display:none}
+#old-briSl .fk{left:0;top:50%;width:18px;height:20px;margin:-10px 0 0 -9px}
+.old-clock{flex:0 0 47%;min-width:0}
+.old-clock::before,#cam #old-recLamp{left:12px;top:50%;margin-top:-4.5px}
+#old-recTime{left:29px;bottom:auto;top:50%;margin-top:-8px;font-size:16px;line-height:1}
+#old-fpsTap{right:0;top:0;bottom:0;height:auto;padding:0 10px 0 10px;align-items:center}
+#old-fpsTap::before{bottom:auto;top:50%;margin-top:-7px}
+#cam #old-fpsRead{font-size:16px}
+#cam.photo .old-clock{display:none}
 /* films and lab are taller than the two rows they replace: they rise over the foot of the picture, which itself does not move */
-#filmSheet,#labBoard{position:absolute;left:0;right:0;bottom:0;height:168px;z-index:5;background:var(--bg);box-shadow:0 -4px 0 var(--bg)}
-#cam.labon .gear{top:auto;bottom:124px;height:44px;z-index:6}
-#cam.labon .picname,#cam.filmson .picname{bottom:86px}
-#cam.labon .torch,#cam.filmson .torch{bottom:86px}
+#old-filmSheet,#old-labBoard{position:absolute;left:0;right:0;bottom:0;height:168px;z-index:5;background:var(--bg);box-shadow:0 -4px 0 var(--bg)}
+#cam.labon .old-gear{top:auto;bottom:124px;height:44px;z-index:6}
+#cam.old-labon .picname,#cam.old-filmson .picname{bottom:86px}
+#cam.old-labon .old-torch,#cam.old-filmson .old-torch{bottom:86px}
 .ltabs{position:absolute;left:0;top:48px;bottom:0;width:44px;display:flex;flex-direction:column;gap:var(--g)}
 .ltabs button{flex:1;min-height:0;border-radius:6px;background:var(--pn);box-shadow:inset 0 0 0 1px var(--edge);color:var(--tx);font-family:var(--sans);font-size:12px;font-weight:300}
 .ltabs button[aria-pressed="true"]{color:var(--sel);background:var(--keyb);box-shadow:inset 0 0 0 1px var(--keye)}
 .lg{display:contents}
-#labRow[data-g="look"] .lg:not([data-g="look"]),#labRow[data-g="wear"] .lg:not([data-g="wear"]),#labRow[data-g="more"] .lg:not([data-g="more"]){display:none}
+#old-labRow[data-g="look"] .lg:not([data-g="look"]),#old-labRow[data-g="wear"] .lg:not([data-g="wear"]),#old-labRow[data-g="more"] .lg:not([data-g="more"]){display:none}
 .histov{position:absolute;left:8px;top:8px;width:112px;height:46px;border-radius:6px;background:rgba(18,18,18,.55);overflow:hidden;pointer-events:none}
 .histov[hidden]{display:none}
 .histov canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 #cam.carded .histov,#cam.bare .histov{display:none}
-@media (max-height:700px){.boards,#mainBoard{height:84px}.r2{height:40px}#filmSheet,#labBoard{height:148px}#cam.labon .gear{bottom:108px;height:40px}.ltabs{top:44px}#cam.labon .picname,#cam.filmson .picname,#cam.labon .torch,#cam.filmson .torch{bottom:74px}#briSl .ft{top:23px}#briSl .fk{height:18px;margin-top:-9px}}
-@media (max-width:359px){.shapekey{flex-basis:54px}#briSl .ft{left:84px;right:18px}#cam #evRead{left:30px;font-size:13px}#recTime,#cam #fpsRead{font-size:14.5px}#recTime{left:26px}.clock{flex-basis:50%}}
+@media (max-height:700px){.boards,#old-mainBoard{height:84px}.r2{height:40px}#old-filmSheet,#old-labBoard{height:148px}#cam.labon .old-gear{bottom:108px;height:40px}.ltabs{top:44px}#cam.old-labon .picname,#cam.old-filmson .picname,#cam.old-labon .old-torch,#cam.old-filmson .old-torch{bottom:74px}#old-briSl .ft{top:23px}#old-briSl .fk{height:18px;margin-top:-9px}}
+@media (max-width:359px){.old-shapekey{flex-basis:54px}#old-briSl .ft{left:84px;right:18px}#cam #old-evRead{left:30px;font-size:13px}#old-recTime,#cam #old-fpsRead{font-size:14.5px}#old-recTime{left:26px}.old-clock{flex-basis:50%}}
 @media (orientation:landscape) and (max-height:540px){
-  .boards{height:auto}#mainBoard{height:84px}.r2{height:40px}
-  #filmSheet,#labBoard{position:relative;height:148px;box-shadow:none}
-  #cam.labon .gear{bottom:108px;height:40px}.ltabs{top:44px}
-  #cam.labon .picname,#cam.filmson .picname,#cam.labon .torch,#cam.filmson .torch{bottom:6px}
-  #briSl .ft{top:23px}#briSl .fk{height:18px;margin-top:-9px}
+  .boards{height:auto}#old-mainBoard{height:84px}.r2{height:40px}
+  #old-filmSheet,#old-labBoard{position:relative;height:148px;box-shadow:none}
+  #cam.labon .old-gear{bottom:108px;height:40px}.ltabs{top:44px}
+  #cam.old-labon .picname,#cam.old-filmson .picname,#cam.old-labon .old-torch,#cam.old-filmson .old-torch{bottom:6px}
+  #old-briSl .ft{top:23px}#old-briSl .fk{height:18px;margin-top:-9px}
 }
 /* sheets, in the same hand */
 .sheet{background:#0f0f0f;border-top:1px solid var(--ln);gap:12px}
@@ -556,15 +556,15 @@ input[type=range]{accent-color:var(--grn)}
 .toast{font-size:14px;font-weight:400;border-radius:4px}
 
 /* v35: keys that say what they are, a card after each shot, three first-time tips */
-.kl2{position:absolute;left:0;right:0;bottom:4px;font-size:10px;line-height:1;font-weight:400;color:#8a8a8a;text-align:center;pointer-events:none;letter-spacing:.01em}
-.gear svg{transform:translateY(-6px)}
-.shapekey{position:relative}.shapekey b{transform:translateY(-6px)}
-#cam.labon .gear .kl2{color:var(--sel)}
-.kl2.shots{left:8px;right:auto;bottom:7px;font-size:11px;color:#d6d6d6;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.7);z-index:1}
+.old-kl2{position:absolute;left:0;right:0;bottom:4px;font-size:10px;line-height:1;font-weight:400;color:#8a8a8a;text-align:center;pointer-events:none;letter-spacing:.01em}
+.old-gear svg{transform:translateY(-6px)}
+.old-shapekey{position:relative}.old-shapekey b{transform:translateY(-6px)}
+#cam.labon .old-gear .old-kl2{color:var(--sel)}
+.old-kl2.shots{left:8px;right:auto;bottom:7px;font-size:11px;color:#d6d6d6;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.7);z-index:1}
 .pnhint{display:block;margin-top:3px;font-size:12px;line-height:1;font-weight:400;letter-spacing:.01em;color:rgba(255,255,255,.72);text-shadow:0 1px 3px rgba(0,0,0,.7)}
-#cam.rolling .pnhint,#cam.labon .pnhint,#cam.filmson .pnhint{display:none}
+#cam.rolling .pnhint{display:none}
 .shotcard{position:absolute;left:10px;right:10px;top:10px;z-index:5;display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:rgba(27,27,27,.94);color:#eee;text-align:left;box-shadow:0 6px 20px rgba(0,0,0,.45);transition:opacity .25s,transform .25s}
-.shotcard.off{opacity:0;transform:translateY(-8px);pointer-events:none}
+#cam .shotcard.off{opacity:0;transform:translateY(-8px);pointer-events:none}   /* (#pic>* gives its children touch back, so this has to out-rank it: a card that cannot be seen must not take taps) */
 .shotcard i{flex:0 0 40px;height:52px;border-radius:6px;background:#333 center/cover no-repeat}
 .shotcard .st{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
 .shotcard b{font-size:15px;font-weight:500}
@@ -577,6 +577,183 @@ input[type=range]{accent-color:var(--grn)}
 .tipb small{display:block;margin-top:3px;font-size:11px;font-weight:400;opacity:.75}
 .tipb::after{content:"";position:absolute;left:var(--ax,20px);bottom:-5px;width:12px;height:12px;background:var(--sel);transform:rotate(45deg)}
 .textbtn{background:none;color:var(--sel);font:inherit;padding:8px 4px}
+
+/* ================= v37: a camera screen =================
+   The picture, then one brightness ruler, one row of tools, the two words photo and video, and the shutter in the middle
+   with the last shot on its left and the other camera on its right. Films and effects rise as sheets over the controls.
+   Zoom is a row of figures on the picture; the clock rides on the picture while in video. */
+#cam .dk4{grid-area:deck;display:flex;flex-direction:column;justify-content:flex-end;min-width:0;margin:0;padding:0 0 max(8px,env(safe-area-inset-bottom));background:var(--bg);font-family:var(--sans);color:var(--hi)}
+#cam.carded .dk4{visibility:hidden}
+.vh4{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* rulers: a scale of fine marks and a thin white needle */
+#cam .ru4{position:relative;flex:none;height:44px;display:flex;align-items:center;gap:8px;padding:0 18px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ew-resize;outline-offset:-2px}
+#cam .ru4 .ic4{flex:none;display:grid;place-items:center;color:#8a8a8a}
+#cam .ru4 .v4{flex:none;min-width:46px;height:44px;padding:0;background:none;border:0;color:var(--grn);font-size:15px;font-weight:400;font-stretch:normal;text-align:left}
+#cam .ru4 .ft,#cam .ru4r .ft{position:relative;display:block;flex:1 1 auto;min-width:0;height:26px;margin:0;border:0;border-radius:0;box-shadow:none;transform:none;
+  background:linear-gradient(#8a8a8a,#8a8a8a) left center/1.5px 16px no-repeat,linear-gradient(#8a8a8a,#8a8a8a) right center/1.5px 16px no-repeat,linear-gradient(90deg,#474747 1px,transparent 1px) left center/calc(100%/24) 8px repeat-x}
+#cam #briSl .ft{background:linear-gradient(#8a8a8a,#8a8a8a) left center/1.5px 16px no-repeat,linear-gradient(#8a8a8a,#8a8a8a) right center/1.5px 16px no-repeat,linear-gradient(#8a8a8a,#8a8a8a) center/1.5px 14px no-repeat,linear-gradient(90deg,#474747 1px,transparent 1px) left center/calc(100%/24) 8px repeat-x}
+#cam .ru4 .fk,#cam .ru4r .fk{position:absolute;top:0;bottom:auto;right:auto;width:3px;height:26px;margin:0 0 0 -1.5px;padding:0;border:0;border-radius:2px;background:#f2f2f2;box-shadow:0 0 0 1.5px rgba(10,10,10,.9);transform:none;transition:background .15s}
+#cam .ru4 .fk::before,#cam .ru4 .fk::after,#cam .ru4r .fk::before,#cam .ru4r .fk::after{content:none}
+#cam .ru4.held .fk,#cam .ru4r.held .fk{background:var(--sel)}
+
+/* the row of tools */
+#cam .tools4{flex:none;display:flex;align-items:stretch;height:56px;padding:0 8px}
+#cam .t4{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;background:none;border:0;border-radius:10px;color:#9a9a9a;font-size:11px;font-weight:400;letter-spacing:.01em;line-height:1}
+#cam .t4 svg{display:block}
+#cam .t4 b{display:block;height:21px;line-height:21px;font-size:15px;font-weight:400;font-stretch:normal;color:var(--hi)}
+#cam .t4:active{background:#161616}
+#cam .t4[aria-pressed="true"],#cam .t4[aria-pressed="true"] b{color:var(--sel)}
+#cam.photo #fpsTap{opacity:.28;pointer-events:none}
+#cam.rolling #filmKey,#cam.rolling #shapeKey,#cam.rolling #fpsTap,#cam.rolling .mode4,#cam.rolling .th4,#cam.rolling .fl4{opacity:.35}
+
+/* photo or video */
+#cam .mode4{flex:none;display:flex;justify-content:center;gap:10px;height:40px}
+#cam .mk4{min-width:76px;height:40px;padding:0 10px;background:none;border:0;color:#8a8a8a;font-size:14.5px;font-weight:400;letter-spacing:.02em}
+#cam .mk4[aria-pressed="true"]{color:var(--sel);font-weight:500}
+
+/* last shot, shutter, other camera */
+#cam .shoot4{flex:none;display:flex;align-items:center;justify-content:space-between;height:96px;padding:0 34px}
+#cam .th4{position:relative;flex:none;width:54px;height:54px;padding:0;border:1.5px solid #3a3a3a;border-radius:12px;background:#141414;overflow:visible}
+#cam .th4 i{position:absolute;inset:0;display:block;border-radius:10.5px;background:center/cover no-repeat}
+#cam .th4 b{position:absolute;right:-7px;top:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--paper);color:var(--ink);font-size:12px;line-height:20px;font-weight:500;text-align:center}
+#cam .th4:not(.has) b{display:none}
+#cam .th4.has{border-color:#6a6a6a}
+#cam .sb4{flex:none;width:76px;height:76px;padding:0;display:grid;place-items:center;border:3.5px solid #e6e6e6;border-radius:50%;background:none;box-shadow:none}
+#cam .sb4 b{display:block;width:60px;height:60px;border-radius:50%;background:var(--rec);transition:width .18s,height .18s,border-radius .18s,background .18s}
+#cam.photo .sb4 b{background:#efefef}
+#cam.rolling .sb4 b{width:28px;height:28px;border-radius:7px}
+#cam .sb4:active b{transform:scale(.93)}
+#cam .fl4{flex:none;width:54px;height:54px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:#1b1b1b;color:#cfcfcf}
+#cam .fl4:active{background:#262626}
+
+/* on the picture: the film name, the clock (video only) and the zoom figures */
+#cam .picname{bottom:54px}
+#cam .clk4{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:15px;background:rgba(12,12,12,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#eee;font-size:13.5px;pointer-events:none;white-space:nowrap}
+#cam .clk4 .num{font-size:13.5px;font-weight:400;font-stretch:normal;color:#eee;position:static}
+#cam .clk4 .rec4{display:block;width:8px;height:8px}
+#cam .clk4 .rec4[hidden]{display:none}
+#cam .clk4 .rec4 i{display:block;width:8px;height:8px;border-radius:50%;background:var(--rec)}
+#cam .clk4 .dot4{display:block;width:8px;height:8px;border-radius:50%;background:#7a7a7a}
+#cam.rolling .clk4 .dot4{display:none}
+#cam.photo .clk4,#cam.carded .clk4,#cam.bare .clk4,#cam.carded .zp4,#cam.bare .zp4{display:none}
+#cam .zp4{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;display:flex;gap:2px;padding:3px;border-radius:22px;background:rgba(12,12,12,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);touch-action:none;user-select:none;-webkit-user-select:none}
+#cam .zp4 button{min-width:38px;height:36px;padding:0 6px;border:0;border-radius:18px;background:none;color:#e2e2e2;font-size:12.5px;font-weight:400;font-variant-numeric:tabular-nums}
+#cam .zp4 button[aria-pressed="true"]{min-width:46px;background:#f2f2f2;color:#111;font-weight:500}
+
+/* sheets: films and effects */
+#cam .sh4{position:absolute;left:0;right:0;bottom:0;z-index:12;display:flex;flex-direction:column;padding:6px 0 max(12px,env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:#111;box-shadow:0 -10px 30px rgba(0,0,0,.55);font-family:var(--sans);color:var(--hi)}
+#cam .sh4[hidden]{display:none}
+#cam #filmSheet{height:262px}
+#cam #labBoard{height:min(340px,46%)}                 /* tall enough for five rows; the picture stays in view above it, so each change can be seen */
+#cam .shh{flex:none;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 6px 0 18px}
+#cam .sht{flex:none;font-size:17px;font-weight:500;color:#eee}
+#cam .fn4{flex:1 1 auto;min-width:0;margin:0;font-size:12px;color:#8a8a8a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cam #labBoard .shh{justify-content:space-between}
+#cam .done4:focus{outline:none}
+#cam .th4:not(.has)::before{content:"";position:absolute;left:50%;top:50%;width:20px;height:16px;margin:-8px 0 0 -10px;border:1.5px solid #4a4a4a;border-radius:4px}
+#cam .done4{flex:none;min-width:64px;height:44px;padding:0 12px;background:none;border:0;color:var(--sel);font-size:15px;font-weight:500}
+#cam .strip4{flex:1 1 auto;min-height:0;display:flex;align-items:flex-start;gap:10px;padding:4px 18px 4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#cam .strip4::-webkit-scrollbar{display:none}
+#cam .strip4.locked{opacity:.4}
+#cam .f4{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:3px;background:none;border:0;color:#cfcfcf;text-align:left}
+#cam .f4 canvas{display:block;border-radius:8px;background:#222}
+#cam .f4[aria-pressed="true"] canvas{outline:2px solid var(--sel);outline-offset:1.5px}
+#cam .f4n{font-size:14px;line-height:1.1;text-transform:lowercase}
+#cam .f4[aria-pressed="true"] .f4n{color:var(--sel)}
+#cam .f4d{width:0;min-width:100%;font-size:10.5px;line-height:1.25;color:#777;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#cam .tabs4{flex:none;display:flex;gap:8px;padding:0 18px 8px}
+#cam .tabs4 button{height:36px;padding:0 17px;border:0;border-radius:18px;background:#1c1c1c;color:#9a9a9a;font-size:13.5px;font-weight:400}
+#cam .tabs4 button[aria-pressed="true"]{background:var(--sel);color:#141414;font-weight:500}
+#cam .list4{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 18px 6px;-webkit-overflow-scrolling:touch}
+#cam .g4{display:none}
+#cam .list4[data-g="look"] .g4[data-g="look"],#cam .list4[data-g="wear"] .g4[data-g="wear"],#cam .list4[data-g="more"] .g4[data-g="more"]{display:block}
+#cam .er{display:grid;grid-template-columns:104px minmax(0,1fr) minmax(44px,auto);align-items:center;column-gap:12px;width:100%;height:46px;padding:0;background:none;border:0;color:#cfcfcf;font-size:14px;font-weight:400;text-align:left}
+#cam .ru4r{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:ew-resize}
+#cam .er .nm{font-size:14px;color:#cfcfcf;text-transform:lowercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cam .er .val{font-size:14px;font-weight:400;font-stretch:normal;color:var(--grn);text-align:right;white-space:nowrap}
+#cam .er.zero .val{color:#777}
+#cam .sw4{display:flex;flex-direction:row-reverse;justify-content:space-between}
+#cam .sw4 b{position:relative;flex:none;display:block;width:42px;height:24px;border-radius:12px;background:#2a2a2a;transition:background .15s}
+#cam .sw4 b::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#8a8a8a;transition:left .15s,background .15s}
+#cam .sw4[aria-checked="true"] b{background:var(--sel)}
+#cam .sw4[aria-checked="true"] b::after{left:21px;background:#141414}
+#cam .sw4:disabled{opacity:.4}
+#cam #soundKey b,#cam #aboutBtn b{width:auto;height:auto;background:none;border-radius:0;font-size:14px;font-weight:400;font-stretch:normal;color:var(--grn)}
+#cam #soundKey b::after,#cam #aboutBtn b::after{content:none}
+#cam #soundKey[aria-pressed="false"] b,#cam #aboutBtn b{color:#777}
+#cam .lk4{display:inline-flex;align-items:center;height:36px;margin:4px 8px 6px 0;border-radius:18px;background:#1c1c1c;color:#cfcfcf;font-size:13.5px;vertical-align:top}
+#cam .lk4.add{gap:6px;padding:0 15px;border:0;color:var(--sel)}
+#cam .lk4.add b{font-weight:400;font-size:16px}
+#cam .lk4 .go{display:flex;align-items:center;gap:7px;height:36px;padding:0 4px 0 13px;background:none;border:0;color:inherit;font-size:13.5px}
+#cam .lk4 .go b{font-weight:500;color:#8a8a8a}
+#cam .lk4 .del{width:32px;height:36px;padding:0;background:none;border:0;color:#777;font-size:18px;line-height:1}
+#cam .lk4[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--sel)}
+#cam .lk4[aria-pressed="true"] .go b{color:var(--sel)}
+
+/* small phones */
+/* short screens (a phone inside its browser): the picture needs the room, so photo and video stand either side of the shutter */
+@media (max-height:700px) and (orientation:portrait){
+  #cam .dk4{position:relative}
+  #cam .ru4{height:38px}#cam .tools4{height:46px}#cam .shoot4{height:76px}
+  #cam .mode4{position:absolute;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));height:76px;align-items:center;gap:78px;pointer-events:none}
+  #cam .mk4{min-width:60px;height:44px;padding:0 4px;pointer-events:auto}
+}
+@media (max-height:700px){
+  #cam .ru4{height:38px}#cam .tools4{height:46px}#cam .shoot4{height:76px}
+  #cam .sb4{width:66px;height:66px}#cam .sb4 b{width:52px;height:52px}#cam.rolling .sb4 b{width:24px;height:24px}
+  #cam .th4,#cam .fl4{width:48px;height:48px}
+  #cam #filmSheet{height:236px}#cam #labBoard{height:min(252px,50%)}
+}
+@media (max-width:359px){#cam .shoot4{padding:0 14px}#cam .mode4{gap:72px}#cam .mk4{min-width:52px;font-size:13.5px}#cam .er{grid-template-columns:92px minmax(0,1fr) minmax(40px,auto)}#cam .zp4 button{min-width:34px}}
+/* held sideways: the controls stand in a column on the right, and the sheets fill that column */
+@media (orientation:landscape) and (max-height:540px){
+  #cam .dk4{justify-content:center;padding:0 0 0 0}
+  #cam .ru4{height:40px}#cam .tools4{height:50px}#cam .mode4,#cam .mk4{height:36px}#cam .shoot4{height:80px;padding:0 30px}
+  #cam .sb4{width:66px;height:66px}#cam .sb4 b{width:52px;height:52px}#cam.rolling .sb4 b{width:24px;height:24px}
+  #cam .sh4,#cam #filmSheet,#cam #labBoard{left:auto;right:0;top:0;bottom:0;width:340px;height:auto;border-radius:0;padding-bottom:8px;box-shadow:-10px 0 30px rgba(0,0,0,.5)}
+  #cam .picname{bottom:52px}
+}
+
+/* v37b: the blink of a photo, the hint under the rulers, and "your shots" in the same hand as the camera */
+#cam .flash4{position:absolute;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none;border-radius:inherit}
+#cam .flash4.go{animation:flash4 .22s ease-out}
+@keyframes flash4{0%{opacity:.7}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#cam .flash4.go{animation:none}}
+#cam.bare .flash4{display:none}
+#cam .hint4{order:9;margin:10px 0 4px;font-size:11.5px;color:#666;text-align:center}
+#cam .list4{display:flex;flex-direction:column}
+#cam .list4[data-g="more"] .hint4{display:none}
+#gallery{background:#0a0a0a;border-top:0;gap:14px;font-family:var(--sans)}
+#gallery .head h2{font-family:var(--sans);font-size:17px;font-weight:500;font-stretch:normal;letter-spacing:0;text-transform:none;color:#eee}
+#gallery .done4{flex:none;min-width:64px;height:44px;padding:0 12px;border-radius:0;background:none;border:0;color:var(--sel);font-size:15px;font-weight:500}
+#gallery .done4:focus{outline:none}
+#gallery .note{font-size:12.5px;color:#8a8a8a}
+#gallery .clips{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+#gallery .clip{background:#141414;border-radius:14px}
+#gallery .clip .meta{padding:9px 12px 4px;font-size:12px;font-weight:400;color:#9a9a9a;text-transform:lowercase}
+#gallery .clip .row{gap:8px;padding:6px 10px 10px}
+#gallery .clip .row button{height:40px;border-radius:20px;font-size:14px;font-weight:500;text-transform:lowercase}
+#gallery .clip .row .primary{background:var(--sel);color:#141414}
+#gallery .clip .row .second{flex:0 0 auto;padding:0 14px;background:none;color:#8a8a8a;font-weight:400}
+
+/* v37c: the About sheet, the start card and the short messages, in the same hand */
+#settings{background:#111;border-top:0;border-radius:18px 18px 0 0;font-family:var(--sans)}
+#settings .head h2{font-family:var(--sans);font-size:17px;font-weight:500;font-stretch:normal;letter-spacing:0;text-transform:none;color:#eee}
+#settings .done4{flex:none;width:auto;min-width:64px;height:44px;padding:0 12px;border-radius:0;background:none;border:0;color:var(--sel);font-size:15px;font-weight:500}
+#settings .done4:focus{outline:none}
+#settings .switch[aria-checked="true"]{background:var(--sel)}
+#settings .note{font-size:12.5px;line-height:1.5;color:#8a8a8a}
+#settings .note a{color:#cfcfcf}
+#cam .card{left:14px;right:14px;bottom:14px;padding:16px;border-radius:18px;background:rgba(20,20,20,.96);border:0;box-shadow:0 10px 30px rgba(0,0,0,.5);font-family:var(--sans)}
+#cam .card p{font-size:14px;line-height:1.45;color:#dcdcdc}
+#cam .card .row button,#cam .card .row label{height:46px;border-radius:23px;font-size:14.5px;font-weight:500;text-transform:lowercase}
+#cam .card .primary{background:var(--sel);color:#141414}
+#cam .card .second{background:#242424;color:#dcdcdc}
+#cam .toast{max-width:84%;padding:10px 16px;border-radius:16px;background:rgba(14,14,14,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#eee;font-family:var(--sans);font-size:14px;font-weight:400;line-height:1.35;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+
+#cam.filmson .picname{bottom:calc(var(--lift,0px) + 8px)}
+#cam.filmson .zp4,#cam.labon .zp4,#cam.filmson .pnhint{display:none}
 </style>
 </head>
 <body>
@@ -588,7 +765,9 @@ input[type=range]{accent-color:var(--grn)}
       <button class="picname" id="picName" aria-label="Film in the camera. Press to change it"><span id="picNameT">islands</span><sup id="picNo">3</sup><span class="pnhint" id="picHint">change film ›</span></button>
       <button class="shotcard off" id="shotCard" aria-label="Open your shots to save or share this one"><i id="shotTh" aria-hidden="true"></i><span class="st"><b id="shotT">Photo taken</b><small>open it to save or share</small></span><em>view</em></button>
         <div class="histov" id="histBox" hidden title="Brightness spread, dark on the left, bright on the right"><canvas id="histo" width="432" height="150" role="img" aria-label="Brightness of the picture: dark on the left, bright on the right"></canvas></div>
-      <button class="torch" id="torchBtn" aria-pressed="false" aria-label="Light"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><circle cx="4.20" cy="9.40" r="0.62"/><circle cx="4.20" cy="12.00" r="0.64"/><circle cx="4.20" cy="14.60" r="0.62"/><circle cx="6.80" cy="6.80" r="0.66"/><circle cx="6.80" cy="9.40" r="0.73"/><circle cx="6.80" cy="12.00" r="0.76"/><circle cx="6.80" cy="14.60" r="0.73"/><circle cx="6.80" cy="17.20" r="0.66"/><circle cx="9.40" cy="4.20" r="0.62"/><circle cx="9.40" cy="6.80" r="0.73"/><circle cx="9.40" cy="9.40" r="0.83"/><circle cx="9.40" cy="12.00" r="0.88"/><circle cx="9.40" cy="14.60" r="0.83"/><circle cx="9.40" cy="17.20" r="0.73"/><circle cx="9.40" cy="19.80" r="0.62"/><circle cx="12.00" cy="4.20" r="0.64"/><circle cx="12.00" cy="6.80" r="0.76"/><circle cx="12.00" cy="9.40" r="0.88"/><circle cx="12.00" cy="12.00" r="1.00"/><circle cx="12.00" cy="14.60" r="0.88"/><circle cx="12.00" cy="17.20" r="0.76"/><circle cx="12.00" cy="19.80" r="0.64"/><circle cx="14.60" cy="4.20" r="0.62"/><circle cx="14.60" cy="6.80" r="0.73"/><circle cx="14.60" cy="9.40" r="0.83"/><circle cx="14.60" cy="12.00" r="0.88"/><circle cx="14.60" cy="14.60" r="0.83"/><circle cx="14.60" cy="17.20" r="0.73"/><circle cx="14.60" cy="19.80" r="0.62"/><circle cx="17.20" cy="6.80" r="0.66"/><circle cx="17.20" cy="9.40" r="0.73"/><circle cx="17.20" cy="12.00" r="0.76"/><circle cx="17.20" cy="14.60" r="0.73"/><circle cx="17.20" cy="17.20" r="0.66"/><circle cx="19.80" cy="9.40" r="0.62"/><circle cx="19.80" cy="12.00" r="0.64"/><circle cx="19.80" cy="14.60" r="0.62"/></svg></button>
+<div class="clk4" id="clock4"><div class="rec4" id="recLamp" hidden><i></i></div><i class="dot4" aria-hidden="true"></i><span class="num" id="recTime">00:00:00</span></div>
+      <i class="flash4" id="flash4" aria-hidden="true"></i>
+      <div class="zp4" id="zoomPills" role="group" aria-label="Zoom. Tap a figure, or slide across for in between"><button data-z="1">1×</button><button data-z="2">2×</button><button data-z="3">3×</button><button data-z="4">4×</button></div>
     </div>
     <div hidden><span id="zoomRead"></span><span id="rlEv"></span><span id="rlZoom"></span><span id="rlTime"></span><span id="fpsWrap"></span><header id="bar"></header></div>
     <button class="chip" id="srcChip" hidden>Change clip</button>
@@ -605,39 +784,37 @@ input[type=range]{accent-color:var(--grn)}
     <div class="toast off" id="toast" role="status"></div>
   </main>
 
-  <footer class="deck">
-    <div class="boards">
-      <button class="pn gear" id="settingsBtn" aria-pressed="false" aria-label="Effects: lens look, star filter, diffusion, bloom, grain and more"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg><span class="kl2">effects</span></button>
-    <div class="board" id="mainBoard">
-    <div class="dr r1">
-      <button class="pn shapekey" id="shapeKey" aria-label="Picture shape. Press to change"><b class="num" id="shapeNow">4:3</b><span class="kl2">shape</span></button>
-      <div class="pn fader h" id="zoomSl" role="slider" tabindex="0" aria-label="Zoom. Slide right to come closer. Tap twice for no zoom" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1"><b class="num zlab" id="zoomKnob">1x</b><i class="ft"></i><b class="fk grip" id="zoomGrip"></b><small id="zoomHow"></small></div>
+  <footer class="dk4">
+    <div class="ru4" id="briSl" role="slider" tabindex="0" aria-label="Brightness. Slide right for brighter, left for darker. Tap twice for normal" aria-valuemin="-3" aria-valuemax="3" aria-valuenow="0"><span class="ic4"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg></span><button class="num v4" id="evRead" aria-label="Brightness. Press to set it back to normal">+0.0</button><i class="ft"></i><b class="fk" id="briKnob"></b></div>
+    <div class="tools4" id="mainBoard">
+      <button class="t4" id="filmKey" aria-label="Film. Press to choose another"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="6.6" r="1.7"/><circle cx="12" cy="17.4" r="1.7"/><circle cx="6.6" cy="12" r="1.7"/><circle cx="17.4" cy="12" r="1.7"/></svg><span>film</span></button>
+      <button class="t4" id="settingsBtn" aria-pressed="false" aria-label="Effects: diffusion, bloom, halation, grain and more"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg><span>effects</span></button>
+      <button class="t4" id="shapeKey" aria-label="Picture shape. Press to change"><b class="num" id="shapeNow">4:3</b><span>shape</span></button>
+      <button class="t4" id="fpsTap" aria-label="Film speed. Press to change"><b class="num" id="fpsRead">18</b><span>fps</span></button>
+      <button class="t4" id="torchBtn" aria-pressed="false" aria-label="Light"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13 2 5 13.5h5.2L9 22l9-12.5h-5.6z"/></svg><span>lamp</span></button>
     </div>
-    <div class="dr r2">
-      <div class="pn fader h" id="briSl" role="slider" tabindex="0" aria-label="Brightness. Slide right for brighter, left for darker. Tap twice for normal" aria-valuemin="-3" aria-valuemax="3" aria-valuenow="0"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 3h18v18H3z" fill="currentColor"/><path d="M21 3 3 21" stroke="#161616" stroke-width="1.6"/><path d="M6 8h5" stroke="#161616" stroke-width="1.6"/><path d="M13.5 16.5h5M16 14v5" stroke="#161616" stroke-width="1.6"/></svg></span><button class="num" id="evRead" aria-label="Brightness. Press to set it back to normal">+0.0</button><i class="ft"></i><b class="fk" id="briKnob"></b></div>
-        <div class="pn clock"><div class="rec" id="recLamp" hidden><i></i></div><span class="num" id="recTime">00:00:00</span><button id="fpsTap" aria-label="Film speed. Press to change"><b class="num" id="fpsRead">18</b><small>fps</small></button></div>
-    </div>
-    </div>
-    <div class="board" id="filmSheet" hidden aria-label="Films">
-      <div class="bhead"><p class="filmnote" id="filmNote"></p><button class="bx" id="filmClose" aria-label="Close films">&times;</button></div>
-      <div class="strip" id="strip"></div>
-    </div>
-    <div class="board" id="labBoard" hidden aria-label="Lab">
-      <div class="ltabs" id="labTabs" role="group" aria-label="Lab sections"><button data-g="look" aria-pressed="true">look</button><button data-g="wear" aria-pressed="false">wear</button><button data-g="more" aria-pressed="false">more</button></div>
-      <div class="lrow" id="labRow" data-g="look">
-        <span class="lg" data-g="look"><span id="looks" style="display:contents"></span><div class="pn lp seg3" id="lookSeg" role="group" aria-label="Lens look"><button data-v="0">clean</button><button data-v="1">swirl</button><span class="nm">lens</span></div><div class="pn lp seg3" id="starSeg" role="group" aria-label="Star filter: sparkles on bright lights"><button data-v="0">off</button><button data-v="4">4 point</button><button data-v="6">6 point</button><span class="nm">star</span></div><span id="rulers_look" style="display:contents"></span></span>
-        <span class="lg" data-g="wear"><span id="rulers_wear" style="display:contents"></span><button class="pn lp sw" id="burnSwitch" role="switch" aria-checked="true" aria-label="Light leak: a flash of orange as each shot starts"><b></b><span class="nm" id="burnLabel">light leak</span></button><button class="pn lp sw" id="lensSwitch" role="switch" aria-checked="false" aria-label="Lens flare: a soft veil and two faint spots when a strong light is in the picture"><b></b><span class="nm" id="lensLabel">lens flare</span></button></span>
-        <span class="lg" data-g="more"><span id="rulers_more" style="display:contents"></span><button class="pn lp sw" id="gridSwitch" role="switch" aria-checked="false" aria-label="Grid: lines to help you frame"><b></b><span class="nm" id="gridLabel">grid</span></button><button class="pn lp sw" id="histSwitch" role="switch" aria-checked="false" aria-label="Light graph: a small graph of dark and bright on the picture"><b></b><span class="nm" id="histLabel">light graph</span></button><button class="pn lp sw" id="soundKey" aria-pressed="true"><b class="num">on</b><span class="nm">sound</span></button><button class="pn lp sw" id="fsndSwitch" role="switch" aria-checked="true" aria-label="Old film sound: thin, with a slight sway"><b></b><span class="nm" id="fsndLabel">old film sound</span></button><button class="pn lp sw" id="whirrSwitch" role="switch" aria-checked="false" aria-label="Camera whirr: adds the motor noise to the sound"><b></b><span class="nm" id="whirrLabel">camera whirr</span></button><button class="pn lp sw" id="aboutBtn" aria-label="About this camera: zoom, colour tables and credits"><b>i</b><span class="nm">about</span></button></span>
-      </div>
-    </div>
-    </div>
-    <div class="dr r3">
-      <button class="pn thumb clipsbtn" id="galleryBtn" aria-label="Your shots: watch, save or share your photos and clips"><i class="th" id="rollThumb" aria-hidden="true"></i><span class="kl2 shots">your shots</span><b class="num" id="clipCount">0</b></button>
-      <div class="pn mode" id="modeSeg" role="group" aria-label="Photo or video"><button class="mkey" data-v="photo"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M9 4 7.6 6H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2.6L15 4z"/><circle cx="12" cy="12.5" r="3.4" fill="#161616"/></svg><span>photo</span></button><button class="mkey" data-v="video"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M10 9v6l5-3z" fill="#161616"/></svg><span>video</span></button></div>
-      <button class="pn key flipbtn" id="flipBtn" aria-label="Turn to the other camera"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M9 4 7.6 6H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2.6L15 4z"/><path d="M8.6 12.2a3.5 3.5 0 0 1 6-2l.9-.9v3h-3l1.1-1.1a2.1 2.1 0 0 0-3.6 1zM15.4 12.9a3.5 3.5 0 0 1-6 2l-.9.9v-3h3l-1.1 1.1a2.1 2.1 0 0 0 3.6-1z" fill="#161616"/></svg><span>flip</span></button>
-      <button class="pn shoot trigger" id="trigger" aria-pressed="false" aria-label="Start recording"><b></b><span class="kl" id="trigLabel">Record</span></button>
+    <div class="mode4" id="modeSeg" role="group" aria-label="Photo or video"><button class="mk4" data-v="photo">photo</button><button class="mk4" data-v="video">video</button></div>
+    <div class="shoot4">
+      <button class="th4" id="galleryBtn" aria-label="Your shots: watch, save or share your photos and clips"><i id="rollThumb" aria-hidden="true"></i><b class="num" id="clipCount">0</b></button>
+      <button class="sb4 trigger" id="trigger" aria-pressed="false" aria-label="Start recording"><b></b><span class="vh4" id="trigLabel">Record</span></button>
+      <button class="fl4" id="flipBtn" aria-label="Turn to the other camera"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></button>
     </div>
   </footer>
+  <div class="sh4" id="filmSheet" hidden aria-label="Films">
+    <div class="shh"><span class="sht">film</span><p class="fn4" id="filmNote"></p><button class="done4" id="filmClose" aria-label="Close films">done</button></div>
+    <div class="strip4" id="strip"></div>
+  </div>
+  <div class="sh4" id="labBoard" hidden aria-label="Effects">
+    <div class="shh"><span class="sht">effects</span><button class="done4" id="labClose" aria-label="Close effects">done</button></div>
+    <div class="tabs4" id="labTabs" role="group" aria-label="Effects sections"><button data-g="look" aria-pressed="true">look</button><button data-g="wear" aria-pressed="false">wear</button><button data-g="more" aria-pressed="false">more</button></div>
+    <div class="list4" id="labRow" data-g="look">
+      <p class="hint4" id="labHint">tap a ruler twice to put it back</p>
+      <div class="g4" data-g="look"><span id="looks" style="display:contents"></span><span id="rulers_look" style="display:contents"></span></div>
+      <div class="g4" data-g="wear"><span id="rulers_wear" style="display:contents"></span><button class="er sw4" id="burnSwitch" role="switch" aria-checked="true" aria-label="Light leak: a flash of orange as each shot starts"><b></b><span class="nm" id="burnLabel">light leak</span></button><button class="er sw4" id="lensSwitch" role="switch" aria-checked="false" aria-label="Lens flare: a soft veil and two faint spots when a strong light is in the picture"><b></b><span class="nm" id="lensLabel">lens flare</span></button></div>
+      <div class="g4" data-g="more"><span id="rulers_more" style="display:contents"></span><button class="er sw4" id="gridSwitch" role="switch" aria-checked="false" aria-label="Grid: lines to help you frame"><b></b><span class="nm" id="gridLabel">grid</span></button><button class="er sw4" id="histSwitch" role="switch" aria-checked="false" aria-label="Light graph: a small graph of dark and bright on the picture"><b></b><span class="nm" id="histLabel">light graph</span></button><button class="er sw4" id="soundKey" aria-pressed="true"><b class="num">on</b><span class="nm">sound</span></button><button class="er sw4" id="fsndSwitch" role="switch" aria-checked="true" aria-label="Old film sound: thin, with a slight sway"><b></b><span class="nm" id="fsndLabel">old film sound</span></button><button class="er sw4" id="whirrSwitch" role="switch" aria-checked="false" aria-label="Camera whirr: adds the motor noise to the sound"><b></b><span class="nm" id="whirrLabel">camera whirr</span></button><button class="er sw4" id="aboutBtn" aria-label="About this camera: zoom, colour tables and credits"><b>›</b><span class="nm">about</span></button></div>
+    </div>
+  </div>
+  <div hidden id="oldBits"><div id="zoomSl" role="slider" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1"><b id="zoomKnob">1x</b><i class="ft"></i><b class="fk" id="zoomGrip"></b><small id="zoomHow"></small></div><span id="picHintOld"></span></div>
   <div id="tips" hidden aria-live="polite"><div class="tipb" id="tipB"><span id="tipT"></span><small id="tipN"></small></div></div>
   <div hidden id="oldMain">
       <div class="pn shape" id="shapeSeg" role="group" aria-label="Picture shape"><button data-v="1:1">1:1</button><button data-v="4:3">4:3</button><button data-v="16:9">16:9</button></div>
@@ -646,7 +823,7 @@ input[type=range]{accent-color:var(--grn)}
 
 
   <section class="sheet" id="settings" hidden aria-label="Settings">
-    <div class="head"><h2>About</h2><button id="settingsClose" aria-label="Close">&times;</button></div>
+    <div class="head"><h2>about</h2><button class="done4" id="settingsClose" aria-label="Close">done</button></div>
     <div id="retired" hidden>
       <button class="key" id="lightKey" aria-pressed="false"><b class="num">off</b><span class="lab">light</span></button>
       <button class="key" id="lensKey"><b class="num">1&times;</b><span class="lab">lens</span></button>
@@ -693,8 +870,8 @@ input[type=range]{accent-color:var(--grn)}
   </section>
 
   <section class="sheet full" id="gallery" hidden aria-label="Clips and photos">
-    <div class="head"><h2>Roll</h2><button id="galleryClose" aria-label="Close clips">&times;</button></div>
-    <p class="note" id="galleryNote">Nothing here yet. Press Record to film a clip, or switch to Photo.</p>
+    <div class="head"><h2>your shots</h2><button class="done4" id="galleryClose" aria-label="Close your shots">done</button></div>
+    <p class="note" id="galleryNote">Nothing here yet. Press the shutter to take a photo or film a clip.</p>
     <div class="clips" id="clips"></div>
   </section>
 
@@ -780,7 +957,8 @@ for(const [name,like,grain,hal,bloom] of [["VELVIA","100D",.38,2.6,.07],["400H",
 // The Super 8 look, as chosen from three strengths shown side by side (the strongest): a soft picture (the small size and blur below),
 // twice the glow round lights, three and a half times the bloom, and blacks lifted off the floor to a milky dark grey.
 const LOOK={hal:2,bloom:3.5,lift:.05};
-const HALO={thr:.84,r:.42,k:2.4};                    // halation: how bright light must be to cause it, how far it reaches (share of the old glow), strength
+const HALO={thr:.84,r:.42,k:2.4};
+const SMUDGE_THR=.84;                               // lens smudge: how bright light must be to show the dust (the same burnt-out level as halation)                    // halation: how bright light must be to cause it, how far it reaches (share of the old glow), strength
 // Picture shapes. The long side follows the way the phone is held: 4:3 is upright 3:4 on an upright phone.
 const SHAPES={"1:1":1,"4:3":4/3,"16:9":16/9};
 const FORMATS={
@@ -813,7 +991,7 @@ const FILM_INFO={
   "NOIRA":["Hard black and white. Heavy grain",["#0c0c0c","#6a6a6a","#f0f0f0"]]};
 function filmStripes(el,name){const f=FILM_INFO[name];if(!f) return;f[1].forEach((c,i)=>el.style.setProperty("--s"+(i+1),c));}
 const S={grain:2,colour:0,move:true,format:"s8",stockBy:{s8:"200T",s16:"200T",vhs:"SP"},fpsBy:{s8:18,s16:24,vhs:25},ev:0,lock:false,
-  facing:"environment",overscan:false,side:0,filter:4,zoomSpeed:1,zoom:1,burn:true,lens:false,sound:true,light:false,filmSound:true,whirr:false,shape:"4:3",histo:false,grid:false,shoot:"video",lensLook:0,grainAmt:1,halAmt:1,bloomAmt:1,vigAmt:1,breathAmt:1,weaveAmt:1,dmgAmt:1,diffAmt:0,star:0,starAmt:1,smudgeAmt:0};
+  facing:"environment",overscan:false,side:0,filter:4,zoomSpeed:1,zoom:1,burn:true,lens:false,sound:true,light:false,filmSound:true,whirr:false,shape:"4:3",histo:false,grid:false,shoot:"video",grainAmt:1,halAmt:1,bloomAmt:1,vigAmt:1,breathAmt:1,weaveAmt:1,dmgAmt:1,diffAmt:0,smudgeAmt:0};
 Object.defineProperty(S,"stock",{get(){return S.stockBy[S.format];}});
 Object.defineProperty(S,"fps",{get(){return S.fpsBy[S.format];}});
 let mode="test";            // "test" | "live" | "clip" | "still" (still is for testing only)
@@ -838,19 +1016,17 @@ try{
   if(saved.histo===true) S.histo=true;
   if(saved.grid===true) S.grid=true;
   if(saved.shoot==="photo") S.shoot="photo";
-  if(saved.lensLook===1) S.lensLook=1;            // the anamorphic look (2) is gone: it opens as clean
   if(saved.grainAmt>=0&&saved.grainAmt<=1) S.grainAmt=saved.grainAmt;
   if(saved.halAmt>=0&&saved.halAmt<=1) S.halAmt=saved.halAmt;
-  for(const k of ["bloomAmt","vigAmt","breathAmt","weaveAmt","dmgAmt","starAmt"]) if(saved[k]>=0&&saved[k]<=2) S[k]=saved[k];
+  for(const k of ["bloomAmt","vigAmt","breathAmt","weaveAmt","dmgAmt"]) if(saved[k]>=0&&saved[k]<=2) S[k]=saved[k];
   if(saved.diffAmt>=0&&saved.diffAmt<=1) S.diffAmt=saved.diffAmt;
   if(saved.smudgeAmt>=0&&saved.smudgeAmt<=1) S.smudgeAmt=saved.smudgeAmt;
-  if(saved.star===4||saved.star===6) S.star=saved.star;
   if(saved.filmSound===false) S.filmSound=false;
   if(saved.whirr===true) S.whirr=true;
 }catch(e){}
 function remember(){
   try{localStorage.setItem("reel8v2",JSON.stringify({format:S.format,stockBy:S.stockBy,fpsBy:S.fpsBy,facing:S.facing,
-    overscan:S.overscan,side:S.side,filter:S.filter,zoomSpeed:S.zoomSpeed,filmFlare:S.burn,lensFlare2:S.lens,movement:S.move,colour:S.colour?"spektrafilm":"reel8",grainTry:S.grain,sound:S.sound,filmSound:S.filmSound,whirr:S.whirr,shape:S.shape,histo:S.histo,grid:S.grid,shoot:S.shoot,lensLook:S.lensLook,grainAmt:S.grainAmt,halAmt:S.halAmt,bloomAmt:S.bloomAmt,vigAmt:S.vigAmt,breathAmt:S.breathAmt,weaveAmt:S.weaveAmt,dmgAmt:S.dmgAmt,diffAmt:S.diffAmt,star:S.star,starAmt:S.starAmt,smudgeAmt:S.smudgeAmt}));}catch(e){}
+    overscan:S.overscan,side:S.side,filter:S.filter,zoomSpeed:S.zoomSpeed,filmFlare:S.burn,lensFlare2:S.lens,movement:S.move,colour:S.colour?"spektrafilm":"reel8",grainTry:S.grain,sound:S.sound,filmSound:S.filmSound,whirr:S.whirr,shape:S.shape,histo:S.histo,grid:S.grid,shoot:S.shoot,grainAmt:S.grainAmt,halAmt:S.halAmt,bloomAmt:S.bloomAmt,vigAmt:S.vigAmt,breathAmt:S.breathAmt,weaveAmt:S.weaveAmt,dmgAmt:S.dmgAmt,diffAmt:S.diffAmt,smudgeAmt:S.smudgeAmt}));}catch(e){}
 }
 
 /* ---------- toast ---------- */
@@ -976,35 +1152,15 @@ vec4 hot(vec2 q){
 void main(){
   gl_FragColor=(hot(vUv+uPx*vec2(-1.,-1.))+hot(vUv+uPx*vec2(1.,-1.))+hot(vUv+uPx*vec2(-1.,1.))+hot(vUv+uPx*vec2(1.,1.)))*.25;
 }`;
-// 2d. lens look, drawn on the small picture before the film gets it (so the grain stays on top, as on real film).
-// "swirl": an old fast lens wide open. The middle is sharp. Away from the middle every point of light spreads into a small lemon shape
-//   lying along a circle round the centre, so the background seems to turn; bright points keep their shape instead of washing out,
-//   colours part slightly at the rim and the corners go a little dark.
-const FS_HOT2=COMMON+`uniform sampler2D uTex;uniform vec2 uPx;
-vec4 hot(vec2 q){
-  vec3 c=texture2D(uTex,q).rgb;
-  float mx=max(c.r,max(c.g,c.b)),lum=dot(c,vec3(.299,.587,.114));
-  float h=smoothstep(.80,.97,mx)*smoothstep(.50,.82,lum);
-  return vec4(c*h,h);
-}
-void main(){
-  gl_FragColor=(hot(vUv+uPx*vec2(-1.,-1.))+hot(vUv+uPx*vec2(1.,-1.))+hot(vUv+uPx*vec2(-1.,1.))+hot(vUv+uPx*vec2(1.,1.)))*.25;
-}`;
-const FS_FX=COMMON+`uniform sampler2D uTex,uDiff,uRays,uHot,uSmH,uDirt;uniform float uDf,uSt,uSm,uAsp;
+// 2d. what sits in front of the lens, drawn on the small picture before the film gets it (so the grain stays on top, as on real film):
+// a mist filter (diffusion) and the dirt on the front glass (lens smudge).
+const FS_FX=COMMON+`uniform sampler2D uTex,uDiff,uSmH,uDirt;uniform float uDf,uSm,uAsp;
 void main(){
   vec3 c=texture2D(uTex,vUv).rgb;
   if(uDf>0.){                                        // a mist filter: light spreads softly out of the bright parts, and the darks lift a little
     vec3 b=texture2D(uDiff,vUv).rgb;
     c=mix(c,1.-(1.-c)*(1.-b*.8),uDf);
     c=mix(c,b,uDf*.22);
-  }
-  if(uSt>0.){                                        // a star filter: thin rays out of each small bright light
-    vec3 r=texture2D(uRays,vUv).rgb;
-    float big=0.;                                    // a burnt-out sky is not a lamp and gets no rays
-    for(int j=0;j<5;j++)for(int k=0;k<5;k++) big+=texture2D(uHot,vec2(.1+.2*float(k),.1+.2*float(j))).a;
-    r*=1.-smoothstep(.10,.30,big/25.);
-    r=mix(vec3(dot(r,vec3(.3333))),r,.45);
-    c+=r*uSt;
   }
   if(uSm>0.){                                        // a dirty front glass: dust and smears on it are far out of focus, so they show as pale discs and haze,
     vec3 hz=texture2D(uSmH,vUv).rgb;                 // and only where bright light falls across the glass. In shade the dust cannot be seen.
@@ -1013,39 +1169,12 @@ void main(){
     if(a<1.7778) q.x*=a/1.7778; else q.y*=1.7778/a;
     vec3 dt=texture2D(uDirt,q+.5).rgb;
     float l=dot(hz,vec3(.3333));
-    c=mix(c,c*.94+.02,uSm*.6);                       // the whole picture loses a little contrast
-    float g=l/(l+.02);                               // a small lamp far off still lights the dust near it; a whole bright sky does not blind the picture
+    float g=l/(l+.03);                               // a small lamp far off still lights the dust near it. With no burnt-out light in the frame, l is 0 and nothing shows
     vec3 x=min(mix(vec3(1.),hz/max(l,.002),.5)*g*(.04+1.0*dt)*uSm,vec3(.85));   // the dust takes the colour of the light, and a little of its own
     c=1.-(1.-c)*(1.-x);                              // light laid over the picture: it can lift the darks a lot and the brights hardly at all
   }
   gl_FragColor=vec4(c,1.);
 }`;
-const FX={len:[.005,.016,.052],gain:3.2,ang:{4:[.35,1.9208],6:[.2618,1.309,2.3562]}};   // ray lengths (three blurs, each longer), strength, and the angles of the rays
-const FS_LENS=COMMON+`uniform sampler2D uTex;uniform float uAmt,uAsp;
-void main(){
-  vec2 A=vec2(uAsp,1.);float Rn=length(A)*.5;vec2 B=Rn/A;   // A: picture shape; B: turns the centred, round coordinates back into picture coordinates
-  vec2 d=(vUv-.5)*A/Rn;float r=length(d),r2=r*r;      // r is 1 in the corners
-  float m=pow(clamp((r-.36)/.64,0.,1.),1.35);          // nothing in the middle third, growing to the corners
-  vec2 p=d*(1.+.022*uAmt*(r2-1.));
-  vec2 n=d/max(r,1e-4),t=vec2(-n.y,n.x);
-  float T=.056*uAmt*m,Rr=T*.40;                        // the lemon: long along the circle, short towards the centre
-  vec3 col=vec3(0.);float ws=0.;
-  for(int i=0;i<19;i++){
-    float fi=float(i),rad=0.,a=0.;
-    if(i>6){rad=1.;a=(fi-7.)*.5236+.2618;}else if(i>0){rad=.52;a=(fi-1.)*1.0472;}
-    vec2 o=t*(cos(a)*rad*T)+n*(sin(a)*rad*Rr);
-    vec3 c=texture2D(uTex,(p+o)*B+.5).rgb;
-    float l=dot(c,vec3(.299,.587,.114)),w=1.+7.*l*l*l*l;   // bright points weigh more: they stay as shapes of light
-    col+=c*w;ws+=w;
-  }
-  col/=ws;
-  float f=.0075*uAmt*r2;                              // red a hair smaller, blue a hair bigger
-  col.r+=texture2D(uTex,p*(1.-f)*B+.5).r-texture2D(uTex,p*B+.5).r;
-  col.b+=texture2D(uTex,p*(1.+f)*B+.5).b-texture2D(uTex,p*B+.5).b;
-  col*=pow(max(1.-.28*min(uAmt,1.6)*pow(min(r,1.),2.6),.02),.4545);
-  gl_FragColor=vec4(max(col,0.),1.);
-}`;
-const LENSLOOK={names:["Clean","Swirl"],swirl:1.3,bloom:1.5};
 // how bright the scene is as a whole (8 x 8 samples)
 const FS_LUM=COMMON+`uniform sampler2D uTex;
 void main(){
@@ -1716,7 +1845,7 @@ function sizeCanvas(aspect){
   const sc=Math.min(bw*dpr/cv.width,bh*dpr/cv.height),exact=sc>=1&&sc<1.02;
   const cw=exact?cv.width/dpr:cv.width*sc/dpr,ch=exact?cv.height/dpr:cv.height*sc/dpr;
   const side=window.matchMedia&&matchMedia("(orientation:landscape) and (max-height:540px)").matches;   // upright, the picture rests on the panels; sideways it sits in the middle
-  const x=exact?Math.floor((bw-cw)/2):(bw-cw)/2,y=top+(side?(exact?Math.floor((bh-ch)/2):(bh-ch)/2):Math.floor(bh-ch));
+  const x=exact?Math.floor((bw-cw)/2):(bw-cw)/2,y=top+(side?(exact?Math.floor((bh-ch)/2):(bh-ch)/2):Math.floor(bh-ch+1e-6));   // (the small sum guards a picture exactly as tall as its room: its own rounding must not lift it a whole point)
   const css=cw+","+ch+","+x+","+y+","+roomy;
   if(css!==cvCss){
     cvCss=css;
@@ -1810,25 +1939,14 @@ function develop(now){
   }else{
     const st=FILM_STOCKS[S.stock],lt=lutFor(S.stock);
     // pass 2: soften the picture (real small-gauge film is far softer than a phone)
-    let Ps=Pt;                                         // the picture the film gets: straight from the camera, or through one of the old lenses
-    if(S.lensLook){
-      if(!PR.lens) PR.lens=makeProg(FS_LENS);
-      if(PR.lens){
-        const PL=target("PL",pw,ph);
-        bind(0,Pt.tex);use(PR.lens,{uTex:{tex:0},uAmt:LENSLOOK.swirl,uAsp:pw/ph});draw(PL);
-        Ps=PL;
-      }
-    }
-    const starOn=S.star&&S.starAmt>0;
+    let Ps=Pt;                                         // the picture the film gets: straight from the camera, or through what sits in front of the lens
     const smOn=S.smudgeAmt>0&&smudgeReady();
-    if(S.diffAmt>0||starOn||smOn){
-      if(!PR.fx){PR.fx=makeProg(FS_FX);if(!PR.hot2) PR.hot2=makeProg(FS_HOT2);}
-      if(PR.fx&&PR.hot2){
-        const PX=target("PX",pw,ph),dw=Math.max(16,pw>>2),dh=Math.max(16,ph>>2),DA=target("DA",dw,dh),DB=target("DB",dw,dh),
-          sw=Math.max(16,pw>>1),sh=Math.max(16,ph>>1),HS=target("HS",sw,sh),R1=target("R1",sw,sh),R2=target("R2",sw,sh),R3=target("R3",sw,sh),RA=target("RA",sw,sh),
-          MA=target("MA",dw,dh),MB=target("MB",dw,dh);
-        if(smOn){
-          bind(0,Ps.tex);use(PR.blur,{uTex:{tex:0},uDir:[.007,0],uThr:.50});draw(MA);          // a wide glow out of the brighter parts
+    if(S.diffAmt>0||smOn){
+      if(!PR.fx) PR.fx=makeProg(FS_FX);
+      if(PR.fx){
+        const PX=target("PX",pw,ph),dw=Math.max(16,pw>>2),dh=Math.max(16,ph>>2),DA=target("DA",dw,dh),DB=target("DB",dw,dh),MA=target("MA",dw,dh),MB=target("MB",dw,dh);
+        if(smOn){                                      // light that reaches the dust: only what is burnt out (a lamp, the sun, a white sky), spread wide
+          bind(0,Ps.tex);use(PR.blur,{uTex:{tex:0},uDir:[.007,0],uThr:SMUDGE_THR});draw(MA);
           bind(0,MA.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,.007*pw/ph],uThr:0});draw(MB);
           bind(0,MB.tex);use(PR.blur,{uTex:{tex:0},uDir:[.022,0],uThr:0});draw(MA);
           bind(0,MA.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,.022*pw/ph],uThr:0});draw(MB);
@@ -1841,23 +1959,8 @@ function develop(now){
           bind(0,DB.tex);use(PR.blur,{uTex:{tex:0},uDir:[.016,0],uThr:0});draw(DA);
           bind(0,DA.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,.016*pw/ph],uThr:0});draw(DB);
         }
-        if(starOn){
-          bind(0,Ps.tex);use(PR.hot2,{uTex:{tex:0},uPx:[1/pw,1/ph]});draw(HS);
-          gl.bindFramebuffer(gl.FRAMEBUFFER,RA.fb);gl.viewport(0,0,sw,sh);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-          for(const a of FX.ang[S.star]){
-            const dx=Math.cos(a),dy=Math.sin(a)*pw/ph,L=FX.len;
-            bind(0,HS.tex);use(PR.blur,{uTex:{tex:0},uDir:[dx*L[0],dy*L[0]],uThr:0});draw(R1);
-            bind(0,R1.tex);use(PR.blur,{uTex:{tex:0},uDir:[dx*L[1],dy*L[1]],uThr:0});draw(R2);
-            bind(0,R2.tex);use(PR.blur,{uTex:{tex:0},uDir:[dx*L[2],dy*L[2]],uThr:0});draw(R3);
-            gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
-            use(PR.blur,{uTex:{tex:0},uDir:[0,0],uThr:0});
-            bind(0,R1.tex);draw(RA);bind(0,R2.tex);draw(RA);bind(0,R3.tex);draw(RA);
-            gl.disable(gl.BLEND);
-          }
-        }
-        bind(1,S.diffAmt>0?DB.tex:noiseTex);bind(2,starOn?RA.tex:noiseTex);bind(3,starOn?HS.tex:noiseTex);
-        bind(4,smOn?MB.tex:noiseTex);bind(6,smOn?smudgeTex:noiseTex);
-        bind(0,Ps.tex);use(PR.fx,{uTex:{tex:0},uDiff:{tex:1},uRays:{tex:2},uHot:{tex:3},uSmH:{tex:4},uDirt:{tex:6},uAsp:pw/ph,uDf:S.diffAmt,uSt:starOn?S.starAmt*FX.gain/3:0,uSm:S.smudgeAmt});draw(PX);
+        bind(1,S.diffAmt>0?DB.tex:noiseTex);bind(4,smOn?MB.tex:noiseTex);bind(6,smOn?smudgeTex:noiseTex);
+        bind(0,Ps.tex);use(PR.fx,{uTex:{tex:0},uDiff:{tex:1},uSmH:{tex:4},uDirt:{tex:6},uAsp:pw/ph,uDf:S.diffAmt,uSm:S.smudgeAmt});draw(PX);
         Ps=PX;
       }
     }
@@ -1885,7 +1988,7 @@ function develop(now){
       uWeave:[((R()-.5)*.0012+Math.sin(now/1100)*.0006)*wv,((R()-.5)*.0014+Math.sin(now/700)*.0008)*wv],
       uOff1:off1,uOff2:off2,uWb:lt?f:[st.wb[0]*f[0],st.wb[1]*f[1],st.wb[2]*f[2]],uBlack:st.black,uWhite:st.white,
       uSeed:seed,uEv:S.ev,uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uVexp:F.vexp,uGrain:st.grain*F.grainMul*S.grainAmt,uGs:GM.gs*gpx,
-      uHal:st.hal*LOOK.hal*S.halAmt,uBloom:st.bloom*LOOK.bloom*S.bloomAmt*(S.lensLook===1?LENSLOOK.bloom:1),uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw,uFlicker:1+((R()-.5)*.03+dyn.breath)*(S.format==="s16"?.45:1)*S.breathAmt,
+      uHal:st.hal*LOOK.hal*S.halAmt,uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw,uFlicker:1+((R()-.5)*.03+dyn.breath)*(S.format==="s16"?.45:1)*S.breathAmt,
       uOver:S.overscan?1:0,uSide:S.overscan?S.side:0,uFmt:S.format==="s16"?1:0,uVig:Math.min(.98,F.vig*S.vigAmt),uCa:F.ca,uCorner:F.corner,
       uT:geo.t,uE:geo.e};
     // The small previews are drawn first. Reading them back makes the page wait for the graphics chip, and at this point it has only small jobs queued.
@@ -1983,11 +2086,11 @@ function tick(now){requestAnimationFrame(tick);if(!MV.manual) step(now);}
 /* ---------- the two sliders on the picture ---------- */
 // zoomGoal is where the zoom slider was put; the zoom glides there instead of jumping (a real zoom ring has weight).
 let zoomGoal=null,fadeSeen="";
-const RUL=[["starAmt","star strength",2,1,"look"],["diffAmt","diffusion",1,0,"look"],["bloomAmt","bloom",2,1,"look"],["halAmt","halation",1,1,"look"],["grainAmt","grain",1,1,"look"],["vigAmt","dark corners",2,1,"wear"],["breathAmt","flicker",2,1,"wear"],["weaveAmt","wobble",2,1,"wear"],["dmgAmt","dust",2,1,"wear"],["smudgeAmt","lens smudge",1,0,"wear"],["filter","colour filter",8,4,"more"]];
+const RUL=[["diffAmt","diffusion",1,0,"look"],["bloomAmt","bloom",2,1,"look"],["halAmt","halation",1,1,"look"],["grainAmt","grain",1,1,"look"],["vigAmt","dark corners",2,1,"wear"],["breathAmt","flicker",2,1,"wear"],["weaveAmt","wobble",2,1,"wear"],["dmgAmt","dust",2,1,"wear"],["smudgeAmt","lens smudge",1,0,"wear"],["filter","colour filter",8,4,"more"]];
 function syncRulers(){
   for(const [k,nm,max] of RUL){
     const el=$("r_"+k);if(!el) continue;const v=S[k],val=el.querySelector(".val");
-    el.querySelector(".fk").style.top=((1-v/max)*100)+"%";
+    el.querySelector(".fk").style.left=(v/max*100)+"%";
     if(k==="filter"){val.textContent=FILTERS[v][0];val.classList.add("w");el.setAttribute("aria-valuetext",FILTERS[v][0]);el.classList.toggle("zero",v===4);}
     else{val.textContent=String(Math.round(v*100));el.setAttribute("aria-valuenow",Math.round(v*100));el.classList.toggle("zero",v===0);}
   }
@@ -1996,13 +2099,13 @@ function syncRulers(){
 function buildRulers(){
   for(const [k,nm,max,def,grp] of RUL){
     const box=$("rulers_"+grp);
-    const el=document.createElement("div");el.className="pn lp fader v";el.id="r_"+k;el.tabIndex=0;el.setAttribute("role","slider");
-    el.setAttribute("aria-label",nm+". Slide up for more, down for less. Tap twice to put it back");
+    const el=document.createElement("div");el.className="er ru4r";el.id="r_"+k;el.tabIndex=0;el.setAttribute("role","slider");
+    el.setAttribute("aria-label",nm+". Slide right for more, left for less. Tap twice to put it back");
     if(k!=="filter"){el.setAttribute("aria-valuemin",0);el.setAttribute("aria-valuemax",max*100);}
-    el.innerHTML='<b class="num val"></b><i class="ft"></i><b class="fk"></b><span class="nm">'+nm+'</span>';
+    el.innerHTML='<span class="nm">'+nm+'</span><i class="ft"></i><b class="fk"></b><b class="num val"></b>';
     box.appendChild(el);
     const set=v=>{if(v===S[k]) return;S[k]=v;if(k==="filter"){$("filterRange").value=v;$("filterOut").textContent=FILTERS[v][0];}remember();syncRulers();};
-    fader(el,true,()=>S[k]/max,f=>set(k==="filter"?Math.round(f*max):Math.round(f*max*20)/20),()=>set(def));
+    fader(el,false,()=>S[k]/max,f=>set(k==="filter"?Math.round(f*max):Math.round(f*max*20)/20),()=>set(def));
     el.addEventListener("keydown",e=>{const d=e.key==="ArrowUp"||e.key==="ArrowRight"?1:e.key==="ArrowDown"||e.key==="ArrowLeft"?-1:0;if(!d) return;e.preventDefault();e.stopPropagation();
       set(k==="filter"?Math.max(0,Math.min(max,S[k]+d)):Math.max(0,Math.min(max,Math.round((S[k]+d*.05)*20)/20)));});
   }
@@ -2010,12 +2113,12 @@ function buildRulers(){
 }
 /* ---------- saved looks: film, lens look, star filter and every ruler, kept under a number ---------- */
 let LOOKS=[];
-const LOOKKEYS=["lensLook","star"].concat(RUL.map(r=>r[0]));
+const LOOKKEYS=RUL.map(r=>r[0]);
 function lookOk(l){
   if(!l) return false;
-  if(l.lensLook===2) l.lensLook=0;                    // a look saved with the anamorphic lens, which is gone: it keeps everything else
+  delete l.lensLook;delete l.star;delete l.starAmt;   // looks saved when there were lens looks and a star filter keep everything else
   if(l.smudgeAmt===undefined) l.smudgeAmt=0;         // a look saved before lens smudge existed
-  if(!FORMATS.s8.stocks.includes(l.stock)||![0,1].includes(l.lensLook)||![0,4,6].includes(l.star)) return false;
+  if(!FORMATS.s8.stocks.includes(l.stock)) return false;
   for(const [k,nm,max] of RUL) if(!(typeof l[k]==="number"&&l[k]>=0&&l[k]<=max)||(k==="filter"&&l[k]!==Math.round(l[k]))) return false;
   return true;
 }
@@ -2034,7 +2137,7 @@ function paintLooks(){
   const box=$("looks");if(!box) return;
   if(box.children.length!==LOOKS.length+1){
     box.textContent="";
-    const sv=document.createElement("button");sv.className="pn lp sw";sv.id="lookSave";sv.setAttribute("aria-label","Save this look: the film, the lens look, the star filter and every ruler as they are now");
+    const sv=document.createElement("button");sv.className="lk4 add";sv.id="lookSave";sv.setAttribute("aria-label","Save this look: the film and every ruler as they are now");
     sv.innerHTML='<b>+</b><span class="nm">save this look</span>';
     sv.onclick=()=>{
       if(LOOKS.some(sameLook)){toast("This look is already saved.");return;}
@@ -2043,7 +2146,7 @@ function paintLooks(){
     };
     box.appendChild(sv);
     LOOKS.forEach((l,i)=>{
-      const d=document.createElement("div");d.className="pn lp lk";d.dataset.i=i;
+      const d=document.createElement("div");d.className="lk4 lk";d.dataset.i=i;
       d.innerHTML='<button class="go" aria-label="Use look '+(i+1)+'"><b>'+(i+1)+'</b><span class="nm"></span></button><button class="del" aria-label="Remove look '+(i+1)+'">&times;</button>';
       d.querySelector(".go").onclick=()=>useLook(i);
       d.querySelector(".del").onclick=()=>{LOOKS.splice(i,1);keepLooks();paintLooks();toast("Look removed.",1200);};
@@ -2052,11 +2155,24 @@ function paintLooks(){
   }
   LOOKS.forEach((l,i)=>{
     const d=box.children[i+1];d.setAttribute("aria-pressed",sameLook(l));
-    d.querySelector(".nm").textContent=nameOf(l.stock)+(l.lensLook?" · "+LENSLOOK.names[l.lensLook].toLowerCase():"")+(l.star?" · star":"");
+    d.querySelector(".nm").textContent=nameOf(l.stock);
   });
+}
+function paintZoomPills(){
+  const z=zoomGoal==null?S.zoom:zoomGoal,near=Math.max(1,Math.min(4,Math.round(z)));
+  for(const b of $("zoomPills").children){const n=+b.dataset.z,on=n===near;b.setAttribute("aria-pressed",on);b.textContent=(on&&Math.abs(S.zoom-n)>=.05?S.zoom.toFixed(1):n)+"×";}
+}
+{const zp=$("zoomPills");let held=null;
+  zp.addEventListener("pointerdown",e=>{if(e.button>0) return;held={x:e.clientX,z:zoomGoal==null?S.zoom:zoomGoal,moved:false,b:e.target.closest&&e.target.closest("button")};try{zp.setPointerCapture(e.pointerId);}catch(x){}});
+  zp.addEventListener("pointermove",e=>{if(!held) return;const dx=e.clientX-held.x;if(!held.moved&&Math.abs(dx)<8) return;held.moved=true;
+    let z=Math.max(1,Math.min(4,held.z+dx/zp.getBoundingClientRect().width*3));const n=Math.round(z);if(Math.abs(z-n)<.07) z=n;zoomGoal=z;});
+  const up=e=>{if(!held) return;const h=held;held=null;if(!h.moved&&h.b) zoomGoal=+h.b.dataset.z;};
+  zp.addEventListener("pointerup",up);zp.addEventListener("pointercancel",()=>{held=null;});
+  zp.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button");if(b&&e.detail===0) zoomGoal=+b.dataset.z;});   // keyboard and switch control
 }
 function syncFaders(){
   const k=S.ev+"|"+S.zoom.toFixed(3)+"|"+(CZ.ok?1:0)+mode;if(k===fadeSeen) return;fadeSeen=k;
+  paintZoomPills();
   $("zoomHow").textContent=mode!=="live"?"":CZ.ok?"phone zoom":S.zoom>1.02?"enlarged":"";
   $("briKnob").style.left=((S.ev+3)/6*100)+"%";$("briSl").setAttribute("aria-valuenow",S.ev);
   $("zoomGrip").style.left=((S.zoom-1)/3*100)+"%";const zk=$("zoomKnob");zk.textContent=(Math.abs(S.zoom-Math.round(S.zoom))<.05?Math.round(S.zoom):S.zoom.toFixed(1))+"x";$("zoomSl").setAttribute("aria-valuenow",+S.zoom.toFixed(1));
@@ -2507,6 +2623,7 @@ function finishRec(){
 let snapWanted=false,snapBusy=false;
 function snapIfWanted(){if(snapWanted){snapWanted=false;takePhoto();}}   // called straight after every drawn frame (both ways a frame gets drawn), while the canvas still holds it
 function takePhoto(){
+  {const f=$("flash4");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");}
   const film=FORMATS[S.format].name+" "+nameOf(S.stock),aspect=cv.width/cv.height,size=cv.width+" × "+cv.height;
   const keep=blob=>{
     snapBusy=false;
@@ -2586,14 +2703,14 @@ function renderClips(){
     v.style.aspectRatio=String(c.aspect);if(c.poster&&!c.photo) v.poster=c.poster;
     const meta=document.createElement("div");meta.className="meta";meta.textContent=c.photo?c.label+" · photo · "+c.size:c.label+" · "+c.fps+" fps · "+c.secs+" s";
     const row=document.createElement("div");row.className="row";
-    const sv=document.createElement("button");sv.className="primary";sv.textContent="Save";sv.onclick=()=>saveClip(c,sv);
+    const sv=document.createElement("button");sv.className="primary";sv.textContent="Save";sv.setAttribute("aria-label","Save or share this "+(c.photo?"photo":"clip"));sv.onclick=()=>saveClip(c,sv);
     const del=document.createElement("button");del.className="second";del.textContent="Delete";
     del.onclick=()=>{const i=clips.indexOf(c);if(i>=0){clips.splice(i,1);URL.revokeObjectURL(c.url);renderClips();}};
     row.append(sv,del);el.append(v,meta,row);box.append(el);
   }
   $("galleryNote").textContent=clips.length
     ?"Clips and photos stay here only while this page is open. Save the ones you want to keep."
-    :"Nothing here yet. Press Record to film a clip, or switch to Photo.";
+    :"Nothing here yet. Press the shutter to take a photo or film a clip.";
   $("clipCount").textContent=clips.length;
   const gb=$("galleryBtn"),face=clips.length?clips[0].poster:"";
   gb.classList.toggle("has",!!face);$("rollThumb").style.backgroundImage=face?"url("+face+")":"";
@@ -2606,12 +2723,12 @@ const LOCK_SHUT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 function buildStocks(){
   const row=$("strip");row.textContent="";
   for(const name of FORMATS[S.format].stocks){
-    const b=document.createElement("button");b.className="film";b.dataset.v=name;b.setAttribute("aria-label",nameOf(name)+" film");
+    const b=document.createElement("button");b.className="f4";b.dataset.v=name;b.setAttribute("aria-label",nameOf(name)+" film");
     const c=document.createElement("canvas");c.width=TH.tw||104;c.height=TH.th||138;
-    const t=document.createElement("span");t.className="code";t.textContent=nameOf(name);
-    const d=document.createElement("span");d.className="ds";d.textContent=FILM_INFO[name]?FILM_INFO[name][0]:"";filmStripes(b,name);
+    const t=document.createElement("span");t.className="f4n";t.textContent=nameOf(name);
+    const d=document.createElement("span");d.className="f4d";d.textContent=FILM_INFO[name]?FILM_INFO[name][0]:"";
     b.append(c,t,d);
-    b.onclick=()=>{if(recording){toast("Stop recording to change film.");return;}S.stockBy[S.format]=name;remember();paint();filmSheet(false);dip();};
+    b.onclick=()=>{if(recording){toast("Stop recording to change film.");return;}S.stockBy[S.format]=name;remember();paint();dip();};
     row.append(b);
   }
   TH.tw=0;sizeStrip();stripShown="";
@@ -2633,7 +2750,6 @@ function paint(){
   $("stockBtn").textContent=nameOf(S.stock);$("stockBtn").setAttribute("aria-label","Film in the camera: "+nameOf(S.stock)+". Press to change it");
   $("filmSub").textContent=FILM_INFO[S.stock]?FILM_INFO[S.stock][0].replace(". ",", "):"";
   $("trigLabel").textContent=recording?"Stop":S.shoot==="photo"?"Photo":"Record";
-  for(const b of $("lookSeg").querySelectorAll("button")) b.setAttribute("aria-pressed",+b.dataset.v===S.lensLook);
   $("filmNote").textContent=nameOf(S.stock)+(FILM_INFO[S.stock]?" — "+FILM_INFO[S.stock][0]:"");
   const ev=(S.ev>0?"+":S.ev<0?"−":"")+Math.abs(S.ev).toFixed(1),at=((S.ev+3)/6*100)+"%";
   $("evVal").textContent=ev;$("evVal").style.left=at;$("evNeedle").style.left=at;
@@ -2651,7 +2767,6 @@ function paint(){
   $("histBox").hidden=!S.histo;
   $("histSwitch").setAttribute("aria-checked",S.histo);
   $("torchBtn").setAttribute("aria-pressed",S.light);$("torchBtn").setAttribute("aria-label",S.light?"Switch the light off":"Switch the light on");
-  for(const b of $("starSeg").querySelectorAll("button")) b.setAttribute("aria-pressed",+b.dataset.v===S.star);
   syncRulers();
   {const L=FORMATS[S.format].stocks,k=Math.min(2,Math.floor(L.indexOf(S.stock)*3/L.length)),pg=$("filmPg").children;for(let i=0;i<3;i++) pg[i].classList.toggle("on",i===k);}
   $("pic").classList.toggle("grid",S.grid);$("gridSwitch").setAttribute("aria-checked",S.grid);
@@ -2687,20 +2802,24 @@ function paint(){
   $("speedRange").value=S.zoomSpeed;$("speedOut").textContent=S.zoomSpeed.toFixed(1)+"×";
 }
 function showBoard(which){                           // what the board under the picture shows: the camera's own panels, the films, or the lab
-  $("mainBoard").hidden=which!=="main";$("filmSheet").hidden=which!=="films";$("labBoard").hidden=which!=="lab";
+  $("filmSheet").hidden=which!=="films";$("labBoard").hidden=which!=="lab";
   $("cam").classList.toggle("labon",which==="lab");$("cam").classList.toggle("filmson",which==="films");$("settingsBtn").setAttribute("aria-pressed",which==="lab");
-  $("settingsBtn").setAttribute("aria-label",which==="lab"?"Close the lab":"Lab: lens look, star filter, diffusion, bloom, grain and more");
+  $("settingsBtn").setAttribute("aria-label",which==="lab"?"Close effects":"Effects: diffusion, bloom, halation, grain and more");
+  $("filmKey").setAttribute("aria-pressed",which==="films");
 }
 function filmSheet(on){
   if(on&&recording){toast("Stop recording to change film.");return;}
   if(!on&&$("filmSheet").hidden) return;
   showBoard(on?"films":"main");
-  if(on){TH.last=0;sizeStrip();showFilmInStrip(false);$("filmClose").focus();}else $("picName").focus();
+  if(on){TH.last=0;sizeStrip();showFilmInStrip(false);$("filmClose").focus();liftName();}else $("picName").focus();
 }
+function liftName(){                                  // where the films sheet reaches up over the foot of the picture, the film's name steps up to stay in view
+  const sh=$("filmSheet").getBoundingClientRect(),v=cv.getBoundingClientRect(),over=sh.width>=v.width-2?Math.max(0,v.bottom-sh.top):0;
+  $("cam").style.setProperty("--lift",Math.round(over)+"px");
+}
+window.addEventListener("resize",()=>{if(!$("filmSheet").hidden) setTimeout(liftName,60);});
 function labBoard(on){showBoard(on?"lab":"main");if(on){syncRulers();paintStatus();lutStatus();}}
-$("starSeg").onclick=e=>{const b=e.target.closest&&e.target.closest("button");if(!b||+b.dataset.v===S.star) return;S.star=+b.dataset.v;remember();paint();};
 $("aboutBtn").onclick=()=>{paintStatus();lutStatus();$("settings").hidden=false;$("settingsClose").focus();};
-$("lookSeg").onclick=e=>{const b=e.target.closest&&e.target.closest("button");if(!b||+b.dataset.v===S.lensLook) return;S.lensLook=+b.dataset.v;remember();paint();};
 $("torchBtn").onclick=()=>$("lightKey").click();
 $("fpsTap").onclick=()=>$("fpsBtn").click();
 { // a sideways push on the film card steps to the next or the last film; a tap opens the list
@@ -2713,6 +2832,8 @@ $("shapeKey").onclick=()=>{const B=[...$("shapeSeg").children],i=B.findIndex(b=>
 $("labTabs").onclick=e=>{const b=e.target.closest&&e.target.closest("button");if(!b) return;$("labRow").dataset.g=b.dataset.g;$("labRow").scrollLeft=0;for(const k of $("labTabs").children) k.setAttribute("aria-pressed",k===b);};
 $("stockBtn").onclick=()=>filmSheet(true);
 $("picName").onclick=()=>filmSheet($("filmSheet").hidden);
+$("filmKey").onclick=()=>filmSheet($("filmSheet").hidden);
+$("labClose").onclick=()=>labBoard(false);
 $("filmLabel").onclick=e=>{if(e.target.id!=="stockBtn") filmSheet(true);};   // the whole label is the button
 $("filmClose").onclick=()=>filmSheet(false);
 $("shapeSeg").onclick=e=>{
@@ -2839,7 +2960,7 @@ function stepStock(dir){
   const fd=$("finder");let sw=null,two=null;const pts=new Map();
   const gap=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1;};
   fd.addEventListener("pointerdown",e=>{
-    if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,#evRead"))) return;
+    if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,.zp4,.shotcard,#evRead"))) return;
     pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     try{fd.setPointerCapture(e.pointerId);}catch(x){}
     if(pts.size===2){sw=null;zoomGoal=null;two={d:gap(),z:S.zoom};$("zoomRead").classList.remove("off");return;}   // a second finger: this is a pinch, not a swipe
@@ -2866,6 +2987,8 @@ function stepStock(dir){
     const dx=e.clientX-sw.x,dy=e.clientY-sw.y,dt=e.timeStamp-sw.t,mode=sw.mode;sw=null;
     if(mode==="ev") paint();                          // the finger is off: bring everything else up to date   // the finger's own timing, so a busy phone cannot spoil a swipe
     if(e.type!=="pointerup"||mode==="ev") return;
+    if(Math.abs(dx)<10&&Math.abs(dy)<10&&dt<600&&(!$("filmSheet").hidden||!$("labBoard").hidden)){   // a tap on the picture puts a sheet away: back to shooting in one touch
+      if(!$("filmSheet").hidden) filmSheet(false); else labBoard(false);return;}
     if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy)*1.5||dt>1000) return;     // a clear sideways flick only
     stepStock(dx<0?1:-1);                                                   // finger moves left: next film
   };
@@ -2945,7 +3068,7 @@ if(!FRAMED&&"serviceWorker" in navigator&&(location.protocol==="https:"||locatio
 $("homeNote").hidden=!(IS_IOS&&!STANDALONE&&!FRAMED);
 if(FRAMED) showCard(false);
 else startLive(true).then(ok=>{if(!ok&&mode==="test") showCard(false);});
-window.__reel8={tipShow,tipsStart,get tipI(){return tipI},FX,HALO,LENSLOOK,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
+window.__reel8={tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
   get locked(){return MV.locked;},get status(){return $("camStatus").textContent;},
   blendTest(els,shares){srcAspect=els[0].naturalWidth/els[0].naturalHeight;beginFrame(srcAspect);let ws=0;els.forEach((e,i)=>{expose(e,shares[i]/(ws+shares[i]));ws+=shares[i];});develop(performance.now());},dustSheet(){return dustCanvas?dustCanvas.toDataURL("image/png"):null;},get mode(){return mode;},get frames(){return frames;},clips,loadClip,paint,buildStocks,
   still(el){stillEl=el;mode="still";card(false);},snap(){return new Promise(r=>{snapCb=r;});},

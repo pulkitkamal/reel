@@ -43,7 +43,8 @@ for(const [name,like,grain,hal,bloom] of [["VELVIA","100D",.38,2.6,.07],["400H",
 // The Super 8 look, as chosen from three strengths shown side by side (the strongest): a soft picture (the small size and blur below),
 // twice the glow round lights, three and a half times the bloom, and blacks lifted off the floor to a milky dark grey.
 const LOOK={hal:2,bloom:3.5,lift:.05};
-const HALO={thr:.84,r:.42,k:2.4};                    // halation: how bright light must be to cause it, how far it reaches (share of the old glow), strength
+const HALO={thr:.84,r:.42,k:2.4};
+const SMUDGE_THR=.84;                               // lens smudge: how bright light must be to show the dust (the same burnt-out level as halation)                    // halation: how bright light must be to cause it, how far it reaches (share of the old glow), strength
 // Picture shapes. The long side follows the way the phone is held: 4:3 is upright 3:4 on an upright phone.
 const SHAPES={"1:1":1,"4:3":4/3,"16:9":16/9};
 const FORMATS={
@@ -76,7 +77,7 @@ const FILM_INFO={
   "NOIRA":["Hard black and white. Heavy grain",["#0c0c0c","#6a6a6a","#f0f0f0"]]};
 function filmStripes(el,name){const f=FILM_INFO[name];if(!f) return;f[1].forEach((c,i)=>el.style.setProperty("--s"+(i+1),c));}
 const S={grain:2,colour:0,move:true,format:"s8",stockBy:{s8:"200T",s16:"200T",vhs:"SP"},fpsBy:{s8:18,s16:24,vhs:25},ev:0,lock:false,
-  facing:"environment",overscan:false,side:0,filter:4,zoomSpeed:1,zoom:1,burn:true,lens:false,sound:true,light:false,filmSound:true,whirr:false,shape:"4:3",histo:false,grid:false,shoot:"video",lensLook:0,grainAmt:1,halAmt:1,bloomAmt:1,vigAmt:1,breathAmt:1,weaveAmt:1,dmgAmt:1,diffAmt:0,star:0,starAmt:1,smudgeAmt:0};
+  facing:"environment",overscan:false,side:0,filter:4,zoomSpeed:1,zoom:1,burn:true,lens:false,sound:true,light:false,filmSound:true,whirr:false,shape:"4:3",histo:false,grid:false,shoot:"video",grainAmt:1,halAmt:1,bloomAmt:1,vigAmt:1,breathAmt:1,weaveAmt:1,dmgAmt:1,diffAmt:0,smudgeAmt:0};
 Object.defineProperty(S,"stock",{get(){return S.stockBy[S.format];}});
 Object.defineProperty(S,"fps",{get(){return S.fpsBy[S.format];}});
 let mode="test";            // "test" | "live" | "clip" | "still" (still is for testing only)
@@ -101,19 +102,17 @@ try{
   if(saved.histo===true) S.histo=true;
   if(saved.grid===true) S.grid=true;
   if(saved.shoot==="photo") S.shoot="photo";
-  if(saved.lensLook===1) S.lensLook=1;            // the anamorphic look (2) is gone: it opens as clean
   if(saved.grainAmt>=0&&saved.grainAmt<=1) S.grainAmt=saved.grainAmt;
   if(saved.halAmt>=0&&saved.halAmt<=1) S.halAmt=saved.halAmt;
-  for(const k of ["bloomAmt","vigAmt","breathAmt","weaveAmt","dmgAmt","starAmt"]) if(saved[k]>=0&&saved[k]<=2) S[k]=saved[k];
+  for(const k of ["bloomAmt","vigAmt","breathAmt","weaveAmt","dmgAmt"]) if(saved[k]>=0&&saved[k]<=2) S[k]=saved[k];
   if(saved.diffAmt>=0&&saved.diffAmt<=1) S.diffAmt=saved.diffAmt;
   if(saved.smudgeAmt>=0&&saved.smudgeAmt<=1) S.smudgeAmt=saved.smudgeAmt;
-  if(saved.star===4||saved.star===6) S.star=saved.star;
   if(saved.filmSound===false) S.filmSound=false;
   if(saved.whirr===true) S.whirr=true;
 }catch(e){}
 function remember(){
   try{localStorage.setItem("reel8v2",JSON.stringify({format:S.format,stockBy:S.stockBy,fpsBy:S.fpsBy,facing:S.facing,
-    overscan:S.overscan,side:S.side,filter:S.filter,zoomSpeed:S.zoomSpeed,filmFlare:S.burn,lensFlare2:S.lens,movement:S.move,colour:S.colour?"spektrafilm":"reel8",grainTry:S.grain,sound:S.sound,filmSound:S.filmSound,whirr:S.whirr,shape:S.shape,histo:S.histo,grid:S.grid,shoot:S.shoot,lensLook:S.lensLook,grainAmt:S.grainAmt,halAmt:S.halAmt,bloomAmt:S.bloomAmt,vigAmt:S.vigAmt,breathAmt:S.breathAmt,weaveAmt:S.weaveAmt,dmgAmt:S.dmgAmt,diffAmt:S.diffAmt,star:S.star,starAmt:S.starAmt,smudgeAmt:S.smudgeAmt}));}catch(e){}
+    overscan:S.overscan,side:S.side,filter:S.filter,zoomSpeed:S.zoomSpeed,filmFlare:S.burn,lensFlare2:S.lens,movement:S.move,colour:S.colour?"spektrafilm":"reel8",grainTry:S.grain,sound:S.sound,filmSound:S.filmSound,whirr:S.whirr,shape:S.shape,histo:S.histo,grid:S.grid,shoot:S.shoot,grainAmt:S.grainAmt,halAmt:S.halAmt,bloomAmt:S.bloomAmt,vigAmt:S.vigAmt,breathAmt:S.breathAmt,weaveAmt:S.weaveAmt,dmgAmt:S.dmgAmt,diffAmt:S.diffAmt,smudgeAmt:S.smudgeAmt}));}catch(e){}
 }
 
 /* ---------- toast ---------- */
@@ -239,35 +238,15 @@ vec4 hot(vec2 q){
 void main(){
   gl_FragColor=(hot(vUv+uPx*vec2(-1.,-1.))+hot(vUv+uPx*vec2(1.,-1.))+hot(vUv+uPx*vec2(-1.,1.))+hot(vUv+uPx*vec2(1.,1.)))*.25;
 }`;
-// 2d. lens look, drawn on the small picture before the film gets it (so the grain stays on top, as on real film).
-// "swirl": an old fast lens wide open. The middle is sharp. Away from the middle every point of light spreads into a small lemon shape
-//   lying along a circle round the centre, so the background seems to turn; bright points keep their shape instead of washing out,
-//   colours part slightly at the rim and the corners go a little dark.
-const FS_HOT2=COMMON+`uniform sampler2D uTex;uniform vec2 uPx;
-vec4 hot(vec2 q){
-  vec3 c=texture2D(uTex,q).rgb;
-  float mx=max(c.r,max(c.g,c.b)),lum=dot(c,vec3(.299,.587,.114));
-  float h=smoothstep(.80,.97,mx)*smoothstep(.50,.82,lum);
-  return vec4(c*h,h);
-}
-void main(){
-  gl_FragColor=(hot(vUv+uPx*vec2(-1.,-1.))+hot(vUv+uPx*vec2(1.,-1.))+hot(vUv+uPx*vec2(-1.,1.))+hot(vUv+uPx*vec2(1.,1.)))*.25;
-}`;
-const FS_FX=COMMON+`uniform sampler2D uTex,uDiff,uRays,uHot,uSmH,uDirt;uniform float uDf,uSt,uSm,uAsp;
+// 2d. what sits in front of the lens, drawn on the small picture before the film gets it (so the grain stays on top, as on real film):
+// a mist filter (diffusion) and the dirt on the front glass (lens smudge).
+const FS_FX=COMMON+`uniform sampler2D uTex,uDiff,uSmH,uDirt;uniform float uDf,uSm,uAsp;
 void main(){
   vec3 c=texture2D(uTex,vUv).rgb;
   if(uDf>0.){                                        // a mist filter: light spreads softly out of the bright parts, and the darks lift a little
     vec3 b=texture2D(uDiff,vUv).rgb;
     c=mix(c,1.-(1.-c)*(1.-b*.8),uDf);
     c=mix(c,b,uDf*.22);
-  }
-  if(uSt>0.){                                        // a star filter: thin rays out of each small bright light
-    vec3 r=texture2D(uRays,vUv).rgb;
-    float big=0.;                                    // a burnt-out sky is not a lamp and gets no rays
-    for(int j=0;j<5;j++)for(int k=0;k<5;k++) big+=texture2D(uHot,vec2(.1+.2*float(k),.1+.2*float(j))).a;
-    r*=1.-smoothstep(.10,.30,big/25.);
-    r=mix(vec3(dot(r,vec3(.3333))),r,.45);
-    c+=r*uSt;
   }
   if(uSm>0.){                                        // a dirty front glass: dust and smears on it are far out of focus, so they show as pale discs and haze,
     vec3 hz=texture2D(uSmH,vUv).rgb;                 // and only where bright light falls across the glass. In shade the dust cannot be seen.
@@ -276,39 +255,12 @@ void main(){
     if(a<1.7778) q.x*=a/1.7778; else q.y*=1.7778/a;
     vec3 dt=texture2D(uDirt,q+.5).rgb;
     float l=dot(hz,vec3(.3333));
-    c=mix(c,c*.94+.02,uSm*.6);                       // the whole picture loses a little contrast
-    float g=l/(l+.02);                               // a small lamp far off still lights the dust near it; a whole bright sky does not blind the picture
+    float g=l/(l+.03);                               // a small lamp far off still lights the dust near it. With no burnt-out light in the frame, l is 0 and nothing shows
     vec3 x=min(mix(vec3(1.),hz/max(l,.002),.5)*g*(.04+1.0*dt)*uSm,vec3(.85));   // the dust takes the colour of the light, and a little of its own
     c=1.-(1.-c)*(1.-x);                              // light laid over the picture: it can lift the darks a lot and the brights hardly at all
   }
   gl_FragColor=vec4(c,1.);
 }`;
-const FX={len:[.005,.016,.052],gain:3.2,ang:{4:[.35,1.9208],6:[.2618,1.309,2.3562]}};   // ray lengths (three blurs, each longer), strength, and the angles of the rays
-const FS_LENS=COMMON+`uniform sampler2D uTex;uniform float uAmt,uAsp;
-void main(){
-  vec2 A=vec2(uAsp,1.);float Rn=length(A)*.5;vec2 B=Rn/A;   // A: picture shape; B: turns the centred, round coordinates back into picture coordinates
-  vec2 d=(vUv-.5)*A/Rn;float r=length(d),r2=r*r;      // r is 1 in the corners
-  float m=pow(clamp((r-.36)/.64,0.,1.),1.35);          // nothing in the middle third, growing to the corners
-  vec2 p=d*(1.+.022*uAmt*(r2-1.));
-  vec2 n=d/max(r,1e-4),t=vec2(-n.y,n.x);
-  float T=.056*uAmt*m,Rr=T*.40;                        // the lemon: long along the circle, short towards the centre
-  vec3 col=vec3(0.);float ws=0.;
-  for(int i=0;i<19;i++){
-    float fi=float(i),rad=0.,a=0.;
-    if(i>6){rad=1.;a=(fi-7.)*.5236+.2618;}else if(i>0){rad=.52;a=(fi-1.)*1.0472;}
-    vec2 o=t*(cos(a)*rad*T)+n*(sin(a)*rad*Rr);
-    vec3 c=texture2D(uTex,(p+o)*B+.5).rgb;
-    float l=dot(c,vec3(.299,.587,.114)),w=1.+7.*l*l*l*l;   // bright points weigh more: they stay as shapes of light
-    col+=c*w;ws+=w;
-  }
-  col/=ws;
-  float f=.0075*uAmt*r2;                              // red a hair smaller, blue a hair bigger
-  col.r+=texture2D(uTex,p*(1.-f)*B+.5).r-texture2D(uTex,p*B+.5).r;
-  col.b+=texture2D(uTex,p*(1.+f)*B+.5).b-texture2D(uTex,p*B+.5).b;
-  col*=pow(max(1.-.28*min(uAmt,1.6)*pow(min(r,1.),2.6),.02),.4545);
-  gl_FragColor=vec4(max(col,0.),1.);
-}`;
-const LENSLOOK={names:["Clean","Swirl"],swirl:1.3,bloom:1.5};
 // how bright the scene is as a whole (8 x 8 samples)
 const FS_LUM=COMMON+`uniform sampler2D uTex;
 void main(){
@@ -979,7 +931,7 @@ function sizeCanvas(aspect){
   const sc=Math.min(bw*dpr/cv.width,bh*dpr/cv.height),exact=sc>=1&&sc<1.02;
   const cw=exact?cv.width/dpr:cv.width*sc/dpr,ch=exact?cv.height/dpr:cv.height*sc/dpr;
   const side=window.matchMedia&&matchMedia("(orientation:landscape) and (max-height:540px)").matches;   // upright, the picture rests on the panels; sideways it sits in the middle
-  const x=exact?Math.floor((bw-cw)/2):(bw-cw)/2,y=top+(side?(exact?Math.floor((bh-ch)/2):(bh-ch)/2):Math.floor(bh-ch));
+  const x=exact?Math.floor((bw-cw)/2):(bw-cw)/2,y=top+(side?(exact?Math.floor((bh-ch)/2):(bh-ch)/2):Math.floor(bh-ch+1e-6));   // (the small sum guards a picture exactly as tall as its room: its own rounding must not lift it a whole point)
   const css=cw+","+ch+","+x+","+y+","+roomy;
   if(css!==cvCss){
     cvCss=css;
@@ -1073,25 +1025,14 @@ function develop(now){
   }else{
     const st=FILM_STOCKS[S.stock],lt=lutFor(S.stock);
     // pass 2: soften the picture (real small-gauge film is far softer than a phone)
-    let Ps=Pt;                                         // the picture the film gets: straight from the camera, or through one of the old lenses
-    if(S.lensLook){
-      if(!PR.lens) PR.lens=makeProg(FS_LENS);
-      if(PR.lens){
-        const PL=target("PL",pw,ph);
-        bind(0,Pt.tex);use(PR.lens,{uTex:{tex:0},uAmt:LENSLOOK.swirl,uAsp:pw/ph});draw(PL);
-        Ps=PL;
-      }
-    }
-    const starOn=S.star&&S.starAmt>0;
+    let Ps=Pt;                                         // the picture the film gets: straight from the camera, or through what sits in front of the lens
     const smOn=S.smudgeAmt>0&&smudgeReady();
-    if(S.diffAmt>0||starOn||smOn){
-      if(!PR.fx){PR.fx=makeProg(FS_FX);if(!PR.hot2) PR.hot2=makeProg(FS_HOT2);}
-      if(PR.fx&&PR.hot2){
-        const PX=target("PX",pw,ph),dw=Math.max(16,pw>>2),dh=Math.max(16,ph>>2),DA=target("DA",dw,dh),DB=target("DB",dw,dh),
-          sw=Math.max(16,pw>>1),sh=Math.max(16,ph>>1),HS=target("HS",sw,sh),R1=target("R1",sw,sh),R2=target("R2",sw,sh),R3=target("R3",sw,sh),RA=target("RA",sw,sh),
-          MA=target("MA",dw,dh),MB=target("MB",dw,dh);
-        if(smOn){
-          bind(0,Ps.tex);use(PR.blur,{uTex:{tex:0},uDir:[.007,0],uThr:.50});draw(MA);          // a wide glow out of the brighter parts
+    if(S.diffAmt>0||smOn){
+      if(!PR.fx) PR.fx=makeProg(FS_FX);
+      if(PR.fx){
+        const PX=target("PX",pw,ph),dw=Math.max(16,pw>>2),dh=Math.max(16,ph>>2),DA=target("DA",dw,dh),DB=target("DB",dw,dh),MA=target("MA",dw,dh),MB=target("MB",dw,dh);
+        if(smOn){                                      // light that reaches the dust: only what is burnt out (a lamp, the sun, a white sky), spread wide
+          bind(0,Ps.tex);use(PR.blur,{uTex:{tex:0},uDir:[.007,0],uThr:SMUDGE_THR});draw(MA);
           bind(0,MA.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,.007*pw/ph],uThr:0});draw(MB);
           bind(0,MB.tex);use(PR.blur,{uTex:{tex:0},uDir:[.022,0],uThr:0});draw(MA);
           bind(0,MA.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,.022*pw/ph],uThr:0});draw(MB);
@@ -1104,23 +1045,8 @@ function develop(now){
           bind(0,DB.tex);use(PR.blur,{uTex:{tex:0},uDir:[.016,0],uThr:0});draw(DA);
           bind(0,DA.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,.016*pw/ph],uThr:0});draw(DB);
         }
-        if(starOn){
-          bind(0,Ps.tex);use(PR.hot2,{uTex:{tex:0},uPx:[1/pw,1/ph]});draw(HS);
-          gl.bindFramebuffer(gl.FRAMEBUFFER,RA.fb);gl.viewport(0,0,sw,sh);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-          for(const a of FX.ang[S.star]){
-            const dx=Math.cos(a),dy=Math.sin(a)*pw/ph,L=FX.len;
-            bind(0,HS.tex);use(PR.blur,{uTex:{tex:0},uDir:[dx*L[0],dy*L[0]],uThr:0});draw(R1);
-            bind(0,R1.tex);use(PR.blur,{uTex:{tex:0},uDir:[dx*L[1],dy*L[1]],uThr:0});draw(R2);
-            bind(0,R2.tex);use(PR.blur,{uTex:{tex:0},uDir:[dx*L[2],dy*L[2]],uThr:0});draw(R3);
-            gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
-            use(PR.blur,{uTex:{tex:0},uDir:[0,0],uThr:0});
-            bind(0,R1.tex);draw(RA);bind(0,R2.tex);draw(RA);bind(0,R3.tex);draw(RA);
-            gl.disable(gl.BLEND);
-          }
-        }
-        bind(1,S.diffAmt>0?DB.tex:noiseTex);bind(2,starOn?RA.tex:noiseTex);bind(3,starOn?HS.tex:noiseTex);
-        bind(4,smOn?MB.tex:noiseTex);bind(6,smOn?smudgeTex:noiseTex);
-        bind(0,Ps.tex);use(PR.fx,{uTex:{tex:0},uDiff:{tex:1},uRays:{tex:2},uHot:{tex:3},uSmH:{tex:4},uDirt:{tex:6},uAsp:pw/ph,uDf:S.diffAmt,uSt:starOn?S.starAmt*FX.gain/3:0,uSm:S.smudgeAmt});draw(PX);
+        bind(1,S.diffAmt>0?DB.tex:noiseTex);bind(4,smOn?MB.tex:noiseTex);bind(6,smOn?smudgeTex:noiseTex);
+        bind(0,Ps.tex);use(PR.fx,{uTex:{tex:0},uDiff:{tex:1},uSmH:{tex:4},uDirt:{tex:6},uAsp:pw/ph,uDf:S.diffAmt,uSm:S.smudgeAmt});draw(PX);
         Ps=PX;
       }
     }
@@ -1148,7 +1074,7 @@ function develop(now){
       uWeave:[((R()-.5)*.0012+Math.sin(now/1100)*.0006)*wv,((R()-.5)*.0014+Math.sin(now/700)*.0008)*wv],
       uOff1:off1,uOff2:off2,uWb:lt?f:[st.wb[0]*f[0],st.wb[1]*f[1],st.wb[2]*f[2]],uBlack:st.black,uWhite:st.white,
       uSeed:seed,uEv:S.ev,uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uVexp:F.vexp,uGrain:st.grain*F.grainMul*S.grainAmt,uGs:GM.gs*gpx,
-      uHal:st.hal*LOOK.hal*S.halAmt,uBloom:st.bloom*LOOK.bloom*S.bloomAmt*(S.lensLook===1?LENSLOOK.bloom:1),uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw,uFlicker:1+((R()-.5)*.03+dyn.breath)*(S.format==="s16"?.45:1)*S.breathAmt,
+      uHal:st.hal*LOOK.hal*S.halAmt,uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw,uFlicker:1+((R()-.5)*.03+dyn.breath)*(S.format==="s16"?.45:1)*S.breathAmt,
       uOver:S.overscan?1:0,uSide:S.overscan?S.side:0,uFmt:S.format==="s16"?1:0,uVig:Math.min(.98,F.vig*S.vigAmt),uCa:F.ca,uCorner:F.corner,
       uT:geo.t,uE:geo.e};
     // The small previews are drawn first. Reading them back makes the page wait for the graphics chip, and at this point it has only small jobs queued.
@@ -1246,11 +1172,11 @@ function tick(now){requestAnimationFrame(tick);if(!MV.manual) step(now);}
 /* ---------- the two sliders on the picture ---------- */
 // zoomGoal is where the zoom slider was put; the zoom glides there instead of jumping (a real zoom ring has weight).
 let zoomGoal=null,fadeSeen="";
-const RUL=[["starAmt","star strength",2,1,"look"],["diffAmt","diffusion",1,0,"look"],["bloomAmt","bloom",2,1,"look"],["halAmt","halation",1,1,"look"],["grainAmt","grain",1,1,"look"],["vigAmt","dark corners",2,1,"wear"],["breathAmt","flicker",2,1,"wear"],["weaveAmt","wobble",2,1,"wear"],["dmgAmt","dust",2,1,"wear"],["smudgeAmt","lens smudge",1,0,"wear"],["filter","colour filter",8,4,"more"]];
+const RUL=[["diffAmt","diffusion",1,0,"look"],["bloomAmt","bloom",2,1,"look"],["halAmt","halation",1,1,"look"],["grainAmt","grain",1,1,"look"],["vigAmt","dark corners",2,1,"wear"],["breathAmt","flicker",2,1,"wear"],["weaveAmt","wobble",2,1,"wear"],["dmgAmt","dust",2,1,"wear"],["smudgeAmt","lens smudge",1,0,"wear"],["filter","colour filter",8,4,"more"]];
 function syncRulers(){
   for(const [k,nm,max] of RUL){
     const el=$("r_"+k);if(!el) continue;const v=S[k],val=el.querySelector(".val");
-    el.querySelector(".fk").style.top=((1-v/max)*100)+"%";
+    el.querySelector(".fk").style.left=(v/max*100)+"%";
     if(k==="filter"){val.textContent=FILTERS[v][0];val.classList.add("w");el.setAttribute("aria-valuetext",FILTERS[v][0]);el.classList.toggle("zero",v===4);}
     else{val.textContent=String(Math.round(v*100));el.setAttribute("aria-valuenow",Math.round(v*100));el.classList.toggle("zero",v===0);}
   }
@@ -1259,13 +1185,13 @@ function syncRulers(){
 function buildRulers(){
   for(const [k,nm,max,def,grp] of RUL){
     const box=$("rulers_"+grp);
-    const el=document.createElement("div");el.className="pn lp fader v";el.id="r_"+k;el.tabIndex=0;el.setAttribute("role","slider");
-    el.setAttribute("aria-label",nm+". Slide up for more, down for less. Tap twice to put it back");
+    const el=document.createElement("div");el.className="er ru4r";el.id="r_"+k;el.tabIndex=0;el.setAttribute("role","slider");
+    el.setAttribute("aria-label",nm+". Slide right for more, left for less. Tap twice to put it back");
     if(k!=="filter"){el.setAttribute("aria-valuemin",0);el.setAttribute("aria-valuemax",max*100);}
-    el.innerHTML='<b class="num val"></b><i class="ft"></i><b class="fk"></b><span class="nm">'+nm+'</span>';
+    el.innerHTML='<span class="nm">'+nm+'</span><i class="ft"></i><b class="fk"></b><b class="num val"></b>';
     box.appendChild(el);
     const set=v=>{if(v===S[k]) return;S[k]=v;if(k==="filter"){$("filterRange").value=v;$("filterOut").textContent=FILTERS[v][0];}remember();syncRulers();};
-    fader(el,true,()=>S[k]/max,f=>set(k==="filter"?Math.round(f*max):Math.round(f*max*20)/20),()=>set(def));
+    fader(el,false,()=>S[k]/max,f=>set(k==="filter"?Math.round(f*max):Math.round(f*max*20)/20),()=>set(def));
     el.addEventListener("keydown",e=>{const d=e.key==="ArrowUp"||e.key==="ArrowRight"?1:e.key==="ArrowDown"||e.key==="ArrowLeft"?-1:0;if(!d) return;e.preventDefault();e.stopPropagation();
       set(k==="filter"?Math.max(0,Math.min(max,S[k]+d)):Math.max(0,Math.min(max,Math.round((S[k]+d*.05)*20)/20)));});
   }
@@ -1273,12 +1199,12 @@ function buildRulers(){
 }
 /* ---------- saved looks: film, lens look, star filter and every ruler, kept under a number ---------- */
 let LOOKS=[];
-const LOOKKEYS=["lensLook","star"].concat(RUL.map(r=>r[0]));
+const LOOKKEYS=RUL.map(r=>r[0]);
 function lookOk(l){
   if(!l) return false;
-  if(l.lensLook===2) l.lensLook=0;                    // a look saved with the anamorphic lens, which is gone: it keeps everything else
+  delete l.lensLook;delete l.star;delete l.starAmt;   // looks saved when there were lens looks and a star filter keep everything else
   if(l.smudgeAmt===undefined) l.smudgeAmt=0;         // a look saved before lens smudge existed
-  if(!FORMATS.s8.stocks.includes(l.stock)||![0,1].includes(l.lensLook)||![0,4,6].includes(l.star)) return false;
+  if(!FORMATS.s8.stocks.includes(l.stock)) return false;
   for(const [k,nm,max] of RUL) if(!(typeof l[k]==="number"&&l[k]>=0&&l[k]<=max)||(k==="filter"&&l[k]!==Math.round(l[k]))) return false;
   return true;
 }
@@ -1297,7 +1223,7 @@ function paintLooks(){
   const box=$("looks");if(!box) return;
   if(box.children.length!==LOOKS.length+1){
     box.textContent="";
-    const sv=document.createElement("button");sv.className="pn lp sw";sv.id="lookSave";sv.setAttribute("aria-label","Save this look: the film, the lens look, the star filter and every ruler as they are now");
+    const sv=document.createElement("button");sv.className="lk4 add";sv.id="lookSave";sv.setAttribute("aria-label","Save this look: the film and every ruler as they are now");
     sv.innerHTML='<b>+</b><span class="nm">save this look</span>';
     sv.onclick=()=>{
       if(LOOKS.some(sameLook)){toast("This look is already saved.");return;}
@@ -1306,7 +1232,7 @@ function paintLooks(){
     };
     box.appendChild(sv);
     LOOKS.forEach((l,i)=>{
-      const d=document.createElement("div");d.className="pn lp lk";d.dataset.i=i;
+      const d=document.createElement("div");d.className="lk4 lk";d.dataset.i=i;
       d.innerHTML='<button class="go" aria-label="Use look '+(i+1)+'"><b>'+(i+1)+'</b><span class="nm"></span></button><button class="del" aria-label="Remove look '+(i+1)+'">&times;</button>';
       d.querySelector(".go").onclick=()=>useLook(i);
       d.querySelector(".del").onclick=()=>{LOOKS.splice(i,1);keepLooks();paintLooks();toast("Look removed.",1200);};
@@ -1315,11 +1241,24 @@ function paintLooks(){
   }
   LOOKS.forEach((l,i)=>{
     const d=box.children[i+1];d.setAttribute("aria-pressed",sameLook(l));
-    d.querySelector(".nm").textContent=nameOf(l.stock)+(l.lensLook?" · "+LENSLOOK.names[l.lensLook].toLowerCase():"")+(l.star?" · star":"");
+    d.querySelector(".nm").textContent=nameOf(l.stock);
   });
+}
+function paintZoomPills(){
+  const z=zoomGoal==null?S.zoom:zoomGoal,near=Math.max(1,Math.min(4,Math.round(z)));
+  for(const b of $("zoomPills").children){const n=+b.dataset.z,on=n===near;b.setAttribute("aria-pressed",on);b.textContent=(on&&Math.abs(S.zoom-n)>=.05?S.zoom.toFixed(1):n)+"×";}
+}
+{const zp=$("zoomPills");let held=null;
+  zp.addEventListener("pointerdown",e=>{if(e.button>0) return;held={x:e.clientX,z:zoomGoal==null?S.zoom:zoomGoal,moved:false,b:e.target.closest&&e.target.closest("button")};try{zp.setPointerCapture(e.pointerId);}catch(x){}});
+  zp.addEventListener("pointermove",e=>{if(!held) return;const dx=e.clientX-held.x;if(!held.moved&&Math.abs(dx)<8) return;held.moved=true;
+    let z=Math.max(1,Math.min(4,held.z+dx/zp.getBoundingClientRect().width*3));const n=Math.round(z);if(Math.abs(z-n)<.07) z=n;zoomGoal=z;});
+  const up=e=>{if(!held) return;const h=held;held=null;if(!h.moved&&h.b) zoomGoal=+h.b.dataset.z;};
+  zp.addEventListener("pointerup",up);zp.addEventListener("pointercancel",()=>{held=null;});
+  zp.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button");if(b&&e.detail===0) zoomGoal=+b.dataset.z;});   // keyboard and switch control
 }
 function syncFaders(){
   const k=S.ev+"|"+S.zoom.toFixed(3)+"|"+(CZ.ok?1:0)+mode;if(k===fadeSeen) return;fadeSeen=k;
+  paintZoomPills();
   $("zoomHow").textContent=mode!=="live"?"":CZ.ok?"phone zoom":S.zoom>1.02?"enlarged":"";
   $("briKnob").style.left=((S.ev+3)/6*100)+"%";$("briSl").setAttribute("aria-valuenow",S.ev);
   $("zoomGrip").style.left=((S.zoom-1)/3*100)+"%";const zk=$("zoomKnob");zk.textContent=(Math.abs(S.zoom-Math.round(S.zoom))<.05?Math.round(S.zoom):S.zoom.toFixed(1))+"x";$("zoomSl").setAttribute("aria-valuenow",+S.zoom.toFixed(1));
@@ -1770,6 +1709,7 @@ function finishRec(){
 let snapWanted=false,snapBusy=false;
 function snapIfWanted(){if(snapWanted){snapWanted=false;takePhoto();}}   // called straight after every drawn frame (both ways a frame gets drawn), while the canvas still holds it
 function takePhoto(){
+  {const f=$("flash4");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");}
   const film=FORMATS[S.format].name+" "+nameOf(S.stock),aspect=cv.width/cv.height,size=cv.width+" × "+cv.height;
   const keep=blob=>{
     snapBusy=false;
@@ -1849,14 +1789,14 @@ function renderClips(){
     v.style.aspectRatio=String(c.aspect);if(c.poster&&!c.photo) v.poster=c.poster;
     const meta=document.createElement("div");meta.className="meta";meta.textContent=c.photo?c.label+" · photo · "+c.size:c.label+" · "+c.fps+" fps · "+c.secs+" s";
     const row=document.createElement("div");row.className="row";
-    const sv=document.createElement("button");sv.className="primary";sv.textContent="Save";sv.onclick=()=>saveClip(c,sv);
+    const sv=document.createElement("button");sv.className="primary";sv.textContent="Save";sv.setAttribute("aria-label","Save or share this "+(c.photo?"photo":"clip"));sv.onclick=()=>saveClip(c,sv);
     const del=document.createElement("button");del.className="second";del.textContent="Delete";
     del.onclick=()=>{const i=clips.indexOf(c);if(i>=0){clips.splice(i,1);URL.revokeObjectURL(c.url);renderClips();}};
     row.append(sv,del);el.append(v,meta,row);box.append(el);
   }
   $("galleryNote").textContent=clips.length
     ?"Clips and photos stay here only while this page is open. Save the ones you want to keep."
-    :"Nothing here yet. Press Record to film a clip, or switch to Photo.";
+    :"Nothing here yet. Press the shutter to take a photo or film a clip.";
   $("clipCount").textContent=clips.length;
   const gb=$("galleryBtn"),face=clips.length?clips[0].poster:"";
   gb.classList.toggle("has",!!face);$("rollThumb").style.backgroundImage=face?"url("+face+")":"";
@@ -1869,12 +1809,12 @@ const LOCK_SHUT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 function buildStocks(){
   const row=$("strip");row.textContent="";
   for(const name of FORMATS[S.format].stocks){
-    const b=document.createElement("button");b.className="film";b.dataset.v=name;b.setAttribute("aria-label",nameOf(name)+" film");
+    const b=document.createElement("button");b.className="f4";b.dataset.v=name;b.setAttribute("aria-label",nameOf(name)+" film");
     const c=document.createElement("canvas");c.width=TH.tw||104;c.height=TH.th||138;
-    const t=document.createElement("span");t.className="code";t.textContent=nameOf(name);
-    const d=document.createElement("span");d.className="ds";d.textContent=FILM_INFO[name]?FILM_INFO[name][0]:"";filmStripes(b,name);
+    const t=document.createElement("span");t.className="f4n";t.textContent=nameOf(name);
+    const d=document.createElement("span");d.className="f4d";d.textContent=FILM_INFO[name]?FILM_INFO[name][0]:"";
     b.append(c,t,d);
-    b.onclick=()=>{if(recording){toast("Stop recording to change film.");return;}S.stockBy[S.format]=name;remember();paint();filmSheet(false);dip();};
+    b.onclick=()=>{if(recording){toast("Stop recording to change film.");return;}S.stockBy[S.format]=name;remember();paint();dip();};
     row.append(b);
   }
   TH.tw=0;sizeStrip();stripShown="";
@@ -1896,7 +1836,6 @@ function paint(){
   $("stockBtn").textContent=nameOf(S.stock);$("stockBtn").setAttribute("aria-label","Film in the camera: "+nameOf(S.stock)+". Press to change it");
   $("filmSub").textContent=FILM_INFO[S.stock]?FILM_INFO[S.stock][0].replace(". ",", "):"";
   $("trigLabel").textContent=recording?"Stop":S.shoot==="photo"?"Photo":"Record";
-  for(const b of $("lookSeg").querySelectorAll("button")) b.setAttribute("aria-pressed",+b.dataset.v===S.lensLook);
   $("filmNote").textContent=nameOf(S.stock)+(FILM_INFO[S.stock]?" — "+FILM_INFO[S.stock][0]:"");
   const ev=(S.ev>0?"+":S.ev<0?"−":"")+Math.abs(S.ev).toFixed(1),at=((S.ev+3)/6*100)+"%";
   $("evVal").textContent=ev;$("evVal").style.left=at;$("evNeedle").style.left=at;
@@ -1914,7 +1853,6 @@ function paint(){
   $("histBox").hidden=!S.histo;
   $("histSwitch").setAttribute("aria-checked",S.histo);
   $("torchBtn").setAttribute("aria-pressed",S.light);$("torchBtn").setAttribute("aria-label",S.light?"Switch the light off":"Switch the light on");
-  for(const b of $("starSeg").querySelectorAll("button")) b.setAttribute("aria-pressed",+b.dataset.v===S.star);
   syncRulers();
   {const L=FORMATS[S.format].stocks,k=Math.min(2,Math.floor(L.indexOf(S.stock)*3/L.length)),pg=$("filmPg").children;for(let i=0;i<3;i++) pg[i].classList.toggle("on",i===k);}
   $("pic").classList.toggle("grid",S.grid);$("gridSwitch").setAttribute("aria-checked",S.grid);
@@ -1950,20 +1888,24 @@ function paint(){
   $("speedRange").value=S.zoomSpeed;$("speedOut").textContent=S.zoomSpeed.toFixed(1)+"×";
 }
 function showBoard(which){                           // what the board under the picture shows: the camera's own panels, the films, or the lab
-  $("mainBoard").hidden=which!=="main";$("filmSheet").hidden=which!=="films";$("labBoard").hidden=which!=="lab";
+  $("filmSheet").hidden=which!=="films";$("labBoard").hidden=which!=="lab";
   $("cam").classList.toggle("labon",which==="lab");$("cam").classList.toggle("filmson",which==="films");$("settingsBtn").setAttribute("aria-pressed",which==="lab");
-  $("settingsBtn").setAttribute("aria-label",which==="lab"?"Close the lab":"Lab: lens look, star filter, diffusion, bloom, grain and more");
+  $("settingsBtn").setAttribute("aria-label",which==="lab"?"Close effects":"Effects: diffusion, bloom, halation, grain and more");
+  $("filmKey").setAttribute("aria-pressed",which==="films");
 }
 function filmSheet(on){
   if(on&&recording){toast("Stop recording to change film.");return;}
   if(!on&&$("filmSheet").hidden) return;
   showBoard(on?"films":"main");
-  if(on){TH.last=0;sizeStrip();showFilmInStrip(false);$("filmClose").focus();}else $("picName").focus();
+  if(on){TH.last=0;sizeStrip();showFilmInStrip(false);$("filmClose").focus();liftName();}else $("picName").focus();
 }
+function liftName(){                                  // where the films sheet reaches up over the foot of the picture, the film's name steps up to stay in view
+  const sh=$("filmSheet").getBoundingClientRect(),v=cv.getBoundingClientRect(),over=sh.width>=v.width-2?Math.max(0,v.bottom-sh.top):0;
+  $("cam").style.setProperty("--lift",Math.round(over)+"px");
+}
+window.addEventListener("resize",()=>{if(!$("filmSheet").hidden) setTimeout(liftName,60);});
 function labBoard(on){showBoard(on?"lab":"main");if(on){syncRulers();paintStatus();lutStatus();}}
-$("starSeg").onclick=e=>{const b=e.target.closest&&e.target.closest("button");if(!b||+b.dataset.v===S.star) return;S.star=+b.dataset.v;remember();paint();};
 $("aboutBtn").onclick=()=>{paintStatus();lutStatus();$("settings").hidden=false;$("settingsClose").focus();};
-$("lookSeg").onclick=e=>{const b=e.target.closest&&e.target.closest("button");if(!b||+b.dataset.v===S.lensLook) return;S.lensLook=+b.dataset.v;remember();paint();};
 $("torchBtn").onclick=()=>$("lightKey").click();
 $("fpsTap").onclick=()=>$("fpsBtn").click();
 { // a sideways push on the film card steps to the next or the last film; a tap opens the list
@@ -1976,6 +1918,8 @@ $("shapeKey").onclick=()=>{const B=[...$("shapeSeg").children],i=B.findIndex(b=>
 $("labTabs").onclick=e=>{const b=e.target.closest&&e.target.closest("button");if(!b) return;$("labRow").dataset.g=b.dataset.g;$("labRow").scrollLeft=0;for(const k of $("labTabs").children) k.setAttribute("aria-pressed",k===b);};
 $("stockBtn").onclick=()=>filmSheet(true);
 $("picName").onclick=()=>filmSheet($("filmSheet").hidden);
+$("filmKey").onclick=()=>filmSheet($("filmSheet").hidden);
+$("labClose").onclick=()=>labBoard(false);
 $("filmLabel").onclick=e=>{if(e.target.id!=="stockBtn") filmSheet(true);};   // the whole label is the button
 $("filmClose").onclick=()=>filmSheet(false);
 $("shapeSeg").onclick=e=>{
@@ -2102,7 +2046,7 @@ function stepStock(dir){
   const fd=$("finder");let sw=null,two=null;const pts=new Map();
   const gap=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1;};
   fd.addEventListener("pointerdown",e=>{
-    if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,#evRead"))) return;
+    if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,.zp4,.shotcard,#evRead"))) return;
     pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     try{fd.setPointerCapture(e.pointerId);}catch(x){}
     if(pts.size===2){sw=null;zoomGoal=null;two={d:gap(),z:S.zoom};$("zoomRead").classList.remove("off");return;}   // a second finger: this is a pinch, not a swipe
@@ -2129,6 +2073,8 @@ function stepStock(dir){
     const dx=e.clientX-sw.x,dy=e.clientY-sw.y,dt=e.timeStamp-sw.t,mode=sw.mode;sw=null;
     if(mode==="ev") paint();                          // the finger is off: bring everything else up to date   // the finger's own timing, so a busy phone cannot spoil a swipe
     if(e.type!=="pointerup"||mode==="ev") return;
+    if(Math.abs(dx)<10&&Math.abs(dy)<10&&dt<600&&(!$("filmSheet").hidden||!$("labBoard").hidden)){   // a tap on the picture puts a sheet away: back to shooting in one touch
+      if(!$("filmSheet").hidden) filmSheet(false); else labBoard(false);return;}
     if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy)*1.5||dt>1000) return;     // a clear sideways flick only
     stepStock(dx<0?1:-1);                                                   // finger moves left: next film
   };
@@ -2208,7 +2154,7 @@ if(!FRAMED&&"serviceWorker" in navigator&&(location.protocol==="https:"||locatio
 $("homeNote").hidden=!(IS_IOS&&!STANDALONE&&!FRAMED);
 if(FRAMED) showCard(false);
 else startLive(true).then(ok=>{if(!ok&&mode==="test") showCard(false);});
-window.__reel8={tipShow,tipsStart,get tipI(){return tipI},FX,HALO,LENSLOOK,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
+window.__reel8={tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
   get locked(){return MV.locked;},get status(){return $("camStatus").textContent;},
   blendTest(els,shares){srcAspect=els[0].naturalWidth/els[0].naturalHeight;beginFrame(srcAspect);let ws=0;els.forEach((e,i)=>{expose(e,shares[i]/(ws+shares[i]));ws+=shares[i];});develop(performance.now());},dustSheet(){return dustCanvas?dustCanvas.toDataURL("image/png"):null;},get mode(){return mode;},get frames(){return frames;},clips,loadClip,paint,buildStocks,
   still(el){stillEl=el;mode="still";card(false);},snap(){return new Promise(r=>{snapCb=r;});},
