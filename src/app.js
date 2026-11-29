@@ -43,7 +43,9 @@ for(const [name,like,grain,hal,bloom] of [["VELVIA","100D",.38,2.6,.07],["400H",
 // The Super 8 look, as chosen from three strengths shown side by side (the strongest): a soft picture (the small size and blur below),
 // twice the glow round lights, three and a half times the bloom, and blacks lifted off the floor to a milky dark grey.
 const LOOK={hal:2,bloom:3.5,lift:.05};
-const HALO={thr:.84,r:.42,k:2.4};
+const HALO={thr:.9,r:.7,k:4.2};
+function halAmt(){const a=S.halAmt;return a<=1?a:1+(a-1)*.55;}   // past 100 the ring also grows wider (see h2), so its strength climbs more gently
+function halReach(){const a=S.halAmt;return a<=1?1:1+(a-1)*.43;}
 const SMUDGE_THR=.84;                               // lens smudge: how bright light must be to show the dust (the same burnt-out level as halation)                    // halation: how bright light must be to cause it, how far it reaches (share of the old glow), strength
 // Picture shapes. The long side follows the way the phone is held: 4:3 is upright 3:4 on an upright phone.
 const SHAPES={"1:1":1,"4:3":4/3,"16:9":16/9};
@@ -77,7 +79,7 @@ const FILM_INFO={
   "NOIRA":["Hard black and white. Heavy grain",["#0c0c0c","#6a6a6a","#f0f0f0"]]};
 function filmStripes(el,name){const f=FILM_INFO[name];if(!f) return;f[1].forEach((c,i)=>el.style.setProperty("--s"+(i+1),c));}
 const S={grain:2,colour:0,move:true,format:"s8",stockBy:{s8:"200T",s16:"200T",vhs:"SP"},fpsBy:{s8:18,s16:24,vhs:25},ev:0,lock:false,
-  facing:"environment",overscan:false,side:0,filter:4,zoomSpeed:1,zoom:1,burn:true,lens:false,sound:true,light:false,filmSound:true,whirr:false,shape:"4:3",histo:false,grid:false,shoot:"video",grainAmt:1,halAmt:1,bloomAmt:1,vigAmt:1,breathAmt:1,weaveAmt:1,dmgAmt:1,diffAmt:0,smudgeAmt:0};
+  facing:"environment",overscan:false,side:0,filter:4,zoomSpeed:1,zoom:1,burn:true,lens:false,sound:true,light:false,filmSound:true,whirr:false,shape:"4:3",histo:false,grid:false,shoot:"video",grainAmt:1,halAmt:1,bloomAmt:1,vigAmt:1,breathAmt:1,weaveAmt:1,dmgAmt:1,diffAmt:0,smudgeAmt:0,ae:true};
 Object.defineProperty(S,"stock",{get(){return S.stockBy[S.format];}});
 Object.defineProperty(S,"fps",{get(){return S.fpsBy[S.format];}});
 let mode="test";            // "test" | "live" | "clip" | "still" (still is for testing only)
@@ -96,6 +98,7 @@ try{
   if(saved.filter>=0&&saved.filter<FILTERS.length) S.filter=saved.filter|0;
   if(saved.zoomSpeed) S.zoomSpeed=Math.min(2,Math.max(.4,+saved.zoomSpeed||1));
   if(saved.filmFlare===false) S.burn=false;
+  if(saved.oldAe===false) S.ae=false;
   S.lens=saved.lensFlare2===true;                      // the redone flare has its own key: an old "on" from the first flare does not carry over
   if(saved.sound===false) S.sound=false;
   if(SHAPES[saved.shape]) S.shape=saved.shape;
@@ -103,7 +106,7 @@ try{
   if(saved.grid===true) S.grid=true;
   if(saved.shoot==="photo") S.shoot="photo";
   if(saved.grainAmt>=0&&saved.grainAmt<=1) S.grainAmt=saved.grainAmt;
-  if(saved.halAmt>=0&&saved.halAmt<=1) S.halAmt=saved.halAmt;
+  if(saved.halAmt>=0&&saved.halAmt<=2) S.halAmt=saved.halAmt;
   for(const k of ["bloomAmt","vigAmt","breathAmt","weaveAmt","dmgAmt"]) if(saved[k]>=0&&saved[k]<=2) S[k]=saved[k];
   if(saved.diffAmt>=0&&saved.diffAmt<=1) S.diffAmt=saved.diffAmt;
   if(saved.smudgeAmt>=0&&saved.smudgeAmt<=1) S.smudgeAmt=saved.smudgeAmt;
@@ -112,7 +115,7 @@ try{
 }catch(e){}
 function remember(){
   try{localStorage.setItem("reel8v2",JSON.stringify({format:S.format,stockBy:S.stockBy,fpsBy:S.fpsBy,facing:S.facing,
-    overscan:S.overscan,side:S.side,filter:S.filter,zoomSpeed:S.zoomSpeed,filmFlare:S.burn,lensFlare2:S.lens,movement:S.move,colour:S.colour?"spektrafilm":"reel8",grainTry:S.grain,sound:S.sound,filmSound:S.filmSound,whirr:S.whirr,shape:S.shape,histo:S.histo,grid:S.grid,shoot:S.shoot,grainAmt:S.grainAmt,halAmt:S.halAmt,bloomAmt:S.bloomAmt,vigAmt:S.vigAmt,breathAmt:S.breathAmt,weaveAmt:S.weaveAmt,dmgAmt:S.dmgAmt,diffAmt:S.diffAmt,smudgeAmt:S.smudgeAmt}));}catch(e){}
+    overscan:S.overscan,side:S.side,filter:S.filter,zoomSpeed:S.zoomSpeed,filmFlare:S.burn,oldAe:S.ae,lensFlare2:S.lens,movement:S.move,colour:S.colour?"spektrafilm":"reel8",grainTry:S.grain,sound:S.sound,filmSound:S.filmSound,whirr:S.whirr,shape:S.shape,histo:S.histo,grid:S.grid,shoot:S.shoot,grainAmt:S.grainAmt,halAmt:S.halAmt,bloomAmt:S.bloomAmt,vigAmt:S.vigAmt,breathAmt:S.breathAmt,weaveAmt:S.weaveAmt,dmgAmt:S.dmgAmt,diffAmt:S.diffAmt,smudgeAmt:S.smudgeAmt}));}catch(e){}
 }
 
 /* ---------- toast ---------- */
@@ -949,7 +952,41 @@ function pictureGeom(F){
   const rw=D[0]-t-e*.7,rh=D[1]-2*e;
   return {a:S.side<2?rw/rh:rh/rw,t,e};
 }
-const dyn={glitch:0,trackY:1.2,breath:0};
+const dyn={glitch:0,trackY:1.2,breath:0,ae:0,aeRef:0,aeN:0,aeT:0,aeF:0,aeX:0,aeY:0};
+const AEPX=new Uint8Array(16*16*4);
+// Auto exposure the way an old camera does it. A phone corrects a change of light within a few frames; a Super 8 camera's
+// needle takes a second or so. So: watch how bright the camera's picture is against what it has been lately; when it jumps
+// (the phone is caught out for a moment), hold that too-bright or too-dark look and let it ease back slowly.
+// aeX = how far off the phone's picture is now, in stops; aeY = how far off the film's picture is (it follows aeX up at once, and falls slowly).
+function aeStep(now,PB){
+  if(!S.ae||mode!=="live"){dyn.ae=0;dyn.aeY=0;dyn.aeX=0;dyn.aeRef=0;return;}
+  if((dyn.aeN++%3)===0){
+    const AE=target("AE",16,16);bind(0,PB.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,0],uThr:0});draw(AE);
+    gl.readPixels(0,0,16,16,gl.RGBA,gl.UNSIGNED_BYTE,AEPX);
+    let sum=0;for(let i=0;i<1024;i+=4) sum+=Math.pow((AEPX[i]*.2126+AEPX[i+1]*.7152+AEPX[i+2]*.0722)/255,2.2);
+    const L=Math.max(1e-4,sum/256),dt=Math.min(1,Math.max(.01,(now-dyn.aeT)/1000));dyn.aeT=now;
+    if(!dyn.aeRef) dyn.aeRef=L;
+    const x=Math.max(-2,Math.min(2,Math.log2(L/dyn.aeRef)));
+    dyn.aeRef*=Math.pow(L/dyn.aeRef,1-Math.exp(-dt/4));
+    dyn.aeX=Math.abs(x)<.15?0:x;
+  }
+  const dt=Math.min(.25,Math.max(.005,(now-dyn.aeF)/1000));dyn.aeF=now;
+  const x=dyn.aeX,y=dyn.aeY;
+  dyn.aeY=(x*y>=0&&Math.abs(x)>Math.abs(y))?y+(x-y)*.6:y*Math.exp(-dt/1.1);
+  if(Math.abs(dyn.aeY)<.01) dyn.aeY=0;
+  dyn.ae=Math.max(-1.5,Math.min(1.5,dyn.aeY-x));
+}
+const WV={s:[0,0],m:[0,0],k:0,seed:90210,x:0,y:0};
+function wvR(){WV.seed=(WV.seed*1664525+1013904223)>>>0;return WV.seed/4294967296;}
+function wvG(){return (wvR()+wvR()+wvR()-1.5)*2;}    // close to a bell curve, about one wide
+function weaveStep(){
+  for(let i=0;i<2;i++){const up=i?1.5:1;
+    WV.s[i]=WV.s[i]*.985+wvG()*.000086*up;            // slow drift, a few seconds long
+    WV.m[i]=WV.m[i]*.8+wvG()*.00021*up;}              // quicker sway
+  if(wvR()<.012) WV.k+=wvG()*.0012;                   // a kick as a splice or a rough perforation goes through
+  WV.k*=.6;
+  WV.x=WV.s[0]+WV.m[0]+wvG()*.00022;WV.y=WV.s[1]+WV.m[1]+wvG()*.0003+WV.k;
+}
 let lastFrame=0,lastTick=0,zoomDir=0,frames=0,snapCb=null,frozen=false,freezeNext=false,dmgHook=null;   // frozen, dmgHook: testing only
 const R=Math.random;
 // One film frame is built in two steps. "Exposing" puts a camera picture into the small picture buffer; a second or third picture can be
@@ -1058,7 +1095,7 @@ function develop(now){
     bind(0,Ps.tex);use(PR.blur,{uTex:{tex:0},uDir:[hs/gw,0],uThr:.38});draw(A);
     bind(0,A.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,hs/gh],uThr:0});draw(B);
     // pass 3b: halation, from what is burnt out only, and kept close to it
-    const HA=target("HA",gw,gh),HB=target("HB",gw,gh),h2=hs*HALO.r;
+    const HA=target("HA",gw,gh),HB=target("HB",gw,gh),h2=hs*HALO.r*halReach();
     bind(0,Ps.tex);use(PR.blur,{uTex:{tex:0},uDir:[h2/gw,0],uThr:HALO.thr});draw(HA);
     bind(0,HA.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,h2/gh],uThr:0});draw(HB);
     // pass 4: lens flare from the lamps and the sun in the picture
@@ -1067,14 +1104,14 @@ function develop(now){
     dyn.breath+=(R()-.5)*.006;dyn.breath*=.94;
     rollDamage(F.dmg*S.dmgAmt);rollFilmFlare();
     if(dmgHook) dmgHook(SCRP,SCRQ,DUSTP,DUSTQ);
-    const wv=F.weave*S.weaveAmt;
+    const wv=F.weave*S.weaveAmt;weaveStep();aeStep(now,PB);
     bind(0,PB.tex);bind(1,B.tex);bind(7,HB.tex);bind(2,noiseTex);bind(3,dustTex);bind(4,hasFl?T.FL.tex:noiseTex);bind(5,lt||noiseTex);bind(6,grainTex);const GM=GRAIN[S.grain]||GRAIN[2],gpx=Math.min(cv.width,cv.height)/1080;
     const U={uP:{tex:0},uGlow:{tex:1},uHalo:{tex:7},uHalK:HALO.k,uNoise:{tex:2},uDustTex:{tex:3},uFlare:{tex:4},uFl:hasFl?1:0,uLk:FLR.LK,uLk2:FLR.LK2,uLkWb:lt?f:st.wb,uFlash:FLR.mul,uLut:{tex:5},uLutOn:lt?1:0,uGrainTex:{tex:6},uGm:S.grain,uGk:GM.k,uGrho:GM.rho||1,uGskew:GM.skew||0,uGrot:ROT[(R()*8)|0],uJit:[(GM.jit||0)*st.grain*F.grainMul*10.64*gpx/cv.width,(GM.jit||0)*st.grain*F.grainMul*10.64*gpx/cv.height],
       uDp:DUSTP,uDq:DUSTQ,uSc:SCRP,uSd:SCRQ,uDsz:F.dsz,uOut:[cv.width,cv.height],
-      uWeave:[((R()-.5)*.0012+Math.sin(now/1100)*.0006)*wv,((R()-.5)*.0014+Math.sin(now/700)*.0008)*wv],
+      uWeave:[WV.x*wv,WV.y*wv],
       uOff1:off1,uOff2:off2,uWb:lt?f:[st.wb[0]*f[0],st.wb[1]*f[1],st.wb[2]*f[2]],uBlack:st.black,uWhite:st.white,
-      uSeed:seed,uEv:S.ev,uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uVexp:F.vexp,uGrain:st.grain*F.grainMul*S.grainAmt,uGs:GM.gs*gpx,
-      uHal:st.hal*LOOK.hal*S.halAmt,uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw,uFlicker:1+((R()-.5)*.03+dyn.breath)*(S.format==="s16"?.45:1)*S.breathAmt,
+      uSeed:seed,uEv:S.ev+dyn.ae,uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uVexp:F.vexp,uGrain:st.grain*F.grainMul*S.grainAmt,uGs:GM.gs*gpx,
+      uHal:st.hal*LOOK.hal*halAmt(),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw,uFlicker:1+((R()-.5)*.03+dyn.breath)*(S.format==="s16"?.45:1)*S.breathAmt,
       uOver:S.overscan?1:0,uSide:S.overscan?S.side:0,uFmt:S.format==="s16"?1:0,uVig:Math.min(.98,F.vig*S.vigAmt),uCa:F.ca,uCorner:F.corner,
       uT:geo.t,uE:geo.e};
     // The small previews are drawn first. Reading them back makes the page wait for the graphics chip, and at this point it has only small jobs queued.
@@ -1096,7 +1133,7 @@ const TH={gap:170,cost:0,last:0,tw:0,th:0,px:null,img:null,zero4:new Float32Arra
 function stockLook(name,f){                          // the settings that belong to one film
   const st=FILM_STOCKS[name],lt=lutFor(name);
   return {lt,u:{uLutOn:lt?1:0,uWb:lt?f:[st.wb[0]*f[0],st.wb[1]*f[1],st.wb[2]*f[2]],uLkWb:lt?f:st.wb,uBlack:st.black,uWhite:st.white,
-    uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uHal:st.hal*LOOK.hal*S.halAmt,uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw}};
+    uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uHal:st.hal*LOOK.hal*halAmt(),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw}};
 }
 function sizeStrip(){
   const a=SHAPES[S.shape],port=srcAspect<1,room=Math.max(60,(($("filmSheet").offsetHeight||(window.innerHeight<=700?148:168))-34)-28);   // what the films board leaves for a picture
@@ -1172,7 +1209,7 @@ function tick(now){requestAnimationFrame(tick);if(!MV.manual) step(now);}
 /* ---------- the two sliders on the picture ---------- */
 // zoomGoal is where the zoom slider was put; the zoom glides there instead of jumping (a real zoom ring has weight).
 let zoomGoal=null,fadeSeen="";let evSeen=null,evT=0;
-const RUL=[["diffAmt","diffusion",1,0,"look"],["bloomAmt","bloom",2,1,"look"],["halAmt","halation",1,1,"look"],["grainAmt","grain",1,1,"look"],["vigAmt","dark corners",2,1,"wear"],["breathAmt","flicker",2,1,"wear"],["weaveAmt","wobble",2,1,"wear"],["dmgAmt","dust",2,1,"wear"],["smudgeAmt","lens smudge",1,0,"wear"],["filter","colour filter",8,4,"more"]];
+const RUL=[["diffAmt","diffusion",1,0,"look"],["bloomAmt","bloom",2,1,"look"],["halAmt","halation",2,1,"look"],["grainAmt","grain",1,1,"look"],["vigAmt","dark corners",2,1,"wear"],["breathAmt","flicker",2,1,"wear"],["weaveAmt","wobble",2,1,"wear"],["dmgAmt","dust",2,1,"wear"],["smudgeAmt","lens smudge",1,0,"wear"],["filter","colour filter",8,4,"more"]];
 const RIC={diffAmt:'<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="8.6" stroke-dasharray="1.6 3"/>',
   bloomAmt:'<circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="6.4" opacity=".6"/><circle cx="12" cy="12" r="9.3" opacity=".3"/>',
   halAmt:'<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/><circle cx="12" cy="12" r="4.6" opacity=".5"/>',
@@ -1687,10 +1724,10 @@ async function beginRec(){
   recording=true;recStart=performance.now();
   if(S.format==="vhs") dyn.glitch=1.2;
   else if(S.burn){const u=Math.random();startFilmFlare(u<.2?1:u<.65?.55:.22);}   // like real rolls: sometimes strong, mostly modest, sometimes barely there
-  $("recLamp").hidden=false;$("recTime").textContent="00:00:00";
+  $("recLamp").hidden=false;$("recTime").textContent="00:00";
   recTimer=setInterval(()=>{
     const s=Math.floor((performance.now()-recStart)/1000);
-    $("recTime").textContent=String(Math.floor(s/3600)).padStart(2,"0")+":"+String(Math.floor(s/60)%60).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+    $("recTime").textContent=(s>=3600?Math.floor(s/3600)+":":"")+String(Math.floor(s/60)%60).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
   },250);
   paint();
 }
@@ -1897,7 +1934,7 @@ function paint(){
   $("sideSeg").classList.toggle("dim",!S.overscan||isVhs);
   $("overSwitch").setAttribute("aria-checked",S.overscan&&!isVhs);
   $("overSwitch").disabled=isVhs;$("burnSwitch").disabled=isVhs;$("lensSwitch").disabled=isVhs;
-  $("burnSwitch").setAttribute("aria-checked",S.burn&&!isVhs);
+  $("burnSwitch").setAttribute("aria-checked",S.burn&&!isVhs);$("aeSwitch").setAttribute("aria-checked",S.ae);
   $("lensSwitch").setAttribute("aria-checked",S.lens&&!isVhs);
   $("moveSwitch").setAttribute("aria-checked",S.move);
   $("fsndSwitch").setAttribute("aria-checked",S.filmSound&&!isVhs);$("whirrSwitch").setAttribute("aria-checked",S.whirr&&!isVhs);
@@ -1924,7 +1961,7 @@ function liftName(){                                  // where a sheet reaches u
   $("cam").style.setProperty("--lift",Math.round(over)+"px");
 }
 window.addEventListener("resize",()=>setTimeout(liftName,60));
-function slimPic(){$("cam").classList.toggle("slim",$("pic").clientWidth<350);}   // three plates need about 350 px of picture; under that the film and the clock move to the top
+function slimPic(){$("cam").classList.remove("slim");}   // three plates need about 350 px of picture; under that the film and the clock move to the top
 if(typeof ResizeObserver!=="undefined") new ResizeObserver(slimPic).observe($("pic"));else window.addEventListener("resize",()=>setTimeout(slimPic,80));slimPic();
 function labBoard(on){showBoard(on?"lab":"main");if(on){syncRulers();paintStatus();lutStatus();liftName();}}
 $("aboutBtn").onclick=()=>{paintStatus();lutStatus();$("settings").hidden=false;$("settingsClose").focus();};
@@ -2129,6 +2166,7 @@ $("facingSeg").onclick=e=>{
   if(mode==="live"&&!recording) startLive(false);
 };
 $("overSwitch").onclick=()=>{if(recording){toast("Stop recording to change this.");return;}S.overscan=!S.overscan;remember();paint();};
+$("aeSwitch").onclick=()=>{S.ae=!S.ae;dyn.ae=0;dyn.aeY=0;dyn.aeX=0;dyn.aeRef=0;remember();paint();};
 $("burnSwitch").onclick=()=>{S.burn=!S.burn;remember();paint();if(S.burn&&!recording) startFilmFlare(.8);};   // switching it on shows one, so you can see what it is
 $("lensSwitch").onclick=()=>{S.lens=!S.lens;LF.tr.length=0;remember();paint();};
 $("fsndSwitch").onclick=()=>{if(recording){toast("Stop recording to change this.");return;}S.filmSound=!S.filmSound;remember();paint();sndSet();};
@@ -2176,7 +2214,7 @@ if(!FRAMED&&"serviceWorker" in navigator&&(location.protocol==="https:"||locatio
 $("homeNote").hidden=!(IS_IOS&&!STANDALONE&&!FRAMED);
 if(FRAMED) showCard(false);
 else startLive(true).then(ok=>{if(!ok&&mode==="test") showCard(false);});
-window.__reel8={tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
+window.__reel8={dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
   get locked(){return MV.locked;},get status(){return $("camStatus").textContent;},
   blendTest(els,shares){srcAspect=els[0].naturalWidth/els[0].naturalHeight;beginFrame(srcAspect);let ws=0;els.forEach((e,i)=>{expose(e,shares[i]/(ws+shares[i]));ws+=shares[i];});develop(performance.now());},dustSheet(){return dustCanvas?dustCanvas.toDataURL("image/png"):null;},get mode(){return mode;},get frames(){return frames;},clips,loadClip,paint,buildStocks,
   still(el){stillEl=el;mode="still";card(false);},snap(){return new Promise(r=>{snapCb=r;});},
