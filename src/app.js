@@ -131,7 +131,7 @@ function shotCard(title,poster){
 }
 /* ---------- three tips, the first time the camera is opened ---------- */
 // They never get in the way: taps go straight through to the camera, and each tap (or a few seconds) brings the next tip.
-const TIPS=[["picName","Tap the name to change film"],["settingsBtn","Effects: lens, glow, grain, dust"],["galleryBtn","Your photos and clips land here. Open one to save or share it"]];
+const TIPS=[["picName","Tap the name to change film"],["settingsBtn","Effects: glow, grain, dust and more"],["galleryBtn","Your photos and clips land here. Open one to save or share it"]];
 let tipI=-1,tipT=0;
 function tipShow(i){
   clearTimeout(tipT);const box=$("tips");
@@ -1178,7 +1178,7 @@ function syncRulers(){
     const el=$("r_"+k);if(!el) continue;const v=S[k],val=el.querySelector(".val");
     el.querySelector(".fk").style.left=(v/max*100)+"%";
     if(k==="filter"){val.textContent=FILTERS[v][0];val.classList.add("w");el.setAttribute("aria-valuetext",FILTERS[v][0]);el.classList.toggle("zero",v===4);}
-    else{val.textContent=String(Math.round(v*100));el.setAttribute("aria-valuenow",Math.round(v*100));el.classList.toggle("zero",v===0);}
+    else{val.textContent=v===0?"off":String(Math.round(v*100));el.setAttribute("aria-valuenow",Math.round(v*100));el.classList.toggle("zero",v===0);}
   }
   paintLooks();
 }
@@ -1899,12 +1899,13 @@ function filmSheet(on){
   showBoard(on?"films":"main");
   if(on){TH.last=0;sizeStrip();showFilmInStrip(false);$("filmClose").focus();liftName();}else $("picName").focus();
 }
-function liftName(){                                  // where the films sheet reaches up over the foot of the picture, the film's name steps up to stay in view
-  const sh=$("filmSheet").getBoundingClientRect(),v=cv.getBoundingClientRect(),over=sh.width>=v.width-2?Math.max(0,v.bottom-sh.top):0;
+function liftName(){                                  // where a sheet reaches up over the foot of the picture, the film's name steps up to stay in view
+  const el=!$("filmSheet").hidden?$("filmSheet"):!$("labBoard").hidden?$("labBoard"):null;if(!el) return;
+  const sh=el.getBoundingClientRect(),v=cv.getBoundingClientRect(),over=sh.width>=v.width-2?Math.max(0,v.bottom-sh.top):0;
   $("cam").style.setProperty("--lift",Math.round(over)+"px");
 }
-window.addEventListener("resize",()=>{if(!$("filmSheet").hidden) setTimeout(liftName,60);});
-function labBoard(on){showBoard(on?"lab":"main");if(on){syncRulers();paintStatus();lutStatus();}}
+window.addEventListener("resize",()=>setTimeout(liftName,60));
+function labBoard(on){showBoard(on?"lab":"main");if(on){syncRulers();paintStatus();lutStatus();liftName();}}
 $("aboutBtn").onclick=()=>{paintStatus();lutStatus();$("settings").hidden=false;$("settingsClose").focus();};
 $("torchBtn").onclick=()=>$("lightKey").click();
 $("fpsTap").onclick=()=>$("fpsBtn").click();

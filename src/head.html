@@ -663,7 +663,7 @@ input[type=range]{accent-color:var(--grn)}
 #cam .er{display:grid;grid-template-columns:104px minmax(0,1fr) minmax(44px,auto);align-items:center;column-gap:12px;width:100%;height:46px;padding:0;background:none;border:0;color:#cfcfcf;font-size:14px;font-weight:400;text-align:left}
 #cam .ru4r{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:ew-resize}
 #cam .er .nm{font-size:14px;color:#cfcfcf;text-transform:lowercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cam .er .val{font-size:14px;font-weight:400;font-stretch:normal;color:var(--grn);text-align:right;white-space:nowrap}
+#cam .er .val{font-size:14px;font-weight:400;font-stretch:normal;color:var(--grn);text-align:right;white-space:nowrap;text-transform:lowercase}
 #cam .er.zero .val{color:#777}
 #cam .sw4{display:flex;flex-direction:row-reverse;justify-content:space-between}
 #cam .sw4 b{position:relative;flex:none;display:block;width:42px;height:24px;border-radius:12px;background:#2a2a2a;transition:background .15s}
@@ -744,8 +744,10 @@ input[type=range]{accent-color:var(--grn)}
 #cam .card .second{background:#242424;color:#dcdcdc}
 #cam .toast{max-width:84%;padding:10px 16px;border-radius:16px;background:rgba(14,14,14,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#eee;font-family:var(--sans);font-size:14px;font-weight:400;line-height:1.35;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 
-#cam.filmson .picname{bottom:calc(var(--lift,0px) + 8px)}
-#cam.filmson .zp4,#cam.labon .zp4,#cam.filmson .pnhint{display:none}
+#cam.filmson .picname,#cam.labon .picname{bottom:calc(var(--lift,0px) + 8px)}
+#cam.filmson .zp4,#cam.labon .zp4,#cam.filmson .pnhint,#cam.labon .pnhint{display:none}
+/* the light graph has the top left corner; on a narrow picture the clock makes room for it */
+#cam .histov:not([hidden])~.clk4{left:auto;right:12px;transform:none}
 </style>
 </head>
 <body>
