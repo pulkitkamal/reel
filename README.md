@@ -6,13 +6,14 @@ Open it on a phone: https://pulkitkamal.github.io/reel/
 
 What it does now:
 
-- The screen is a camera: the picture, then one brightness ruler, one row of tools (film, effects, shape, fps, lamp), the two words photo and video, and at the bottom the shutter in the middle with your last shot on its left and the turn-the-camera key on its right. Small lowercase type. Orange is what is chosen, green is a value you set, red is recording only.
+- The screen is a camera: the picture, with a slim brightness strip standing on its right edge (slide up for brighter, down for darker), then one row of tools (film, effects, shape, fps, lamp), the two words photo and video, and at the bottom the shutter in the middle with your last shot on its left and the turn-the-camera key on its right. Small lowercase type. Orange is what is chosen, green is a value you set, red is recording only.
 - On the picture: the film's name and number at the lower left (press it for the films), the zoom figures 1× 2× 3× 4× in the middle at the foot (tap one, or slide across them for anything in between), and in video the clock at the top.
 - Rulers are a scale of fine marks with a thin white needle. One tap does nothing; slide to change; two quick taps put it back.
 - Films rise as a sheet over the controls: twenty live pictures of your own view, each with its name and one plain line saying what it is good for. Tapping one loads it and leaves the sheet up so the next can be tried; "done" closes it.
 - Effects rise the same way, as a list in three groups: look (saved looks, diffusion, bloom, halation, grain), wear (dark corners, flicker, wobble, dust, lens smudge, light leak, lens flare), more (colour filter, grid, light graph, sound, old film sound, camera whirr, about). The picture does not move when a sheet comes up.
 - The light graph is a switch under effects, more: when on, a small live graph sits at the top left of the picture.
-- Saved looks: "save this look", first under effects, keeps the film and every ruler under a number (up to six). One press brings a look back; the cross removes it.
+- Effects: each effect is a key (diffusion, bloom, halation, grain and so on). Tap a key and one wide ruler under the keys sets it; a small dot under a key shows the effect is on. Tap the ruler twice to put it back.
+- Saved looks: "save this look", under the ruler in effects, keeps the film and every ruler under a number (up to six). One press brings a look back; the cross removes it.
 - Films carry our own names on screen. The twelve film looks are clario50, silvia200, islands, velo, laurel, crème, verda, mina, temple, sona, latte and grafit (inside the code they keep their old keys). Eight more of our own: cindra (silver, drained), solane (faded gold), lagra (cross-processed), rosel (pink haze), noctar (blue night), umbrin (brown and white), rubra (loud colour), noira (hard black and white, heavy grain).
 - 1:1 and 4:3 use the camera's whole sensor; 16:9 uses the wide video picture.
 - Photo or Video: a small switch beside the picture shape. In Photo the round button turns white and one tap keeps the frame on screen, film look and all, as a JPEG. Photos sit with the clips and save the same way.

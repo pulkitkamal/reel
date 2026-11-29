@@ -1173,12 +1173,26 @@ function tick(now){requestAnimationFrame(tick);if(!MV.manual) step(now);}
 // zoomGoal is where the zoom slider was put; the zoom glides there instead of jumping (a real zoom ring has weight).
 let zoomGoal=null,fadeSeen="";
 const RUL=[["diffAmt","diffusion",1,0,"look"],["bloomAmt","bloom",2,1,"look"],["halAmt","halation",1,1,"look"],["grainAmt","grain",1,1,"look"],["vigAmt","dark corners",2,1,"wear"],["breathAmt","flicker",2,1,"wear"],["weaveAmt","wobble",2,1,"wear"],["dmgAmt","dust",2,1,"wear"],["smudgeAmt","lens smudge",1,0,"wear"],["filter","colour filter",8,4,"more"]];
+const RIC={diffAmt:'<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="8.6" stroke-dasharray="1.6 3"/>',
+  bloomAmt:'<circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="6.4" opacity=".6"/><circle cx="12" cy="12" r="9.3" opacity=".3"/>',
+  halAmt:'<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="12" cy="12" r="2.1" fill="currentColor"/><circle cx="12" cy="12" r="4.6" opacity=".5"/>',
+  grainAmt:'<g fill="currentColor" stroke="none"><circle cx="6" cy="7" r="1.2"/><circle cx="12" cy="5.5" r="1"/><circle cx="17.5" cy="8" r="1.3"/><circle cx="8.5" cy="12.5" r="1"/><circle cx="14" cy="11.5" r="1.3"/><circle cx="18.5" cy="14" r="1"/><circle cx="6" cy="17.5" r="1.3"/><circle cx="11.5" cy="18" r="1"/><circle cx="16" cy="18.5" r="1.2"/></g>',
+  vigAmt:'<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><ellipse cx="12" cy="12" rx="5" ry="3.8"/>',
+  breathAmt:'<path d="M3 12h3l2-5 3 10 3-8 2 3h5" stroke-linejoin="round"/>',
+  weaveAmt:'<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>',
+  dmgAmt:'<path d="M7 3.5v8M17 12v8.5"/><g fill="currentColor" stroke="none"><circle cx="13" cy="7" r="1.2"/><circle cx="18" cy="6" r="1"/><circle cx="6" cy="16" r="1.2"/><circle cx="11" cy="18" r="1"/></g>',
+  smudgeAmt:'<circle cx="12" cy="12" r="8.6"/><path d="M7.5 14.5c2-4.5 5.5-6 9-4.5"/>',
+  filter:'<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>'};
+function pickRuler(grp,k){                            // one effect at a time has the wide ruler; its key lights up
+  for(const [k2,nm,max,def,g2] of RUL) if(g2===grp){$("r_"+k2).classList.toggle("sel",k2===k);$("k_"+k2).setAttribute("aria-pressed",k2===k);}
+}
 function syncRulers(){
   for(const [k,nm,max] of RUL){
     const el=$("r_"+k);if(!el) continue;const v=S[k],val=el.querySelector(".val");
     el.querySelector(".fk").style.left=(v/max*100)+"%";
     if(k==="filter"){val.textContent=FILTERS[v][0];val.classList.add("w");el.setAttribute("aria-valuetext",FILTERS[v][0]);el.classList.toggle("zero",v===4);}
     else{val.textContent=v===0?"off":String(Math.round(v*100));el.setAttribute("aria-valuenow",Math.round(v*100));el.classList.toggle("zero",v===0);}
+    $("k_"+k).classList.toggle("set",k==="filter"?v!==4:v!==0);
   }
   paintLooks();
 }
@@ -1188,13 +1202,17 @@ function buildRulers(){
     const el=document.createElement("div");el.className="er ru4r";el.id="r_"+k;el.tabIndex=0;el.setAttribute("role","slider");
     el.setAttribute("aria-label",nm+". Slide right for more, left for less. Tap twice to put it back");
     if(k!=="filter"){el.setAttribute("aria-valuemin",0);el.setAttribute("aria-valuemax",max*100);}
-    el.innerHTML='<span class="nm">'+nm+'</span><i class="ft"></i><b class="fk"></b><b class="num val"></b>';
+    el.innerHTML='<span class="nm">'+nm+'</span><i class="ft"></i><b class="fk"></b><span class="lo">'+(k==="filter"?"":"off")+'</span><b class="num val"></b><span class="hi">'+(k==="filter"?"":max*100)+'</span>';
     box.appendChild(el);
+    const key=document.createElement("button");key.className="k4";key.id="k_"+k;key.setAttribute("aria-pressed","false");key.setAttribute("aria-label",nm+". Press, then slide the ruler under the keys");
+    key.innerHTML='<i class="c"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">'+RIC[k]+'</svg></i><span>'+nm+'</span><u></u>';
+    key.onclick=()=>{pickRuler(grp,k);try{key.scrollIntoView({block:"nearest",inline:"nearest"});}catch(e){}};$("keys_"+grp).appendChild(key);
     const set=v=>{if(v===S[k]) return;S[k]=v;if(k==="filter"){$("filterRange").value=v;$("filterOut").textContent=FILTERS[v][0];}remember();syncRulers();};
     fader(el,false,()=>S[k]/max,f=>set(k==="filter"?Math.round(f*max):Math.round(f*max*20)/20),()=>set(def));
     el.addEventListener("keydown",e=>{const d=e.key==="ArrowUp"||e.key==="ArrowRight"?1:e.key==="ArrowDown"||e.key==="ArrowLeft"?-1:0;if(!d) return;e.preventDefault();e.stopPropagation();
       set(k==="filter"?Math.max(0,Math.min(max,S[k]+d)):Math.max(0,Math.min(max,Math.round((S[k]+d*.05)*20)/20)));});
   }
+  for(const g of ["look","wear","more"]){const f=RUL.find(r=>r[4]===g);if(f) pickRuler(g,f[0]);}
   syncRulers();
 }
 /* ---------- saved looks: film, lens look, star filter and every ruler, kept under a number ---------- */
@@ -1260,7 +1278,7 @@ function syncFaders(){
   const k=S.ev+"|"+S.zoom.toFixed(3)+"|"+(CZ.ok?1:0)+mode;if(k===fadeSeen) return;fadeSeen=k;
   paintZoomPills();
   $("zoomHow").textContent=mode!=="live"?"":CZ.ok?"phone zoom":S.zoom>1.02?"enlarged":"";
-  $("briKnob").style.left=((S.ev+3)/6*100)+"%";$("briSl").setAttribute("aria-valuenow",S.ev);
+  $("briKnob").style.top=((3-S.ev)/6*100)+"%";$("briSl").setAttribute("aria-valuenow",S.ev);$("briSl").classList.toggle("set",S.ev!==0);
   $("zoomGrip").style.left=((S.zoom-1)/3*100)+"%";const zk=$("zoomKnob");zk.textContent=(Math.abs(S.zoom-Math.round(S.zoom))<.05?Math.round(S.zoom):S.zoom.toFixed(1))+"x";$("zoomSl").setAttribute("aria-valuenow",+S.zoom.toFixed(1));
 }
 function showEvFigure(){$("evRead").textContent=(S.ev<0?"−":"+")+Math.abs(S.ev).toFixed(1);}
@@ -1278,7 +1296,7 @@ function fader(el,vert,get,put,home){
   const up=()=>{if(!held) return;held=null;el.classList.remove("held");paint();};
   el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
 }
-fader($("briSl"),false,()=>(S.ev+3)/6,f=>{let v=Math.round((f*6-3)*10)/10;if(Math.abs(v)<.15) v=0;if(v!==S.ev){S.ev=v;showEvFigure();}},()=>{S.ev=0;paint();});      // a small notch at normal
+fader($("briSl"),true,()=>(S.ev+3)/6,f=>{let v=Math.round((f*6-3)*10)/10;if(Math.abs(v)<.15) v=0;if(v!==S.ev){S.ev=v;showEvFigure();}},()=>{S.ev=0;paint();});      // a small notch at normal
 fader($("zoomSl"),false,()=>((zoomGoal==null?S.zoom:zoomGoal)-1)/3,f=>{let z=1+f*3;const n=Math.round(z);if(Math.abs(z-n)<.07) z=n;zoomGoal=z;$("zoomRead").classList.remove("off");clearTimeout(fader.t);fader.t=setTimeout(()=>{if(!zoomDir)$("zoomRead").classList.add("off");},1100);},
   ()=>{zoomGoal=1;});
 $("briSl").addEventListener("keydown",e=>{const d=e.key==="ArrowUp"||e.key==="ArrowRight"?.1:e.key==="ArrowDown"||e.key==="ArrowLeft"?-.1:0;if(d){e.preventDefault();S.ev=Math.max(-3,Math.min(3,Math.round((S.ev+d)*10)/10))||0;paint();}});
@@ -2047,7 +2065,7 @@ function stepStock(dir){
   const fd=$("finder");let sw=null,two=null;const pts=new Map();
   const gap=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1;};
   fd.addEventListener("pointerdown",e=>{
-    if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,.zp4,.shotcard,#evRead"))) return;
+    if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,.zp4,.shotcard,#briSl,#evRead"))) return;
     pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     try{fd.setPointerCapture(e.pointerId);}catch(x){}
     if(pts.size===2){sw=null;zoomGoal=null;two={d:gap(),z:S.zoom};$("zoomRead").classList.remove("off");return;}   // a second finger: this is a pinch, not a swipe
