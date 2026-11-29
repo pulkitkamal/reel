@@ -1171,7 +1171,7 @@ function posterNow(){                                // a small picture of what 
 function tick(now){requestAnimationFrame(tick);if(!MV.manual) step(now);}
 /* ---------- the two sliders on the picture ---------- */
 // zoomGoal is where the zoom slider was put; the zoom glides there instead of jumping (a real zoom ring has weight).
-let zoomGoal=null,fadeSeen="";
+let zoomGoal=null,fadeSeen="";let evSeen=null,evT=0;
 const RUL=[["diffAmt","diffusion",1,0,"look"],["bloomAmt","bloom",2,1,"look"],["halAmt","halation",1,1,"look"],["grainAmt","grain",1,1,"look"],["vigAmt","dark corners",2,1,"wear"],["breathAmt","flicker",2,1,"wear"],["weaveAmt","wobble",2,1,"wear"],["dmgAmt","dust",2,1,"wear"],["smudgeAmt","lens smudge",1,0,"wear"],["filter","colour filter",8,4,"more"]];
 const RIC={diffAmt:'<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="8.6" stroke-dasharray="1.6 3"/>',
   bloomAmt:'<circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="6.4" opacity=".6"/><circle cx="12" cy="12" r="9.3" opacity=".3"/>',
@@ -1278,6 +1278,7 @@ function syncFaders(){
   const k=S.ev+"|"+S.zoom.toFixed(3)+"|"+(CZ.ok?1:0)+mode;if(k===fadeSeen) return;fadeSeen=k;
   paintZoomPills();
   $("zoomHow").textContent=mode!=="live"?"":CZ.ok?"phone zoom":S.zoom>1.02?"enlarged":"";
+  if(S.ev!==evSeen){if(evSeen!==null){const b=$("briSl");b.classList.add("show");clearTimeout(evT);evT=setTimeout(()=>b.classList.remove("show"),1700);}evSeen=S.ev;}   // the brightness strip shows only while brightness is being changed
   $("briKnob").style.top=((3-S.ev)/6*100)+"%";$("briSl").setAttribute("aria-valuenow",S.ev);$("briSl").classList.toggle("set",S.ev!==0);
   $("zoomGrip").style.left=((S.zoom-1)/3*100)+"%";const zk=$("zoomKnob");zk.textContent=(Math.abs(S.zoom-Math.round(S.zoom))<.05?Math.round(S.zoom):S.zoom.toFixed(1))+"x";$("zoomSl").setAttribute("aria-valuenow",+S.zoom.toFixed(1));
 }
@@ -1923,6 +1924,8 @@ function liftName(){                                  // where a sheet reaches u
   $("cam").style.setProperty("--lift",Math.round(over)+"px");
 }
 window.addEventListener("resize",()=>setTimeout(liftName,60));
+function slimPic(){$("cam").classList.toggle("slim",$("pic").clientWidth<350);}   // three plates need about 350 px of picture; under that the film and the clock move to the top
+if(typeof ResizeObserver!=="undefined") new ResizeObserver(slimPic).observe($("pic"));else window.addEventListener("resize",()=>setTimeout(slimPic,80));slimPic();
 function labBoard(on){showBoard(on?"lab":"main");if(on){syncRulers();paintStatus();lutStatus();liftName();}}
 $("aboutBtn").onclick=()=>{paintStatus();lutStatus();$("settings").hidden=false;$("settingsClose").focus();};
 $("torchBtn").onclick=()=>$("lightKey").click();

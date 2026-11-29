@@ -792,6 +792,68 @@ input[type=range]{accent-color:var(--grn)}
 #cam.filmson .zp4,#cam.labon .zp4,#cam.filmson .pnhint,#cam.labon .pnhint{display:none}
 /* the light graph has the top left corner; on a narrow picture the clock makes room for it */
 #cam .histov:not([hidden])~.clk4{left:auto;right:12px;transform:none}
+/* v40: his drawing. The picture carries three plates at its foot (film, zoom, clock); the controls sit on one card:
+   tools with photo/video beside them, then your shots, the shutter and the turn key. Brightness shows only while it is used. */
+#cam:not(.bare) #view,#cam:not(.bare) #pic{border-radius:10px}
+#cam .dk4{margin:4px 4px max(4px,env(safe-area-inset-bottom));padding:4px 0 6px;border-radius:14px;background:#1b1b1b;justify-content:flex-end}
+#cam .row4{flex:none;display:flex;align-items:center;gap:6px;padding:0 10px 0 4px}
+#cam .tools4{flex:1 1 auto;min-width:0;height:60px;padding:0}
+#cam .t4{gap:5px;color:#8f8f8f;font-size:11.5px}
+#cam .t4 b{height:22px;line-height:22px;font-size:16px;font-weight:500;color:#9a9a9a}
+#cam .t4 svg{color:#9a9a9a}
+#cam .t4[aria-pressed="true"] svg{color:var(--sel)}
+#cam .t4:active{background:#242424}
+#cam .mode4{position:static;flex:none;display:flex;gap:2px;height:44px;padding:4px;border-radius:12px;background:#262626;pointer-events:auto}
+#cam .mk4{position:relative;min-width:44px;width:44px;height:36px;padding:0;display:grid;place-items:center;border-radius:9px;color:#777;pointer-events:auto}
+#cam .mk4[aria-pressed="true"]{background:#3d3d3d;color:var(--sel)}
+#cam .shoot4{height:92px;padding:0 26px}
+#cam .th4{border-radius:50%;border-color:#333;background:#232323}
+#cam .th4 i{border-radius:50%}
+#cam .th4:not(.has)::before{border-color:#5a5a5a}
+#cam .fl4{width:54px;height:44px;border-radius:13px;background:#2b2b2b;color:#e6e6e6}
+#cam .fl4:active{background:#383838}
+#cam .picname{left:8px;bottom:10px;z-index:3;display:flex;align-items:center;gap:7px;height:38px;max-width:calc(50% - 91px);padding:0 11px 0 10px;border-radius:10px;background:rgba(27,27,27,.94);color:#eee;font-size:13.5px;font-weight:400;letter-spacing:0;line-height:1;text-shadow:none;transition:none}
+#cam .picname svg{flex:none;color:#8f8f8f}
+#cam .picname #picNameT{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#cam .picname sup,#cam .picname .pnhint{display:none}
+#cam .picname.flash{color:var(--sel)}
+#cam.rolling .picname{color:#8a8a8a}
+#cam .zp4{bottom:10px;gap:0;padding:3px;border-radius:10px;background:rgba(27,27,27,.94);-webkit-backdrop-filter:none;backdrop-filter:none}
+#cam .zp4 button{min-width:38px;height:32px;border-radius:8px;color:#e6e6e6;font-size:12.5px}
+#cam .zp4 button[aria-pressed="true"]{min-width:38px;background:#3d3d3d;color:var(--sel);font-weight:500}
+#cam .clk4{left:auto;right:8px;top:auto;bottom:10px;transform:none;height:38px;padding:0 11px;border-radius:10px;background:rgba(27,27,27,.94);-webkit-backdrop-filter:none;backdrop-filter:none}
+#cam .histov:not([hidden])~.clk4{left:auto;right:8px}
+#cam.filmson .clk4,#cam.labon .clk4{bottom:calc(var(--lift,0px) + 8px)}
+#cam #briSl{top:calc(50% - 22px);transform:translateY(-50%);height:min(236px,56%);opacity:0;pointer-events:none;background:rgba(27,27,27,.6)}
+#cam #briSl.show,#cam #briSl.held,#cam #briSl:focus-visible{opacity:1;pointer-events:auto}
+#cam #briSl.set:not(.show):not(.held):not(:focus-visible){opacity:1;background:none}
+#cam #briSl.set:not(.show):not(.held):not(:focus-visible) .ic4,#cam #briSl.set:not(.show):not(.held):not(:focus-visible) .ft{visibility:hidden}
+#cam #briSl .v4{width:40px;height:26px;margin-bottom:4px;border-radius:8px;background:rgba(27,27,27,.94);pointer-events:auto}
+@media (max-width:359px){
+  #cam .picname{max-width:calc(50% - 78px);padding:0 9px}#cam .picname svg{display:none}
+  #cam .zp4 button,#cam .zp4 button[aria-pressed="true"]{min-width:34px}
+  #cam .row4{padding:0 4px 0 0;gap:2px}#cam .t4{font-size:10.5px}#cam .shoot4{padding:0 18px}
+}
+/* a picture too narrow for three plates in a row (a short screen, or the phone held sideways): the film and the clock go to its top corners */
+#cam.slim .picname{top:10px;bottom:auto;max-width:calc(100% - 118px)}
+#cam.slim .clk4{top:10px;bottom:auto}
+#cam.slim.filmson .picname,#cam.slim.labon .picname,#cam.slim.filmson .clk4,#cam.slim.labon .clk4{bottom:auto}
+#cam.slim #briSl{top:calc(50% + 14px);height:min(236px,46%)}
+#cam.slim #briSl .ic4{display:none}#cam.slim #briSl{padding-top:12px}
+#cam.slim .histov{top:56px}
+#cam.slim .shotcard{top:56px}
+@media (max-height:700px){
+  #cam .tools4{height:52px}#cam .shoot4{height:76px}
+  #cam .mode4{position:static;height:44px;gap:2px;bottom:auto}
+  #cam .mk4{min-width:44px;height:36px;padding:0}
+}
+@media (max-width:359px){#cam .mk4{min-width:36px;width:36px}}
+@media (max-height:700px){#cam .th4{width:48px;height:48px}#cam .fl4{width:48px;height:44px}}
+@media (orientation:landscape) and (max-height:540px){
+  #cam .dk4{margin:4px;justify-content:center;gap:10px}
+  #cam .row4{padding:0 6px 0 2px;gap:4px}
+  #cam .tools4{height:56px}#cam .mode4{height:44px}#cam .mk4{min-width:42px;width:42px;height:36px}#cam .shoot4{height:84px;padding:0 30px}
+}
 </style>
 </head>
 <body>
@@ -800,7 +862,7 @@ input[type=range]{accent-color:var(--grn)}
   <main class="finder" id="finder">
     <canvas id="view" width="1080" height="1440"></canvas>
     <div id="pic">
-      <button class="picname" id="picName" aria-label="Film in the camera. Press to change it"><span id="picNameT">islands</span><sup id="picNo">3</sup><span class="pnhint" id="picHint">change film ›</span></button>
+      <button class="picname" id="picName" aria-label="Film in the camera. Press to change it"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="5.6" r="2.6"/><circle cx="12" cy="18.4" r="2.6"/><circle cx="6.5" cy="8.8" r="2.6"/><circle cx="17.5" cy="8.8" r="2.6"/><circle cx="6.5" cy="15.2" r="2.6"/><circle cx="17.5" cy="15.2" r="2.6"/></svg><span id="picNameT">islands</span><sup id="picNo">3</sup><span class="pnhint" id="picHint">change film ›</span></button>
       <button class="shotcard off" id="shotCard" aria-label="Open your shots to save or share this one"><i id="shotTh" aria-hidden="true"></i><span class="st"><b id="shotT">Photo taken</b><small>open it to save or share</small></span><em>view</em></button>
         <div class="histov" id="histBox" hidden title="Brightness spread, dark on the left, bright on the right"><canvas id="histo" width="432" height="150" role="img" aria-label="Brightness of the picture: dark on the left, bright on the right"></canvas></div>
 <div class="clk4" id="clock4"><div class="rec4" id="recLamp" hidden><i></i></div><i class="dot4" aria-hidden="true"></i><span class="num" id="recTime">00:00:00</span></div>
@@ -824,14 +886,16 @@ input[type=range]{accent-color:var(--grn)}
   </main>
 
   <footer class="dk4">
+    <div class="row4">
     <div class="tools4" id="mainBoard">
-      <button class="t4" id="filmKey" aria-label="Film. Press to choose another"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="6.6" r="1.7"/><circle cx="12" cy="17.4" r="1.7"/><circle cx="6.6" cy="12" r="1.7"/><circle cx="17.4" cy="12" r="1.7"/></svg><span>film</span></button>
-      <button class="t4" id="settingsBtn" aria-pressed="false" aria-label="Effects: diffusion, bloom, halation, grain and more"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg><span>effects</span></button>
+      <button class="t4" id="filmKey" aria-label="Film. Press to choose another"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5 8.5v8.2A2.8 2.8 0 0 0 7.8 19.5h8.7"/><rect x="8.5" y="4.5" width="11.5" height="11.5" rx="2.6"/><circle cx="14.25" cy="10.25" r="2.3"/></svg><span>film</span></button>
+      <button class="t4" id="settingsBtn" aria-pressed="false" aria-label="Effects: diffusion, bloom, halation, grain and more"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 10.5v3M8 8v8M12 4v16M16 8v8M20 10.5v3"/></svg><span>effects</span></button>
       <button class="t4" id="shapeKey" aria-label="Picture shape. Press to change"><b class="num" id="shapeNow">4:3</b><span>shape</span></button>
       <button class="t4" id="fpsTap" aria-label="Film speed. Press to change"><b class="num" id="fpsRead">18</b><span>fps</span></button>
-      <button class="t4" id="torchBtn" aria-pressed="false" aria-label="Light"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13 2 5 13.5h5.2L9 22l9-12.5h-5.6z"/></svg><span>lamp</span></button>
+      <button class="t4" id="torchBtn" aria-pressed="false" aria-label="Light"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M7 3h10v2.4H7zM7 7h10l-2 4.2V20a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-8.8zM11 12.6v3.2h2v-3.2z" fill-rule="evenodd"/></svg><span>torch</span></button>
     </div>
-    <div class="mode4" id="modeSeg" role="group" aria-label="Photo or video"><button class="mk4" data-v="photo">photo</button><button class="mk4" data-v="video">video</button></div>
+    <div class="mode4" id="modeSeg" role="group" aria-label="Photo or video"><button class="mk4" data-v="photo" aria-label="Photo"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.6 4.5h6.8l1.3 2H19a2.5 2.5 0 0 1 2.5 2.5v8A2.5 2.5 0 0 1 19 19.500H5A2.5 2.5 0 0 1 2.5 17V9A2.5 2.5 0 0 1 5 6.5h2.300zM12 9.300a3.7 3.7 0 1 0 0 7.400a3.7 3.7 0 0 0 0-7.400zm0 1.900a1.800 1.800 0 1 1 0 3.600a1.800 1.800 0 0 1 0-3.600z"/></svg><span class="vh4">photo</span></button><button class="mk4" data-v="video" aria-label="Video"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.500 5.500h13A2.500 2.500 0 0 1 21 8v8a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 16V8a2.500 2.500 0 0 1 2.500-2.500zM10.300 9.200v5.600l4.700-2.800z"/></svg><span class="vh4">video</span></button></div>
+    </div>
     <div class="shoot4">
       <button class="th4" id="galleryBtn" aria-label="Your shots: watch, save or share your photos and clips"><i id="rollThumb" aria-hidden="true"></i><b class="num" id="clipCount">0</b></button>
       <button class="sb4 trigger" id="trigger" aria-pressed="false" aria-label="Start recording"><b></b><span class="vh4" id="trigLabel">Record</span></button>
@@ -2123,7 +2187,7 @@ function posterNow(){                                // a small picture of what 
 function tick(now){requestAnimationFrame(tick);if(!MV.manual) step(now);}
 /* ---------- the two sliders on the picture ---------- */
 // zoomGoal is where the zoom slider was put; the zoom glides there instead of jumping (a real zoom ring has weight).
-let zoomGoal=null,fadeSeen="";
+let zoomGoal=null,fadeSeen="";let evSeen=null,evT=0;
 const RUL=[["diffAmt","diffusion",1,0,"look"],["bloomAmt","bloom",2,1,"look"],["halAmt","halation",1,1,"look"],["grainAmt","grain",1,1,"look"],["vigAmt","dark corners",2,1,"wear"],["breathAmt","flicker",2,1,"wear"],["weaveAmt","wobble",2,1,"wear"],["dmgAmt","dust",2,1,"wear"],["smudgeAmt","lens smudge",1,0,"wear"],["filter","colour filter",8,4,"more"]];
 const RIC={diffAmt:'<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="8.6" stroke-dasharray="1.6 3"/>',
   bloomAmt:'<circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="6.4" opacity=".6"/><circle cx="12" cy="12" r="9.3" opacity=".3"/>',
@@ -2230,6 +2294,7 @@ function syncFaders(){
   const k=S.ev+"|"+S.zoom.toFixed(3)+"|"+(CZ.ok?1:0)+mode;if(k===fadeSeen) return;fadeSeen=k;
   paintZoomPills();
   $("zoomHow").textContent=mode!=="live"?"":CZ.ok?"phone zoom":S.zoom>1.02?"enlarged":"";
+  if(S.ev!==evSeen){if(evSeen!==null){const b=$("briSl");b.classList.add("show");clearTimeout(evT);evT=setTimeout(()=>b.classList.remove("show"),1700);}evSeen=S.ev;}   // the brightness strip shows only while brightness is being changed
   $("briKnob").style.top=((3-S.ev)/6*100)+"%";$("briSl").setAttribute("aria-valuenow",S.ev);$("briSl").classList.toggle("set",S.ev!==0);
   $("zoomGrip").style.left=((S.zoom-1)/3*100)+"%";const zk=$("zoomKnob");zk.textContent=(Math.abs(S.zoom-Math.round(S.zoom))<.05?Math.round(S.zoom):S.zoom.toFixed(1))+"x";$("zoomSl").setAttribute("aria-valuenow",+S.zoom.toFixed(1));
 }
@@ -2875,6 +2940,8 @@ function liftName(){                                  // where a sheet reaches u
   $("cam").style.setProperty("--lift",Math.round(over)+"px");
 }
 window.addEventListener("resize",()=>setTimeout(liftName,60));
+function slimPic(){$("cam").classList.toggle("slim",$("pic").clientWidth<350);}   // three plates need about 350 px of picture; under that the film and the clock move to the top
+if(typeof ResizeObserver!=="undefined") new ResizeObserver(slimPic).observe($("pic"));else window.addEventListener("resize",()=>setTimeout(slimPic,80));slimPic();
 function labBoard(on){showBoard(on?"lab":"main");if(on){syncRulers();paintStatus();lutStatus();liftName();}}
 $("aboutBtn").onclick=()=>{paintStatus();lutStatus();$("settings").hidden=false;$("settingsClose").focus();};
 $("torchBtn").onclick=()=>$("lightKey").click();
