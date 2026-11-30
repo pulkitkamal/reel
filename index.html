@@ -1185,6 +1185,28 @@ Object.assign(FILM_STOCKS,{
   "NOIRA": {wb:[1.00,1.00,1.00],sat:0.00,k:7.8,gain:1.09,off:0,gam:[1,1,1],sh:1.2,kc:[1,1,1],hd:0,black:[.008,.008,.008],white:[.975,.975,.975],grain:1.05,hal:2.2,bloom:.10,bw:1,tone:[1,1,1],dust:1}
 });
 // What each film is called on screen. Inside, the twelve keep their old keys (saved settings and the colour tables go by them).
+// Each film's own character, laid over its colours (see the film shader). m: colour mix rows (r,g,b from r,g,b); sat; con: contrast round piv;
+// sh/hi: a tint added in the shadows / the highlights. Films with no entry keep their plain colours.
+const CHAR={
+  "50D":   {m:[[1,0,0],[0,1,0],[0,0,1]],sat:.88,con:.80,piv:.42,sh:[.060,.058,.068],hi:[.060,.050,.045]},          // clario50: airy, bright, pastel
+  "100D":  {m:[[.86,.08,.02],[.02,.92,.08],[.02,.12,1.04]],sat:.50,con:.92,piv:.55,sh:[-.030,.020,.090],hi:[-.010,.030,.070]},   // silvia200: cold silver-blue, soft, like early morning
+  "200T":  {m:[[1.08,-.06,-.02],[-.04,1.04,0],[-.08,.06,1.08]],sat:1.18,con:1.12,piv:.48,sh:[-.060,.025,.060],hi:[.040,.015,-.025]},  // islands: teal shadows, warm light
+  "250D":  {m:[[1.10,.04,-.06],[.04,.94,-.06],[-.04,-.04,.80]],sat:1.12,con:1.2,piv:.44,sh:[.030,-.004,-.030],hi:[.070,.020,-.050]},  // velo: low sun, amber and deep
+  "500T":  {m:[[.94,.06,0],[.02,1.0,0],[0,.08,.90]],sat:.72,con:1.25,piv:.45,sh:[-.020,.020,.004],hi:[.010,.014,-.004]},     // laurel: dark, moody, green shadows
+  "K64":   {m:[[1,.04,0],[.02,.98,0],[0,.04,.82]],sat:.90,con:.84,piv:.5,sh:[.060,.050,.010],hi:[.045,.040,-.010]},        // crème: creamy yellow, matte, 70s home movie
+  "VELVIA":{m:[[1.0,-.04,0],[-.04,1.14,-.04],[0,-.02,1.1]],sat:1.42,con:1.18,piv:.46,sh:[-.010,.004,.010],hi:[0,0,0]},     // verda: deep greens and blues, landscape punch
+  "400H":  {m:[[.94,.06,0],[0,1.04,.02],[0,.08,.98]],sat:.86,con:.82,piv:.42,sh:[-.015,.055,.040],hi:[.030,.045,.030]},     // mina: mint, pale and bright
+  "P400":  {m:[[1.06,.06,-.04],[.06,.92,0],[.06,.06,.74]],sat:.86,con:1.08,piv:.48,sh:[.030,.012,-.006],hi:[.030,.016,-.010]}, // temple: dusty earth, terracotta and ochre
+  "GOLD":  {m:[[1.04,.06,0],[.06,1.02,-.02],[-.02,.02,.76]],sat:1.05,con:.96,piv:.5,sh:[.024,.020,-.020],hi:[.060,.060,-.020]},   // sona: bright yellow gold, sunny and light
+
+  "MOCHA":    {m:[[1.02,0.04,0],[0.04,0.92,0],[0.02,0.04,0.82]],sat:0.78,con:1.24,piv:0.4,sh:[0.01,-0.004,-0.01],hi:[0.04,0.012,-0.04]},   // mocha: latte family, darker and moodier, chocolate browns
+  "CHAI":   {m:[[1.1,0.04,-0.06],[0.04,0.98,-0.06],[-0.06,-0.04,0.78]],sat:1.15,con:1.08,piv:0.48,sh:[0.04,0.012,-0.03],hi:[0.08,0.045,-0.06]},   // chai: latte family, warm and golden
+  "MATCHA":   {m:[[0.8,0.1,0],[-0.06,1.12,0.02],[-0.04,0.12,1.0]],sat:1.0,con:1.06,piv:0.48,sh:[-0.04,0.04,0.04],hi:[-0.01,0.04,0.01]},   // matcha: latte family, cool sky, teal shadows, warm subject
+  "ESPRESSO":   {m:[[1.04,0,0],[0,1,0],[0,0,0.92]],sat:0.32,con:1.28,piv:0.4,sh:[0.006,0,-0.008],hi:[0.04,0.026,0.0]},   // espresso: latte family, almost colourless, deep blacks, warm cream
+  "CORTADO":   {m:[[1,0.02,0],[0.02,1,0],[0,0.02,0.96]],sat:0.78,con:0.78,piv:0.38,sh:[0.07,0.055,0.045],hi:[0.035,0.022,0.004]}   // cortado: latte family, milky, soft, faded
+};
+const CH0={uM0:[1,0,0],uM1:[0,1,0],uM2:[0,0,1],uShT:[0,0,0],uHiT:[0,0,0],uCh:[1,1,.5]};
+function charU(k){const c=CHAR[k];if(!c) return CH0;return {uM0:c.m[0],uM1:c.m[1],uM2:c.m[2],uShT:c.sh,uHiT:c.hi,uCh:[c.con,c.sat,c.piv]};}
 const NAMES={"50D":"clario50","100D":"silvia200","200T":"islands","250D":"velo","500T":"laurel","K64":"crème","VELVIA":"verda","400H":"mina","P400":"temple","GOLD":"sona","EKTAR":"latte","B&W":"grafit"};
 function nameOf(k){return NAMES[k]||String(k).toLowerCase();}
 const TONE0=[1,.99,.955];                             // black and white film is a hair warm; a toned film sets its own
@@ -1199,6 +1221,8 @@ FILM_STOCKS["K64"]=Object.assign({},FILM_STOCKS["100D"],{grain:.40,hal:2.6,bloom
 // Photo films, also table-only. Grain goes with the film's speed; the slide film (Velvia) glows less round lights, as slides do.
 for(const [name,like,grain,hal,bloom] of [["VELVIA","100D",.38,2.6,.07],["400H","50D",.58,4.6,.13],["P400","50D",.58,4.6,.13],["GOLD","50D",.50,4.8,.13],["EKTAR","50D",.40,4.2,.11]])
   FILM_STOCKS[name]=Object.assign({},FILM_STOCKS[like],{grain,hal,bloom,sf:true});
+// The latte family: five films that start from latte's own colour table, each with a mood of its own on top (see CHAR).
+for(const k of ["MOCHA","CHAI","MATCHA","ESPRESSO","CORTADO"]) FILM_STOCKS[k]=Object.assign({},FILM_STOCKS["EKTAR"],{lut:"EKTAR"});
 // The Super 8 look, as chosen from three strengths shown side by side (the strongest): a soft picture (the small size and blur below),
 // twice the glow round lights, three and a half times the bloom, and blacks lifted off the floor to a milky dark grey.
 const LOOK={hal:2,bloom:3.5,lift:.05};
@@ -1209,7 +1233,7 @@ const SMUDGE_THR=.84;                               // lens smudge: how bright l
 // Picture shapes. The long side follows the way the phone is held: 4:3 is upright 3:4 on an upright phone.
 const SHAPES={"1:1":1,"4:3":4/3,"16:9":16/9};
 const FORMATS={
-  s8: {name:"SUPER 8", aspect:4/3,fps:[9,12,18,24],stocks:["50D","100D","200T","250D","500T","K64","VELVIA","400H","P400","GOLD","EKTAR","B&W","CINDRA","SOLANE","LAGRA","ROSEL","NOCTAR","UMBRIN","RUBRA","NOIRA"],pShort:520,gs:1.15,grainMul:1.0, weave:1.0, vig:.58,vexp:.55,ca:.0035,corner:.034,strip:.15,edge:.036,soft:.45,halo:2.1,dsz:1.0,dmg:1.0},
+  s8: {name:"SUPER 8", aspect:4/3,fps:[9,12,18,24],stocks:["50D","100D","200T","250D","500T","K64","VELVIA","400H","P400","GOLD","EKTAR","MOCHA","CHAI","MATCHA","ESPRESSO","CORTADO","B&W","CINDRA","SOLANE","LAGRA","ROSEL","NOCTAR","UMBRIN","RUBRA","NOIRA"],pShort:520,gs:1.15,grainMul:1.0, weave:1.0, vig:.58,vexp:.55,ca:.0035,corner:.034,strip:.15,edge:.036,soft:.45,halo:2.1,dsz:1.0,dmg:1.0},
   s16:{name:"SUPER 16",aspect:5/3,fps:[24,25],stocks:Object.keys(FILM_STOCKS),pShort:880,gs:.9,grainMul:.6,weave:.32,vig:.24,vexp:1.25,ca:.0014,corner:.012,strip:.13,edge:.030,soft:.55,halo:1.0,dsz:.65,dmg:.6},
   vhs:{name:"VHS",     aspect:4/3,fps:[25,30],stocks:Object.keys(TAPES),      pShort:480}
 };
@@ -1225,12 +1249,15 @@ const ACTIVE=["s8"];
 /* ---------- state ---------- */
 // What each film is for, in plain words (shown on its label), and the three stripes on that label.
 const FILM_INFO={
-  "50D":["Bright sun. Clean and fine",["#e5642b","#dfa53a","#f3d98b"]],"100D":["Bright sun. Rich colour",["#cf3a2e","#e5642b","#dfa53a"]],
-  "200T":["Indoor light. Warm, classic",["#e5642b","#dfa53a","#2f5d7c"]],"250D":["Any daylight. Soft all-rounder",["#dfa53a","#7a9a5b","#2f5d7c"]],
-  "500T":["Night. Grainy and moody",["#2f5d7c","#1d3348","#cf3a2e"]],"K64":["Old home movies. Deep reds",["#cf3a2e","#dfa53a","#1d1b18"]],
-  "VELVIA":["Very vivid. Landscapes",["#2f7d4f","#cf3a2e","#5b3a8a"]],"400H":["Pastel. Soft greens",["#8fc0a9","#f1c6c0","#dfe6c8"]],
-  "P400":["Kind to skin. Gentle",["#e8b9a0","#dfa53a","#8a6a55"]],"GOLD":["Warm holiday snaps",["#dfa53a","#e5642b","#7a4a1e"]],
-  "EKTAR":["Punchy and sharp",["#cf3a2e","#2f5d7c","#dfa53a"]],"B&W":["Black and white",["#1d1b18","#8a867e","#d6d1c4"]],
+  "50D":["Airy, pale and soft",["#e5642b","#dfa53a","#f3d98b"]],"100D":["Cold silver-blue morning",["#cf3a2e","#e5642b","#dfa53a"]],
+  "200T":["Teal shadows, warm light",["#e5642b","#dfa53a","#2f5d7c"]],"250D":["Low sun. Amber and deep",["#dfa53a","#7a9a5b","#2f5d7c"]],
+  "500T":["Dark and moody. Green shadows",["#2f5d7c","#1d3348","#cf3a2e"]],"K64":["Creamy and yellowed. Old home movies",["#cf3a2e","#dfa53a","#1d1b18"]],
+  "VELVIA":["Deep greens and blues. Landscapes",["#2f7d4f","#cf3a2e","#5b3a8a"]],"400H":["Mint and pale",["#8fc0a9","#f1c6c0","#dfe6c8"]],
+  "P400":["Dusty earth. Terracotta",["#e8b9a0","#dfa53a","#8a6a55"]],"GOLD":["Bright yellow gold. Sunny",["#dfa53a","#e5642b","#7a4a1e"]],
+  "EKTAR":["Deep blacks, rich reds, amber leaves",["#cf3a2e","#2f5d7c","#dfa53a"]],
+  "MOCHA":["Latte, darker. Chocolate browns",["#3b2418","#8a5a3c","#e9d3bd"]],"CHAI":["Latte, warm and golden",["#dfa53a","#e5642b","#7a3a1c"]],
+  "MATCHA":["Latte with a cool sky and teal shadows",["#2f6f6a","#a9d6d8","#dfa53a"]],"ESPRESSO":["Latte, almost colourless. Deep blacks",["#141110","#6b5a4e","#efe6da"]],
+  "CORTADO":["Latte, milky and soft",["#c9b8a6","#8a7564","#e9dfd2"]],"B&W":["Black and white",["#1d1b18","#8a867e","#d6d1c4"]],
   "CINDRA":["Silver and hard. Drained colour",["#3a3d40","#8a8d90","#d9dadb"]],"SOLANE":["Seventies sun. Faded and golden",["#e0a040","#c9773a","#7a5a30"]],
   "LAGRA":["Cross-processed. Teal and yellow",["#1f8f8a","#e6d04a","#16454f"]],"ROSEL":["Pink haze. Soft and expired",["#e8b0c0","#d9c0b0","#8a6a78"]],
   "NOCTAR":["Blue night. Glowing lights",["#16305f","#3f6fb0","#e8c070"]],"UMBRIN":["Brown and white. Old album",["#3a2a1a","#9a7a55","#e8d8b8"]],
@@ -1474,7 +1501,7 @@ const FS_FILM=COMMON+`uniform sampler2D uP,uGlow,uHalo,uNoise,uDustTex,uFlare;
 uniform vec4 uDp[4],uDq[4],uSc[6],uSd[6],uLk,uLk2;
 uniform vec3 uLkWb;
 uniform vec2 uOut,uWeave,uOff1,uOff2;
-uniform vec3 uWb,uBlack,uWhite,uGam,uKc,uTone;uniform sampler2D uLut,uGrainTex;uniform float uLutOn,uLift,uGm,uGk,uGrho,uGskew;uniform vec4 uGrot;uniform vec2 uJit;
+uniform vec3 uWb,uBlack,uWhite,uGam,uKc,uTone,uM0,uM1,uM2,uShT,uHiT,uCh;uniform sampler2D uLut,uGrainTex;uniform float uLutOn,uLift,uGm,uGk,uGrho,uGskew;uniform vec4 uGrot;uniform vec2 uJit;
 uniform float uSeed,uEv,uSat,uK,uGrain,uGs,uHal,uHalK,uBloom,uBw,uFlicker,uOver,uSide,uFmt,uVig,uCa,uCorner,uT,uE,uFl,uFlash,uDsz,uGain,uOff,uSh,uHd,uVexp;
 // second colour choice: look the colour up in a table (33 steps a side, laid out as 33 tiles in a row, one for each step of blue)
 vec3 lut3(vec3 c){
@@ -1582,6 +1609,15 @@ void main(){
   g=mix(g,vec3(le),smoothstep(.72,1.05,le)*uHd);
   g=uBlack+g*(uWhite-uBlack);
   if(uLutOn>.5){g=lut3(pow(clamp(cl,0.,1.),vec3(1./2.2)));le=dot(g,vec3(.299,.587,.114));}
+  if(uBw<.5){                                     // each film's own character on top: a colour mix, saturation, contrast, and a tint in the shadows and in the highlights
+    g=clamp(vec3(dot(uM0,g),dot(uM1,g),dot(uM2,g)),0.,1.2);
+    float y=dot(g,vec3(.299,.587,.114));
+    g=mix(vec3(y),g,uCh.y);
+    g=clamp(uCh.z+(g-uCh.z)*uCh.x,0.,1.2);
+    y=clamp(dot(g,vec3(.299,.587,.114)),0.,1.);
+    g+=uShT*(1.-smoothstep(0.,.55,y))+uHiT*smoothstep(.45,1.,y);
+    g=clamp(g,0.,1.2);le=dot(g,vec3(.299,.587,.114));
+  }
   g=uLift+g*(1.-uLift);le=uLift+le*(1.-uLift);          // lifted blacks: film shown on a screen never reaches true black   // the table takes the picture as the camera gave it and returns the film's colour
   if(uBw>.5)g=vec3(dot(g,vec3(.299,.587,.114)))*uTone;
   // Grain, measured against a reference clip: one clumpy pattern shared by all three colours, a slow unevenness about seven grains wide,
@@ -2216,9 +2252,10 @@ function loadLuts(){
   }
 }
 function lutFor(stock){            // the table for this film, or null: our own colour is used (choice is off, no table for this film, or not loaded yet)
-  if(typeof SF_LUT==="undefined"||!SF_LUT[stock]||!(S.colour===1||FILM_STOCKS[stock].sf)) return null;
+  const key=FILM_STOCKS[stock].lut||stock;          // a film can borrow another film's table (the latte family all start from latte's)
+  if(typeof SF_LUT==="undefined"||!SF_LUT[key]||!(S.colour===1||FILM_STOCKS[stock].sf)) return null;
   if(!LUT.asked) loadLuts();
-  return LUT.tex[stock]||null;
+  return LUT.tex[key]||null;
 }
 function beginFrame(aspect){
   sizeCanvas(aspect);
@@ -2313,7 +2350,7 @@ function develop(now){
       uSeed:seed,uEv:S.ev+dyn.ae,uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uVexp:F.vexp,uGrain:st.grain*F.grainMul*S.grainAmt,uGs:GM.gs*gpx,
       uHal:st.hal*LOOK.hal*halAmt(),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw,uFlicker:1+((R()-.5)*.03+dyn.breath)*(S.format==="s16"?.45:1)*S.breathAmt,
       uOver:S.overscan?1:0,uSide:S.overscan?S.side:0,uFmt:S.format==="s16"?1:0,uVig:Math.min(.98,F.vig*S.vigAmt),uCa:F.ca,uCorner:F.corner,
-      uT:geo.t,uE:geo.e};
+      uT:geo.t,uE:geo.e,...charU(S.stock)};
     // The small previews are drawn first. Reading them back makes the page wait for the graphics chip, and at this point it has only small jobs queued.
     if(liveThumbs(U,PB,pw,ph,f)){bind(0,PB.tex);bind(5,lt||noiseTex);bind(6,grainTex);}
     drawPeek(U,f,lt);
@@ -2334,7 +2371,7 @@ const NO_PREVIEWS=/[?&]previews=0(&|$)/.test(location.search);   // test only: n
 const TH={gap:170,cost:0,last:0,tw:0,th:0,px:null,img:null,zero4:new Float32Array(4),zeroD:new Float32Array(16),zeroS:new Float32Array(24),bins:new Uint32Array(64),drawn:0};
 function stockLook(name,f){                          // the settings that belong to one film
   const st=FILM_STOCKS[name],lt=lutFor(name);
-  return {lt,u:{uLutOn:lt?1:0,uWb:lt?f:[st.wb[0]*f[0],st.wb[1]*f[1],st.wb[2]*f[2]],uLkWb:lt?f:st.wb,uBlack:st.black,uWhite:st.white,
+  return {lt,u:{...charU(name),uLutOn:lt?1:0,uWb:lt?f:[st.wb[0]*f[0],st.wb[1]*f[1],st.wb[2]*f[2]],uLkWb:lt?f:st.wb,uBlack:st.black,uWhite:st.white,
     uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uHal:st.hal*LOOK.hal*halAmt(),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw}};
 }
 function sizeStrip(){
@@ -3429,7 +3466,7 @@ if(!FRAMED&&"serviceWorker" in navigator&&(location.protocol==="https:"||locatio
 $("homeNote").hidden=!(IS_IOS&&!STANDALONE&&!FRAMED);
 if(FRAMED) showCard(false);
 else startLive(true).then(ok=>{if(!ok&&mode==="test") showCard(false);});
-window.__reel8={PK,peekStock,dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
+window.__reel8={CHAR,FILM_STOCKS,PK,peekStock,dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
   get locked(){return MV.locked;},get status(){return $("camStatus").textContent;},
   blendTest(els,shares){srcAspect=els[0].naturalWidth/els[0].naturalHeight;beginFrame(srcAspect);let ws=0;els.forEach((e,i)=>{expose(e,shares[i]/(ws+shares[i]));ws+=shares[i];});develop(performance.now());},dustSheet(){return dustCanvas?dustCanvas.toDataURL("image/png"):null;},get mode(){return mode;},get frames(){return frames;},clips,loadClip,paint,buildStocks,
   still(el){stillEl=el;mode="still";card(false);},snap(){return new Promise(r=>{snapCb=r;});},
