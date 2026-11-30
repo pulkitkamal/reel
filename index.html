@@ -948,6 +948,31 @@ input[type=range]{accent-color:var(--grn)}
   #cam .dk4{gap:12px}#cam .tools4{height:44px;gap:14px}#cam .shoot4{height:76px;padding:0}#cam .sb4{width:76px;height:76px}#cam .sb4 b{width:60px;height:60px}
   #cam .pl4{gap:6px}#cam .picname{max-width:30%}
 }
+/* v43: everything you press is at least 44 px (he asked) */
+#cam .tools4{gap:12px}
+#cam .t4{width:44px;height:44px}
+#cam .pl4{height:44px}
+#cam .picname{height:44px}
+#cam .zp4{height:44px}
+#cam .mode4{width:96px;height:44px}
+#cam .mk4{min-width:42px;width:42px;height:36px}
+#cam .th4,#cam .fl4{width:44px;height:44px}
+#cam .shoot4{gap:18px}
+@media (max-height:700px){
+  #cam .tools4{height:44px}#cam .t4{height:44px}
+  #cam .mode4{width:96px;height:44px}#cam .mk4{min-width:42px;width:42px;height:36px}
+  #cam .shoot4{height:60px}#cam .sb4{width:60px;height:60px}#cam .sb4 b{width:46px;height:46px}#cam.rolling .sb4 b{width:22px;height:22px}
+  #cam .th4,#cam .fl4{width:44px;height:44px}
+}
+@media (max-width:359px){#cam .tools4{gap:8px}#cam .mode4{width:88px}#cam .mk4{min-width:38px;width:38px}}
+@media (orientation:landscape) and (max-height:540px){
+  #cam .tools4{height:44px;gap:10px}#cam .mode4{width:88px;height:44px}#cam .mk4{min-width:38px;width:38px;height:36px}
+  #cam .shoot4{height:76px}#cam .sb4{width:76px;height:76px}#cam .sb4 b{width:60px;height:60px}#cam.rolling .sb4 b{width:28px;height:28px}
+}
+/* brightness leaves nothing behind on the picture (he did not like the figure staying on the right): the strip and its figure show only while brightness is being changed */
+#cam #briSl.set:not(.show):not(.held):not(:focus-visible){opacity:0;background:rgba(27,27,27,.6)}
+#cam #briSl:not(.show):not(.held):not(:focus-visible) .v4{pointer-events:none}
+#cam #briSl.set:not(.show):not(.held):not(:focus-visible) .ic4,#cam #briSl.set:not(.show):not(.held):not(:focus-visible) .ft{visibility:visible}
 </style>
 </head>
 <body>
