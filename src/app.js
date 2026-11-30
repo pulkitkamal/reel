@@ -915,16 +915,16 @@ const finder=$("finder"),picBox=$("pic");
 let cvCss="";
 /* ---------- the cards: the film in the camera, and its neighbour looking in from the side ---------- */
 // PK.dx: how far the finger has pulled the cards sideways (points). PK.dir: which neighbour is shown, +1 the next film (it waits at the right edge), -1 the one before.
-const PK={gap:8,show:34,x:0,w:0,dx:0,dir:1,swap:0,ctx:null,name:""};
+const PK={gap:8,show:0,x:0,w:0,dx:0,dir:1,swap:0,ctx:null,name:""};
 function peekWanted(){                                // upright, more than one film, and not a test of the bare picture
   if(typeof BARE!=="undefined"&&BARE) return false;
   const side=window.matchMedia&&matchMedia("(orientation:landscape) and (max-height:540px)").matches;
   return !side&&FORMATS[S.format].stocks.length>1&&!document.getElementById("cam").classList.contains("bare");
 }
-function peekRoom(){const on=peekWanted();document.getElementById("cam").classList.toggle("peekon",on);return on?PK.gap+PK.show:0;}
+function peekRoom(){const on=peekWanted();document.getElementById("cam").classList.toggle("peekon",on);return 0;}   // at rest the picture has the whole width; the neighbour only comes in while the finger slides
 function peekStock(){const l=FORMATS[S.format].stocks,n=l.length;return l[(l.indexOf(S.stock)+PK.dir+n)%n];}
 function placePeek(){
-  const p=$("peek"),t=PK.dx?"translateX("+PK.dx+"px)":"";
+  const p=$("peek"),t=PK.dx?"translateX("+PK.dx+"px)":"";document.getElementById("cam").classList.toggle("sliding",!!PK.dx);
   p.style.left=(PK.dir>0?PK.x+PK.w+PK.gap:PK.x-PK.w-PK.gap)+"px";
   cv.style.transform=t;picBox.style.transform=t;p.style.transform=t;
   const nm=nameOf(peekStock());if(nm!==PK.name){PK.name=nm;$("peekName").textContent=nm;}
@@ -932,7 +932,7 @@ function placePeek(){
 // The neighbour is drawn with the very same picture, light and wear as the film in the camera, through its own colours.
 // Only the part of its card that can be seen is drawn (a slice at the edge until the finger pulls it in), so it costs little.
 function drawPeek(U,f,lt){
-  if(!document.getElementById("cam").classList.contains("peekon")||recording||!PK.w) return false;
+  if(!document.getElementById("cam").classList.contains("peekon")||recording||!PK.w||!PK.dx) return false;   // nothing to draw until a slide begins
   const pc=$("peekCv");if(pc.width!==cv.width||pc.height!==cv.height){pc.width=cv.width;pc.height=cv.height;PK.ctx=null;}
   const k=cv.width/PK.w,vis=Math.min(PK.w,(PK.dir>0?PK.show:0)+Math.abs(PK.dx)+2),wpx=Math.min(cv.width,Math.ceil(vis*k));
   if(wpx<2) return false;

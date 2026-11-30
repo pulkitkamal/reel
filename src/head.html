@@ -970,6 +970,7 @@ input[type=range]{accent-color:var(--grn)}
 #peek{position:absolute;overflow:hidden;border-radius:12px;background:#111;pointer-events:none;will-change:transform}
 #peek canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 #cam:not(.peekon) #peek{display:none}
+#cam.peekon:not(.sliding) #peek{visibility:hidden}
 #cam.rolling #peek{opacity:.35}
 #cam.bare #peek,#cam.carded #peek{display:none}
 #view,#pic,#peek{will-change:transform}
