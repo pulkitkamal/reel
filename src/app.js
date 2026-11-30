@@ -913,12 +913,52 @@ const video=$("srcVideo");
 let srcAspect=.75;
 const finder=$("finder"),picBox=$("pic");
 let cvCss="";
+/* ---------- the cards: the film in the camera, and its neighbour looking in from the side ---------- */
+// PK.dx: how far the finger has pulled the cards sideways (points). PK.dir: which neighbour is shown, +1 the next film (it waits at the right edge), -1 the one before.
+const PK={gap:8,show:34,x:0,w:0,dx:0,dir:1,swap:0,ctx:null,name:""};
+function peekWanted(){                                // upright, more than one film, and not a test of the bare picture
+  if(typeof BARE!=="undefined"&&BARE) return false;
+  const side=window.matchMedia&&matchMedia("(orientation:landscape) and (max-height:540px)").matches;
+  return !side&&FORMATS[S.format].stocks.length>1&&!document.getElementById("cam").classList.contains("bare");
+}
+function peekRoom(){const on=peekWanted();document.getElementById("cam").classList.toggle("peekon",on);return on?PK.gap+PK.show:0;}
+function peekStock(){const l=FORMATS[S.format].stocks,n=l.length;return l[(l.indexOf(S.stock)+PK.dir+n)%n];}
+function placePeek(){
+  const p=$("peek"),t=PK.dx?"translateX("+PK.dx+"px)":"";
+  p.style.left=(PK.dir>0?PK.x+PK.w+PK.gap:PK.x-PK.w-PK.gap)+"px";
+  cv.style.transform=t;picBox.style.transform=t;p.style.transform=t;
+  const nm=nameOf(peekStock());if(nm!==PK.name){PK.name=nm;$("peekName").textContent=nm;}
+}
+// The neighbour is drawn with the very same picture, light and wear as the film in the camera, through its own colours.
+// Only the part of its card that can be seen is drawn (a slice at the edge until the finger pulls it in), so it costs little.
+function drawPeek(U,f,lt){
+  if(!document.getElementById("cam").classList.contains("peekon")||recording||!PK.w) return false;
+  const pc=$("peekCv");if(pc.width!==cv.width||pc.height!==cv.height){pc.width=cv.width;pc.height=cv.height;PK.ctx=null;}
+  const k=cv.width/PK.w,vis=Math.min(PK.w,(PK.dir>0?PK.show:0)+Math.abs(PK.dx)+2),wpx=Math.min(cv.width,Math.ceil(vis*k));
+  if(wpx<2) return false;
+  const x0=PK.dir>0?0:cv.width-wpx,nb=peekStock(),L=stockLook(nb,f),st=FILM_STOCKS[nb];
+  bind(5,L.lt||noiseTex);
+  use(PR.film,Object.assign({},U,L.u,{uGrain:st.grain*FORMATS[S.format].grainMul*S.grainAmt}));
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);
+  gl.enable(gl.SCISSOR_TEST);gl.scissor(x0,0,wpx,cv.height);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.SCISSOR_TEST);
+  const c=PK.ctx||(PK.ctx=pc.getContext("2d"));
+  try{c.drawImage(cv,x0,0,wpx,cv.height,x0,0,wpx,cv.height);}catch(e){}
+  bind(5,lt||noiseTex);
+  return true;
+}
+// A slide that went far enough: the cards glide the rest of the way, the film changes, and the cards are put back in one go
+// right after the new film has been drawn (so the old one is never seen jumping back).
+function peekCommit(dir){
+  const c=$("cam");c.classList.add("gliding");PK.dx=-dir*(PK.w+PK.gap);placePeek();
+  setTimeout(()=>{c.classList.remove("gliding");stepStock(dir,true);PK.swap=1;},230);
+}
+function peekBack(){const c=$("cam");c.classList.add("gliding");PK.dx=0;placePeek();setTimeout(()=>{c.classList.remove("gliding");PK.dir=1;placePeek();},230);}
 function sizeCanvas(aspect){
   // Draw the picture at exactly the size it has on this screen, pixel for pixel, whenever that is a sensible video size.
   // A picture drawn at one size and then stretched a little to fit comes out soft, and grain is the first thing to suffer.
   // Otherwise (small windows, very large screens) draw it 1080 high as before and let the browser scale it.
   // The size on screen is kept to whole points and the canvas to whole points times the screen's pixel ratio: browsers only map 1:1 then.
-  const dpr=window.devicePixelRatio||1,bw=finder.clientWidth,bh0=finder.clientHeight;
+  const dpr=window.devicePixelRatio||1,bw=finder.clientWidth-peekRoom(),bh0=finder.clientHeight;
   if(bw<2||bh0<2) return;
   const a=S.format==="s8"?SHAPES[S.shape]:FORMATS[S.format].aspect,A=aspect>=1?a:1/a;
   const top=0,roomy=true,bh=bh0;                    // the top line and the shape choice float over the viewfinder; the picture gets all of it
@@ -928,7 +968,7 @@ function sizeCanvas(aspect){
     let W=Math.round(w*dpr),H=Math.round(h*dpr);
     W-=W%2;H-=H%2;
     const short=Math.min(W,H);
-    if(short<840||short>1600){const long=Math.round(1080*a/2)*2;W=aspect>=1?long:1080;H=aspect>=1?1080:long;}
+    if(short<720||short>1600){const long=Math.round(1080*a/2)*2;W=aspect>=1?long:1080;H=aspect>=1?1080:long;}
     if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
   }
   const sc=Math.min(bw*dpr/cv.width,bh*dpr/cv.height),exact=sc>=1&&sc<1.02;
@@ -939,6 +979,7 @@ function sizeCanvas(aspect){
   if(css!==cvCss){
     cvCss=css;
     for(const el of [cv,picBox]){el.style.width=cw+"px";el.style.height=ch+"px";el.style.left=x+"px";el.style.top=y+"px";}
+    PK.x=x;PK.w=cw;{const p=$("peek");p.style.width=cw+"px";p.style.height=ch+"px";p.style.top=y+"px";}placePeek();
     const under=bh0-(y+ch);picBox.style.setProperty("--zb",(under<58?68-under:10)+"px");
     $("cam").classList.toggle("noline",under<92);                                        // the line of readings needs clear space under the picture     // where the shape keys lie over the picture, the zoom slider sits above them
   }
@@ -1116,7 +1157,9 @@ function develop(now){
       uT:geo.t,uE:geo.e};
     // The small previews are drawn first. Reading them back makes the page wait for the graphics chip, and at this point it has only small jobs queued.
     if(liveThumbs(U,PB,pw,ph,f)){bind(0,PB.tex);bind(5,lt||noiseTex);bind(6,grainTex);}
+    drawPeek(U,f,lt);
     use(PR.film,U);draw(null);
+    if(PK.swap){PK.swap=0;PK.dx=0;PK.dir=1;placePeek();}
   }
   frames++;MV.lastRender=now;
   if(frames===3) $("cam").classList.add("ready");   // the first pictures are in: let the viewfinder fade up
@@ -1888,7 +1931,7 @@ function showFilmInStrip(smooth){                    // bring the film in use in
 }
 function paint(){
   const isVhs=S.format==="vhs",live=mode==="live";
-  {const no=FORMATS[S.format].stocks.indexOf(S.stock)+1;$("filmNo").textContent=no;$("picNo").textContent=no;$("picNameT").textContent=nameOf(S.stock);}
+  {const no=FORMATS[S.format].stocks.indexOf(S.stock)+1;$("filmNo").textContent=no;$("picNo").textContent=no;$("picNameT").textContent=nameOf(S.stock);$("bigName").textContent=nameOf(S.stock);if(peekRoom()!==PK.room){PK.room=peekRoom();cvCss="";sizeCanvas(srcAspect);}else placePeek();}
   $("stockBtn").textContent=nameOf(S.stock);$("stockBtn").setAttribute("aria-label","Film in the camera: "+nameOf(S.stock)+". Press to change it");
   $("filmSub").textContent=FILM_INFO[S.stock]?FILM_INFO[S.stock][0].replace(". ",", "):"";
   $("trigLabel").textContent=recording?"Stop":S.shoot==="photo"?"Photo":"Record";
@@ -2094,11 +2137,13 @@ function showFilmTag(dir){
   clearTimeout(tagT);tagT=setTimeout(()=>tag.classList.add("off"),1100);
 }
 function dip(){const c=$("cam");c.classList.add("swap");setTimeout(()=>c.classList.remove("swap"),120);}   // a soft blink of the picture as something changes
-function stepStock(dir){
+function stepStock(dir,quiet){
   if(recording){toast("Stop recording to change film.");return;}
   const list=FORMATS[S.format].stocks,n=list.length;
   S.stockBy[S.format]=list[(list.indexOf(S.stock)+dir+n)%n];
-  remember();paint();showFilmTag(dir);dip();
+  remember();paint();
+  if(quiet){const pn=$("picName");pn.classList.add("flash");void pn.offsetWidth;setTimeout(()=>pn.classList.remove("flash"),60);$("toast").classList.add("off");}
+  else{showFilmTag(dir);dip();}
 }
 // On the picture: a sideways flick changes film; sliding up or down sets exposure (up is brighter); two fingers pinch to zoom.
 {
@@ -2108,7 +2153,7 @@ function stepStock(dir){
     if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,.zp4,.shotcard,#briSl,#evRead"))) return;
     pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     try{fd.setPointerCapture(e.pointerId);}catch(x){}
-    if(pts.size===2){sw=null;zoomGoal=null;two={d:gap(),z:S.zoom};$("zoomRead").classList.remove("off");return;}   // a second finger: this is a pinch, not a swipe
+    if(pts.size===2){if(PK.dx&&!$("cam").classList.contains("gliding")) peekBack();sw=null;zoomGoal=null;two={d:gap(),z:S.zoom};$("zoomRead").classList.remove("off");return;}   // a second finger: this is a pinch, not a swipe
     if(pts.size>2||!e.isPrimary){sw=null;return;}
     sw={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,ev:S.ev,mode:"",h:Math.max(120,cv.getBoundingClientRect().height)};
   });
@@ -2119,6 +2164,12 @@ function stepStock(dir){
     if(!sw||e.pointerId!==sw.id) return;
     const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
     if(!sw.mode&&Math.abs(dy)>14&&Math.abs(dy)>Math.abs(dx)*1.5) sw.mode="ev";      // clearly up or down: exposure
+    if(!sw.mode&&Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.5&&$("cam").classList.contains("peekon")&&!recording&&!$("cam").classList.contains("gliding")&&$("filmSheet").hidden&&$("labBoard").hidden) sw.mode="film";   // clearly sideways: the cards follow the finger
+    if(sw.mode==="film"){
+      const d=Math.max(-(PK.w+PK.gap),Math.min(PK.w+PK.gap,dx)),dir=d<0?1:-1;
+      if(dir!==PK.dir){PK.dir=dir;PK.name="";}
+      PK.dx=d;placePeek();
+    }
     if(sw.mode==="ev"){
       const v=Math.max(-3,Math.min(3,Math.round((sw.ev-(dy-Math.sign(dy)*14)/sw.h*4)*10)/10))||0;   // the whole height of the picture is four stops
       if(v!==S.ev){S.ev=v;showEvFigure();}   // only the figure is redrawn while the finger moves
@@ -2127,6 +2178,7 @@ function stepStock(dir){
   const end=e=>{
     if(!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
+    if(PK.dx&&(two||e.type!=="pointerup")&&!$("cam").classList.contains("gliding")) peekBack();
     if(two){if(pts.size<2){two=null;sw=null;setTimeout(()=>{if(!zoomDir&&!two)$("zoomRead").classList.add("off");},900);}return;}
     if(!sw||e.pointerId!==sw.id) return;
     const dx=e.clientX-sw.x,dy=e.clientY-sw.y,dt=e.timeStamp-sw.t,mode=sw.mode;sw=null;
@@ -2134,6 +2186,10 @@ function stepStock(dir){
     if(e.type!=="pointerup"||mode==="ev") return;
     if(Math.abs(dx)<10&&Math.abs(dy)<10&&dt<600&&(!$("filmSheet").hidden||!$("labBoard").hidden)){   // a tap on the picture puts a sheet away: back to shooting in one touch
       if(!$("filmSheet").hidden) filmSheet(false); else labBoard(false);return;}
+    if(mode==="film"){                                                      // let go: far enough, or a quick flick, takes the next card; otherwise they spring back
+      if(Math.abs(dx)>PK.w*.28||(Math.abs(dx)>40&&dt<350)) peekCommit(dx<0?1:-1); else peekBack();
+      return;
+    }
     if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy)*1.5||dt>1000) return;     // a clear sideways flick only
     stepStock(dx<0?1:-1);                                                   // finger moves left: next film
   };
@@ -2214,7 +2270,7 @@ if(!FRAMED&&"serviceWorker" in navigator&&(location.protocol==="https:"||locatio
 $("homeNote").hidden=!(IS_IOS&&!STANDALONE&&!FRAMED);
 if(FRAMED) showCard(false);
 else startLive(true).then(ok=>{if(!ok&&mode==="test") showCard(false);});
-window.__reel8={dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
+window.__reel8={PK,peekStock,dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
   get locked(){return MV.locked;},get status(){return $("camStatus").textContent;},
   blendTest(els,shares){srcAspect=els[0].naturalWidth/els[0].naturalHeight;beginFrame(srcAspect);let ws=0;els.forEach((e,i)=>{expose(e,shares[i]/(ws+shares[i]));ws+=shares[i];});develop(performance.now());},dustSheet(){return dustCanvas?dustCanvas.toDataURL("image/png"):null;},get mode(){return mode;},get frames(){return frames;},clips,loadClip,paint,buildStocks,
   still(el){stillEl=el;mode="still";card(false);},snap(){return new Promise(r=>{snapCb=r;});},
