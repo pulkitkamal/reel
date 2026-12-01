@@ -1531,7 +1531,7 @@ uniform vec4 uDp[4],uDq[4],uSc[6],uSd[6],uLk,uLk2,uHr,uHq,uHp[8];
 uniform vec3 uLkWb;
 uniform vec2 uOut,uWeave,uOff1,uOff2;
 uniform vec3 uWb,uBlack,uWhite,uGam,uKc,uTone,uM0,uM1,uM2,uShT,uHiT,uCh;uniform sampler2D uLut,uGrainTex;uniform float uLutOn,uLift,uGm,uGk,uGrho,uGskew;uniform vec4 uGrot;uniform vec2 uJit;
-uniform float uSeed,uEv,uSat,uK,uGrain,uGs,uHal,uHalK,uHalCore,uHalNear,uHalE,uShoulder,uBloom,uBw,uFlicker,uOver,uSide,uFmt,uVig,uCa,uCorner,uT,uE,uFl,uFlash,uDsz,uGain,uOff,uSh,uHd,uVexp;
+uniform float uSeed,uEv,uSat,uK,uGrain,uGs,uHal,uHalK,uHalCore,uHalNear,uHalE,uHalG,uShoulder,uBloom,uBw,uFlicker,uOver,uSide,uFmt,uVig,uCa,uCorner,uT,uE,uFl,uFlash,uDsz,uGain,uOff,uSh,uHd,uVexp;
 // second colour choice: look the colour up in a table (33 steps a side, laid out as 33 tiles in a row, one for each step of blue)
 vec3 lut3(vec3 c){
   c=clamp(c,0.,1.);float n=33.,b=c.b*(n-1.),b0=floor(b),b1=min(b0+1.,n-1.);
@@ -1868,6 +1868,38 @@ function target(name,w,h,half){
   t.w=w;t.h=h;t.ty=ty;
   gl.bindTexture(gl.TEXTURE_2D,t.tex);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,ty,null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.tex,0);
+  return t;
+}
+// The halation passes hold light far brighter than white (a lamp at night), and its faint tail a long way below it. Plain 8-bit pictures
+// cannot hold both: the tail came out in steps, as a flat pale band with a hard outer edge. Where the phone can, these passes use finer (half-float) pictures.
+let HFLOAT=null;
+function halfFloat(){
+  if(HFLOAT!==null) return HFLOAT;
+  HFLOAT=0;
+  try{
+    const e=gl.getExtension("OES_texture_half_float"),l=gl.getExtension("OES_texture_half_float_linear");
+    gl.getExtension("EXT_color_buffer_half_float");
+    if(e&&l){
+      const t=makeTex(false),fb=gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,4,4,0,gl.RGBA,e.HALF_FLOAT_OES,null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE) HFLOAT=e.HALF_FLOAT_OES;
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fb);gl.deleteTexture(t);
+    }
+  }catch(e){HFLOAT=0;}
+  return HFLOAT;
+}
+function targetF(name,w,h){
+  const hf=halfFloat();
+  if(!hf) return target(name,w,h);
+  let t=T[name];
+  if(t&&t.w===w&&t.h===h) return t;
+  if(!t){t=T[name]={tex:makeTex(false),fb:gl.createFramebuffer()};}
+  t.w=w;t.h=h;
+  gl.bindTexture(gl.TEXTURE_2D,t.tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,hf,null);
   gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.tex,0);
   return t;
@@ -3605,7 +3637,7 @@ if(!FRAMED&&"serviceWorker" in navigator&&(location.protocol==="https:"||locatio
 $("homeNote").hidden=!(IS_IOS&&!STANDALONE&&!FRAMED);
 if(FRAMED) showCard(false);
 else startLive(true).then(ok=>{if(!ok&&mode==="test") showCard(false);});
-window.__reel8={RUN,HAIRR,HAIRQ,HAIRP,rollDamage,DUSTP,DUSTQ,SCRP,SCRQ,CHAR,FILM_STOCKS,PK,peekStock,placePeek,dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
+window.__reel8={get HFLOAT(){return HFLOAT;},RUN,HAIRR,HAIRQ,HAIRP,rollDamage,DUSTP,DUSTQ,SCRP,SCRQ,CHAR,FILM_STOCKS,PK,peekStock,placePeek,dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
   get locked(){return MV.locked;},get status(){return $("camStatus").textContent;},
   blendTest(els,shares){srcAspect=els[0].naturalWidth/els[0].naturalHeight;beginFrame(srcAspect);let ws=0;els.forEach((e,i)=>{expose(e,shares[i]/(ws+shares[i]));ws+=shares[i];});develop(performance.now());},dustSheet(){return dustCanvas?dustCanvas.toDataURL("image/png"):null;},get mode(){return mode;},get frames(){return frames;},clips,loadClip,paint,buildStocks,
   still(el){stillEl=el;mode="still";card(false);},snap(){return new Promise(r=>{snapCb=r;});},

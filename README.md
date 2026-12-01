@@ -67,3 +67,7 @@ Lens smudge (a ruler under effects, wear, off to begin with): dust on the front 
 The Super 8 picture is worked out 520 points on its short side, with a light blur for the softness of small film.
 
 Finding your way: every tool carries a word, and the film name carries "change film". After each photo or clip a card shows it for a few seconds, with "view" to open it and save or share; a photo also blinks the picture white for an instant. The first time the camera opens, three short tips point at the film name, the effects key and your shots; taps pass straight through them, and About can show them again.
+
+Halation, 1 Dec (v56, on top of v55's tighter rim): the glow round a light is now worked out in finer steps where the phone allows (half-float pictures), so it fades smoothly from the light's edge. Before, its faint outer part came out as a flat pale band with a hard edge, like a faded copy of the light. A thin light (a neon tube) no longer shows stripes beside it. Films whose rim came out faint and pink-grey (the daylight and pale films) are each set stronger, so every colour film shows a red-orange rim; the strengths are in `HALFIT` in the code.
+
+Note for whoever edits next: `src/` is behind `index.html` (it has been for several versions). Edit `index.html` directly; running `build.sh` now would bring back an old app.
