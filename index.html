@@ -1226,7 +1226,7 @@ for(const k of ["MOCHA","CHAI","MATCHA","ESPRESSO","CORTADO"]) FILM_STOCKS[k]=Ob
 // The Super 8 look, as chosen from three strengths shown side by side (the strongest): a soft picture (the small size and blur below),
 // twice the glow round lights, three and a half times the bloom, and blacks lifted off the floor to a milky dark grey.
 const LOOK={hal:2,bloom:3.5,lift:.05,shoulder:1};
-const HALO={thr:.9,r:.9,k:3.6,wide:4,near:.5,area:.98,core:.3};   // r: reach of the close glow; wide: how much further the tail goes; near: share of the close glow; core: how much shows over the light itself
+const HALO={thr:.9,r:.9,k:3.6,wide:2.2,near:.65,area:.98,core:.3};   // r: reach of the close glow; wide: how much further the tail goes; near: share of the close glow; core: how much shows over the light itself
 function halAmt(){const a=S.halAmt;return a<=1?a:1+(a-1)*.55;}   // past 100 the ring also grows wider (see h2), so its strength climbs more gently
 function halReach(){const a=S.halAmt;return a<=1?1:1+(a-1)*.7;}
 const SMUDGE={ang:-.42,steps:[.008,.016,.032,.064,.12],haze:.5,streak:2.6};   // lens smudge: the wipe direction, how far the streak reaches (in steps), and how strong haze and streak are
@@ -1430,9 +1430,9 @@ const FS_HOTW=COMMON+`uniform sampler2D uA,uB,uC;uniform float uArea;
 void main(){
   float a=texture2D(uA,vUv).r,b=texture2D(uB,vUv).r,m=0.;
   for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec3 c=texture2D(uC,(vec2(float(i),float(j))+.5)/4.).rgb;m+=dot(c*c,vec3(.3,.5,.2));}
-  float day=smoothstep(.05,.22,m/16.);
+  float day=smoothstep(.05,.22,m/16.);day*=1.;
   float w=a*max(1.-uArea*smoothstep(.22,.6,b),.06);
-  gl_FragColor=vec4(w*mix(1.,.3,day),w*(1.-day)*(1.-day),0.,1.);   // red: for halation; green: for the heart of the light, at night only
+  gl_FragColor=vec4(w*mix(1.,.2,day),w*(1.-day)*(1.-day),0.,1.);   // red: for halation; green: for the heart of the light, at night only
 }`;
 // 2b. lens flare, step 1: keep only what is burnt out to white (lamps, the sun, glints), shrunk 4 times
 const FS_HOT=COMMON+`uniform sampler2D uTex;uniform vec2 uPx;
@@ -1518,11 +1518,11 @@ void main(){
 }`;
 // 3a. film
 const FS_FILM=COMMON+`uniform sampler2D uP,uGlow,uHalo,uNoise,uDustTex,uFlare;
-uniform vec4 uDp[4],uDq[4],uSc[6],uSd[6],uLk,uLk2,uHr,uHq;
+uniform vec4 uDp[4],uDq[4],uSc[6],uSd[6],uLk,uLk2,uHr,uHq,uHp[8];
 uniform vec3 uLkWb;
 uniform vec2 uOut,uWeave,uOff1,uOff2;
 uniform vec3 uWb,uBlack,uWhite,uGam,uKc,uTone,uM0,uM1,uM2,uShT,uHiT,uCh;uniform sampler2D uLut,uGrainTex;uniform float uLutOn,uLift,uGm,uGk,uGrho,uGskew;uniform vec4 uGrot;uniform vec2 uJit;
-uniform float uSeed,uEv,uSat,uK,uGrain,uGs,uHal,uHalK,uHalCore,uShoulder,uBloom,uBw,uFlicker,uOver,uSide,uFmt,uVig,uCa,uCorner,uT,uE,uFl,uFlash,uDsz,uGain,uOff,uSh,uHd,uVexp;
+uniform float uSeed,uEv,uSat,uK,uGrain,uGs,uHal,uHalK,uHalCore,uHalNear,uShoulder,uBloom,uBw,uFlicker,uOver,uSide,uFmt,uVig,uCa,uCorner,uT,uE,uFl,uFlash,uDsz,uGain,uOff,uSh,uHd,uVexp;
 // second colour choice: look the colour up in a table (33 steps a side, laid out as 33 tiles in a row, one for each step of blue)
 vec3 lut3(vec3 c){
   c=clamp(c,0.,1.);float n=33.,b=c.b*(n-1.),b0=floor(b),b1=min(b0+1.,n-1.);
@@ -1604,7 +1604,11 @@ void main(){
   // close round the lamp or the burnt-out edge. Ordinary bright things (a pale wall, a lit leaf) do not get one.
   vec3 hh=texture2D(uHalo,uv).rgb;float hl=hh.x;hl*=hl*(3.-2.*hl);  // eased: a smooth start, so even the faintest edge of the tail fades to nothing
   float hm=1.-(1.-mix(uHalCore,1.,smoothstep(.15,.5,hh.z)))*smoothstep(.35,1.,dot(c,vec3(.3,.5,.2)));   // a hot lamp at night glows right into its heart; a lit panel indoors keeps its own colour   // over the light itself the red barely shows (it is already full), but right next to it, it does: no dark gap
-  c+=mix(vec3(1.,.17,.045),vec3(.5),uBw)*hl*uHal*uHalK*hm+gw*uBloom;
+  // Real halation is not one even orange disc. Right against the light it is a bright red-orange rim; further out the little light
+  // that strays that far is deep red, and fades fast. So the close part and the tail are coloured apart.
+  float hn=hh.z,ht=max(hh.x-uHalNear*hn,0.)/max(1.-uHalNear,.01);hn*=hn*(3.-2.*hn);ht*=ht*(3.-2.*ht);
+  vec3 hcol=vec3(1.,.30,.09)*hn*uHalNear+vec3(.95,.07,.03)*ht*(1.-uHalNear)*1.15;
+  c+=mix(hcol,vec3(.5)*hl,uBw)*uHal*uHalK*hm+gw*uBloom;
   if(uFl>.5){vec3 fl=texture2D(uFlare,uv).rgb;c+=fl*fl*4.;}      // lens flare is light in the lens: it goes through the film like the rest of the picture
   float vg=clamp(1.-uVig*pow(min(r2,1.),uVexp),0.,1.);
   c*=exp2(uEv)*uFlicker*vg*uFlash;
@@ -1688,16 +1692,20 @@ void main(){
     lc=max(lc,tx*max(b.y,0.));
     dk=max(dk,dot(tx,vec3(.3333))*max(-b.y,0.));                 // a hair caught in the gate while filming blocked the light: it is dark
   }
-  if(uHq.z>0.){                                   // a hair caught in the gate: it pokes in from the frame edge, bends, thins to its tip
-    vec2 o=lp-uHr.xy*rsz;float ca=cos(uHr.z),sa=sin(uHr.z);
-    float t=o.x*ca+o.y*sa,n=-o.x*sa+o.y*ca,Lh=uHr.w*m,tt=clamp(t/Lh,0.,1.);
-    float bend=uHq.x*Lh*tt*tt+.012*Lh*sin(tt*9.+uHq.w);
-    float wd=uHq.y*m*(1.-.65*tt*tt)+.35;
-    float hairA=(1.-smoothstep(wd-1.3,wd+1.1,abs(n-bend)))*smoothstep(-2.,0.,t)*(1.-smoothstep(Lh*.85,Lh,t))*(.82+.18*sin(tt*31.+uHq.w*3.));   // soft-edged, a touch uneven along its length
+  if(uHq.z>0.){                                   // a hair caught in the gate: it pokes in from the frame edge, wanders and curls, thins to its tip
+    vec2 o=lp-uHr.xy*rsz;
+    float bd=1e5,bt=0.;vec2 pa=uHp[0].xy*m;
+    for(int k=0;k<8;k++){vec4 v=uHp[k];vec2 b1=v.zw*m;
+      for(int e=0;e<2;e++){vec2 b=e==0?b1:(k<7?uHp[k+1].xy*m:b1);vec2 a=e==0?v.xy*m:b1,ab=b-a;float h=clamp(dot(o-a,ab)/max(dot(ab,ab),1e-4),0.,1.);float dd=length(o-a-ab*h);if(dd<bd){bd=dd;bt=(float(k*2+e)+h)/15.;}}}
+    float wv=.75+.25*sin(bt*23.+uHq.w*5.)*sin(bt*7.3+uHq.w);                 // its thickness varies along its length
+    float wd=uHq.y*m*(1.-.6*bt)*wv+.3;
+    float core=1.-smoothstep(wd-.9,wd+.9,bd);
+    float soft=.3*(1.-smoothstep(wd,wd*3.+2.5,bd));                          // it sits just off the film, so it casts a faint soft shadow round itself
+    float hairA=max(core,soft)*(1.-smoothstep(.88,1.,bt));
     dk=max(dk,hairA*uHq.z);
   }
   float la=max(lc.r,max(lc.g,lc.b));
-  float da=0.;
+  float da=0.,dl=0.;
   for(int i=0;i<6;i++){
     vec4 a=uSc[i];vec4 b=uSd[i];
     float yy=lp.y-a.y*rsz.y,len=a.z*m,dx=lp.x-a.x*rsz.x;
@@ -1711,10 +1719,12 @@ void main(){
       float line=1.-smoothstep(wd-.45*u1,wd+.45*u1,abs(cx));
       float seg=smoothstep(-1.5*u1,2.*u1,yy)*(1.-smoothstep(len-3.*u1,len+1.5*u1,yy));
       float dens=mix(.55+.9*w1.b,bead*(.8+.6*w1.b),b.x);                  // solid scratch: uneven darkness; dotted: only the beads
-      da=max(da,line*seg*a.w*clamp(dens,0.,1.2));
+      float sv=line*seg*a.w*clamp(dens,0.,1.2);
+      if(b.w>.5) dl=max(dl,sv); else da=max(da,sv);   // a scratch through the picture layer lets light through (light line); one on the back of the film is dark
     }
   }
   g*=mix(vec3(1.),mix(vec3(.45,.42,.30),vec3(.4),uBw),min(da,1.));
+  g=mix(g,mix(vec3(.86,.97,.93),vec3(.95),uBw),min(dl*.85,1.));             // light scratches: pale, a little green-blue, where the top colour layers were scraped off
   g=g*(1.-la)+mix(lc*vec3(.97,.95,.90),vec3(la*.95),uBw);
   g*=1.-.88*min(dk*1.6,1.);
   vec3 outc=g;
@@ -1977,7 +1987,7 @@ const DUSTP=new Float32Array(16),DUSTQ=new Float32Array(16),SCRP=new Float32Arra
 // What lasts from frame to frame. A scratch comes from the film rubbing on something in the camera, so it runs the whole height of
 // every frame, in the same place, for seconds, drifting a little sideways, until the dirt that made it falls away. A hair caught in
 // the gate sits at the edge of the frame, poking in, and stays there, trembling, for a few seconds, then is gone.
-const RUN={sc:[{on:0},{on:0}],hair:{on:0}},HAIRR=new Float32Array(4),HAIRQ=new Float32Array(4),HAIR0=new Float32Array(4);   // (four numbers go to the graphics chip as a Float32Array)
+const RUN={sc:[{on:0},{on:0}],hair:{on:0}},HAIRR=new Float32Array(4),HAIRQ=new Float32Array(4),HAIR0=new Float32Array(4),HAIRP=new Float32Array(32);   // (four numbers go to the graphics chip as a Float32Array)
 function rollDamage(amount){
   const rr=Math.random;
   if(!(amount>0)){RUN.sc[0].on=RUN.sc[1].on=RUN.hair.on=0;}
@@ -1990,7 +2000,8 @@ function rollDamage(amount){
   const h=RUN.hair;                            // the gate hair takes the last dust place while it is there
   if(!h.on&&amount>0&&rr()<.0022*amount){
     const side=Math.floor(rr()*4),along=.12+rr()*.76,inn=-.03+rr()*.03;   // its root sits at or just past the edge
-    h.on=1;h.age=0;h.life=Math.round(18*(2+rr()*6));h.len=.05+rr()*.13;h.w=.0012+rr()*.0014;h.curv=(rr()-.5)*.8;h.ph=rr()*6.283;
+    h.on=1;h.age=0;h.life=Math.round(18*(2+rr()*6));h.len=.06+rr()*.14;h.w=.0011+rr()*.0012;h.ph=rr()*6.283;
+    h.c0=(rr()-.5)*.07;h.c1=(rr()-.5)*.3;h.c2=.03+rr()*.06;h.cf=3+rr()*6;   // a hair is never straight: it bends smoothly and curls, more towards its tip
     h.x=side===0?inn:side===1?1-inn:along;h.y=side===2?inn:side===3?1-inn:along;
     h.a=[0,Math.PI,Math.PI/2,-Math.PI/2][side]+(rr()-.5)*1.2;h.a0=h.a;
   }
@@ -2000,8 +2011,11 @@ function rollDamage(amount){
     else{
       if(rr()<.04) h.a0+=(rr()-.5)*.5;        // now and then it twitches into a new rest
       h.a=h.a0+Math.sin(h.age*.21+h.ph)*.05+(rr()-.5)*.04;   // and trembles about it
-      HAIRR[0]=h.x+(rr()-.5)*.0012;HAIRR[1]=h.y+(rr()-.5)*.0012;HAIRR[2]=h.a;HAIRR[3]=h.len;
-      HAIRQ[0]=h.curv+Math.sin(h.age*.17+h.ph)*.02;HAIRQ[1]=h.w;HAIRQ[2]=.75;HAIRQ[3]=h.ph;
+      HAIRR[0]=h.x+(rr()-.5)*.0008;HAIRR[1]=h.y+(rr()-.5)*.0008;HAIRR[2]=h.a;HAIRR[3]=h.len;
+      // its shape as eight points from the root, in shares of the frame's short side; the root is held, the free end flutters most
+      let ang=h.a,px=0,py=0;const sg=h.len/15,fl=Math.sin(h.age*.23+h.ph)*.035+(rr()-.5)*.012;
+      for(let k=0;k<16;k++){HAIRP[k*2]=px;HAIRP[k*2+1]=py;if(k<15){const t=k/15;ang+=h.c0+h.c1*t*t+h.c2*Math.sin(t*h.cf+h.ph)+fl*t;px+=Math.cos(ang)*sg;py+=Math.sin(ang)*sg;}}
+      HAIRQ[0]=0;HAIRQ[1]=h.w;HAIRQ[2]=.8;HAIRQ[3]=h.ph;
     }
   }
   for(let i=0;i<3;i++){                       // short scratch ticks: new on each frame, and fewer than before, as the long ones now carry the look
@@ -2010,17 +2024,17 @@ function rollDamage(amount){
     const str=t<.6?.5+rr()*.4:t<.88?.45+rr()*.35:.35+rr()*.3;      // the longer the line, the fainter it is
     const dotted=t>=.6&&rr()<.25;
     SCRP[i*4]=.02+rr()*.96;SCRP[i*4+1]=rr()*.97;SCRP[i*4+2]=len;SCRP[i*4+3]=on?(dotted?.75+rr()*.25:str):0;
-    SCRQ[i*4]=dotted?1:0;SCRQ[i*4+1]=rr()*50;SCRQ[i*4+2]=1;
+    SCRQ[i*4]=dotted?1:0;SCRQ[i*4+1]=rr()*50;SCRQ[i*4+2]=1;SCRQ[i*4+3]=rr()<.4?1:0;
   }
   for(let k=0;k<2;k++){                       // the long scratches that stay
     const r=RUN.sc[k],i=3+k;
-    if(!r.on&&amount>0&&rr()<.0022*amount){r.on=1;r.age=0;r.life=Math.round(18*(3+rr()*10));r.x=.04+rr()*.92;r.vx=(rr()-.5)*.0003;r.str=.32+rr()*.3;r.w=.8+rr()*.6;}
+    if(!r.on&&amount>0&&rr()<.0011*amount){r.on=1;r.age=0;r.life=Math.round(18*(2+rr()*7));r.x=.04+rr()*.92;r.vx=(rr()-.5)*.0003;r.str=.32+rr()*.3;r.w=.8+rr()*.6;r.light=rr()<.65?1:0;}
     if(r.on){r.age++;if(r.age>r.life) r.on=0;}
     if(r.on){
       r.x=Math.min(.99,Math.max(.01,r.x+r.vx+(rr()-.5)*.00018));
       const env=Math.min(1,r.age/6,(r.life-r.age)/10);
       SCRP[i*4]=r.x;SCRP[i*4+1]=-.05;SCRP[i*4+2]=4;SCRP[i*4+3]=r.str*env*(.8+.4*rr());
-      SCRQ[i*4]=0;SCRQ[i*4+1]=rr()*50;SCRQ[i*4+2]=r.w;  // a new stretch of film passes every frame, so the line's own unevenness changes
+      SCRQ[i*4]=0;SCRQ[i*4+1]=rr()*50;SCRQ[i*4+2]=r.w;SCRQ[i*4+3]=r.light;  // a new stretch of film passes every frame, so the line's own unevenness changes
     }else{SCRP[i*4+3]=0;}
   }
   const on=rr()<.05*amount;                   // rare: a long dotted trail down part of the frame
@@ -2448,8 +2462,8 @@ function develop(now){
     if(dmgHook) dmgHook(SCRP,SCRQ,DUSTP,DUSTQ);
     const wv=F.weave*S.weaveAmt;weaveStep();aeStep(now,PB);
     bind(0,PB.tex);bind(1,B.tex);bind(7,HB2.tex);bind(2,noiseTex);bind(3,dustTex);bind(4,hasFl?T.FL.tex:noiseTex);bind(5,lt||noiseTex);bind(6,grainTex);const GM=GRAIN[S.grain]||GRAIN[2],gpx=Math.min(cv.width,cv.height)/1080;
-    const U={uP:{tex:0},uGlow:{tex:1},uHalo:{tex:7},uHalK:HALO.k,uHalCore:HALO.core,uShoulder:LOOK.shoulder,uNoise:{tex:2},uDustTex:{tex:3},uFlare:{tex:4},uFl:hasFl?1:0,uLk:FLR.LK,uLk2:FLR.LK2,uLkWb:lt?f:st.wb,uFlash:FLR.mul,uLut:{tex:5},uLutOn:lt?1:0,uGrainTex:{tex:6},uGm:S.grain,uGk:GM.k,uGrho:GM.rho||1,uGskew:GM.skew||0,uGrot:ROT[(R()*8)|0],uJit:[(GM.jit||0)*st.grain*F.grainMul*10.64*gpx/cv.width,(GM.jit||0)*st.grain*F.grainMul*10.64*gpx/cv.height],
-      uDp:DUSTP,uDq:DUSTQ,uSc:SCRP,uSd:SCRQ,uHr:HAIRR,uHq:HAIRQ,uDsz:F.dsz,uOut:[cv.width,cv.height],
+    const U={uP:{tex:0},uGlow:{tex:1},uHalo:{tex:7},uHalK:HALO.k,uHalCore:HALO.core,uHalNear:HALO.near,uShoulder:LOOK.shoulder,uNoise:{tex:2},uDustTex:{tex:3},uFlare:{tex:4},uFl:hasFl?1:0,uLk:FLR.LK,uLk2:FLR.LK2,uLkWb:lt?f:st.wb,uFlash:FLR.mul,uLut:{tex:5},uLutOn:lt?1:0,uGrainTex:{tex:6},uGm:S.grain,uGk:GM.k,uGrho:GM.rho||1,uGskew:GM.skew||0,uGrot:ROT[(R()*8)|0],uJit:[(GM.jit||0)*st.grain*F.grainMul*10.64*gpx/cv.width,(GM.jit||0)*st.grain*F.grainMul*10.64*gpx/cv.height],
+      uDp:DUSTP,uDq:DUSTQ,uSc:SCRP,uSd:SCRQ,uHr:HAIRR,uHq:HAIRQ,uHp:HAIRP,uDsz:F.dsz,uOut:[cv.width,cv.height],
       uWeave:[WV.x*wv,WV.y*wv],
       uOff1:off1,uOff2:off2,uWb:lt?f:[st.wb[0]*f[0],st.wb[1]*f[1],st.wb[2]*f[2]],uBlack:st.black,uWhite:st.white,
       uSeed:seed,uEv:S.ev+dyn.ae,uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uVexp:F.vexp,uGrain:st.grain*F.grainMul*S.grainAmt,uGs:GM.gs*gpx,
@@ -3573,7 +3587,7 @@ if(!FRAMED&&"serviceWorker" in navigator&&(location.protocol==="https:"||locatio
 $("homeNote").hidden=!(IS_IOS&&!STANDALONE&&!FRAMED);
 if(FRAMED) showCard(false);
 else startLive(true).then(ok=>{if(!ok&&mode==="test") showCard(false);});
-window.__reel8={RUN,HAIRR,HAIRQ,rollDamage,DUSTP,DUSTQ,SCRP,SCRQ,CHAR,FILM_STOCKS,PK,peekStock,placePeek,dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
+window.__reel8={RUN,HAIRR,HAIRQ,HAIRP,rollDamage,DUSTP,DUSTQ,SCRP,SCRQ,CHAR,FILM_STOCKS,PK,peekStock,placePeek,dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
   get locked(){return MV.locked;},get status(){return $("camStatus").textContent;},
   blendTest(els,shares){srcAspect=els[0].naturalWidth/els[0].naturalHeight;beginFrame(srcAspect);let ws=0;els.forEach((e,i)=>{expose(e,shares[i]/(ws+shares[i]));ws+=shares[i];});develop(performance.now());},dustSheet(){return dustCanvas?dustCanvas.toDataURL("image/png"):null;},get mode(){return mode;},get frames(){return frames;},clips,loadClip,paint,buildStocks,
   still(el){stillEl=el;mode="still";card(false);},snap(){return new Promise(r=>{snapCb=r;});},
