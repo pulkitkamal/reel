@@ -1226,7 +1226,7 @@ for(const k of ["MOCHA","CHAI","MATCHA","ESPRESSO","CORTADO"]) FILM_STOCKS[k]=Ob
 // The Super 8 look, as chosen from three strengths shown side by side (the strongest): a soft picture (the small size and blur below),
 // twice the glow round lights, three and a half times the bloom, and blacks lifted off the floor to a milky dark grey.
 const LOOK={hal:2,bloom:3.5,lift:.05,shoulder:1};
-const HALO={thr:.9,sig:.0114,night:120,day:5,emax:160,area:.98,core:.3,k:1,near:.65};   // sig: first spread as a share of the frame width; night/day: how many times brighter than white a hot spot is taken to be
+const HALO={thr:.9,sig:.0114,night:200,day:15,emax:256,area:.98,core:.3,k:1,near:.65};   // sig: first spread as a share of the frame width; night/day: how many times brighter than white a hot spot is taken to be
 function halAmt(){const a=S.halAmt;return a<=1?a:1+(a-1)*.55;}   // past 100 the ring also grows wider (see h2), so its strength climbs more gently
 function halReach(){const a=S.halAmt;return a<=1?1:1+(a-1)*.7;}
 const SMUDGE={ang:-.42,steps:[.008,.016,.032,.064,.12],haze:.5,streak:2.6};   // lens smudge: the wipe direction, how far the streak reaches (in steps), and how strong haze and streak are
@@ -2439,7 +2439,7 @@ function develop(now){
     const sig=HALO.sig*gw*halReach(),stp=v=>v/1.45;     // the blur used spreads about 1.45 steps for each step size
     const blur2=(src,a,b,s1)=>{bind(0,src.tex);use(PR.blur,{uTex:{tex:0},uDir:[s1/gw,0],uThr:0});draw(a);bind(0,a.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,s1/gh],uThr:0});draw(b);};
     bind(0,Ps.tex);use(PR.hsrc,{uTex:{tex:0}});draw(HS);
-    blur2(HS,HA,HB,sig*1.3);blur2(HB,HA,HB,sig*2.6);  // how much around each burnt-out spot is burnt out too (a lamp alone, or a white sky)
+    blur2(HS,HA,HB,sig*2.5);blur2(HB,HA,HB,sig*5.);blur2(HB,HA,HB,sig*9.);  // how much of a wide area round each burnt-out spot is burnt out too (a lamp alone, or a white sky); wide, so a lamp counts the same all over
     bind(0,HS.tex);bind(1,HB.tex);bind(2,Ps.tex);use(PR.hotw,{uA:{tex:0},uB:{tex:1},uC:{tex:2},uArea:HALO.area,uBn:HALO.night,uBd:HALO.day,uEmax:HALO.emax});draw(HC);
     blur2(HC,HA,HB,stp(sig));                            // first bounce
     blur2(HB,HA,HD,stp(sig*1.732));                      // second: twice as far in all
@@ -2460,7 +2460,7 @@ function develop(now){
       uWeave:[WV.x*wv,WV.y*wv],
       uOff1:off1,uOff2:off2,uWb:lt?f:[st.wb[0]*f[0],st.wb[1]*f[1],st.wb[2]*f[2]],uBlack:st.black,uWhite:st.white,
       uSeed:seed,uEv:S.ev+dyn.ae,uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uVexp:F.vexp,uGrain:st.grain*F.grainMul*S.grainAmt,uGs:GM.gs*gpx,
-      uHal:st.hal/4.4*halAmt(),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw,uFlicker:1+((R()-.5)*.03+dyn.breath)*(S.format==="s16"?.45:1)*S.breathAmt,
+      uHal:st.hal/3*halAmt(),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw,uFlicker:1+((R()-.5)*.03+dyn.breath)*(S.format==="s16"?.45:1)*S.breathAmt,
       uOver:S.overscan?1:0,uSide:S.overscan?S.side:0,uFmt:S.format==="s16"?1:0,uVig:Math.min(.98,F.vig*S.vigAmt),uCa:F.ca,uCorner:F.corner,
       uT:geo.t,uE:geo.e,...charU(S.stock)};
     // The small previews are drawn first. Reading them back makes the page wait for the graphics chip, and at this point it has only small jobs queued.
@@ -2484,7 +2484,7 @@ const TH={gap:170,cost:0,last:0,tw:0,th:0,px:null,img:null,zero4:new Float32Arra
 function stockLook(name,f){                          // the settings that belong to one film
   const st=FILM_STOCKS[name],lt=lutFor(name);
   return {lt,u:{...charU(name),uLutOn:lt?1:0,uWb:lt?f:[st.wb[0]*f[0],st.wb[1]*f[1],st.wb[2]*f[2]],uLkWb:lt?f:st.wb,uBlack:st.black,uWhite:st.white,
-    uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uHal:st.hal/4.4*halAmt(),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw}};
+    uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uHal:st.hal/3*halAmt(),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw}};
 }
 function sizeStrip(){
   const a=SHAPES[S.shape],port=srcAspect<1,room=Math.max(60,(($("filmSheet").offsetHeight||(window.innerHeight<=700?148:168))-34)-28);   // what the films board leaves for a picture
