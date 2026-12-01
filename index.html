@@ -2242,7 +2242,7 @@ const R=Math.random;
 // One film frame is built in two steps. "Exposing" puts a camera picture into the small picture buffer; a second or third picture can be
 // blended in, which is what smears movement the way a film shutter does. "Developing" then turns that buffer into the finished frame.
 let FG=null;
-const GRAIN=[{gs:1.15,k:.725},{gs:1.12,k:.80},{gs:.93,k:.0685,rho:.72,skew:.35,jit:.5}];   // tried side by side in Settings; [2] is the new one
+const GRAIN=[{gs:1.15,k:.725},{gs:1.12,k:.80},{gs:.85,k:.0685,rho:.15,skew:.35,jit:.5}];   // v49: finer, and each colour layer mostly its own grain, measured against a physical grain model (he chose it on the grain test page)   // tried side by side in Settings; [2] is the new one
 const ROT=[[1,0,0,1],[0,1,-1,0],[-1,0,0,-1],[0,-1,1,0],[-1,0,0,1],[1,0,0,-1],[0,1,1,0],[0,-1,-1,0]].map(r=>new Float32Array(r));   // the grain is turned or flipped a different way each frame
 // Second colour choice (Settings): colour tables made with spektrafilm by Andrea Volpato, CC BY-SA 4.0 (see luts.js). Black and white has no table.
 const LUT={tex:{},asked:false};
