@@ -1226,7 +1226,9 @@ for(const k of ["MOCHA","CHAI","MATCHA","ESPRESSO","CORTADO"]) FILM_STOCKS[k]=Ob
 // The Super 8 look, as chosen from three strengths shown side by side (the strongest): a soft picture (the small size and blur below),
 // twice the glow round lights, three and a half times the bloom, and blacks lifted off the floor to a milky dark grey.
 const LOOK={hal:2,bloom:3.5,lift:.05,shoulder:1};
-const HALO={thr:.9,sig:.0068,night:260,day:20,emax:320,area:.98,core:.3,k:1,near:.65};   // sig: first spread as a share of the frame width; night/day: how many times brighter than white a hot spot is taken to be
+const HALO={thr:.9,sig:.0068,night:260,day:8,emax:320,area:.98,core:.3,k:1,near:.65};   // sig: first spread as a share of the frame width; night/day: how many times brighter than white a hot spot is taken to be
+// each film's halation evened out: measured as the red-orange light it adds round lamps at night, and set so every colour film shows a clear rim (1 = as is)
+const HALFIT={"50D": 1.97, "100D": 1.81, "200T": 0.87, "250D": 0.85, "500T": 0.87, "K64": 1.73, "VELVIA": 1.16, "400H": 1.11, "P400": 0.85, "GOLD": 0.85, "CHAI": 0.92, "MATCHA": 1.25, "ESPRESSO": 1.24, "CORTADO": 1.57, "CINDRA": 1.88, "SOLANE": 1.05, "LAGRA": 1.14, "ROSEL": 1.24, "RUBRA": 1.13};
 function halAmt(){const a=S.halAmt;return a<=1?a:1+(a-1)*.55;}   // past 100 the ring also grows wider (see h2), so its strength climbs more gently
 function halReach(){const a=S.halAmt;return a<=1?1:1+(a-1)*.7;}
 const SMUDGE={ang:-.42,steps:[.008,.016,.032,.064,.12],haze:.5,streak:2.6};   // lens smudge: the wipe direction, how far the streak reaches (in steps), and how strong haze and streak are
@@ -1419,8 +1421,10 @@ void main(){
 }`;
 // Halation source: how much light got right through the film here. Only light near the top of what the camera can hold counts,
 // whatever its colour (an orange lamp halates as much as a white one); it comes back up as red, in the film shader.
-const FS_HSRC=COMMON+`uniform sampler2D uTex;
-void main(){vec3 c=texture2D(uTex,vUv).rgb;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(vec3(smoothstep(.93,.995,m)),1.);}`;
+const FS_HSRC=COMMON+`uniform sampler2D uTex;uniform vec2 uPx;
+float mx(vec2 o){vec3 c=texture2D(uTex,vUv+o*uPx).rgb;return max(c.r,max(c.g,c.b));}
+void main(){float m=max(max(mx(vec2(-.5,-.5)),mx(vec2(.5,-.5))),max(mx(vec2(-.5,.5)),mx(vec2(.5,.5))));   // the brightest of the four picture pixels: a thin neon tube still counts as burnt out
+  gl_FragColor=vec4(vec3(smoothstep(.93,.995,m)),1.);}`;
 // two glows laid together: a close one and a wide one. Together they fall off the way halation does: strong right at the light, then a long soft tail
 const FS_MIX2=COMMON+`uniform sampler2D uA,uB,uC;uniform float uWa,uWb;
 void main(){vec2 a=texture2D(uA,vUv).rg;gl_FragColor=vec4(a.x*uWa+texture2D(uB,vUv).r*uWb,texture2D(uC,vUv).r,a.y,1.);}`;   // red: the two glows laid together; green: how deep inside a burnt-out light a point is; blue: the close glow of hot lights only
@@ -1429,9 +1433,9 @@ void main(){vec2 a=texture2D(uA,vUv).rg;gl_FragColor=vec4(a.x*uWa+texture2D(uB,v
 const FS_HOTW=COMMON+`uniform sampler2D uA,uB,uC;uniform float uArea,uBn,uBd,uEmax;
 void main(){
   float a=texture2D(uA,vUv).r,b=texture2D(uB,vUv).r,m=0.;
-  for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec3 c=texture2D(uC,(vec2(float(i),float(j))+.5)/4.).rgb;m+=dot(c*c,vec3(.3,.5,.2));}
-  float day=smoothstep(.05,.22,m/16.);
-  float w=a*max(1.-uArea*smoothstep(.22,.6,b),.06);              // how hot this burnt-out spot is likely to be (a small light in the dark: very)
+  for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec3 c=texture2D(uC,(vec2(float(i),float(j))+.5)/4.).rgb;m+=min(dot(c*c,vec3(.3,.5,.2)),.2);}   // bright parts count only so much: a lit sign in a dark room is still a dark scene
+  float day=smoothstep(.04,.14,m/16.);
+  float w=a*max(1.-uArea*day*smoothstep(.22,.6,b),.06);          // how hot this burnt-out spot is likely to be. In the dark anything burnt out is a light far brighter than the film holds (a lamp, a lit sign, a screen); only in daylight is a big white area just a sky, barely over
   vec3 c=texture2D(uC,vUv).rgb;float y=dot(c*c,vec3(.3,.5,.2));    // the light here, as light (not as picture values)
   float E=y*(1.+(mix(uBn,uBd,day)-1.)*w);                         // the phone cut it off at white; the film saw far more. Stretch it back.
   gl_FragColor=vec4(E/uEmax,w*(1.-day)*(1.-day),0.,1.);          // red: light reaching the film (scaled to fit); green: the heart of a hot light at night
@@ -1611,7 +1615,7 @@ void main(){
   float hm=1.-(1.-mix(uHalCore,1.,smoothstep(.15,.5,hh.z)))*smoothstep(.35,1.,dot(c,vec3(.3,.5,.2)));   // a hot lamp at night glows right into its heart; a lit panel indoors keeps its own colour   // over the light itself the red barely shows (it is already full), but right next to it, it does: no dark gap
   // the light that came back up through the film: red mostly, some green, no blue (spektrafilm's figures), times how bright it really was
   float hv=hh.x*uHalE;
-  c+=mix(vec3(.015,.0068,.0012)*hv,vec3(.0085)*hv,uBw)*uHal*hm+gw*uBloom;   // red-orange, not pink: a touch more green than the bare figures, as the film's own curve pulls it towards magenta
+  c+=mix(vec3(.015,.0068,.0012)*hv,vec3(.0085)*hv,uBw)*uHal*hm*.35+gw*uBloom;   // part goes in as light, through the film's own colours ...   // red-orange, not pink: a touch more green than the bare figures, as the film's own curve pulls it towards magenta
   if(uFl>.5){vec3 fl=texture2D(uFlare,uv).rgb;c+=fl*fl*4.;}      // lens flare is light in the lens: it goes through the film like the rest of the picture
   float vg=clamp(1.-uVig*pow(min(r2,1.),uVexp),0.,1.);
   c*=exp2(uEv)*uFlicker*vg*uFlash;
@@ -1656,6 +1660,8 @@ void main(){
     g=mix(g,dot(g,vec3(.299,.587,.114))*mix(vec3(1.04,1.,.92),vec3(1.),uBw),hk*.8);   // no cool cast left at the rim
     g=mix(g,max(g,mix(vec3(.985,.95,.88),vec3(.96),uBw)),hk);
     le=dot(g,vec3(.299,.587,.114));}
+  // ... and part is laid on after them, so the rim stays red-orange on every film (a pale or muted film's colours would otherwise turn it yellow or grey)
+  {float hp=(1.-exp(-hh.x*uHalE*uHal*.016*hm))*(1.-.85*smoothstep(.55,.95,hh.y));/* round the light, not over it: a lit board stays white */g=1.-(1.-g)*(1.-mix(vec3(1.,.27,.07),vec3(.85),uBw)*hp);}
   g=uLift+g*(1.-uLift);le=uLift+le*(1.-uLift);          // lifted blacks: film shown on a screen never reaches true black   // the table takes the picture as the camera gave it and returns the film's colour
   if(uBw>.5)g=vec3(dot(g,vec3(.299,.587,.114)))*uTone;
   // Grain, measured against a reference clip: one clumpy pattern shared by all three colours, a slow unevenness about seven grains wide,
@@ -1838,13 +1844,30 @@ function makeTex(repeat){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   return t;
 }
-function target(name,w,h){
+// Finer pictures for the glow round lights. An ordinary picture holds 256 steps from dark to light: the faint outer part of a glow
+// then falls to nothing in one step and ends in a hard edge. Where the phone allows, the halation pictures hold half-float values instead.
+const HF={tried:false,ok:false,type:0};
+function halfOK(){
+  if(HF.tried) return HF.ok;HF.tried=true;
+  try{
+    const e=gl.getExtension("OES_texture_half_float"),l=gl.getExtension("OES_texture_half_float_linear");gl.getExtension("EXT_color_buffer_half_float");
+    if(!e||!l) return false;
+    const t=makeTex(false),fb=gl.createFramebuffer();
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,4,4,0,gl.RGBA,e.HALF_FLOAT_OES,null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+    const st=gl.checkFramebufferStatus(gl.FRAMEBUFFER);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fb);gl.deleteTexture(t);
+    if(st===gl.FRAMEBUFFER_COMPLETE){HF.ok=true;HF.type=e.HALF_FLOAT_OES;}
+  }catch(err){}
+  return HF.ok;
+}
+function target(name,w,h,half){
   let t=T[name];
-  if(t&&t.w===w&&t.h===h) return t;
+  const ty=half&&halfOK()?HF.type:gl.UNSIGNED_BYTE;
+  if(t&&t.w===w&&t.h===h&&t.ty===ty) return t;
   if(!t){t=T[name]={tex:makeTex(false),fb:gl.createFramebuffer()};}
-  t.w=w;t.h=h;
+  t.w=w;t.h=h;t.ty=ty;
   gl.bindTexture(gl.TEXTURE_2D,t.tex);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,ty,null);
   gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.tex,0);
   return t;
@@ -2435,17 +2458,19 @@ function develop(now){
     // Halation as spektrafilm models it: all light that goes through the film bounces back off its base, once, twice, three times, each time
     // spreading further (65 microns at first, on a Super 8 frame about 1.1% of its width) and half as strong. It is weak (1.5% of the light in red,
     // 0.5% in green, none in blue), so it only shows round light far brighter than the film can hold: a lamp at night, the sun.
-    const HS=target("HS",gw,gh),HA=target("HA",gw,gh),HB=target("HB",gw,gh),HC=target("HC",gw,gh),HD=target("HD",gw,gh),HF=target("HF",gw,gh);
+    const hf=halfOK(),HS=target("HS",gw,gh),HA=target("HA",gw,gh,1),HB=target("HB",gw,gh,1),HC=target("HC",gw,gh,1),HD=target("HD",gw,gh,1),HF2=target("HF",gw,gh,1);
     const sig=HALO.sig*gw*halReach(),stp=v=>v/1.45;     // the blur used spreads about 1.45 steps for each step size
-    const blur2=(src,a,b,s1)=>{bind(0,src.tex);use(PR.blur,{uTex:{tex:0},uDir:[s1/gw,0],uThr:0});draw(a);bind(0,a.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,s1/gh],uThr:0});draw(b);};
-    bind(0,Ps.tex);use(PR.hsrc,{uTex:{tex:0}});draw(HS);
-    blur2(HS,HA,HB,sig*2.5);blur2(HB,HA,HB,sig*5.);blur2(HB,HA,HB,sig*9.);  // how much of a wide area round each burnt-out spot is burnt out too (a lamp alone, or a white sky); wide, so a lamp counts the same all over
-    bind(0,HS.tex);bind(1,HB.tex);bind(2,Ps.tex);use(PR.hotw,{uA:{tex:0},uB:{tex:1},uC:{tex:2},uArea:HALO.area,uBn:HALO.night,uBd:HALO.day,uEmax:HALO.emax});draw(HC);
+    const blur1=(src,a,b,s1)=>{bind(0,src.tex);use(PR.blur,{uTex:{tex:0},uDir:[s1/gw,0],uThr:0});draw(a);bind(0,a.tex);use(PR.blur,{uTex:{tex:0},uDir:[0,s1/gh],uThr:0});draw(b);};
+    // a wide spread is made of smaller ones in turn (same total spread), so the samples never sit so far apart that a thin light (a neon tube) leaves stripes beside it
+    const blur2=(src,a,b,s1)=>{if(s1>1.8){const k=s1>3.6?4:2,q=s1/Math.sqrt(k);blur1(src,a,b,q);for(let i=1;i<k;i++)blur1(b,a,b,q);}else blur1(src,a,b,s1);};   // at most four passes
+    bind(0,Ps.tex);use(PR.hsrc,{uTex:{tex:0},uPx:[1/pw,1/ph]});draw(HS);
+    blur1(HS,HA,HB,sig*2.5);blur1(HB,HA,HB,sig*5.);blur1(HB,HA,HB,sig*9.);  // how much of a wide area round each burnt-out spot is burnt out too (a lamp alone, or a white sky); wide, so a lamp counts the same all over
+    bind(0,HS.tex);bind(1,HB.tex);bind(2,Ps.tex);use(PR.hotw,{uA:{tex:0},uB:{tex:1},uC:{tex:2},uArea:HALO.area,uBn:HALO.night,uBd:HALO.day,uEmax:hf?1:HALO.emax});draw(HC);
     blur2(HC,HA,HB,stp(sig));                            // first bounce
     blur2(HB,HA,HD,stp(sig*1.732));                      // second: twice as far in all
-    blur2(HD,HA,HF,stp(sig*2.236));                      // third: three times
+    blur2(HD,HA,HF2,stp(sig*2.236));                      // third: three times
     const HE=HC;blur2(HS,HA,HE,stp(sig*.6));             // how deep inside a burnt-out light each point is, for its heart
-    bind(0,HB.tex);bind(1,HD.tex);bind(2,HF.tex);bind(3,HE.tex);use(PR.hmix,{uA:{tex:0},uB:{tex:1},uC:{tex:2},uD:{tex:3}});draw(HA);
+    bind(0,HB.tex);bind(1,HD.tex);bind(2,HF2.tex);bind(3,HE.tex);use(PR.hmix,{uA:{tex:0},uB:{tex:1},uC:{tex:2},uD:{tex:3}});draw(HA);
     const HB2=HA;
     // pass 4: lens flare from the lamps and the sun in the picture
     const hasFl=S.lens&&LF.ok&&lensFlarePass(Ps,pw,ph,F.pShort);
@@ -2455,12 +2480,12 @@ function develop(now){
     if(dmgHook) dmgHook(SCRP,SCRQ,DUSTP,DUSTQ);
     const wv=F.weave*S.weaveAmt;weaveStep();aeStep(now,PB);
     bind(0,PB.tex);bind(1,B.tex);bind(7,HB2.tex);bind(2,noiseTex);bind(3,dustTex);bind(4,hasFl?T.FL.tex:noiseTex);bind(5,lt||noiseTex);bind(6,grainTex);const GM=GRAIN[S.grain]||GRAIN[2],gpx=Math.min(cv.width,cv.height)/1080;
-    const U={uP:{tex:0},uGlow:{tex:1},uHalo:{tex:7},uHalK:HALO.k,uHalCore:HALO.core,uHalNear:HALO.near,uHalE:HALO.emax,uShoulder:LOOK.shoulder,uNoise:{tex:2},uDustTex:{tex:3},uFlare:{tex:4},uFl:hasFl?1:0,uLk:FLR.LK,uLk2:FLR.LK2,uLkWb:lt?f:st.wb,uFlash:FLR.mul,uLut:{tex:5},uLutOn:lt?1:0,uGrainTex:{tex:6},uGm:S.grain,uGk:GM.k,uGrho:GM.rho||1,uGskew:GM.skew||0,uGrot:ROT[(R()*8)|0],uJit:[(GM.jit||0)*st.grain*F.grainMul*10.64*gpx/cv.width,(GM.jit||0)*st.grain*F.grainMul*10.64*gpx/cv.height],
+    const U={uP:{tex:0},uGlow:{tex:1},uHalo:{tex:7},uHalK:HALO.k,uHalCore:HALO.core,uHalNear:HALO.near,uHalE:HF.ok?1:HALO.emax,uShoulder:LOOK.shoulder,uNoise:{tex:2},uDustTex:{tex:3},uFlare:{tex:4},uFl:hasFl?1:0,uLk:FLR.LK,uLk2:FLR.LK2,uLkWb:lt?f:st.wb,uFlash:FLR.mul,uLut:{tex:5},uLutOn:lt?1:0,uGrainTex:{tex:6},uGm:S.grain,uGk:GM.k,uGrho:GM.rho||1,uGskew:GM.skew||0,uGrot:ROT[(R()*8)|0],uJit:[(GM.jit||0)*st.grain*F.grainMul*10.64*gpx/cv.width,(GM.jit||0)*st.grain*F.grainMul*10.64*gpx/cv.height],
       uDp:DUSTP,uDq:DUSTQ,uSc:SCRP,uSd:SCRQ,uHr:HAIRR,uHq:HAIRQ,uHp:HAIRP,uDsz:F.dsz,uOut:[cv.width,cv.height],
       uWeave:[WV.x*wv,WV.y*wv],
       uOff1:off1,uOff2:off2,uWb:lt?f:[st.wb[0]*f[0],st.wb[1]*f[1],st.wb[2]*f[2]],uBlack:st.black,uWhite:st.white,
       uSeed:seed,uEv:S.ev+dyn.ae,uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uVexp:F.vexp,uGrain:st.grain*F.grainMul*S.grainAmt,uGs:GM.gs*gpx,
-      uHal:st.hal/3*halAmt(),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw,uFlicker:1+((R()-.5)*.03+dyn.breath)*(S.format==="s16"?.45:1)*S.breathAmt,
+      uHal:st.hal/3*halAmt()*(HALFIT[S.stock]||1),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw,uFlicker:1+((R()-.5)*.03+dyn.breath)*(S.format==="s16"?.45:1)*S.breathAmt,
       uOver:S.overscan?1:0,uSide:S.overscan?S.side:0,uFmt:S.format==="s16"?1:0,uVig:Math.min(.98,F.vig*S.vigAmt),uCa:F.ca,uCorner:F.corner,
       uT:geo.t,uE:geo.e,...charU(S.stock)};
     // The small previews are drawn first. Reading them back makes the page wait for the graphics chip, and at this point it has only small jobs queued.
@@ -2484,7 +2509,7 @@ const TH={gap:170,cost:0,last:0,tw:0,th:0,px:null,img:null,zero4:new Float32Arra
 function stockLook(name,f){                          // the settings that belong to one film
   const st=FILM_STOCKS[name],lt=lutFor(name);
   return {lt,u:{...charU(name),uLutOn:lt?1:0,uWb:lt?f:[st.wb[0]*f[0],st.wb[1]*f[1],st.wb[2]*f[2]],uLkWb:lt?f:st.wb,uBlack:st.black,uWhite:st.white,
-    uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uHal:st.hal/3*halAmt(),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw}};
+    uSat:st.sat,uK:st.k,uGain:st.gain,uOff:st.off,uGam:st.gam,uSh:st.sh,uKc:st.kc,uHd:st.hd,uTone:st.tone||TONE0,uHal:st.hal/3*halAmt()*(HALFIT[name]||1),uBloom:st.bloom*LOOK.bloom*S.bloomAmt,uLift:st.bw?LOOK.lift*.6:LOOK.lift,uBw:st.bw}};
 }
 function sizeStrip(){
   const a=SHAPES[S.shape],port=srcAspect<1,room=Math.max(60,(($("filmSheet").offsetHeight||(window.innerHeight<=700?148:168))-34)-28);   // what the films board leaves for a picture
