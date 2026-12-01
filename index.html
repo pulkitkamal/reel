@@ -2010,8 +2010,7 @@ function makeDust(){
 }
 // which marks land on this frame, and where (new every film frame)
 const DUSTP=new Float32Array(16),DUSTQ=new Float32Array(16),SCRP=new Float32Array(24),SCRQ=new Float32Array(24);
-// What lasts from frame to frame: a hair caught in the gate sits at the edge of the frame, poking in, and stays there,
-// trembling, for a few seconds, then is gone. (Long lasting scratch lines were tried in v50-52 and taken out at his request.)
+// A hair flicks through the frame now and then: in for a moment, never the same twice. (Long lasting scratch lines were tried in v50-52 and taken out at his request.)
 const RUN={sc:[{on:0},{on:0}],hair:{on:0}},HAIRR=new Float32Array(4),HAIRQ=new Float32Array(4),HAIR0=new Float32Array(4),HAIRP=new Float32Array(32);   // (four numbers go to the graphics chip as a Float32Array)
 function rollDamage(amount){
   const rr=Math.random;
@@ -2022,13 +2021,18 @@ function rollDamage(amount){
     DUSTP[i*4]=.03+rr()*.94;DUSTP[i*4+1]=.03+rr()*.94;DUSTP[i*4+2]=rr()*6.283;DUSTP[i*4+3]=.75+rr()*.6;
     DUSTQ[i*4]=cell;DUSTQ[i*4+1]=on?.5+rr()*.5:0;
   }
-  const h=RUN.hair;                            // the gate hair takes the last dust place while it is there
-  if(!h.on&&amount>0&&rr()<.0022*amount){
-    const side=Math.floor(rr()*4),along=.12+rr()*.76,inn=-.03+rr()*.03;   // its root sits at or just past the edge
-    h.on=1;h.age=0;h.life=Math.round(18*(2+rr()*6));h.len=.06+rr()*.14;h.w=.0011+rr()*.0012;h.ph=rr()*6.283;
-    h.c0=(rr()-.5)*.07;h.c1=(rr()-.5)*.3;h.c2=.03+rr()*.06;h.cf=3+rr()*6;   // a hair is never straight: it bends smoothly and curls, more towards its tip
-    h.x=side===0?inn:side===1?1-inn:along;h.y=side===2?inn:side===3?1-inn:along;
-    h.a=[0,Math.PI,Math.PI/2,-Math.PI/2][side]+(rr()-.5)*1.2;h.a0=h.a;
+  const h=RUN.hair;                            // a hair: it flicks into the frame for a moment (a few frames) and is gone, and no two look alike
+  if(!h.on&&amount>0&&rr()<.0045*amount){
+    h.on=1;h.age=0;h.life=1+Math.floor(rr()*rr()*7);   // mostly one to three frames, now and then up to seven
+    h.len=.03+rr()*rr()*.24;h.w=.0005+rr()*.0024;h.ph=rr()*6.283;h.op=.35+rr()*.55;
+    const curly=rr()<.4;                       // some hairs bend gently, some curl tight, some wander
+    h.c0=(rr()-.5)*(curly?.35:.08);h.c1=(rr()-.5)*(curly?.9:.35);h.c2=rr()*(curly?.2:.08);h.cf=2+rr()*10;
+    if(rr()<.7){                               // caught at the gate: poking in from an edge
+      const side=Math.floor(rr()*4),along=.05+rr()*.9,inn=-.04+rr()*.05;
+      h.x=side===0?inn:side===1?1-inn:along;h.y=side===2?inn:side===3?1-inn:along;
+      h.a=[0,Math.PI,Math.PI/2,-Math.PI/2][side]+(rr()-.5)*1.6;
+    }else{h.x=.08+rr()*.84;h.y=.08+rr()*.84;h.a=rr()*6.283;}   // or lying on the film itself, anywhere in the frame
+    h.a0=h.a;
   }
   HAIRQ[2]=0;
   if(h.on){
@@ -2040,7 +2044,7 @@ function rollDamage(amount){
       // its shape as eight points from the root, in shares of the frame's short side; the root is held, the free end flutters most
       let ang=h.a,px=0,py=0;const sg=h.len/15,fl=Math.sin(h.age*.23+h.ph)*.035+(rr()-.5)*.012;
       for(let k=0;k<16;k++){HAIRP[k*2]=px;HAIRP[k*2+1]=py;if(k<15){const t=k/15;ang+=h.c0+h.c1*t*t+h.c2*Math.sin(t*h.cf+h.ph)+fl*t;px+=Math.cos(ang)*sg;py+=Math.sin(ang)*sg;}}
-      HAIRQ[0]=0;HAIRQ[1]=h.w;HAIRQ[2]=.8;HAIRQ[3]=h.ph;
+      HAIRQ[0]=0;HAIRQ[1]=h.w;HAIRQ[2]=h.op;HAIRQ[3]=h.ph;
     }
   }
   for(let i=0;i<5;i++){                       // thin scratches: about three per frame, mostly short ticks, some longer, some broken into dots (new on every frame)
