@@ -2110,7 +2110,7 @@ const finder=$("finder"),picBox=$("pic");
 let cvCss="";
 /* ---------- the cards: the film in the camera, and its neighbour looking in from the side ---------- */
 // PK.dx: how far the finger has pulled the cards sideways (points). PK.dir: which neighbour is shown, +1 the next film (it waits at the right edge), -1 the one before.
-const PK={gap:8,show:0,x:0,w:0,dx:0,dir:1,swap:0,ctx:null,name:""};
+const PK={gap:8,show:0,x:0,w:0,dx:0,dir:1,swap:0,ctx:null,name:"",warm:"",idle:0,full:0};
 function peekWanted(){                                // upright, more than one film, and not a test of the bare picture
   if(typeof BARE!=="undefined"&&BARE) return false;
   const side=window.matchMedia&&matchMedia("(orientation:landscape) and (max-height:540px)").matches;
@@ -2118,8 +2118,8 @@ function peekWanted(){                                // upright, more than one 
 }
 function peekRoom(){const on=peekWanted();document.getElementById("cam").classList.toggle("peekon",on);return 0;}   // at rest the picture has the whole width; the neighbour only comes in while the finger slides
 function peekStock(){const l=FORMATS[S.format].stocks,n=l.length;return l[(l.indexOf(S.stock)+PK.dir+n)%n];}
-function placePeek(){
-  const p=$("peek"),t=PK.dx?"translateX("+PK.dx+"px)":"";document.getElementById("cam").classList.toggle("sliding",!!PK.dx);
+function placePeek(){                               // the cards move by whole screen pixels: text moved by part of a pixel shimmers
+  const p=$("peek"),r=window.devicePixelRatio||1,t=PK.dx?"translate3d("+Math.round(PK.dx*r)/r+"px,0,0)":"";document.getElementById("cam").classList.toggle("sliding",!!PK.dx);
   p.style.left=(PK.dir>0?PK.x+PK.w+PK.gap:PK.x-PK.w-PK.gap)+"px";
   cv.style.transform=t;picBox.style.transform=t;p.style.transform=t;
   const nm=nameOf(peekStock());if(nm!==PK.name){PK.name=nm;$("peekName").textContent=nm;}
@@ -2127,9 +2127,23 @@ function placePeek(){
 // The neighbour is drawn with the very same picture, light and wear as the film in the camera, through its own colours.
 // Only the part of its card that can be seen is drawn (a slice at the edge until the finger pulls it in), so it costs little.
 function drawPeek(U,f,lt){
-  if(!document.getElementById("cam").classList.contains("peekon")||recording||!PK.w||!PK.dx) return false;   // nothing to draw until a slide begins
+  const c=document.getElementById("cam");
+  if(!c.classList.contains("peekon")||recording||!PK.w||PK.swap) return false;   // the film has just changed: the cards are put back this frame, nothing to draw
+  if(!PK.dx){                                         // at rest: get the next and previous cards ready once per film, so the first slide does not wait for them
+    const wk=S.stock+"|"+cv.width+"x"+cv.height;if(PK.warm!==wk&&performance.now()-PK.idle>400){PK.warm=wk;const d0=PK.dir;for(const d of [1,-1]){PK.dir=d;peekSlice(U,f,lt,4);}PK.dir=d0;return true;}
+    return false;
+  }
+  if(c.classList.contains("gliding")){                // gliding: the whole card was drawn once as the glide began; leave the page free so the glide stays smooth
+    if(PK.full){PK.full=0;return peekSlice(U,f,lt,PK.w);}
+    return false;
+  }
+  return peekSlice(U,f,lt,Math.min(PK.w,(PK.dir>0?PK.show:0)+Math.abs(PK.dx)+2));
+}
+// The neighbour is drawn with the very same picture, light and wear as the film in the camera, through its own colours.
+// Only the part of its card that can be seen is drawn (a slice at the edge until the finger pulls it in), so it costs little.
+function peekSlice(U,f,lt,vis){
   const pc=$("peekCv");if(pc.width!==cv.width||pc.height!==cv.height){pc.width=cv.width;pc.height=cv.height;PK.ctx=null;}
-  const k=cv.width/PK.w,vis=Math.min(PK.w,(PK.dir>0?PK.show:0)+Math.abs(PK.dx)+2),wpx=Math.min(cv.width,Math.ceil(vis*k));
+  const k=cv.width/PK.w,wpx=Math.min(cv.width,Math.ceil(vis*k));
   if(wpx<2) return false;
   const x0=PK.dir>0?0:cv.width-wpx,nb=peekStock(),L=stockLook(nb,f),st=FILM_STOCKS[nb];
   bind(5,L.lt||noiseTex);
@@ -2144,10 +2158,10 @@ function drawPeek(U,f,lt){
 // A slide that went far enough: the cards glide the rest of the way, the film changes, and the cards are put back in one go
 // right after the new film has been drawn (so the old one is never seen jumping back).
 function peekCommit(dir){
-  const c=$("cam");c.classList.add("gliding");PK.dx=-dir*(PK.w+PK.gap);placePeek();
+  const c=$("cam");PK.full=1;c.classList.add("gliding");PK.dx=-dir*(PK.w+PK.gap);placePeek();
   setTimeout(()=>{c.classList.remove("gliding");stepStock(dir,true);PK.swap=1;},230);
 }
-function peekBack(){const c=$("cam");c.classList.add("gliding");PK.dx=0;placePeek();setTimeout(()=>{c.classList.remove("gliding");PK.dir=1;placePeek();},230);}
+function peekBack(){const c=$("cam");PK.idle=performance.now()+300;c.classList.add("gliding");PK.dx=0;placePeek();setTimeout(()=>{c.classList.remove("gliding");PK.dir=1;placePeek();},230);}
 function sizeCanvas(aspect){
   // Draw the picture at exactly the size it has on this screen, pixel for pixel, whenever that is a sensible video size.
   // A picture drawn at one size and then stretched a little to fit comes out soft, and grain is the first thing to suffer.
@@ -2355,7 +2369,7 @@ function develop(now){
     if(liveThumbs(U,PB,pw,ph,f)){bind(0,PB.tex);bind(5,lt||noiseTex);bind(6,grainTex);}
     drawPeek(U,f,lt);
     use(PR.film,U);draw(null);
-    if(PK.swap){PK.swap=0;PK.dx=0;PK.dir=1;placePeek();}
+    if(PK.swap){PK.swap=0;PK.dx=0;PK.dir=1;PK.idle=performance.now();placePeek();}   // the next cards are got ready a little later, not in the frame the film changed
   }
   frames++;MV.lastRender=now;
   if(frames===3) $("cam").classList.add("ready");   // the first pictures are in: let the viewfinder fade up
@@ -3346,6 +3360,7 @@ function stepStock(dir,quiet){
   const fd=$("finder");let sw=null,two=null;const pts=new Map();
   const gap=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1;};
   fd.addEventListener("pointerdown",e=>{
+    PK.idle=performance.now();
     if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,.zp4,.shotcard,#briSl,#evRead"))) return;
     pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     try{fd.setPointerCapture(e.pointerId);}catch(x){}
@@ -3354,6 +3369,7 @@ function stepStock(dir,quiet){
     sw={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,ev:S.ev,mode:"",h:Math.max(120,cv.getBoundingClientRect().height)};
   });
   fd.addEventListener("pointermove",e=>{
+    PK.idle=performance.now();
     const p=pts.get(e.pointerId);if(!p) return;
     p.x=e.clientX;p.y=e.clientY;
     if(two&&pts.size===2){S.zoom=Math.min(4,Math.max(1,two.z*gap()/two.d));$("zoomRead").textContent=S.zoom.toFixed(1)+"×";return;}
@@ -3466,7 +3482,7 @@ if(!FRAMED&&"serviceWorker" in navigator&&(location.protocol==="https:"||locatio
 $("homeNote").hidden=!(IS_IOS&&!STANDALONE&&!FRAMED);
 if(FRAMED) showCard(false);
 else startLive(true).then(ok=>{if(!ok&&mode==="test") showCard(false);});
-window.__reel8={CHAR,FILM_STOCKS,PK,peekStock,dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
+window.__reel8={CHAR,FILM_STOCKS,PK,peekStock,placePeek,dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
   get locked(){return MV.locked;},get status(){return $("camStatus").textContent;},
   blendTest(els,shares){srcAspect=els[0].naturalWidth/els[0].naturalHeight;beginFrame(srcAspect);let ws=0;els.forEach((e,i)=>{expose(e,shares[i]/(ws+shares[i]));ws+=shares[i];});develop(performance.now());},dustSheet(){return dustCanvas?dustCanvas.toDataURL("image/png"):null;},get mode(){return mode;},get frames(){return frames;},clips,loadClip,paint,buildStocks,
   still(el){stillEl=el;mode="still";card(false);},snap(){return new Promise(r=>{snapCb=r;});},
