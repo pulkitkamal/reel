@@ -92,61 +92,63 @@
   /* ---------- picture: the camcorder look ---------- */
   var gl = view.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: false });
   var VS = 'attribute vec2 p; varying vec2 v; void main(){ v = p*0.5+0.5; gl_Position = vec4(p,0.,1.); }';
-  var FS = [
+  var HEAD = [
     'precision highp float;',
     'varying vec2 v;',
-    'uniform sampler2D uCur, uPrev, uOsd;',
-    'uniform vec2 uScale;',
-    'uniform float uFrame, uMirror, uDate, uGain;',
-    'const vec2 px = vec2(1.0/720.0, 1.0/480.0);',
-    'vec3 tex(sampler2D s, vec2 p){ vec2 q = (p-0.5)*uScale+0.5; if(uMirror>0.5) q.x = 1.0-q.x; return texture2D(s,q).rgb; }',
     'float luma(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }',
-    'float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }',
+    'float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }'
+  ].join('\n');
+  // Step 1: a small, low-detail picture (360 x 240) with the tape colour and tone
+  var FS = HEAD + [
+    'uniform sampler2D uCur, uPrev;',
+    'uniform vec2 uScale;',
+    'uniform float uFrame, uMirror, uGain;',
+    'const vec2 px = vec2(1.0/360.0, 1.0/240.0);',
+    'vec3 tex(sampler2D s, vec2 p){ vec2 q = (p-0.5)*uScale+0.5; if(uMirror>0.5) q.x = 1.0-q.x; return texture2D(s,q).rgb; }',
     'void main(){',
-    // soft, low-detail picture: every point is an average of its neighbours
-    '  vec2 d = px*vec2(2.1,1.5);',
-    '  vec3 c0 = tex(uCur,v);',
-    '  vec3 soft = c0*4.0',
-    '    + (tex(uCur,v+vec2(d.x,0.0)) + tex(uCur,v-vec2(d.x,0.0)) + tex(uCur,v+vec2(0.0,d.y)) + tex(uCur,v-vec2(0.0,d.y)))*2.0',
-    '    + tex(uCur,v+d) + tex(uCur,v-d) + tex(uCur,v+vec2(d.x,-d.y)) + tex(uCur,v+vec2(-d.x,d.y));',
-    '  soft /= 16.0;',
-    // tape video was drawn in two passes: every second line keeps a little of the frame before
-    '  if(mod(floor(gl_FragCoord.y),2.0)>0.5) soft = mix(soft, (tex(uPrev,v)*2.0 + tex(uPrev,v+vec2(d.x,0.0)) + tex(uPrev,v-vec2(d.x,0.0)))*0.25, 0.35);',
+    '  vec2 d = px*0.75;',
+    '  vec3 a = (tex(uCur,v+vec2(-d.x,-d.y)) + tex(uCur,v+vec2(d.x,-d.y)) + tex(uCur,v+vec2(-d.x,d.y)) + tex(uCur,v+vec2(d.x,d.y)))*0.25;',
+    // movement smears: part of the frame before stays in the picture
+    '  vec3 p = (tex(uPrev,v+vec2(-d.x,0.0)) + tex(uPrev,v+vec2(d.x,0.0)))*0.5;',
+    '  vec3 soft = mix(a, p, 0.38);',
     '  float ys = luma(soft);',
-    // the faint outline camcorders drew around edges
-    '  vec2 w = px*vec2(5.5,3.5);',
-    '  float yw = (luma(tex(uCur,v+vec2(w.x,0.0))) + luma(tex(uCur,v-vec2(w.x,0.0))) + luma(tex(uCur,v+vec2(0.0,w.y))) + luma(tex(uCur,v-vec2(0.0,w.y))))*0.25;',
-    '  float y = ys + (ys-yw)*0.38;',
-    // colour is even softer than brightness and drifts a little sideways
-    '  vec3 cc = (tex(uCur, v+vec2(px.x*-8.0,0.0)) + tex(uCur, v+vec2(px.x*-3.5,0.0)) + soft*2.0',
-    '           + tex(uCur, v+vec2(px.x*5.0,0.0)) + tex(uCur, v+vec2(px.x*10.0,0.0)))/6.0;',
+    // colour is softer than brightness and drifts sideways
+    '  vec3 cc = (tex(uCur, v+vec2(px.x*-3.0,0.0)) + soft*2.0 + tex(uCur, v+vec2(px.x*2.0,0.0)) + tex(uCur, v+vec2(px.x*4.5,0.0)))/5.0;',
     '  float cy = luma(cc);',
     '  vec2 cbcr = vec2(cc.b-cy, cc.r-cy);',
     '  float g = uGain;',
-    // in the dark the camera turns its gain up: brighter, grey-brown, muddy
-    '  y *= 1.0 + 0.9*g;',
-    // in daylight: small range. Dark things fall to black, bright things burn to white
-    '  float yd = mix(y, smoothstep(0.05,1.0,y), 0.6)*1.03;',
-    '  float yn = clamp(y,0.0,1.0)*0.78 + 0.085;',
-    '  y = clamp(mix(yd, yn, g), 0.0, 1.0);',
-    '  float burn = smoothstep(0.90,1.0,y);',
-    '  cbcr *= mix(0.92, 0.55, g)*(1.0-burn*0.85);',
-    '  cbcr.y *= 0.92;',
-    '  if(cbcr.x>0.0) cbcr.x *= mix(1.3, 1.0, g);',   // deep blues
+    // flat, small range: black is never quite black, white is a dull grey-white
+    '  float yd = 0.045 + 0.80*mix(ys, smoothstep(0.03,1.0,ys), 0.5);',
+    '  float yn = 0.055 + 0.56*pow(ys, 1.1);',
+    '  float y = mix(yd, yn, g);',
+    '  float burn = smoothstep(0.74,0.845,y);',
+    '  cbcr *= mix(0.72, 0.30, g)*(1.0-burn*0.7);',
+    '  if(cbcr.x>0.0) cbcr.x *= mix(1.2, 1.0, g);',
     '  float r = y+cbcr.y, b = y+cbcr.x;',
-    '  float gr = (y-0.299*r-0.114*b)/0.587;',
-    '  vec3 c = vec3(r,gr,b);',
-    '  c *= mix(vec3(0.955,0.995,1.075), vec3(1.03,0.985,1.0), g);',   // cool by day, brownish in the dark
-    '  c.b += 0.035*(1.0-y)*(1.0-g);',
-    // video noise, in soft clumps rather than sharp dots
+    '  vec3 c = vec3(r, (y-0.299*r-0.114*b)/0.587, b);',
+    '  c *= mix(vec3(0.97,1.0,1.05), vec3(1.07,0.97,1.0), g);',   // cool by day, grey-pink when dim
+    // chunky video noise
     '  float f = uFrame;',
-    '  float dark = 1.0 - y*0.7;',
-    '  vec2 cell = floor(gl_FragCoord.xy/vec2(2.0,1.0));',
-    '  float n = hash(cell + f*vec2(17.0,31.0)) + hash(cell*0.5 + f*vec2(5.0,11.0)) - 1.0;',
-    '  c += n*mix(0.016,0.05,g)*dark;',
-    '  vec2 blk = floor(gl_FragCoord.xy/vec2(6.0,2.0));',
-    '  c.r += (hash(blk + f*3.1) - 0.5)*mix(0.014,0.06,g)*dark;',
-    '  c.b += (hash(blk + f*7.7 + 9.0) - 0.5)*mix(0.014,0.06,g)*dark;',
+    '  c += (hash(gl_FragCoord.xy + f*vec2(17.0,31.0)) - 0.5)*mix(0.024,0.045,g);',
+    '  vec2 blk = floor(gl_FragCoord.xy/vec2(3.0,1.0));',
+    '  c.r += (hash(blk + f*3.1) - 0.5)*mix(0.012,0.03,g);',
+    '  c.b += (hash(blk + f*7.7 + 9.0) - 0.5)*mix(0.012,0.03,g);',
+    '  gl_FragColor = vec4(clamp(c,0.0,1.0),1.0);',
+    '}'
+  ].join('\n');
+  // Step 2: blow it up to full size and add the screen texture
+  var FS2 = HEAD + [
+    'uniform sampler2D uLow, uOsd;',
+    'uniform float uFrame, uDate;',
+    'const vec2 px = vec2(1.0/360.0, 1.0/240.0);',
+    'void main(){',
+    '  vec2 d = px*0.6;',
+    '  vec3 c = (texture2D(uLow,v).rgb*2.0 + texture2D(uLow,v+vec2(d.x,0.0)).rgb + texture2D(uLow,v-vec2(d.x,0.0)).rgb',
+    '          + texture2D(uLow,v+vec2(0.0,d.y)).rgb + texture2D(uLow,v-vec2(0.0,d.y)).rgb)/6.0;',
+    '  float f = uFrame;',
+    '  c *= 1.0 - 0.05*mod(floor(gl_FragCoord.y),2.0);',                          // faint lines
+    '  c += (hash(floor(gl_FragCoord.xy/8.0) + f*1.3) - 0.5)*0.014;',              // blocky patches
+    '  c += (hash(gl_FragCoord.xy + f*vec2(7.0,13.0)) - 0.5)*0.018;',              // fine speckle
     '  vec4 o = texture2D(uOsd, v)*uDate;',
     '  c = c*(1.0-o.a) + o.rgb;',
     '  gl_FragColor = vec4(clamp(c,0.0,1.0),1.0);',
@@ -168,23 +170,35 @@
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
     return t;
   }
-  function initGL() {
-    if (!gl) return;
+  var P1, P2, U2 = {}, fbo, texLow, LW = 360, LH = 240;
+  function program(fs) {
     var pr = gl.createProgram();
     gl.attachShader(pr, shader(gl.VERTEX_SHADER, VS));
-    gl.attachShader(pr, shader(gl.FRAGMENT_SHADER, FS));
+    gl.attachShader(pr, shader(gl.FRAGMENT_SHADER, fs));
+    gl.bindAttribLocation(pr, 0, 'p');
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    gl.useProgram(pr);
+    return pr;
+  }
+  function initGL() {
+    if (!gl) return;
+    P1 = program(FS); P2 = program(FS2);
     var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    ['uCur', 'uPrev', 'uOsd', 'uScale', 'uFrame', 'uMirror', 'uDate', 'uGain'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    ['uCur', 'uPrev', 'uScale', 'uFrame', 'uMirror', 'uGain'].forEach(function (n) { U[n] = gl.getUniformLocation(P1, n); });
+    ['uLow', 'uOsd', 'uFrame', 'uDate'].forEach(function (n) { U2[n] = gl.getUniformLocation(P2, n); });
+    texV = [makeTex(), makeTex()]; texOsd = makeTex(); texLow = makeTex();
+    gl.bindTexture(gl.TEXTURE_2D, texLow);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, LW, LH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texLow, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('fbo');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    texV = [makeTex(), makeTex()]; texOsd = makeTex();
-    gl.uniform1i(U.uCur, 0); gl.uniform1i(U.uPrev, 1); gl.uniform1i(U.uOsd, 2);
-    gl.viewport(0, 0, W, H);
+    gl.useProgram(P1); gl.uniform1i(U.uCur, 0); gl.uniform1i(U.uPrev, 1);
+    gl.useProgram(P2); gl.uniform1i(U2.uLow, 0); gl.uniform1i(U2.uOsd, 2);
     glOK = true;
   }
 
@@ -227,7 +241,7 @@
       var d = mctx.getImageData(0, 0, 16, 12).data, sum = 0;
       for (var i = 0; i < d.length; i += 4) sum += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
       var avg = sum / (192 * 255);
-      gainTarget = Math.max(0, Math.min(1, (0.30 - avg) / 0.20));
+      gainTarget = Math.max(0, Math.min(1, (0.45 - avg) / 0.22));
     } catch (e) {}
   }
   function draw() {
@@ -236,14 +250,20 @@
     if (!useRVFC) grab();
     if (!haveFrame) return;
     drawStamp();
-    var va = cam.videoWidth / cam.videoHeight, ta = W / H;
+    var va = cam.videoWidth / cam.videoHeight, ta = W / H, fr = (frameNo++) % 97;
+    meter(); gain += (gainTarget - gain)*0.04;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, LW, LH); gl.useProgram(P1);
     gl.uniform2f(U.uScale, va > ta ? ta / va : 1, va > ta ? 1 : va / ta);
-    gl.uniform1f(U.uFrame, (frameNo++) % 97);
+    gl.uniform1f(U.uFrame, fr);
     gl.uniform1f(U.uMirror, facing === 'user' ? 1 : 0);
-    gl.uniform1f(U.uDate, dateOn ? 1 : 0);
-    meter(); gain += (gainTarget - gain)*0.04; gl.uniform1f(U.uGain, gain);
+    gl.uniform1f(U.uGain, gain);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texV[cur]);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texV[cur ^ 1]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(P2);
+    gl.uniform1f(U2.uFrame, fr);
+    gl.uniform1f(U2.uDate, dateOn ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texLow);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texOsd);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (recording) $('clock').textContent = fmt((performance.now() - recStart) / 1000);
