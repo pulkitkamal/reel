@@ -199,7 +199,7 @@ struct ContentView: View {
             }
         }
         .padding(4)
-        .background(.ultraThinMaterial.opacity(0.6), in: Capsule())
+        .background(Material.ultraThinMaterial.opacity(0.6), in: Capsule())
         // slide along the row to zoom smoothly
         .gesture(DragGesture(minimumDistance: 6)
             .onChanged { v in
