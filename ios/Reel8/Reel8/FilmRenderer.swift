@@ -8,7 +8,8 @@ import UIKit
 private struct IngestP { var hlg, ev, jx, jy, mirror, srcAspect, dstAspect, hdrWhite: Float }
 private struct BrightP { var threshold: Float; var pad0: Float = 0, pad1: Float = 0, pad2: Float = 0 }
 private struct FilmP { var contrast, grain, halation, vignette, seed, bw, lutOn, flicker,
-                       diffusion, bloom, temp, dust, smudge, leak, leakSide, pad: Float }
+                       diffusion, bloom, temp, dust, smudge, leak, leakSide, pad,
+                       split, splitLeft, lutOnB, bwB: Float }
 private struct PresentP { var sx, sy: Float; var pad0: Float = 0, pad1: Float = 0 }
 
 /// Turns each camera frame into a film frame, shows it, and hands it to the recorder.
@@ -32,6 +33,12 @@ final class FilmRenderer {
     private var _look = Look()
     private var _film = Films.all[0]
     private var photoWanted: ((UIImage?) -> Void)?
+    private var _preview: (film: Film, split: Float, left: Bool)?
+    /// While choosing a film: the next film shown over part of the picture (split 0...1 across, left = it comes from the left).
+    var preview: (film: Film, split: Float, left: Bool)? {
+        get { lock.lock(); defer { lock.unlock() }; return _preview }
+        set { lock.lock(); _preview = newValue; lock.unlock() }
+    }
     var look: Look {
         get { lock.lock(); defer { lock.unlock() }; return _look }
         set { lock.lock(); _look = newValue; lock.unlock() }
@@ -165,7 +172,14 @@ final class FilmRenderer {
                        temp: plain ? 0 : lk.filter,
                        dust: plain ? 0 : 1 + lk.dust,
                        smudge: plain ? 0 : lk.smudge,
-                       leak: leak, leakSide: lr ? 1 : 0, pad: 0)
+                       leak: leak, leakSide: lr ? 1 : 0, pad: 0,
+                       split: 1, splitLeft: 0, lutOnB: 0, bwB: 0)
+        let pv = plain ? nil : preview
+        let lutB = pv.flatMap { $0.film.lut }.flatMap { luts[$0] }
+        if let pv {
+            fp.split = pv.split; fp.splitLeft = pv.left ? 1 : 0
+            fp.lutOnB = lutB != nil ? 1 : 0; fp.bwB = pv.film.bw ? 1 : 0
+        }
 
         if let enc = cb.makeComputeCommandEncoder() {
             enc.setTexture(yT, index: 0); enc.setTexture(cT, index: 1); enc.setTexture(lin, index: 2)
@@ -183,7 +197,7 @@ final class FilmRenderer {
         blur3.encode(commandBuffer: cb, sourceTexture: halfT, destinationTexture: softT)
         if let enc = cb.makeComputeCommandEncoder() {
             enc.setTexture(lin, index: 0); enc.setTexture(glow1, index: 1); enc.setTexture(glow2, index: 2)
-            enc.setTexture(lut ?? blankLut, index: 3); enc.setTexture(out, index: 4); enc.setTexture(softT, index: 5)
+            enc.setTexture(lut ?? blankLut, index: 3); enc.setTexture(out, index: 4); enc.setTexture(softT, index: 5); enc.setTexture(lutB ?? blankLut, index: 6)
             enc.setBytes(&fp, length: MemoryLayout<FilmP>.stride, index: 0)
             dispatch(enc, filmPSO, W, H)
             enc.endEncoding()

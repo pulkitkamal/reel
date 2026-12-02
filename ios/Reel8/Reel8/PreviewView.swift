@@ -16,6 +16,7 @@ final class PreviewUIView: UIView {
     var onHold: ((Bool) -> Void)?
     var onZoom: ((CGFloat, Bool) -> Void)?      // scale since the pinch began, and whether it has ended
     var onTap: (() -> Void)?
+    var onHDrag: ((CGFloat, Bool) -> Void)?   // sideways drag: how far, and whether the finger is off
     private var t0: TimeInterval = 0
 
     private var start: CGPoint = .zero
@@ -76,6 +77,7 @@ final class PreviewUIView: UIView {
                 mode = 2
             }
         }
+        if mode == 2 { onHDrag?(dx, false) }
         if mode == 1 {
             let d = dy - (dy > 0 ? 14 : -14)
             onSlide?(slide, Float(-d / max(bounds.height, 1)))
@@ -94,6 +96,7 @@ final class PreviewUIView: UIView {
         case 1: onSlideEnd?()
         case 2:
             let dx = p.x - start.x
+            onHDrag?(cancelled ? 0 : dx, true)
             if !cancelled && abs(dx) > 50 && fingers == 0 { onSwipe?(dx < 0 ? 1 : -1) }
         default:
             if !cancelled, fingers == 0, let t = touches.first, t.timestamp - t0 < 0.4, hypot(p.x - start.x, p.y - start.y) < 10 { onTap?() }
@@ -111,6 +114,7 @@ struct PreviewView: UIViewRepresentable {
     var onHold: (Bool) -> Void
     var onZoom: (CGFloat, Bool) -> Void
     var onTap: () -> Void = {}
+    var onHDrag: (CGFloat, Bool) -> Void = { _, _ in }
 
     func makeUIView(context: Context) -> PreviewUIView {
         let v = PreviewUIView(frame: .zero)
@@ -121,6 +125,6 @@ struct PreviewView: UIViewRepresentable {
     func updateUIView(_ v: PreviewUIView, context: Context) { update(v) }
     private func update(_ v: PreviewUIView) {
         v.onSlideBegin = onSlideBegin; v.onSlide = onSlide; v.onSlideEnd = onSlideEnd
-        v.onSwipe = onSwipe; v.onHold = onHold; v.onZoom = onZoom; v.onTap = onTap
+        v.onSwipe = onSwipe; v.onHold = onHold; v.onZoom = onZoom; v.onTap = onTap; v.onHDrag = onHDrag
     }
 }

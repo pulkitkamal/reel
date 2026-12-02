@@ -153,6 +153,13 @@ final class CameraModel: NSObject, ObservableObject,
         dev.unlockForConfiguration()
     }
 
+    /// Zoom smoothly to a step (1×, 2×, 3×), like the iPhone camera.
+    func rampZoom(_ z: CGFloat) {
+        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+        dev.ramp(toVideoZoomFactor: min(max(1, z), min(dev.activeFormat.videoMaxZoomFactor, 6)), withRate: 6)
+        dev.unlockForConfiguration()
+    }
+
     func startRecording(fps: Int) -> Bool {
         guard let r = renderer else { return false }
         return recorder.start(width: r.W, height: r.H, fps: fps)

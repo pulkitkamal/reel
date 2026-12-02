@@ -7,7 +7,8 @@ using namespace metal;
 struct IngestP { float hlg, ev, jx, jy, mirror, srcAspect, dstAspect, hdrWhite; };
 struct BrightP { float threshold, pad0, pad1, pad2; };
 struct FilmP   { float contrast, grain, halation, vignette, seed, bw, lutOn, flicker,
-                 diffusion, bloom, temp, dust, smudge, leak, leakSide, pad; };
+                 diffusion, bloom, temp, dust, smudge, leak, leakSide, pad,
+                 split, splitLeft, lutOnB, bwB; };
 struct PresentP { float sx, sy, pad0, pad1; };
 
 static float hash12(float2 p) {
@@ -96,6 +97,7 @@ kernel void film(texture2d<float, access::sample> lin [[texture(0)]],
                  texture3d<float, access::sample> lut [[texture(3)]],
                  texture2d<float, access::write>  outTex [[texture(4)]],
                  texture2d<float, access::sample> soft [[texture(5)]],
+                 texture3d<float, access::sample> lutB [[texture(6)]],
                  constant FilmP &p [[buffer(0)]],
                  uint2 gid [[thread_position_in_grid]])
 {
@@ -127,11 +129,15 @@ kernel void film(texture2d<float, access::sample> lin [[texture(0)]],
     if (p.contrast >= 0.0) g = mix(g, smoothstep(0.0, 1.0, g), p.contrast);
     else g = mix(g, 0.5 + (g - 0.5) * 0.55, -p.contrast);
 
-    if (p.lutOn > 0.5) g = lut.sample(s, clamp(g, 0.0, 1.0) * (32.0 / 33.0) + 0.5 / 33.0).rgb;
+    // while choosing a film, part of the picture shows the next film (a split, like Photographic Styles)
+    bool inB = p.split < 1.0 && (p.splitLeft > 0.5 ? uv.x < p.split : uv.x > p.split);
+    float lutOn = inB ? p.lutOnB : p.lutOn, bwOn = inB ? p.bwB : p.bw;
+    float3 gc = clamp(g, 0.0, 1.0) * (32.0 / 33.0) + 0.5 / 33.0;
+    if (lutOn > 0.5) g = inB ? lutB.sample(s, gc).rgb : lut.sample(s, gc).rgb;
     // colour filter on the lens: cool (blue) to warm (amber)
     float3 tint = p.temp > 0.0 ? float3(1.07, 1.0, 0.84) : float3(0.88, 0.98, 1.10);
     g *= mix(float3(1.0), tint, abs(p.temp));
-    if (p.bw > 0.5) {
+    if (bwOn > 0.5) {
         float l = dot(g, float3(0.30, 0.59, 0.11));
         l = mix(l, smoothstep(0.0, 1.0, l), 0.35);
         g = l * float3(1.0, 0.985, 0.95);
@@ -143,7 +149,7 @@ kernel void film(texture2d<float, access::sample> lin [[texture(0)]],
     float nc = hash12(cell * 1.7 + p.seed + 5.1) - 0.5;
     float l = dot(g, float3(0.3, 0.59, 0.11));
     float w = 0.25 + 3.0 * l * (1.0 - l);
-    g += (n + float3(nc, -nc, nc) * 0.25 * (1.0 - p.bw)) * w * p.grain * 0.13;
+    g += (n + float3(nc, -nc, nc) * 0.25 * (1.0 - bwOn)) * w * p.grain * 0.13;
 
     float d = length((uv - 0.5) * float2(1.0, 1.15)) * 1.35;
     g *= 1.0 - p.vignette * d * d;

@@ -47,6 +47,8 @@ struct Look: Equatable, Codable {
     var dust: Float = 0         // two
     var smudge: Float = 0       // one
     // Extras
+    var wear: Float = 0.5       // the pad, left to right: clean ... worn
+    var glow: Float = 0         // the pad's slider (halation)
     var leak = true             // light leak as each clip starts
     var autoExposure = true
 
@@ -54,6 +56,8 @@ struct Look: Equatable, Codable {
     static let effectKeys: [WritableKeyPath<Look, Float>] = [\.diffusion, \.bloom, \.halation, \.grain, \.filter, \.corners, \.flicker, \.wobble, \.dust, \.smudge]
     /// The effects back to where they start (exposure and contrast stay).
     func resetEffects() -> Look { var l = Look(); l.ev = ev; l.contrast = contrast; l.leak = leak; l.autoExposure = autoExposure; return l }
+    /// The pad moves five wear effects together.
+    mutating func setWear(_ w: Float) { wear = w; let v = (w - 0.5) * 2; grain = v; dust = v; flicker = v; wobble = v; corners = v }
 }
 
 /// A slider row, as on the web: its label, where it lives and what kind it is.
