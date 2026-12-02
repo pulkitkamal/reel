@@ -17,6 +17,11 @@ struct MoreSheet: View {
                     row("Colour filter", \.filter, lo: -1, left: "Cool", right: "Warm")
                 }
                 Section {
+                    row("Cyan", \.cyan, lo: -1, left: "Red", right: "Cyan")
+                    row("Magenta", \.magenta, lo: -1, left: "Green", right: "Magenta")
+                    row("Yellow", \.yellow, lo: -1, left: "Blue", right: "Yellow")
+                } header: { Text("Colour head") } footer: { Text("Like the colour dials on a darkroom enlarger: each one shifts the whole picture's colour.") }
+                Section {
                     row("Dark corners", \.corners, lo: -1)
                     row("Flicker", \.flicker, lo: -1)
                     row("Wobble", \.wobble, lo: -1)

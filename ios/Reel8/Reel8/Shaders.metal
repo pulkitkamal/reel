@@ -8,8 +8,11 @@ struct IngestP { float hlg, ev, jx, jy, mirror, srcAspect, dstAspect, hdrWhite; 
 struct BrightP { float threshold, pad0, pad1, pad2; };
 struct FilmP   { float contrast, grain, halation, vignette, seed, bw, lutOn, flicker,
                  diffusion, bloom, temp, dust, smudge, leak, leakSide, pad,
-                 split, splitLeft, lutOnB, bwB; };
+                 split, splitLeft, lutOnB, bwB,
+                 cyan, magenta, yellow, pad2; };
 struct PresentP { float sx, sy, pad0, pad1; };
+struct GrainP { float4 rot; float4 offs; float4 misc; float4 misc2; };   // rot: turn/flip; offs: off1.xy off2.xy; misc: jitter.xy, size, amount; misc2: rho, skew, k
+struct DamageP { float4 dp[4]; float4 dq[4]; float4 sc[6]; float4 sd[6]; float4 hr; float4 hq; float4 hp[8]; };
 
 static float hash12(float2 p) {
     float3 p3 = fract(float3(p.x, p.y, p.x) * 0.1031);
@@ -98,6 +101,11 @@ kernel void film(texture2d<float, access::sample> lin [[texture(0)]],
                  texture2d<float, access::write>  outTex [[texture(4)]],
                  texture2d<float, access::sample> soft [[texture(5)]],
                  texture3d<float, access::sample> lutB [[texture(6)]],
+                 texture2d<float, access::sample> dustTex [[texture(7)]],
+                 texture2d<float, access::sample> noiseTex [[texture(8)]],
+                 constant DamageP &dm [[buffer(1)]],
+                 texture2d<float, access::sample> grainTex [[texture(9)]],
+                 constant GrainP &gr [[buffer(2)]],
                  constant FilmP &p [[buffer(0)]],
                  uint2 gid [[thread_position_in_grid]])
 {
@@ -105,7 +113,19 @@ kernel void film(texture2d<float, access::sample> lin [[texture(0)]],
     if (gid.x >= W || gid.y >= H) return;
     constexpr sampler s(address::clamp_to_edge, filter::linear, coord::normalized);
     float2 uv = (float2(gid) + 0.5) / float2(W, H);
-    float3 c = lin.sample(s, uv).rgb;
+    // the web's grain (model 2): looked up first, because it nudges where the picture is read (edges a hair ragged, as on film)
+    constexpr sampler sg(address::repeat, filter::linear, coord::normalized);
+    float2 P = float2(gid);
+    float2 gp = P / (1024.0 * gr.misc.z);
+    float2 wq = (grainTex.sample(sg, gp / 53.0 + gr.offs.zw).rg - 0.5) * (18.0 / 1024.0);
+    float2 q0 = float2(dot(gr.rot.xy, gp), dot(gr.rot.zw, gp)) + gr.offs.xy + wq;
+    float3 f1 = grainTex.sample(sg, q0).rgb - 0.5;
+    float3 f2 = grainTex.sample(sg, q0.yx * 0.59 + gr.offs.wz).rgb - 0.5;
+    float3 f3 = grainTex.sample(sg, q0 * 1.19 + float2(0.613, 0.237)).rgb - 0.5;
+    float mtl = grainTex.sample(sg, gp / 7.3 + gr.offs.zw * 1.7).g - 0.5;
+    float2 jit = float2(f1.r, f1.b) * gr.misc.xy;
+
+    float3 c = lin.sample(s, uv + jit).rgb;
     float3 sf = soft.sample(s, uv).rgb;
 
     // diffusion: a filter on the lens that lets light spread into the dark round it
@@ -120,53 +140,118 @@ kernel void film(texture2d<float, access::sample> lin [[texture(0)]],
     c += p.halation * hl * float3(1.0, 0.30, 0.09) * 1.5;
     c += p.bloom * (a * 0.35 + b * 0.55);                  // bloom: the light's own colour spilling round it
 
+    // dark corners, as on the web: in light, before the film
+    float2 cu = uv - 0.5;
+    c *= clamp(1.0 - p.vignette * pow(min(dot(cu, cu) * 2.0, 1.0), 0.55), 0.0, 1.0);
+
+    // the colour head (CMY printer lights): more cyan takes red light away, more magenta takes green, more yellow takes blue.
+    // Up to half a stop each way, before the print's colour, as in a darkroom.
+    c *= exp2(-0.5 * float3(p.cyan, p.magenta, p.yellow));
+
     // film shoulder: highlights roll off softly instead of cutting to white
-    float3 sh = 0.72 + 0.28 * (1.0 - exp(-(c - 0.72) / 0.28));
-    c = select(c, sh, c > 0.72);
+    // only light above white is rolled off (the film's own colour table does the rest, as on the web)
+    // (with the plain camera picture nothing is above white, so nothing changes: the colour matches the web exactly)
+    if (p.pad > 0.5) {
+        float3 sh = 0.9 + 0.1 * (1.0 - exp(-(c - 0.9) / 0.1));
+        c = select(c, sh, c > 0.9);
+    }
     c *= p.flicker;
 
     float3 g = pow(clamp(c, 0.0, 1.0), 1.0 / 2.2);
-    if (p.contrast >= 0.0) g = mix(g, smoothstep(0.0, 1.0, g), p.contrast);
-    else g = mix(g, 0.5 + (g - 0.5) * 0.55, -p.contrast);
 
     // while choosing a film, part of the picture shows the next film (a split, like Photographic Styles)
     bool inB = p.split < 1.0 && (p.splitLeft > 0.5 ? uv.x < p.split : uv.x > p.split);
     float lutOn = inB ? p.lutOnB : p.lutOn, bwOn = inB ? p.bwB : p.bw;
     float3 gc = clamp(g, 0.0, 1.0) * (32.0 / 33.0) + 0.5 / 33.0;
     if (lutOn > 0.5) g = inB ? lutB.sample(s, gc).rgb : lut.sample(s, gc).rgb;
+    g = clamp(mix(float3(0.46), g, 1.0 + p.contrast * 0.55), 0.0, 1.0);   // contrast, as on the web (slide on the left of the picture)
+
     // colour filter on the lens: cool (blue) to warm (amber)
     float3 tint = p.temp > 0.0 ? float3(1.07, 1.0, 0.84) : float3(0.88, 0.98, 1.10);
     g *= mix(float3(1.0), tint, abs(p.temp));
-    if (bwOn > 0.5) {
+    if (bwOn > 0.5 && lutOn < 0.5) {
         float l = dot(g, float3(0.30, 0.59, 0.11));
         l = mix(l, smoothstep(0.0, 1.0, l), 0.35);
         g = l * float3(1.0, 0.985, 0.95);
     }
 
-    // grain: clumps a little bigger than a pixel, strongest in the middle tones
-    float2 cell = floor(float2(gid) / 2.0);
-    float n = hash12(cell + p.seed) + hash12(cell + p.seed + 17.31) - 1.0;
-    float nc = hash12(cell * 1.7 + p.seed + 5.1) - 0.5;
-    float l = dot(g, float3(0.3, 0.59, 0.11));
-    float w = 0.25 + 3.0 * l * (1.0 - l);
-    g += (n + float3(nc, -nc, nc) * 0.25 * (1.0 - bwOn)) * w * p.grain * 0.13;
-
-    float d = length((uv - 0.5) * float2(1.0, 1.15)) * 1.35;
-    g *= 1.0 - p.vignette * d * d;
-
-    // dust: a few dark specks, different every frame
-    float2 gd = uv * float2(36.0, 48.0), cl = floor(gd);
-    float r = hash12(cl + p.seed * 3.17);
-    if (r > 1.0 - 0.012 * p.dust) {
-        float2 ctr = cl + float2(hash12(cl + 1.7 + p.seed), hash12(cl + 4.1 + p.seed));
-        float rad = 0.06 + 0.12 * hash12(cl + 9.3 + p.seed);
-        g *= 1.0 - smoothstep(rad, rad * 0.4, length(gd - ctr)) * 0.75;
+    // grain, as on the web: one clumpy pattern shared by the three colours, a slow unevenness, soft colour clouds on top;
+    // strongest in the middle tones, fading towards black and white
+    {
+        const float iS = 5.32;
+        float Ls = (0.80 * f1.g + 0.52 * f2.g + 0.30 * f3.g + 0.30 * mtl) * iS;
+        float3 Ic = float3(0.80 * f1.r + 0.60 * f2.r, 0.80 * f3.r + 0.60 * f3.b, 0.74 * f1.b + 0.67 * f2.b) * iS;
+        float3 nn = mix(sqrt(gr.misc2.x) * float3(Ls) + sqrt(1.0 - gr.misc2.x) * Ic, float3(Ls), bwOn);
+        float le = dot(g, float3(0.299, 0.587, 0.114));
+        float3 v = clamp(mix(g, float3(le), bwOn), 0.0, 1.0);
+        float3 A = 2.296 * pow(v, float3(0.62)) * pow(1.0 - v, float3(0.58));
+        float3 ak = clamp(gr.misc2.y * (1.0 - 2.0 * v) / sqrt(v * (1.0 - v) + 0.02) / 5.5, -0.3, 0.3);
+        nn = (nn + ak * (nn * nn - 1.0)) / sqrt(1.0 + 2.0 * ak * ak);
+        g += nn * A * gr.misc.w * gr.misc2.z;
     }
-    // a hair now and then: a thin dark curve near one edge
-    if (hash12(float2(floor(p.seed * 0.37), 2.0)) < 0.06 * p.dust) {
-        float hx = 0.15 + 0.7 * hash12(float2(floor(p.seed * 0.37), 5.0));
-        float curve = hx + 0.03 * sin(uv.y * 9.0 + hx * 20.0);
-        g *= 1.0 - smoothstep(0.0025, 0.0008, abs(uv.x - curve)) * 0.6 * step(abs(uv.y - 0.5), 0.35);
+
+
+    // film damage, a copy of the web app's: a few light hairs and specks, a hair caught in the gate, and hair-thin scratches
+    {
+        constexpr sampler sr(address::repeat, filter::linear, coord::normalized);
+        constexpr sampler sm(address::clamp_to_edge, filter::linear, mip_filter::linear, coord::normalized);
+        float2 rsz = float2(W, H), lp = uv * rsz;
+        float mm = min(rsz.x, rsz.y), u1 = mm / 1080.0;
+        float3 lc = float3(0.0); float dk = 0.0;
+        for (int i = 0; i < 4; i++) {
+            float4 a = dm.dp[i], b = dm.dq[i];
+            float2 q = lp - a.xy * rsz;
+            float hs = a.w * 0.0445 * mm;
+            float cs = cos(a.z), sn = sin(a.z);
+            float2 r = float2(q.x * cs + q.y * sn, -q.x * sn + q.y * cs) / hs;
+            float ins = step(abs(r.x), 0.98) * step(abs(r.y), 0.98);
+            float2 cell = float2(fmod(b.x, 8.0), floor(b.x / 8.0));
+            float3 tx = dustTex.sample(sm, (cell + clamp(r, -0.98, 0.98) * 0.5 + 0.5) / float2(8.0, 4.0)).rgb * ins;
+            lc = max(lc, tx * max(b.y, 0.0));
+            dk = max(dk, dot(tx, float3(0.3333)) * max(-b.y, 0.0));
+        }
+        if (dm.hq.z > 0.0) {                       // a hair caught in the gate: pokes in from the edge, curls, thins to its tip
+            float2 o = lp - dm.hr.xy * rsz;
+            float bd = 1e5, bt = 0.0;
+            for (int k = 0; k < 8; k++) {
+                float4 v = dm.hp[k]; float2 b1 = v.zw * mm;
+                for (int e = 0; e < 2; e++) {
+                    float2 bb = e == 0 ? b1 : (k < 7 ? dm.hp[k + 1].xy * mm : b1);
+                    float2 aa = e == 0 ? v.xy * mm : b1, ab = bb - aa;
+                    float h = clamp(dot(o - aa, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+                    float dd = length(o - aa - ab * h);
+                    if (dd < bd) { bd = dd; bt = (float(k * 2 + e) + h) / 15.0; }
+                }
+            }
+            float wv = 0.75 + 0.25 * sin(bt * 23.0 + dm.hq.w * 5.0) * sin(bt * 7.3 + dm.hq.w);
+            float wd = dm.hq.y * mm * (1.0 - 0.6 * bt) * wv + 0.3;
+            float core = 1.0 - smoothstep(wd - 0.9, wd + 0.9, bd);
+            float softh = 0.3 * (1.0 - smoothstep(wd, wd * 3.0 + 2.5, bd));
+            float hairA = max(core, softh) * (1.0 - smoothstep(0.88, 1.0, bt));
+            dk = max(dk, hairA * dm.hq.z);
+        }
+        float la = max(lc.r, max(lc.g, lc.b));
+        float da = 0.0, dl = 0.0;
+        for (int i = 0; i < 6; i++) {
+            float4 a = dm.sc[i], b = dm.sd[i];
+            float yy = lp.y - a.y * rsz.y, len = a.z * mm, dx = lp.x - a.x * rsz.x;
+            if (a.w > 0.0 && abs(dx) < 4.0 * u1 && yy > -3.0 * u1 && yy < len + 3.0 * u1) {
+                float3 w1 = noiseTex.sample(sr, float2(b.y * 0.37, yy / (u1 * 22.0 * 512.0) + b.y)).rgb;
+                float3 w2 = noiseTex.sample(sr, float2(b.y * 0.61 + 0.2, yy / (u1 * 1.8 * 512.0) + b.y * 1.7)).rgb;
+                float cx = dx - (w1.r - 0.5) * 1.6 * u1 - (w2.b - 0.5) * 1.5 * u1 * b.x;
+                float bead = max(smoothstep(0.53, 0.61, w2.g), smoothstep(0.66, 0.72, w1.r));
+                float wd = u1 * b.z * mix(0.26 + 0.28 * w1.g, 0.42 + 0.7 * smoothstep(0.50, 0.72, w2.r), b.x);
+                float line = 1.0 - smoothstep(wd - 0.45 * u1, wd + 0.45 * u1, abs(cx));
+                float seg = smoothstep(-1.5 * u1, 2.0 * u1, yy) * (1.0 - smoothstep(len - 3.0 * u1, len + 1.5 * u1, yy));
+                float dens = mix(0.55 + 0.9 * w1.b, bead * (0.8 + 0.6 * w1.b), b.x);
+                float sv = line * seg * a.w * clamp(dens, 0.0, 1.2);
+                if (b.w > 0.5) dl = max(dl, sv); else da = max(da, sv);
+            }
+        }
+        g *= mix(float3(1.0), mix(float3(0.45, 0.42, 0.30), float3(0.4), bwOn), min(da, 1.0));
+        g = mix(g, mix(float3(0.86, 0.97, 0.93), float3(0.95), bwOn), min(dl * 0.85, 1.0));
+        g = g * (1.0 - la) + mix(lc * float3(0.97, 0.95, 0.90), float3(la * 0.95), bwOn);
+        g *= 1.0 - 0.88 * min(dk * 1.6, 1.0);
     }
     // light leak: an orange flare that washes in from one side as a shot starts
     float side = p.leakSide > 0.5 ? uv.x : 1.0 - uv.x;

@@ -325,11 +325,7 @@ struct ContentView: View {
         return VStack(spacing: 4) {
             Text(showing.name).font(.title2.weight(.semibold)).foregroundStyle(.white).padding(.top, 16)
             Text(showing.about).font(.subheadline).foregroundStyle(.secondary)
-            HStack(spacing: 7) {
-                ForEach(Films.all.indices, id: \.self) { i in
-                    Circle().fill(.white.opacity(i == idx ? 1 : 0.3)).frame(width: 6, height: 6)
-                }
-            }
+            Text("\(idx + 1) of \(Films.all.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             .padding(.top, 12)
             Spacer(minLength: 6)
             Button { withAnimation(.snappy) { mode = .shoot } } label: {

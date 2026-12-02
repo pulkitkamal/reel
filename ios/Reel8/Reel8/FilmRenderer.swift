@@ -4,12 +4,15 @@ import CoreVideo
 import CoreMedia
 import QuartzCore
 import UIKit
+import MetalKit
 
 private struct IngestP { var hlg, ev, jx, jy, mirror, srcAspect, dstAspect, hdrWhite: Float }
 private struct BrightP { var threshold: Float; var pad0: Float = 0, pad1: Float = 0, pad2: Float = 0 }
 private struct FilmP { var contrast, grain, halation, vignette, seed, bw, lutOn, flicker,
                        diffusion, bloom, temp, dust, smudge, leak, leakSide, pad,
-                       split, splitLeft, lutOnB, bwB: Float }
+                       split, splitLeft, lutOnB, bwB,
+                       cyan, magenta, yellow, pad2: Float }
+private struct GrainP { var rot: SIMD4<Float>; var offs: SIMD4<Float>; var misc: SIMD4<Float>; var misc2: SIMD4<Float> }
 private struct PresentP { var sx, sy: Float; var pad0: Float = 0, pad1: Float = 0 }
 
 /// Turns each camera frame into a film frame, shows it, and hands it to the recorder.
@@ -25,6 +28,10 @@ final class FilmRenderer {
     private let blur1, blur2, blur3: MPSImageGaussianBlur
     private var luts: [String: MTLTexture] = [:]
     private let blankLut: MTLTexture
+    private let dustTex: MTLTexture, noiseTex: MTLTexture, grainTex: MTLTexture
+    private var breath: Float = 0
+    private static let rots: [SIMD4<Float>] = [[1,0,0,1],[0,1,-1,0],[-1,0,0,-1],[0,-1,1,0],[-1,0,0,1],[1,0,0,-1],[0,1,1,0],[0,-1,-1,0]]
+    private let damage = Damage()
 
     weak var layer: CAMetalLayer?
     var recorder: Recorder?
@@ -57,6 +64,10 @@ final class FilmRenderer {
     /// A light leak washes in now (called as a clip starts).
     func flashLeak() { lock.lock(); leakStart = CACurrentMediaTime(); leakRight.toggle(); lock.unlock() }
     private var wx: Float = 0, wy: Float = 0     // the gate's sway, wandering slowly
+    private var wvS: [Float] = [0, 0], wvM: [Float] = [0, 0], wvK: Float = 0
+    private func gauss() -> Float {                  // a bell-shaped random number, as the web's wvG
+        (Float.random(in: 0..<1) + Float.random(in: 0..<1) + Float.random(in: 0..<1) - 1.5) * 2
+    }
 
     init?() {
         guard let dev = MTLCreateSystemDefaultDevice(), let q = dev.makeCommandQueue(),
@@ -97,7 +108,23 @@ final class FilmRenderer {
         d3.textureType = .type3D; d3.pixelFormat = .rgba8Unorm
         d3.width = 2; d3.height = 2; d3.depth = 2; d3.usage = .shaderRead
         blankLut = dev.makeTexture(descriptor: d3)!
+        // the web app's own dust sheet and noise, as pictures
+        let loader = MTKTextureLoader(device: dev)
+        func pic(_ n: String, mips: Bool) -> MTLTexture {
+            if let u = Bundle.main.url(forResource: n, withExtension: "png"),
+               let t = try? loader.newTexture(URL: u, options: [.SRGB: false, .generateMipmaps: mips, .textureUsage: MTLTextureUsage.shaderRead.rawValue]) { return t }
+            print("Reel8: missing", n); return FilmRenderer.blankPic(dev)
+        }
+        dustTex = pic("dust_atlas", mips: true)
+        noiseTex = pic("noise_512", mips: false)
+        grainTex = pic("grain_1024", mips: false)
         for f in Films.all { if let n = f.lut, let t = loadLut(n) { luts[n] = t } }
+    }
+
+    private static func blankPic(_ dev: MTLDevice) -> MTLTexture {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 2, height: 2, mipmapped: false)
+        d.usage = .shaderRead
+        return dev.makeTexture(descriptor: d)!
     }
 
     private func loadLut(_ name: String) -> MTLTexture? {
@@ -145,11 +172,20 @@ final class FilmRenderer {
         let plain = lk.compare
         frameNo += 1
 
-        // the gate's sway: a slow wander plus a small shake, up and down more than sideways
-        let wob = plain ? 0 : 1 + lk.wobble
-        wx = wx * 0.9 + Float.random(in: -1...1) * 0.00025 * wob
-        wy = wy * 0.85 + Float.random(in: -1...1) * 0.0006 * wob
+        // the gate's sway, as on the web (weaveStep): a slow drift, a quicker sway, and now and then a kick at a splice
+        let wob: Float = plain ? 0 : max(0, 1 + lk.wobble)
+        for i in 0..<2 {
+            let up: Float = i == 1 ? 1.5 : 1
+            wvS[i] = wvS[i] * 0.985 + gauss() * 0.000086 * up
+            wvM[i] = wvM[i] * 0.8 + gauss() * 0.00021 * up
+        }
+        if Float.random(in: 0..<1) < 0.012 { wvK += gauss() * 0.0012 }
+        wvK *= 0.6
+        let m = Float(min(W, H))
+        wx = (wvS[0] + wvM[0] + gauss() * 0.00022) * wob * m / Float(W)
+        wy = (wvS[1] + wvM[1] + gauss() * 0.0003 + wvK) * wob * m / Float(H)
 
+        breath += (Float.random(in: 0..<1) - 0.5) * 0.006; breath *= 0.94     // the web's slow flicker drift
         lock.lock(); let ls = leakStart, lr = leakRight; lock.unlock()
         let lt = Float(CACurrentMediaTime() - ls)
         let leak: Float = plain || !lk.leak ? 0 : (lt < 0.25 ? lt / 0.25 : max(0, 1 - (lt - 0.25) / 0.6)) * 0.9
@@ -162,18 +198,27 @@ final class FilmRenderer {
         var fp = FilmP(contrast: lk.contrast,
                        grain: plain ? 0 : 0.45 * (1 + lk.grain),
                        halation: plain ? 0 : lk.halation,
-                       vignette: plain ? 0 : 0.3 * (1 + lk.corners),
+                       vignette: plain ? 0 : 0.58 * (1 + lk.corners),
                        seed: Float(Int(frameNo) % 997) * 1.618,
                        bw: !plain && fm.bw ? 1 : 0,
                        lutOn: !plain && lut != nil ? 1 : 0,
-                       flicker: plain ? 1 : 1 + Float.random(in: -1...1) * 0.012 * (1 + lk.flicker),
+                       flicker: plain ? 1 : 1 + ((Float.random(in: 0..<1) - 0.5) * 0.03 + breath) * (1 + lk.flicker),
                        diffusion: plain ? 0 : lk.diffusion,
                        bloom: plain ? 0 : 0.2 * (1 + lk.bloom),
                        temp: plain ? 0 : lk.filter,
                        dust: plain ? 0 : 1 + lk.dust,
                        smudge: plain ? 0 : lk.smudge,
-                       leak: leak, leakSide: lr ? 1 : 0, pad: 0,
-                       split: 1, splitLeft: 0, lutOnB: 0, bwB: 0)
+                       leak: leak, leakSide: lr ? 1 : 0, pad: hlg && tenBit ? 1 : 0,
+                       split: 1, splitLeft: 0, lutOnB: 0, bwB: 0,
+                       cyan: plain ? 0 : lk.cyan, magenta: plain ? 0 : lk.magenta, yellow: plain ? 0 : lk.yellow, pad2: 0)
+        damage.roll(plain ? 0 : max(0, 1 + lk.dust))
+        // the web's grain for this frame: turned or flipped at random, and moved
+        let gpx = Float(min(W, H)) / 1080, gAmt = plain ? 0 : fm.grain * max(0, 1 + lk.grain)
+        var gp = GrainP(rot: Self.rots[Int.random(in: 0..<8)],
+                        offs: SIMD4(Float.random(in: 0..<1), Float.random(in: 0..<1), Float.random(in: 0..<1), Float.random(in: 0..<1)),
+                        misc: SIMD4(0.5 * gAmt * 10.64 * gpx / Float(W), 0.5 * gAmt * 10.64 * gpx / Float(H), 0.85 * gpx, gAmt),
+                        misc2: SIMD4(0.15, 0.35, 0.0685, 0))
+        var dmg = damage.packed
         let pv = plain ? nil : preview
         let lutB = pv.flatMap { $0.film.lut }.flatMap { luts[$0] }
         if let pv {
@@ -197,7 +242,9 @@ final class FilmRenderer {
         blur3.encode(commandBuffer: cb, sourceTexture: halfT, destinationTexture: softT)
         if let enc = cb.makeComputeCommandEncoder() {
             enc.setTexture(lin, index: 0); enc.setTexture(glow1, index: 1); enc.setTexture(glow2, index: 2)
-            enc.setTexture(lut ?? blankLut, index: 3); enc.setTexture(out, index: 4); enc.setTexture(softT, index: 5); enc.setTexture(lutB ?? blankLut, index: 6)
+            enc.setTexture(lut ?? blankLut, index: 3); enc.setTexture(out, index: 4); enc.setTexture(softT, index: 5); enc.setTexture(lutB ?? blankLut, index: 6); enc.setTexture(dustTex, index: 7); enc.setTexture(noiseTex, index: 8)
+            enc.setBytes(&dmg, length: dmg.count * MemoryLayout<Float>.stride, index: 1)
+            enc.setTexture(grainTex, index: 9); enc.setBytes(&gp, length: MemoryLayout<GrainP>.stride, index: 2)
             enc.setBytes(&fp, length: MemoryLayout<FilmP>.stride, index: 0)
             dispatch(enc, filmPSO, W, H)
             enc.endEncoding()
