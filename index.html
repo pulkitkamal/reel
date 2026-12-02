@@ -3093,7 +3093,7 @@ function step(now){
 const NOMINAL=[15,18,20,24,25,30,36,48,50,54,60,72,90,96,100,108,120];
 const MV={ok:!!video.requestVideoFrameCallback,locked:false,A:0,B:0,rate:0,nom:0,base:0,count:0,curF:-1,parts:0,wsum:0,done:true,
   lastRender:0,good:0,bad:0,samples:[],manual:false,log:null,t0:0};
-function camRateFor(fps){return {9:54,12:60,18:54,24:48}[fps]||(fps*3<=60?fps*3:fps*2);}   // a whole number of camera pictures for each film frame
+function camRateFor(fps){return 60;}   // v63c: one camera speed for every film speed. Asking the phone for 54 or 48 made it switch to a different camera mode, which crops the picture differently: the image jumped in when the film speed changed   // a whole number of camera pictures for each film frame
 function nominalRate(r){let best=0;for(const n of NOMINAL) if(Math.abs(r-n)<Math.abs(r-best)) best=n;return best&&Math.abs(r-best)<=best*.035?best:0;}
 function rateFits(nom,fps){return nom>0&&(nom===fps||nom>=fps*1.9);}
 function groupStart(F,A,B){return Math.ceil(F*A/B);}                         // first camera picture of film frame F
@@ -3751,7 +3751,7 @@ $("evRead").onclick=()=>{S.ev=0;paint();};
 $("fpsBtn").onclick=()=>{
   if(recording){toast("Stop recording to change speed.");return;}
   const o=FORMATS[S.format].fps;S.fpsBy[S.format]=o[(o.indexOf(S.fps)+1)%o.length];remember();paint();
-  mvReset();if(mode==="live"&&!recording) askCamRate();
+  mvReset();   // the camera itself keeps running as it is: nothing in the picture moves
 };
 $("lightKey").onclick=async()=>{
   const tr=mode==="live"&&liveStream&&liveStream.getVideoTracks()[0];
