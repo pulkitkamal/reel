@@ -1311,6 +1311,28 @@ body.v5 #cam .sl5.temp5 .fill5{display:none}
 body.v5 #cam #strip .f4 canvas{display:none!important}
 body.v5 #cam #strip .f4 img.fst5{display:block;width:100%;height:74px;object-fit:cover;border-radius:4px}
 body.v5 #cam #strip .f4[aria-pressed="true"] img.fst5{box-shadow:0 0 0 2px var(--or)}
+/* v65 */
+body.v5 #cam .gh5{grid-column:1/-1;margin:14px 2px 4px;font:400 10px/16px var(--f5);color:var(--t2)}
+body.v5 #cam .gh5:first-of-type{margin-top:2px}
+body.v5 #cam .tile5.wide5{grid-column:1/-1}
+body.v5 #cam .rh5{margin:10px 2px 0;font:400 10px/16px var(--f5);color:var(--t2);text-align:center}
+body.v5 #cam .sh5h{position:absolute;inset:0;z-index:11;pointer-events:none;display:flex;opacity:0;transition:opacity .4s ease}
+body.v5 #cam .sh5h.on{opacity:1}
+body.v5 #cam .sh5h span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#f6ecd8;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+body.v5 #cam .sh5h span+span{border-left:1px dashed rgba(246,236,216,.35)}
+body.v5 #cam .sh5h b{font:400 13px/20px var(--f5);letter-spacing:-.02em}
+body.v5 #cam .sh5h small{font:400 10px/16px var(--f5);color:rgba(246,236,216,.75)}
+body.v5 #cam .sh5h svg{filter:drop-shadow(0 1px 4px rgba(0,0,0,.6))}
+body.v5 #cam .sh5h.on svg{animation:nud5 1.4s ease-in-out infinite}
+@keyframes nud5{0%,100%{transform:translateY(-3px)}50%{transform:translateY(3px)}}
+body.v5 #vMedia{touch-action:pan-y;transition:transform .18s ease}
+body.v5 #vMedia.in5R{animation:sl5R .22s ease}
+body.v5 #vMedia.in5L{animation:sl5L .22s ease}
+body.v5 #vMedia.bump5{animation:bp5 .25s ease}
+@keyframes sl5R{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes sl5L{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes bp5{50%{transform:translateX(0) scale(.98)}}
+@media (prefers-reduced-motion:reduce){body.v5 #cam .sh5h.on svg,body.v5 #vMedia.in5R,body.v5 #vMedia.in5L{animation:none}}
 /* things the new screens do not show */
 body.v5 #cam .histov{z-index:3}
 body.v5 #srcChip{display:none!important}
@@ -1371,7 +1393,7 @@ body.v5 #srcChip{display:none!important}
     <div class="list4" id="labRow" data-g="look">
       <div class="g4" data-g="look"><div class="keys4" id="keys_look" role="group" aria-label="Look effects"></div><span id="rulers_look" style="display:contents"></span><div class="looks4"><span id="looks" style="display:contents"></span></div></div>
       <div class="g4" data-g="wear"><div class="keys4" id="keys_wear" role="group" aria-label="Wear effects"></div><span id="rulers_wear" style="display:contents"></span></div>
-      <div class="g4" data-g="more"><div class="keys4" id="keys_more" role="group" aria-label="More"></div><span id="rulers_more" style="display:contents"></span><button class="er sw4 tile5" id="burnSwitch" role="switch" aria-checked="false" aria-label="Light leak: a flash of orange as each shot starts"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2l2.5 5.6 6.1.6-4.6 4.1 1.3 6-5.3-3.1-5.3 3.1 1.3-6-4.6-4.1 6.1-.6z"/></svg><span class="nm" id="burnLabel">Light leak</span><b class="tg5"></b></button><button class="er sw4 tile5" id="lensSwitch" role="switch" aria-checked="false" aria-label="Lens flare: a soft veil and two faint spots when a strong light is in the picture"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.6 6.6l1.4 1.4M16 16l1.4 1.4M6.6 17.4 8 16M16 8l1.4-1.4"/></svg><span class="nm" id="lensLabel">Lens flare</span><b class="tg5"></b></button><span class="hid5"><button class="er sw4 tile5" id="gridSwitch" role="switch" aria-checked="false" aria-label="Grid: lines to help you frame"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.5v17M15.5 3.5v17M3.5 8.5h17M3.5 15.5h17"/></svg><span class="nm" id="gridLabel">Grid</span><b class="tg5"></b></button></span><span class="hid5"><button class="er sw4 tile5" id="histSwitch" role="switch" aria-checked="false" aria-label="Light graph: a small graph of dark and bright on the picture"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 19.5h17M3.5 19.5l4.5-8 3.5 4.5 3-6.5 6 10"/></svg><span class="nm" id="histLabel">Light graph</span><b class="tg5"></b></button></span><button class="er sw4 tile5" id="fsndSwitch" role="switch" aria-checked="false" aria-label="Old film sound: thin, with a slight sway"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V10M8.2 18V12.5M15.8 18v-5.5"/><path d="M4.5 10a9.5 9.5 0 0 1 15 0M7.2 12.2a6 6 0 0 1 9.6 0"/></svg><span class="nm" id="fsndLabel">Film sound</span><b class="tg5"></b></button><button class="er sw4 tile5 wide5" id="aeSwitch" role="switch" aria-checked="false" aria-label="Auto exposure like an old camera: when the light changes, the picture is too bright or too dark for a moment, then settles slowly"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 20.5l17-17" /><path d="M6 7.5h4M14 16.5h4M16 14.5v4"/><path d="M3.5 20.5 20.5 3.5V20.5z" fill="currentColor" stroke="none" opacity="0"/></svg><span class="nm" id="aeLabel">Auto exposure</span><b class="tg5"></b></button><button class="er sw4 tile5" id="whirrSwitch" role="switch" aria-checked="false" aria-label="Camera whirr: adds the motor noise to the sound"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h4l2.2-6 3.8 13 3-9 1.6 2h4.4"/></svg><span class="nm" id="whirrLabel">Camera whirr</span><b class="tg5"></b></button><span class="hid5"><button class="er sw4" id="soundKey" aria-pressed="true"><b class="num">on</b><span class="nm">sound</span></button><button class="er sw4" id="aboutBtn" aria-label="About this camera: zoom, colour tables and credits"><b>›</b><span class="nm">about</span></button></span></div>
+      <div class="g4" data-g="more"><div class="keys4" id="keys_more" role="group" aria-label="More"></div><span id="rulers_more" style="display:contents"></span><p class="gh5">Picture</p><button class="er sw4 tile5" id="burnSwitch" role="switch" aria-checked="false" aria-label="Light leak: a flash of orange as each shot starts"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2l2.5 5.6 6.1.6-4.6 4.1 1.3 6-5.3-3.1-5.3 3.1 1.3-6-4.6-4.1 6.1-.6z"/></svg><span class="nm" id="burnLabel">Light leak</span><b class="tg5"></b></button><button class="er sw4 tile5" id="lensSwitch" role="switch" aria-checked="false" aria-label="Lens flare: a soft veil and two faint spots when a strong light is in the picture"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.6 6.6l1.4 1.4M16 16l1.4 1.4M6.6 17.4 8 16M16 8l1.4-1.4"/></svg><span class="nm" id="lensLabel">Lens flare</span><b class="tg5"></b></button><button class="er sw4 tile5 wide5" id="aeSwitch" role="switch" aria-checked="false" aria-label="Auto exposure like an old camera: when the light changes, the picture is too bright or too dark for a moment, then settles slowly"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 20.5l17-17" /><path d="M6 7.5h4M14 16.5h4M16 14.5v4"/><path d="M3.5 20.5 20.5 3.5V20.5z" fill="currentColor" stroke="none" opacity="0"/></svg><span class="nm" id="aeLabel">Auto exposure</span><b class="tg5"></b></button><span class="hid5"><button class="er sw4 tile5" id="gridSwitch" role="switch" aria-checked="false" aria-label="Grid: lines to help you frame"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.5v17M15.5 3.5v17M3.5 8.5h17M3.5 15.5h17"/></svg><span class="nm" id="gridLabel">Grid</span><b class="tg5"></b></button></span><span class="hid5"><button class="er sw4 tile5" id="histSwitch" role="switch" aria-checked="false" aria-label="Light graph: a small graph of dark and bright on the picture"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 19.5h17M3.5 19.5l4.5-8 3.5 4.5 3-6.5 6 10"/></svg><span class="nm" id="histLabel">Light graph</span><b class="tg5"></b></button></span><p class="gh5">Sound</p><button class="er sw4 tile5" id="fsndSwitch" role="switch" aria-checked="false" aria-label="Old film sound: thin, with a slight sway"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V10M8.2 18V12.5M15.8 18v-5.5"/><path d="M4.5 10a9.5 9.5 0 0 1 15 0M7.2 12.2a6 6 0 0 1 9.6 0"/></svg><span class="nm" id="fsndLabel">Film sound</span><b class="tg5"></b></button><button class="er sw4 tile5" id="whirrSwitch" role="switch" aria-checked="false" aria-label="Camera whirr: adds the motor noise to the sound"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h4l2.2-6 3.8 13 3-9 1.6 2h4.4"/></svg><span class="nm" id="whirrLabel">Camera whirr</span><b class="tg5"></b></button><span class="hid5"><button class="er sw4" id="soundKey" aria-pressed="true"><b class="num">on</b><span class="nm">sound</span></button><button class="er sw4" id="aboutBtn" aria-label="About this camera: zoom, colour tables and credits"><b>›</b><span class="nm">about</span></button></span></div>
     </div>
     <div class="ftab5" id="labTabs" role="group" aria-label="Effects sections"><button data-g="look" aria-pressed="true"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7.5V5.6A1.6 1.6 0 0 1 8.6 4h10.8A1.6 1.6 0 0 1 21 5.6v10.8a1.6 1.6 0 0 1-1.6 1.6H17.5"/><rect x="3" y="7.5" width="14" height="13" rx="1.6" fill="currentColor" stroke="none"/><g fill="#151515" stroke="none"><circle cx="10" cy="11.3" r="1.5"/><circle cx="8" cy="13" r="1.5"/><circle cx="12" cy="13" r="1.5"/><circle cx="8.8" cy="15.2" r="1.5"/><circle cx="11.2" cy="15.2" r="1.5"/><circle cx="10" cy="13.6" r="1.1" fill="currentColor"/></g></svg><span>Look</span></button><button data-g="wear" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" fill="currentColor" stroke="none"/><g stroke="#151515" stroke-width="1.6"><path d="M8.4 4.4v15.2M12 3.5v17M15.6 4.4v15.2"/></g></svg><span>Wear</span></button><button data-g="more" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="10" rx="5" fill="currentColor" stroke="none"/><circle cx="16.5" cy="12" r="2.6" fill="#151515" stroke="none"/></svg><span>Extras</span></button></div>
   </div>
@@ -1653,6 +1675,7 @@ function shotCard(title,poster){
 }
 /* ---------- three tips, the first time the camera is opened ---------- */
 // They never get in the way: taps go straight through to the camera, and each tap (or a few seconds) brings the next tip.
+const HOLD={on:false,t:0,x:0,y:0,id:-1,keep:null};   // v65: press and hold the picture to see it without effects
 const TIPS=[["filmKey","Pick a film","25 films, each with its own colour and grain. Tap one to try it."],["settingsBtn","Three groups of effects","Look for colour and glow, Wear for the old camera's flaws, Extras for everything else."],["galleryBtn","Your shots","Photos and clips land here. Open one to save or share it."]];
 let tipI=-1,tipT=0;
 function tipShow_v61(i){
@@ -3835,6 +3858,7 @@ function stepStock(dir,quiet){
   });
   fd.addEventListener("pointermove",e=>{
     PK.idle=performance.now();
+    if(HOLD.on) return;                                     // v65: holding to compare, nothing else moves
     const p=pts.get(e.pointerId);if(!p) return;
     p.x=e.clientX;p.y=e.clientY;
     if(two&&pts.size===2){S.zoom=Math.min(4,Math.max(1,two.z*gap()/two.d));$("zoomRead").textContent=S.zoom.toFixed(1)+"×";return;}
@@ -3859,12 +3883,13 @@ function stepStock(dir,quiet){
   });
   const end=e=>{
     if(!pts.has(e.pointerId)) return;
+    if(HOLD.on){pts.delete(e.pointerId);sw=null;return;}   // v65: the compare hold ends in its own listener
     pts.delete(e.pointerId);
     if(PK.dx&&(two||e.type!=="pointerup")&&!$("cam").classList.contains("gliding")) peekBack();
     if(two){if(pts.size<2){two=null;sw=null;setTimeout(()=>{if(!zoomDir&&!two)$("zoomRead").classList.add("off");},900);}return;}
     if(!sw||e.pointerId!==sw.id) return;
     const dx=e.clientX-sw.x,dy=e.clientY-sw.y,dt=e.timeStamp-sw.t,mode=sw.mode;sw=null;
-    if(mode==="ev"||mode==="con"){paint();remember();adjHide();}                          // the finger is off: bring everything else up to date   // the finger's own timing, so a busy phone cannot spoil a swipe
+    if(mode==="ev"||mode==="con"){paint();remember();adjHide();slideLearnt();}                          // the finger is off: bring everything else up to date   // the finger's own timing, so a busy phone cannot spoil a swipe
     if(e.type!=="pointerup"||mode==="ev"||mode==="con") return;
     if(Math.abs(dx)<10&&Math.abs(dy)<10&&dt<600&&(!$("filmSheet").hidden||!$("labBoard").hidden)){   // a tap on the picture puts a sheet away: back to shooting in one touch
       if(!$("filmSheet").hidden) filmSheet(false); else labBoard(false);return;}
@@ -4162,7 +4187,53 @@ $("vSave").onclick=()=>{if(vShot) keepShot(vShot,$("vSave")).then(()=>{$("vSave"
 $("vDown").onclick=()=>{if(!vShot) return;const a=document.createElement("a");a.href=vShot.url;a.download=vShot.name+"."+vShot.ext;document.body.appendChild(a);a.click();a.remove();vShot.saved=true;};
 $("vDel").onclick=()=>{if(!vShot) return;dropShot(vShot);vShot=null;$("vBack").click();};
 
-window.__reel8={clips,renderClips,openShot,goTab,toCamera,RUN,HAIRR,HAIRQ,HAIRP,rollDamage,DUSTP,DUSTQ,SCRP,SCRQ,CHAR,FILM_STOCKS,PK,peekStock,placePeek,dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
+
+// ---------- v65 ----------
+// 1. Press and hold the picture: it shows without the effects until you let go (like Lightroom)
+function holdOn(){if(HOLD.on||recording) return;HOLD.on=true;HOLD.keep={};for(const r of RUL){HOLD.keep[r[0]]=S[r[0]];S[r[0]]=r[0]==="filter"?4:0;}
+  $("cmpBtn").classList.add("on");paint();const e=$("adj5");e.querySelector("small").textContent="Without effects";e.querySelector("b").textContent="Before";e.classList.add("on");clearTimeout(adjT);}
+function holdOff(){clearTimeout(HOLD.t);HOLD.id=-1;if(!HOLD.on) return;for(const k in HOLD.keep) S[k]=HOLD.keep[k];HOLD.keep=null;HOLD.on=false;$("cmpBtn").classList.remove("on");paint();adjHide();}
+{const fd=$("finder");const on=new Set();
+ fd.addEventListener("pointerdown",e=>{on.add(e.pointerId);
+   if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,.zp4,.shotcard,#briSl,#evRead,.ptop5,.pdo5,.cz5"))) return;
+   if(on.size>1){clearTimeout(HOLD.t);HOLD.id=-1;return;}               // two fingers: a pinch
+   HOLD.id=e.pointerId;HOLD.x=e.clientX;HOLD.y=e.clientY;clearTimeout(HOLD.t);
+   HOLD.t=setTimeout(()=>{if(HOLD.id===e.pointerId&&!$("cam").classList.contains("gliding")&&!PK.dx) holdOn();},500);});
+ fd.addEventListener("pointermove",e=>{if(e.pointerId===HOLD.id&&!HOLD.on&&Math.hypot(e.clientX-HOLD.x,e.clientY-HOLD.y)>10){clearTimeout(HOLD.t);HOLD.id=-1;}});
+const up=e=>{on.delete(e.pointerId);if(e.pointerId===HOLD.id||HOLD.on) holdOff();};
+ for(const ev of ["pointerup","pointercancel","lostpointercapture"]) fd.addEventListener(ev,up);
+ window.addEventListener("blur",holdOff);}
+
+// 2. Showing the slides on the picture: two labels, the first few times the camera opens, until a slide is used once
+function slideLearnt(){try{localStorage.setItem("reel8slid","1");}catch(e){}const h=$("slideHint");if(h) h.classList.remove("on");}
+{const h=document.createElement("div");h.id="slideHint";h.className="sh5h";h.setAttribute("aria-hidden","true");
+ const ar='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7.5 8.5 12 4l4.5 4.5M7.5 15.5 12 20l4.5-4.5"/></svg>';
+ h.innerHTML='<span class="l5">'+ar+'<b>Contrast</b><small>slide up or down</small></span><span class="r5">'+ar+'<b>Exposure</b><small>slide up or down</small></span>';
+ $("finder").appendChild(h);
+ let seen=0;try{seen=+localStorage.getItem("reel8slidN")||0;}catch(e){}
+ const learnt=()=>{try{return !!localStorage.getItem("reel8slid");}catch(e){return true;}};
+ if(!learnt()&&seen<3){let k=0;const t=setInterval(()=>{
+   if(learnt()||++k>160){clearInterval(t);return;}
+   let tipsDone=true;try{tipsDone=!!localStorage.getItem("reel8tips");}catch(e){}
+   if(tipI<0&&tipsDone&&frames>10&&tipsQuiet()&&$("tabBar").hidden){clearInterval(t);
+     try{localStorage.setItem("reel8slidN",String(seen+1));}catch(e){}
+     h.classList.add("on");setTimeout(()=>h.classList.remove("on"),4200);}},700);}
+ $("finder").addEventListener("pointerdown",()=>h.classList.remove("on"));}
+
+// 4. One shot on its own screen: swipe left or right for the next one
+function shotList(){return clips.filter(c=>shotKind==="all"||(shotKind==="clips"&&!c.photo)||(shotKind==="photos"&&c.photo)||(shotKind==="saved"&&c.saved));}
+function shotStep(d){const l=shotList(),i=l.indexOf(vShot),j=i+d;if(i<0||j<0||j>=l.length) return false;
+  const v=$("vMedia").querySelector("video");if(v) v.pause();openShot(l[j]);const m=$("vMedia");m.classList.remove("in5L","in5R");void m.offsetWidth;m.classList.add(d>0?"in5R":"in5L");return true;}
+{const m=$("vMedia");let s=null;
+ m.addEventListener("pointerdown",e=>{s={x:e.clientX,y:e.clientY,t:e.timeStamp};});
+ m.addEventListener("pointermove",e=>{if(!s) return;const dx=e.clientX-s.x;if(Math.abs(dx)>Math.abs(e.clientY-s.y)) m.style.transform="translateX("+dx*.35+"px)";});
+ const end=e=>{if(!s) return;const dx=e.clientX-s.x,dy=e.clientY-s.y,dt=e.timeStamp-s.t;s=null;m.style.transform="";
+   if(e.type==="pointerup"&&Math.abs(dx)>Math.abs(dy)*1.3&&(Math.abs(dx)>60||(Math.abs(dx)>30&&dt<300))){if(!shotStep(dx<0?1:-1)){m.classList.remove("bump5");void m.offsetWidth;m.classList.add("bump5");}}};
+ m.addEventListener("pointerup",end);m.addEventListener("pointercancel",end);}
+
+// 5. Under the sliders: say that two taps put a slider back
+for(const g of ["look","wear"]){const box=document.querySelector('.g4[data-g="'+g+'"]');if(!box) continue;const p=document.createElement("p");p.className="rh5";p.textContent="Tap a slider twice to put it back.";box.appendChild(p);}
+window.__reel8={holdOn,holdOff,HOLD,shotStep,clips,renderClips,openShot,goTab,toCamera,RUN,HAIRR,HAIRQ,HAIRP,rollDamage,DUSTP,DUSTQ,SCRP,SCRQ,CHAR,FILM_STOCKS,PK,peekStock,placePeek,dyn,WV,weaveStep,tipShow,tipsStart,get tipI(){return tipI},HALO,RUL,NAMES,nameOf,get LOOKS(){return LOOKS;},useLook,labBoard,showBoard,syncRulers,LOOK,STANDALONE,reviveCamera,S,dyn,FILM_STOCKS,FORMATS,FILTERS,ACTIVE,stepStock,LF,FLR,MV,CZ,startFilmFlare,step,camFrame,mvReset,CLEAN,LUT,loadLuts,GRAIN,TH,LENS,SHAPES,filmSheet,refreshLenses,useLens,SND,sndGraph,sndSet,get recKinds(){return rec&&rec.stream?rec.stream.getTracks().map(t=>t.kind).sort().join():"";},nominalRate,rateFits,groupStart,shutterWeight,
   get locked(){return MV.locked;},get status(){return $("camStatus").textContent;},
   blendTest(els,shares){srcAspect=els[0].naturalWidth/els[0].naturalHeight;beginFrame(srcAspect);let ws=0;els.forEach((e,i)=>{expose(e,shares[i]/(ws+shares[i]));ws+=shares[i];});develop(performance.now());},dustSheet(){return dustCanvas?dustCanvas.toDataURL("image/png"):null;},get mode(){return mode;},get frames(){return frames;},clips,loadClip,paint,buildStocks,
   still(el){stillEl=el;mode="still";card(false);},snap(){return new Promise(r=>{snapCb=r;});},
