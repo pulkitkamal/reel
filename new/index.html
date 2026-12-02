@@ -1037,7 +1037,7 @@ body.v5 .mode5{display:flex;width:91px;height:36px;border-radius:18px;background
 body.v5 .mode5 button{flex:1;border-radius:16px;background:none;color:var(--t1);display:grid;place-items:center;padding:0;min-width:0;height:32px}
 body.v5 .mode5 button[aria-pressed="true"]{background:var(--k3);color:var(--or)}
 body.v5 .mode5 svg{width:22px;height:22px}
-body.v5 #cam .tools4{display:grid!important;grid-template-columns:repeat(5,64px);justify-content:center;gap:0;margin:17px 0 0;padding:0;height:auto;background:none;box-shadow:none;border:0}
+body.v5 #cam .tools4{display:grid!important;grid-template-columns:repeat(4,64px);justify-content:center;gap:0;margin:17px 0 0;padding:0;height:auto;background:none;box-shadow:none;border:0}
 body.v5 #cam .tools4 .t4{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;height:42px;min-width:0;padding:0;background:none!important;border:0;box-shadow:none;color:var(--t1)}
 body.v5 #cam .tools4 .t4 span{font:400 10px/16px var(--f5);letter-spacing:0;text-transform:lowercase;color:var(--t1)}
 body.v5 #cam .tools4 .t4 b{font-size:22px;line-height:22px;height:22px;color:var(--t1)}
@@ -1257,6 +1257,7 @@ body.v5 #cam .dk4{padding:15px 16px max(12px,env(safe-area-inset-bottom))!import
 body.v5 #cam .tools4{margin-top:0!important}
 body.v5 #cam .shoot4{margin-top:18px!important}
 body.v5 #cam #peek canvas{object-fit:cover}
+body.v5 #cam #shapeKey{display:none!important}
 /* things the new screens do not show */
 body.v5 #cam .histov{z-index:3}
 body.v5 #srcChip{display:none!important}
@@ -3890,6 +3891,9 @@ $("homeNote").hidden=!(IS_IOS&&!STANDALONE&&!FRAMED);
 if(FRAMED) showCard(false);
 else startLive(true).then(ok=>{if(!ok&&mode==="test") showCard(false);});
 /* ---------- v62: the screens as Pulkit drew them (Figma, 2 Dec) ---------- */
+// v62f: no shape choice any more (he asked): clips and photos are always 4:3, the classic Super 8 frame
+S.shape="4:3";try{remember();}catch(e){}
+$("shapeKey").hidden=true;$("shapeKey").onclick=()=>{};
 // Sliders: the middle is the film's own setting; left takes it to nothing, right to the most. Shown from -100 to +100.
 function rlab(k){return {diffAmt:"Diffusion",bloomAmt:"Bloom",halAmt:"Halation",grainAmt:"Grain",vigAmt:"Dark corners",breathAmt:"Flicker",weaveAmt:"Wobble",dmgAmt:"Dust and hairs",smudgeAmt:"Lens smudge"}[k];}
 function rMid(max,def){return def>0&&def<max?def:max/2;}
