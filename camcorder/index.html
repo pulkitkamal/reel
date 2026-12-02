@@ -14,7 +14,7 @@
   #app { position:fixed; inset:0; display:flex; flex-direction:column;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   #stage { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
-  #frame { position:relative; aspect-ratio:4/3; width:100%; max-height:100%; background:#000; overflow:hidden; }
+  #frame { position:relative; aspect-ratio:3/2; width:100%; max-height:100%; background:#000; overflow:hidden; }
   #view { position:absolute; inset:0; width:100%; height:100%; display:block; }
   .osd { position:absolute; color:#fff; font-weight:700; font-size:clamp(12px,3.6vw,18px); letter-spacing:.06em;
     text-shadow:0 0 2px #000, 1px 1px 0 #000; pointer-events:none; }
@@ -39,7 +39,7 @@
   #msg h1 { font-size:18px; margin:0; }
   .big { height:52px; padding:0 24px; border-radius:8px; border:0; background:var(--ink); color:#000; font:inherit; font-weight:700; }
   .big.ghost { background:none; color:var(--ink); border:1px solid var(--line); }
-  #playback { width:100%; max-width:560px; aspect-ratio:4/3; background:#000; }
+  #playback { width:100%; max-width:560px; aspect-ratio:3/2; background:#000; }
   #doneRow { display:flex; gap:12px; }
   @media (orientation:landscape) {
     #app { flex-direction:row; }
@@ -52,13 +52,13 @@
 <div id="app">
   <div id="stage">
     <div id="frame">
-      <canvas id="view" width="720" height="540"></canvas>
+      <canvas id="view" width="720" height="480"></canvas>
       <div class="osd" id="status"><span id="dot"></span><span id="state">STBY</span></div>
       <div class="osd" id="clock">0:00:00</div>
     </div>
   </div>
   <div id="bar">
-    <button class="key" id="dateKey" aria-pressed="true">date</button>
+    <button class="key" id="dateKey" aria-pressed="false">date</button>
     <button id="shutter" aria-label="Record"><i></i></button>
     <button class="key" id="flipKey">flip</button>
   </div>
@@ -85,9 +85,9 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var cam = $('cam'), view = $('view'), app = $('app');
-  var W = 720, H = 540;
+  var W = 720, H = 480;
   var facing = 'environment', camStream = null, micTrack = null;
-  var dateOn = true, recording = false, recorder = null, chunks = [], recStart = 0, lastBlob = null, lastExt = 'mp4';
+  var dateOn = false, recording = false, recorder = null, chunks = [], recStart = 0, lastBlob = null, lastExt = 'mp4';
 
   /* ---------- picture: the camcorder look ---------- */
   var gl = view.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: false });
@@ -97,45 +97,56 @@
     'varying vec2 v;',
     'uniform sampler2D uCur, uPrev, uOsd;',
     'uniform vec2 uScale;',
-    'uniform float uFrame, uMirror, uDate;',
-    'const vec2 px = vec2(1.0/720.0, 1.0/540.0);',
+    'uniform float uFrame, uMirror, uDate, uGain;',
+    'const vec2 px = vec2(1.0/720.0, 1.0/480.0);',
     'vec3 tex(sampler2D s, vec2 p){ vec2 q = (p-0.5)*uScale+0.5; if(uMirror>0.5) q.x = 1.0-q.x; return texture2D(s,q).rgb; }',
-    // two fields: every second line keeps part of the frame before (tape video was drawn in two passes)
-    'vec3 fld(vec2 p){ vec3 a = tex(uCur,p); if(mod(floor(gl_FragCoord.y),2.0)>0.5) a = mix(a, tex(uPrev,p), 0.55); return a; }',
     'float luma(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }',
     'float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }',
     'void main(){',
-    '  vec3 c0 = fld(v);',
-    // brightness detail: a little soft, then the hard edge outline camcorders added
-    '  float y0 = luma(c0);',
-    '  float yl = luma(fld(v-vec2(px.x*1.5,0.0)));',
-    '  float yr = luma(fld(v+vec2(px.x*1.5,0.0)));',
-    '  float ys = (yl + 2.0*y0 + yr)*0.25;',
-    '  float yw = (luma(tex(uCur, v-vec2(px.x*3.5,0.0))) + luma(tex(uCur, v+vec2(px.x*3.5,0.0))))*0.5;',
-    '  float y = ys + (ys-yw)*0.55;',
-    // colour detail: tape kept only a quarter of it across, so colour smears sideways
-    '  vec3 cc = (tex(uCur, v+vec2(px.x*-5.0,0.0)) + tex(uCur, v+vec2(px.x*-1.5,0.0)) + c0',
-    '           + tex(uCur, v+vec2(px.x*3.5,0.0)) + tex(uCur, v+vec2(px.x*7.0,0.0)))*0.2;',
+    // soft, low-detail picture: every point is an average of its neighbours
+    '  vec2 d = px*vec2(2.1,1.5);',
+    '  vec3 c0 = tex(uCur,v);',
+    '  vec3 soft = c0*4.0',
+    '    + (tex(uCur,v+vec2(d.x,0.0)) + tex(uCur,v-vec2(d.x,0.0)) + tex(uCur,v+vec2(0.0,d.y)) + tex(uCur,v-vec2(0.0,d.y)))*2.0',
+    '    + tex(uCur,v+d) + tex(uCur,v-d) + tex(uCur,v+vec2(d.x,-d.y)) + tex(uCur,v+vec2(-d.x,d.y));',
+    '  soft /= 16.0;',
+    // tape video was drawn in two passes: every second line keeps a little of the frame before
+    '  if(mod(floor(gl_FragCoord.y),2.0)>0.5) soft = mix(soft, (tex(uPrev,v)*2.0 + tex(uPrev,v+vec2(d.x,0.0)) + tex(uPrev,v-vec2(d.x,0.0)))*0.25, 0.35);',
+    '  float ys = luma(soft);',
+    // the faint outline camcorders drew around edges
+    '  vec2 w = px*vec2(5.5,3.5);',
+    '  float yw = (luma(tex(uCur,v+vec2(w.x,0.0))) + luma(tex(uCur,v-vec2(w.x,0.0))) + luma(tex(uCur,v+vec2(0.0,w.y))) + luma(tex(uCur,v-vec2(0.0,w.y))))*0.25;',
+    '  float y = ys + (ys-yw)*0.38;',
+    // colour is even softer than brightness and drifts a little sideways
+    '  vec3 cc = (tex(uCur, v+vec2(px.x*-8.0,0.0)) + tex(uCur, v+vec2(px.x*-3.5,0.0)) + soft*2.0',
+    '           + tex(uCur, v+vec2(px.x*5.0,0.0)) + tex(uCur, v+vec2(px.x*10.0,0.0)))/6.0;',
     '  float cy = luma(cc);',
     '  vec2 cbcr = vec2(cc.b-cy, cc.r-cy);',
-    // tone: punchy, small range, bright areas burn out to flat white
-    '  y = (y-0.5)*1.14+0.5;',
-    '  y = y*1.16;',
+    '  float g = uGain;',
+    // in the dark the camera turns its gain up: brighter, grey-brown, muddy
+    '  y *= 1.0 + 0.9*g;',
+    // in daylight: small range. Dark things fall to black, bright things burn to white
+    '  float yd = mix(y, smoothstep(0.05,1.0,y), 0.6)*1.03;',
+    '  float yn = clamp(y,0.0,1.0)*0.78 + 0.085;',
+    '  y = clamp(mix(yd, yn, g), 0.0, 1.0);',
     '  float burn = smoothstep(0.90,1.0,y);',
-    '  y = clamp(y,0.0,1.0);',
-    '  y = y*0.965+0.035;',
-    '  cbcr *= 1.28*(1.0-burn);',
+    '  cbcr *= mix(0.92, 0.55, g)*(1.0-burn*0.85);',
+    '  cbcr.y *= 0.92;',
+    '  if(cbcr.x>0.0) cbcr.x *= mix(1.3, 1.0, g);',   // deep blues
     '  float r = y+cbcr.y, b = y+cbcr.x;',
-    '  float g = (y-0.299*r-0.114*b)/0.587;',
-    '  vec3 c = vec3(r,g,b)*vec3(0.985,1.0,1.035);',
-    // video noise: fine speckle in the dark parts, blotchy colour noise
+    '  float gr = (y-0.299*r-0.114*b)/0.587;',
+    '  vec3 c = vec3(r,gr,b);',
+    '  c *= mix(vec3(0.955,0.995,1.075), vec3(1.03,0.985,1.0), g);',   // cool by day, brownish in the dark
+    '  c.b += 0.035*(1.0-y)*(1.0-g);',
+    // video noise, in soft clumps rather than sharp dots
     '  float f = uFrame;',
-    '  float n = hash(gl_FragCoord.xy + f*vec2(17.0,31.0)) - 0.5;',
-    '  float dark = 1.0 - y;',
-    '  c += n*(0.055*dark + 0.012);',
-    '  vec2 blk = floor(gl_FragCoord.xy/vec2(4.0,2.0));',
-    '  c.r += (hash(blk + f*3.1) - 0.5)*0.035*dark;',
-    '  c.b += (hash(blk + f*7.7 + 9.0) - 0.5)*0.035*dark;',
+    '  float dark = 1.0 - y*0.7;',
+    '  vec2 cell = floor(gl_FragCoord.xy/vec2(2.0,1.0));',
+    '  float n = hash(cell + f*vec2(17.0,31.0)) + hash(cell*0.5 + f*vec2(5.0,11.0)) - 1.0;',
+    '  c += n*mix(0.016,0.05,g)*dark;',
+    '  vec2 blk = floor(gl_FragCoord.xy/vec2(6.0,2.0));',
+    '  c.r += (hash(blk + f*3.1) - 0.5)*mix(0.014,0.06,g)*dark;',
+    '  c.b += (hash(blk + f*7.7 + 9.0) - 0.5)*mix(0.014,0.06,g)*dark;',
     '  vec4 o = texture2D(uOsd, v)*uDate;',
     '  c = c*(1.0-o.a) + o.rgb;',
     '  gl_FragColor = vec4(clamp(c,0.0,1.0),1.0);',
@@ -168,7 +179,7 @@
     var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    ['uCur', 'uPrev', 'uOsd', 'uScale', 'uFrame', 'uMirror', 'uDate'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+    ['uCur', 'uPrev', 'uOsd', 'uScale', 'uFrame', 'uMirror', 'uDate', 'uGain'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     texV = [makeTex(), makeTex()]; texOsd = makeTex();
@@ -205,7 +216,20 @@
   }
   var useRVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
   function onVideoFrame() { grab(); cam.requestVideoFrameCallback(onVideoFrame); }
-  var frameNo = 0;
+  var frameNo = 0, gain = 0, gainTarget = 0, lastMeter = 0;
+  var mc = document.createElement('canvas'); mc.width = 16; mc.height = 12;
+  var mctx = mc.getContext('2d', { willReadFrequently: true });
+  // how dark is the scene? checked a few times a second; the picture follows slowly, like an old camera
+  function meter() {
+    var now = performance.now(); if (now - lastMeter < 300) return; lastMeter = now;
+    try {
+      mctx.drawImage(cam, 0, 0, 16, 12);
+      var d = mctx.getImageData(0, 0, 16, 12).data, sum = 0;
+      for (var i = 0; i < d.length; i += 4) sum += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+      var avg = sum / (192 * 255);
+      gainTarget = Math.max(0, Math.min(1, (0.30 - avg) / 0.20));
+    } catch (e) {}
+  }
   function draw() {
     requestAnimationFrame(draw);
     if (!glOK) return;
@@ -217,6 +241,7 @@
     gl.uniform1f(U.uFrame, (frameNo++) % 97);
     gl.uniform1f(U.uMirror, facing === 'user' ? 1 : 0);
     gl.uniform1f(U.uDate, dateOn ? 1 : 0);
+    meter(); gain += (gainTarget - gain)*0.04; gl.uniform1f(U.uGain, gain);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texV[cur]);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texV[cur ^ 1]);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texOsd);
