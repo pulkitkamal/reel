@@ -1109,8 +1109,9 @@ body.v5 #cam .sl5 .val{font:italic 400 13px/20px var(--mono);color:var(--t1);tex
 body.v5 #cam .sl5 .tr5{grid-column:1/3;position:relative;height:32px;display:flex;align-items:center}
 body.v5 #cam .sl5 .ft{position:relative;display:block;width:100%;height:1px;background:var(--t3);border-radius:0;margin:0;inset:auto}
 body.v5 #cam .sl5 .fill5{position:absolute;top:-.5px;height:2px;background:var(--t1);display:block}
-body.v5 #cam .sl5 .fk{position:absolute;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--or);border:6px solid var(--k2);box-sizing:border-box;display:block;box-shadow:none;transform:none}
-body.v5 #cam .sl5.held .fk{border-width:4px}
+body.v5 #cam .sl5 .fk{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--or);border:0;box-sizing:border-box;display:block;box-shadow:none;transform:none}
+body.v5 #cam .sl5 .fk::before{content:"";position:absolute;inset:-12px}
+body.v5 #cam .sl5.held .fk{transform:scale(1.25)}
 body.v5 #cam .tile5{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;height:153px;padding:16px 16px 20px;border-radius:12px;background:var(--k2);color:var(--t1);border:0;text-align:left;width:auto;grid-template-columns:none}
 body.v5 #cam .tile5.wide5{grid-column:span 2}
 body.v5 #cam .tile5 svg{width:24px;height:24px}
@@ -1214,12 +1215,14 @@ body.v5 #cam .tile5[aria-checked="true"] b.tg5::after{left:3px;background:#fff}
 body.v5 #cam .tile5 b.tg5::before{display:none}
 body.v5 #cam #labBoard .list4{flex:none;padding:8px 20px 10px;overflow:visible}
 body.v5 #cam #labBoard .list4[data-g="more"]{padding:0}
-body.v5 #cam #labBoard .ftab5{position:static;flex:none}
+body.v5 #cam #labBoard .ftab5{position:relative;flex:none}
 body.v5 #cam #strip .f4::before,body.v5 #cam #strip .f4n::before{display:none!important;content:none!important}
 body.v5 #cam #strip .f4n{width:auto;font-family:var(--f5)!important;font-size:10px!important;letter-spacing:0!important;text-transform:none!important;color:#838388}
 body.v5 #cam #strip .f4[aria-pressed="true"] .f4n{color:var(--or)}
 body.v5 #cam .card .row button,body.v5 #cam .card .row label{padding:0!important;white-space:nowrap;letter-spacing:-.03em}
 body.v5 #cam .finder,body.v5 #cam main.finder{background:#000}
+body.v5 .ftab5{position:relative}
+body.v5 .ftab5 .neck5{position:absolute;top:-4px;width:22px;height:4px;margin-left:-11px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='4' viewBox='0 0 22 4'%3E%3Cpath d='M0 0H22Q18 0 18 2Q18 4 22 4H0Q4 4 4 2Q4 0 0 0Z' fill='%23151515'/%3E%3C/svg%3E") no-repeat;pointer-events:none;transition:left .18s ease}
 /* things the new screens do not show */
 body.v5 #cam .histov{z-index:3}
 body.v5 #srcChip{display:none!important}
@@ -3915,6 +3918,10 @@ function goTab(t){
   else{if(t==="shots"){$("gallery").hidden=false;renderClips();}if(t==="settings"){paintStatus();lutStatus();setPaint();$("settings").hidden=false;}}
   tabsPaint();
 }
+// the small neck that joins the list to the tab it belongs to
+function neckPaint(){const t=$("labTabs"),b=t.querySelector('[aria-pressed="true"]');let n=t.querySelector(".neck5");if(!n){n=document.createElement("i");n.className="neck5";t.appendChild(n);}
+  if(b) n.style.left=(b.offsetLeft+b.offsetWidth/2)+"px";}
+$("labTabs").addEventListener("click",()=>setTimeout(neckPaint,0));new MutationObserver(()=>neckPaint()).observe($("labBoard"),{attributes:true,attributeFilter:["hidden"]});window.addEventListener("resize",neckPaint);
 $("tabFilms").onclick=()=>goTab("films");$("tabFx").onclick=()=>goTab("fx");$("tabShots").onclick=()=>goTab("shots");$("tabSet").onclick=()=>goTab("settings");
 function toCamera(){for(const v of document.querySelectorAll("#clips video,#vMedia video")) v.pause();$("gallery").hidden=true;$("viewer").hidden=true;$("settings").hidden=true;showBoard("main");tabsPaint();}
 $("picBack").onclick=toCamera;
