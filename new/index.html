@@ -1258,6 +1258,13 @@ body.v5 #cam .tools4{margin-top:0!important}
 body.v5 #cam .shoot4{margin-top:18px!important}
 body.v5 #cam #peek canvas{object-fit:cover}
 body.v5 #cam #shapeKey{display:none!important}
+/* v62g: your shots like a Pinterest board: two columns, each shot in its own shape, a save button on each */
+body.v5 #gallery .clips{display:flex!important;align-items:flex-start;gap:4px;grid-template-columns:none}
+body.v5 #gallery .pcol5{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+body.v5 #gallery .sh5{width:100%;height:auto;border-radius:12px;cursor:pointer;grid-column:auto;grid-row:auto}
+body.v5 #gallery .qs5{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:rgba(21,21,21,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff}
+body.v5 #gallery .qs5.on{background:var(--or);color:#151515}
+body.v5 #gallery .sh5.pick .qs5{display:none}
 /* things the new screens do not show */
 body.v5 #cam .histov{z-index:3}
 body.v5 #srcChip{display:none!important}
@@ -4017,14 +4024,19 @@ const mmss=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
 function renderClips(){
   const box=$("clips");box.textContent="";
   const list=clips.filter(c=>shotKind==="all"||(shotKind==="clips"&&!c.photo)||(shotKind==="photos"&&c.photo)||(shotKind==="saved"&&c.saved));
+  // v62g: two columns like Pinterest; each shot keeps its own shape and goes to the shorter column
+  const col=[document.createElement("div"),document.createElement("div")],hgt=[0,0];for(const k of col){k.className="pcol5";box.appendChild(k);}
   list.forEach((c,i)=>{
-    const t=document.createElement("button");t.className="sh5"+(i%9===0?" w5":i%9===3?" b5":"");
+    const t=document.createElement("div");t.className="sh5";t.setAttribute("role","button");t.tabIndex=0;t.style.aspectRatio=String(c.aspect||.75);
+    const q=document.createElement("button");q.className="qs5"+(c.saved?" on":"");q.setAttribute("aria-label",c.saved?"Saved":"Save");
+    q.innerHTML=c.saved?'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12.5l3.5 3.5 7.5-8"/></svg>':'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>';
+    q.onclick=e=>{e.stopPropagation();if(selecting) return;keepShot(c,q);};
+    t.appendChild(q);
     t.style.backgroundImage=c.poster?"url("+c.poster+")":"";t.setAttribute("aria-label",(c.photo?"Photo":"Clip")+", "+(c.film||c.label)+(c.saved?", saved":""));
-    if(c.saved){const d=document.createElement("i");d.className="dot5";t.appendChild(d);}
     if(!c.photo){const d=document.createElement("b");d.className="dur5";d.textContent=mmss(c.secs);t.appendChild(d);}
     if(selecting){t.classList.add("pick");t.setAttribute("aria-pressed",picked.has(c));}
     t.onclick=()=>{if(selecting){if(picked.has(c)) picked.delete(c);else picked.add(c);renderClips();return;}openShot(c);};
-    box.appendChild(t);
+    const k=hgt[0]<=hgt[1]?0:1;col[k].appendChild(t);hgt[k]+=1/(c.aspect||.75);
   });
   const nc=clips.filter(c=>!c.photo).length,np=clips.length-nc;
   $("shotCount").textContent=nc+(nc===1?" clip":" clips")+" · "+np+(np===1?" photo":" photos");
