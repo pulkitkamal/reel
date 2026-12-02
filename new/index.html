@@ -1223,6 +1223,13 @@ body.v5 #cam .card .row button,body.v5 #cam .card .row label{padding:0!important
 body.v5 #cam .finder,body.v5 #cam main.finder{background:#000}
 body.v5 .ftab5{position:relative}
 body.v5 .ftab5 .neck5{position:absolute;top:-4px;width:22px;height:4px;margin-left:-11px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='4' viewBox='0 0 22 4'%3E%3Cpath d='M0 0H22Q18 0 18 2Q18 4 22 4H0Q4 4 4 2Q4 0 0 0Z' fill='%23151515'/%3E%3C/svg%3E") no-repeat;pointer-events:none;transition:left .18s ease}
+/* v62b: on the edit screens the picture fills its box (as in his screens), and the panels give way on shorter phones */
+body.v5 #cam.filmson #view,body.v5 #cam.labon #view,body.v5 #cam.filmson #pic,body.v5 #cam.labon #pic{left:0!important;top:0!important;width:100%!important;height:100%!important}
+body.v5 #cam.filmson #view,body.v5 #cam.labon #view{object-fit:cover}
+body.v5 #cam .tile5{height:clamp(96px,15.5vh,153px);padding:14px 16px 14px}
+body.v5 #cam .tile5 .nm{margin-bottom:10px}
+body.v5 .fbody5{height:clamp(210px,34vh,332px)}
+body.v5 #cam .sl5{height:clamp(46px,6vh,56px)}
 /* things the new screens do not show */
 body.v5 #cam .histov{z-index:3}
 body.v5 #srcChip{display:none!important}
@@ -3733,7 +3740,7 @@ function stepStock(dir,quiet){
   const gap=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1;};
   fd.addEventListener("pointerdown",e=>{
     PK.idle=performance.now();
-    if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,.zp4,.shotcard,#briSl,#evRead"))) return;
+    if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,.zp4,.shotcard,#briSl,#evRead,.ptop5"))) return;
     pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     try{fd.setPointerCapture(e.pointerId);}catch(x){}
     if(pts.size===2){if(PK.dx&&!$("cam").classList.contains("gliding")) peekBack();sw=null;zoomGoal=null;two={d:gap(),z:S.zoom};$("zoomRead").classList.remove("off");return;}   // a second finger: this is a pinch, not a swipe
@@ -3869,10 +3876,10 @@ function buildRulers(){
     el.innerHTML='<span class="nm">'+rlab(k)+'</span><b class="num val"></b><span class="tr5"><i class="ft"><i class="fill5"></i><b class="fk"></b></i></span>';
     box.appendChild(el);
     const key=document.createElement("button");key.className="k4 hid5";key.id="k_"+k;key.tabIndex=-1;$("keys_"+grp).appendChild(key);
-    const set=v=>{if(v===S[k]) return;undoKeep();S[k]=v;remember();syncRulers();};
-    fader(el,false,()=>rPos(S[k],max,def),f=>{let v=rVal(f,max,def);if(Math.abs(f-.5)<.02) v=rMid(max,def);set(Math.round(v*100)/100);},()=>set(def));
+    const set=(v,keep)=>{if(v===S[k]) return;if(keep) undoKeep();S[k]=v;remember();syncRulers();};el.addEventListener("pointerdown",()=>undoKeep(),true);   // one undo step per touch, not one per step of the slide
+    fader(el,false,()=>rPos(S[k],max,def),f=>{let v=rVal(f,max,def);if(Math.abs(f-.5)<.02) v=rMid(max,def);set(Math.round(v*100)/100);},()=>set(def,1));
     el.addEventListener("keydown",e=>{const d=e.key==="ArrowUp"||e.key==="ArrowRight"?1:e.key==="ArrowDown"||e.key==="ArrowLeft"?-1:0;if(!d) return;e.preventDefault();e.stopPropagation();
-      set(Math.round(rVal(Math.max(0,Math.min(1,rPos(S[k],max,def)+d*.05)),max,def)*100)/100);});
+      set(Math.round(rVal(Math.max(0,Math.min(1,rPos(S[k],max,def)+d*.05)),max,def)*100)/100,1);});
   }
   syncRulers();
 }
