@@ -18,7 +18,7 @@ final class Recorder {
 
     func start(width: Int, height: Int, fps: Int) -> Bool {
         lock.lock(); defer { lock.unlock() }
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970)).mov")
+        let u = Shots.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 10)).mov")
         try? FileManager.default.removeItem(at: u)
         guard let w = try? AVAssetWriter(outputURL: u, fileType: .mov) else { return false }
         let v = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -72,20 +72,17 @@ final class Recorder {
         a.append(sb)
     }
 
-    /// Stops and saves to Photos. done(true) when it is in Photos.
-    func stop(_ done: @escaping (Bool) -> Void) {
+    /// Stops. done(the clip's file) when it is written, nil if nothing was recorded.
+    func stop(_ done: @escaping (URL?) -> Void) {
         lock.lock()
-        guard _rec, let w = writer, let u = url else { lock.unlock(); done(false); return }
+        guard _rec, let w = writer, let u = url else { lock.unlock(); done(nil); return }
         _rec = false
         let hadFrames = started
         vIn?.markAsFinished(); aIn?.markAsFinished()
         writer = nil; vIn = nil; aIn = nil; adaptor = nil
         lock.unlock()
-        guard hadFrames else { w.cancelWriting(); done(false); return }
-        w.finishWriting {
-            guard w.status == .completed else { done(false); return }
-            Recorder.saveToPhotos(video: u, done: done)
-        }
+        guard hadFrames else { w.cancelWriting(); done(nil); return }
+        w.finishWriting { done(w.status == .completed ? u : nil) }
     }
 
     static func saveToPhotos(video: URL, done: @escaping (Bool) -> Void) {
@@ -93,10 +90,7 @@ final class Recorder {
             guard st == .authorized || st == .limited else { done(false); return }
             PHPhotoLibrary.shared().performChanges({
                 PHAssetCreationRequest.forAsset().addResource(with: .video, fileURL: video, options: nil)
-            }) { ok, _ in
-                try? FileManager.default.removeItem(at: video)
-                done(ok)
-            }
+            }) { ok, _ in done(ok) }
         }
     }
 

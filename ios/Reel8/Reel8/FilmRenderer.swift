@@ -5,9 +5,10 @@ import CoreMedia
 import QuartzCore
 import UIKit
 
-private struct IngestP { var hlg, ev, jx, jy, zoom, srcAspect, dstAspect, hdrWhite: Float }
+private struct IngestP { var hlg, ev, jx, jy, mirror, srcAspect, dstAspect, hdrWhite: Float }
 private struct BrightP { var threshold: Float; var pad0: Float = 0, pad1: Float = 0, pad2: Float = 0 }
-private struct FilmP { var contrast, grain, halation, vignette, seed, bw, lutOn, flicker: Float }
+private struct FilmP { var contrast, grain, halation, vignette, seed, bw, lutOn, flicker,
+                       diffusion, bloom, temp, dust, smudge, leak, leakSide, pad: Float }
 private struct PresentP { var sx, sy: Float; var pad0: Float = 0, pad1: Float = 0 }
 
 /// Turns each camera frame into a film frame, shows it, and hands it to the recorder.
@@ -17,10 +18,10 @@ final class FilmRenderer {
     let device: MTLDevice
     private let queue: MTLCommandQueue
     private var cache: CVMetalTextureCache?
-    private let ingestPSO, brightPSO, filmPSO: MTLComputePipelineState
+    private let ingestPSO, brightPSO, halfPSO, filmPSO: MTLComputePipelineState
     private let presentPSO: MTLRenderPipelineState
-    private let lin, bright, glow1, glow2, out: MTLTexture
-    private let blur1, blur2: MPSImageGaussianBlur
+    private let lin, bright, glow1, glow2, halfT, softT, out: MTLTexture
+    private let blur1, blur2, blur3: MPSImageGaussianBlur
     private var luts: [String: MTLTexture] = [:]
     private let blankLut: MTLTexture
 
@@ -43,6 +44,11 @@ final class FilmRenderer {
     func takePhoto(_ done: @escaping (UIImage?) -> Void) { lock.lock(); photoWanted = done; lock.unlock() }
 
     private var frameNo: Float = 0
+    var mirror = false                            // front camera
+    private var leakStart: CFTimeInterval = -10
+    private var leakRight = true
+    /// A light leak washes in now (called as a clip starts).
+    func flashLeak() { lock.lock(); leakStart = CACurrentMediaTime(); leakRight.toggle(); lock.unlock() }
     private var wx: Float = 0, wy: Float = 0     // the gate's sway, wandering slowly
 
     init?() {
@@ -53,6 +59,7 @@ final class FilmRenderer {
         do {
             ingestPSO = try dev.makeComputePipelineState(function: lib.makeFunction(name: "ingest")!)
             brightPSO = try dev.makeComputePipelineState(function: lib.makeFunction(name: "bright")!)
+            halfPSO = try dev.makeComputePipelineState(function: lib.makeFunction(name: "half_")!)
             filmPSO = try dev.makeComputePipelineState(function: lib.makeFunction(name: "film")!)
             let pd = MTLRenderPipelineDescriptor()
             pd.vertexFunction = lib.makeFunction(name: "presentVS")
@@ -71,10 +78,13 @@ final class FilmRenderer {
         bright = tex(W / 2, H / 2, .rgba16Float)
         glow1 = tex(W / 2, H / 2, .rgba16Float)
         glow2 = tex(W / 2, H / 2, .rgba16Float)
+        halfT = tex(W / 2, H / 2, .rgba16Float)
+        softT = tex(W / 2, H / 2, .rgba16Float)
         out = tex(W, H, .bgra8Unorm)
         blur1 = MPSImageGaussianBlur(device: dev, sigma: 5)
         blur2 = MPSImageGaussianBlur(device: dev, sigma: 22)
-        blur1.edgeMode = .clamp; blur2.edgeMode = .clamp
+        blur3 = MPSImageGaussianBlur(device: dev, sigma: 7)
+        blur1.edgeMode = .clamp; blur2.edgeMode = .clamp; blur3.edgeMode = .clamp
 
         let d3 = MTLTextureDescriptor()
         d3.textureType = .type3D; d3.pixelFormat = .rgba8Unorm
@@ -129,24 +139,33 @@ final class FilmRenderer {
         frameNo += 1
 
         // the gate's sway: a slow wander plus a small shake, up and down more than sideways
-        if lk.weave && !plain {
-            wx = wx * 0.9 + Float.random(in: -1...1) * 0.00025
-            wy = wy * 0.85 + Float.random(in: -1...1) * 0.0006
-        } else { wx = 0; wy = 0 }
+        let wob = plain ? 0 : 1 + lk.wobble
+        wx = wx * 0.9 + Float.random(in: -1...1) * 0.00025 * wob
+        wy = wy * 0.85 + Float.random(in: -1...1) * 0.0006 * wob
 
-        var ip = IngestP(hlg: hlg && tenBit ? 1 : 0, ev: lk.ev, jx: wx, jy: wy, zoom: 1.0,
+        lock.lock(); let ls = leakStart, lr = leakRight; lock.unlock()
+        let lt = Float(CACurrentMediaTime() - ls)
+        let leak: Float = plain || !lk.leak ? 0 : (lt < 0.25 ? lt / 0.25 : max(0, 1 - (lt - 0.25) / 0.6)) * 0.9
+
+        var ip = IngestP(hlg: hlg && tenBit ? 1 : 0, ev: lk.ev, jx: wx, jy: wy, mirror: mirror ? 1 : 0,
                          srcAspect: Float(yT.width) / Float(yT.height), dstAspect: Float(W) / Float(H),
                          hdrWhite: 0.265)
         var bp = BrightP(threshold: hlg && tenBit ? 0.9 : 0.8)
         let lut = fm.lut.flatMap { luts[$0] }
         var fp = FilmP(contrast: lk.contrast,
-                       grain: plain ? 0 : lk.grain,
+                       grain: plain ? 0 : 0.45 * (1 + lk.grain),
                        halation: plain ? 0 : lk.halation,
-                       vignette: plain ? 0 : lk.vignette,
+                       vignette: plain ? 0 : 0.3 * (1 + lk.corners),
                        seed: Float(Int(frameNo) % 997) * 1.618,
                        bw: !plain && fm.bw ? 1 : 0,
                        lutOn: !plain && lut != nil ? 1 : 0,
-                       flicker: lk.flicker && !plain ? 1 + Float.random(in: -0.015...0.015) : 1)
+                       flicker: plain ? 1 : 1 + Float.random(in: -1...1) * 0.012 * (1 + lk.flicker),
+                       diffusion: plain ? 0 : lk.diffusion,
+                       bloom: plain ? 0 : 0.2 * (1 + lk.bloom),
+                       temp: plain ? 0 : lk.filter,
+                       dust: plain ? 0 : 1 + lk.dust,
+                       smudge: plain ? 0 : lk.smudge,
+                       leak: leak, leakSide: lr ? 1 : 0, pad: 0)
 
         if let enc = cb.makeComputeCommandEncoder() {
             enc.setTexture(yT, index: 0); enc.setTexture(cT, index: 1); enc.setTexture(lin, index: 2)
@@ -155,13 +174,16 @@ final class FilmRenderer {
             enc.setTexture(lin, index: 0); enc.setTexture(bright, index: 1)
             enc.setBytes(&bp, length: MemoryLayout<BrightP>.stride, index: 0)
             dispatch(enc, brightPSO, W / 2, H / 2)
+            enc.setTexture(lin, index: 0); enc.setTexture(halfT, index: 1)
+            dispatch(enc, halfPSO, W / 2, H / 2)
             enc.endEncoding()
         }
         blur1.encode(commandBuffer: cb, sourceTexture: bright, destinationTexture: glow1)
         blur2.encode(commandBuffer: cb, sourceTexture: bright, destinationTexture: glow2)
+        blur3.encode(commandBuffer: cb, sourceTexture: halfT, destinationTexture: softT)
         if let enc = cb.makeComputeCommandEncoder() {
             enc.setTexture(lin, index: 0); enc.setTexture(glow1, index: 1); enc.setTexture(glow2, index: 2)
-            enc.setTexture(lut ?? blankLut, index: 3); enc.setTexture(out, index: 4)
+            enc.setTexture(lut ?? blankLut, index: 3); enc.setTexture(out, index: 4); enc.setTexture(softT, index: 5)
             enc.setBytes(&fp, length: MemoryLayout<FilmP>.stride, index: 0)
             dispatch(enc, filmPSO, W, H)
             enc.endEncoding()

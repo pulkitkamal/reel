@@ -11,6 +11,8 @@ final class CameraModel: NSObject, ObservableObject,
     @Published var hdr = false
     @Published var ready = false
     @Published var denied = false
+    @Published var front = false
+    @Published var torch = false
 
     private let videoOut = AVCaptureVideoDataOutput()
     private let audioOut = AVCaptureAudioDataOutput()
@@ -19,6 +21,8 @@ final class CameraModel: NSObject, ObservableObject,
     private var device: AVCaptureDevice?
     private var hlg = false
     private var configured = false
+    private var facingFront = false
+    private var fps = 18
 
     override init() {
         super.init()
@@ -64,9 +68,13 @@ final class CameraModel: NSObject, ObservableObject,
     private func configure() {
         configured = true
         session.beginConfiguration()
+        for i in session.inputs { session.removeInput(i) }
+        for o in session.outputs { session.removeOutput(o) }
         session.automaticallyConfiguresCaptureDeviceForWideColor = false
         session.sessionPreset = .inputPriority
-        guard let dev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+        let isFront = facingFront
+        renderer?.mirror = isFront
+        guard let dev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: isFront ? .front : .back),
               let input = try? AVCaptureDeviceInput(device: dev), session.canAddInput(input) else {
             session.commitConfiguration(); return
         }
@@ -97,13 +105,14 @@ final class CameraModel: NSObject, ObservableObject,
             if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .standard }
         }
         session.commitConfiguration()
-        setFPS(18)
+        setFPS(fps)
         let isHdr = hlg
-        DispatchQueue.main.async { self.hdr = isHdr }
+        DispatchQueue.main.async { self.hdr = isHdr; self.front = isFront; self.torch = false }
     }
 
     /// The camera itself runs at the film's speed, so each frame is a real frame (with the blur of a slow shutter).
     func setFPS(_ fps: Int) {
+        self.fps = fps
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         let ok = dev.activeFormat.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= Double(fps) && $0.maxFrameRate >= Double(fps) }
         if ok {
@@ -120,12 +129,36 @@ final class CameraModel: NSObject, ObservableObject,
         dev.unlockForConfiguration()
     }
 
+    /// Front or back camera: the camera is set up again from the start.
+    func flip() {
+        videoQueue.async {
+            self.facingFront.toggle()
+            self.configure()
+            if !self.session.isRunning { self.session.startRunning() }
+        }
+    }
+
+    func setTorch(_ on: Bool) {
+        guard let dev = device, dev.hasTorch, (try? dev.lockForConfiguration()) != nil else { DispatchQueue.main.async { self.torch = false }; return }
+        dev.torchMode = on ? .on : .off
+        dev.unlockForConfiguration()
+        DispatchQueue.main.async { self.torch = on }
+    }
+
+    /// Auto exposure on: the phone keeps adjusting. Off: the exposure stays where it is now.
+    func setAutoExposure(_ on: Bool) {
+        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+        if on, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+        else if !on, dev.isExposureModeSupported(.locked) { dev.exposureMode = .locked }
+        dev.unlockForConfiguration()
+    }
+
     func startRecording(fps: Int) -> Bool {
         guard let r = renderer else { return false }
         return recorder.start(width: r.W, height: r.H, fps: fps)
     }
 
-    func stopRecording(_ done: @escaping (Bool) -> Void) { recorder.stop(done) }
+    func stopRecording(_ done: @escaping (URL?) -> Void) { recorder.stop(done) }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
         if output === videoOut {

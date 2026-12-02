@@ -15,6 +15,8 @@ final class PreviewUIView: UIView {
     var onSwipe: ((Int) -> Void)?               // +1 next film, -1 the one before
     var onHold: ((Bool) -> Void)?
     var onZoom: ((CGFloat, Bool) -> Void)?      // scale since the pinch began, and whether it has ended
+    var onTap: (() -> Void)?
+    private var t0: TimeInterval = 0
 
     private var start: CGPoint = .zero
     private var mode: Int = 0                   // 0 nothing yet, 1 slide, 2 swipe, 3 hold
@@ -54,7 +56,7 @@ final class PreviewUIView: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         fingers += touches.count
         guard fingers == 1, let t = touches.first else { cancelHold(); return }
-        start = t.location(in: self); mode = 0
+        start = t.location(in: self); mode = 0; t0 = t.timestamp
         cancelHold()
         holdTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
             guard let self, self.mode == 0 else { return }
@@ -93,7 +95,8 @@ final class PreviewUIView: UIView {
         case 2:
             let dx = p.x - start.x
             if !cancelled && abs(dx) > 50 && fingers == 0 { onSwipe?(dx < 0 ? 1 : -1) }
-        default: break
+        default:
+            if !cancelled, fingers == 0, let t = touches.first, t.timestamp - t0 < 0.4, hypot(p.x - start.x, p.y - start.y) < 10 { onTap?() }
         }
         if fingers == 0 { mode = 0 }
     }
@@ -107,6 +110,7 @@ struct PreviewView: UIViewRepresentable {
     var onSwipe: (Int) -> Void
     var onHold: (Bool) -> Void
     var onZoom: (CGFloat, Bool) -> Void
+    var onTap: () -> Void = {}
 
     func makeUIView(context: Context) -> PreviewUIView {
         let v = PreviewUIView(frame: .zero)
@@ -117,6 +121,6 @@ struct PreviewView: UIViewRepresentable {
     func updateUIView(_ v: PreviewUIView, context: Context) { update(v) }
     private func update(_ v: PreviewUIView) {
         v.onSlideBegin = onSlideBegin; v.onSlide = onSlide; v.onSlideEnd = onSlideEnd
-        v.onSwipe = onSwipe; v.onHold = onHold; v.onZoom = onZoom
+        v.onSwipe = onSwipe; v.onHold = onHold; v.onZoom = onZoom; v.onTap = onTap
     }
 }
