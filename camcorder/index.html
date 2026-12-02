@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0b0c">
+<title>Camcorder test</title>
+<style>
+  :root { --bg:#0b0b0c; --ink:#f2efe9; --dim:#8b8880; --red:#e5372b; --line:#2a2a2c; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font:500 13px/1.3 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    overscroll-behavior:none; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #stage { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+  #frame { position:relative; aspect-ratio:4/3; width:100%; max-height:100%; background:#000; overflow:hidden; }
+  #view { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .osd { position:absolute; color:#fff; font-weight:700; font-size:clamp(12px,3.6vw,18px); letter-spacing:.06em;
+    text-shadow:0 0 2px #000, 1px 1px 0 #000; pointer-events:none; }
+  #status { left:4%; top:5%; display:flex; align-items:center; gap:.5em; }
+  #dot { width:.7em; height:.7em; border-radius:50%; background:var(--red); display:none; }
+  .rec #dot { display:block; animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  #clock { right:4%; top:5%; font-variant-numeric:tabular-nums; }
+  #bar { flex:none; display:flex; align-items:center; justify-content:space-between; padding:16px 24px 20px; gap:16px; }
+  .key { min-width:64px; height:48px; padding:0 12px; border:1px solid var(--line); border-radius:8px; background:#151516;
+    color:var(--ink); font:inherit; text-transform:lowercase; }
+  .key[aria-pressed="true"] { border-color:var(--ink); }
+  .key:disabled { opacity:.35; }
+  .key:active { background:#222; }
+  #shutter { width:76px; height:76px; border-radius:50%; border:3px solid var(--ink); background:none; padding:0; display:grid; place-items:center; }
+  #shutter i { width:58px; height:58px; border-radius:50%; background:var(--red); transition:all .18s ease; }
+  .rec #shutter i { width:28px; height:28px; border-radius:6px; }
+  #msg, #done { position:fixed; inset:0; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:center;
+    gap:16px; padding:24px; text-align:center; z-index:5; }
+  #msg.on, #done.on { display:flex; }
+  #msg p { max-width:30ch; color:var(--dim); margin:0; }
+  #msg h1 { font-size:18px; margin:0; }
+  .big { height:52px; padding:0 24px; border-radius:8px; border:0; background:var(--ink); color:#000; font:inherit; font-weight:700; }
+  .big.ghost { background:none; color:var(--ink); border:1px solid var(--line); }
+  #playback { width:100%; max-width:560px; aspect-ratio:4/3; background:#000; }
+  #doneRow { display:flex; gap:12px; }
+  @media (orientation:landscape) {
+    #app { flex-direction:row; }
+    #frame { width:auto; height:100%; max-width:100%; }
+    #bar { flex-direction:column-reverse; padding:16px 20px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div id="frame">
+      <canvas id="view" width="720" height="540"></canvas>
+      <div class="osd" id="status"><span id="dot"></span><span id="state">STBY</span></div>
+      <div class="osd" id="clock">0:00:00</div>
+    </div>
+  </div>
+  <div id="bar">
+    <button class="key" id="dateKey" aria-pressed="true">date</button>
+    <button id="shutter" aria-label="Record"><i></i></button>
+    <button class="key" id="flipKey">flip</button>
+  </div>
+</div>
+
+<div id="msg" class="on">
+  <h1>Camcorder test</h1>
+  <p id="msgText">This page needs your camera and microphone.</p>
+  <button class="big" id="startKey">Start camera</button>
+</div>
+
+<div id="done">
+  <video id="playback" controls playsinline></video>
+  <div id="doneRow">
+    <button class="big" id="saveKey">Save clip</button>
+    <button class="big ghost" id="backKey">Back to camera</button>
+  </div>
+</div>
+
+<video id="cam" playsinline muted autoplay style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var cam = $('cam'), view = $('view'), app = $('app');
+  var W = 720, H = 540;
+  var facing = 'environment', camStream = null, micTrack = null;
+  var dateOn = true, recording = false, recorder = null, chunks = [], recStart = 0, lastBlob = null, lastExt = 'mp4';
+
+  /* ---------- picture: the camcorder look ---------- */
+  var gl = view.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: false });
+  var VS = 'attribute vec2 p; varying vec2 v; void main(){ v = p*0.5+0.5; gl_Position = vec4(p,0.,1.); }';
+  var FS = [
+    'precision highp float;',
+    'varying vec2 v;',
+    'uniform sampler2D uCur, uPrev, uOsd;',
+    'uniform vec2 uScale;',
+    'uniform float uFrame, uMirror, uDate;',
+    'const vec2 px = vec2(1.0/720.0, 1.0/540.0);',
+    'vec3 tex(sampler2D s, vec2 p){ vec2 q = (p-0.5)*uScale+0.5; if(uMirror>0.5) q.x = 1.0-q.x; return texture2D(s,q).rgb; }',
+    // two fields: every second line keeps part of the frame before (tape video was drawn in two passes)
+    'vec3 fld(vec2 p){ vec3 a = tex(uCur,p); if(mod(floor(gl_FragCoord.y),2.0)>0.5) a = mix(a, tex(uPrev,p), 0.55); return a; }',
+    'float luma(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }',
+    'float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }',
+    'void main(){',
+    '  vec3 c0 = fld(v);',
+    // brightness detail: a little soft, then the hard edge outline camcorders added
+    '  float y0 = luma(c0);',
+    '  float yl = luma(fld(v-vec2(px.x*1.5,0.0)));',
+    '  float yr = luma(fld(v+vec2(px.x*1.5,0.0)));',
+    '  float ys = (yl + 2.0*y0 + yr)*0.25;',
+    '  float yw = (luma(tex(uCur, v-vec2(px.x*3.5,0.0))) + luma(tex(uCur, v+vec2(px.x*3.5,0.0))))*0.5;',
+    '  float y = ys + (ys-yw)*0.55;',
+    // colour detail: tape kept only a quarter of it across, so colour smears sideways
+    '  vec3 cc = (tex(uCur, v+vec2(px.x*-5.0,0.0)) + tex(uCur, v+vec2(px.x*-1.5,0.0)) + c0',
+    '           + tex(uCur, v+vec2(px.x*3.5,0.0)) + tex(uCur, v+vec2(px.x*7.0,0.0)))*0.2;',
+    '  float cy = luma(cc);',
+    '  vec2 cbcr = vec2(cc.b-cy, cc.r-cy);',
+    // tone: punchy, small range, bright areas burn out to flat white
+    '  y = (y-0.5)*1.14+0.5;',
+    '  y = y*1.16;',
+    '  float burn = smoothstep(0.90,1.0,y);',
+    '  y = clamp(y,0.0,1.0);',
+    '  y = y*0.965+0.035;',
+    '  cbcr *= 1.28*(1.0-burn);',
+    '  float r = y+cbcr.y, b = y+cbcr.x;',
+    '  float g = (y-0.299*r-0.114*b)/0.587;',
+    '  vec3 c = vec3(r,g,b)*vec3(0.985,1.0,1.035);',
+    // video noise: fine speckle in the dark parts, blotchy colour noise
+    '  float f = uFrame;',
+    '  float n = hash(gl_FragCoord.xy + f*vec2(17.0,31.0)) - 0.5;',
+    '  float dark = 1.0 - y;',
+    '  c += n*(0.055*dark + 0.012);',
+    '  vec2 blk = floor(gl_FragCoord.xy/vec2(4.0,2.0));',
+    '  c.r += (hash(blk + f*3.1) - 0.5)*0.035*dark;',
+    '  c.b += (hash(blk + f*7.7 + 9.0) - 0.5)*0.035*dark;',
+    '  vec4 o = texture2D(uOsd, v)*uDate;',
+    '  c = c*(1.0-o.a) + o.rgb;',
+    '  gl_FragColor = vec4(clamp(c,0.0,1.0),1.0);',
+    '}'
+  ].join('\n');
+
+  var glOK = false, U = {}, texV = [], texOsd, cur = 0, haveFrame = false;
+  function shader(type, src) {
+    var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function makeTex() {
+    var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+    return t;
+  }
+  function initGL() {
+    if (!gl) return;
+    var pr = gl.createProgram();
+    gl.attachShader(pr, shader(gl.VERTEX_SHADER, VS));
+    gl.attachShader(pr, shader(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);
+    var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    ['uCur', 'uPrev', 'uOsd', 'uScale', 'uFrame', 'uMirror', 'uDate'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    texV = [makeTex(), makeTex()]; texOsd = makeTex();
+    gl.uniform1i(U.uCur, 0); gl.uniform1i(U.uPrev, 1); gl.uniform1i(U.uOsd, 2);
+    gl.viewport(0, 0, W, H);
+    glOK = true;
+  }
+
+  /* ---------- date stamp (burned into the clip) ---------- */
+  var osd = document.createElement('canvas'); osd.width = W; osd.height = H;
+  var octx = osd.getContext('2d'), lastStamp = '';
+  var MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  function drawStamp() {
+    var d = new Date(), h = d.getHours(), ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12;
+    var mm = ('0' + d.getMinutes()).slice(-2);
+    var l1 = h + ':' + mm + ' ' + ap, l2 = MON[d.getMonth()] + ' ' + d.getDate() + ' ' + d.getFullYear();
+    if (l1 + l2 === lastStamp) return; lastStamp = l1 + l2;
+    octx.clearRect(0, 0, W, H);
+    octx.font = '700 30px ui-monospace, Menlo, Consolas, monospace';
+    octx.textAlign = 'right'; octx.textBaseline = 'alphabetic';
+    octx.shadowColor = 'rgba(0,0,0,.9)'; octx.shadowBlur = 3; octx.shadowOffsetX = 2; octx.shadowOffsetY = 2;
+    octx.fillStyle = '#ffb347';
+    octx.fillText(l1, W - 40, H - 78); octx.fillText(l2, W - 40, H - 42);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texOsd);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, osd);
+  }
+
+  /* ---------- draw loop ---------- */
+  function grab() {
+    if (!glOK || cam.readyState < 2 || !cam.videoWidth) return;
+    cur ^= 1;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texV[cur]);
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cam); haveFrame = true; } catch (e) { cur ^= 1; }
+  }
+  var useRVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+  function onVideoFrame() { grab(); cam.requestVideoFrameCallback(onVideoFrame); }
+  var frameNo = 0;
+  function draw() {
+    requestAnimationFrame(draw);
+    if (!glOK) return;
+    if (!useRVFC) grab();
+    if (!haveFrame) return;
+    drawStamp();
+    var va = cam.videoWidth / cam.videoHeight, ta = W / H;
+    gl.uniform2f(U.uScale, va > ta ? ta / va : 1, va > ta ? 1 : va / ta);
+    gl.uniform1f(U.uFrame, (frameNo++) % 97);
+    gl.uniform1f(U.uMirror, facing === 'user' ? 1 : 0);
+    gl.uniform1f(U.uDate, dateOn ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texV[cur]);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texV[cur ^ 1]);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texOsd);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (recording) $('clock').textContent = fmt((performance.now() - recStart) / 1000);
+  }
+  function fmt(s) { s = Math.floor(s); return Math.floor(s / 3600) + ':' + ('0' + Math.floor(s / 60) % 60).slice(-2) + ':' + ('0' + s % 60).slice(-2); }
+
+  /* ---------- camera ---------- */
+  function say(text, button) {
+    $('msgText').textContent = text; $('startKey').textContent = button || 'Try again'; $('msg').classList.add('on');
+  }
+  function openCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+      return Promise.reject(new Error('nocam'));
+    if (camStream) camStream.getTracks().forEach(function (t) { t.stop(); });
+    return navigator.mediaDevices.getUserMedia({
+      video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false
+    }).then(function (s) {
+      camStream = s; cam.srcObject = s; return cam.play();
+    });
+  }
+  function openMic() {
+    if (micTrack && micTrack.readyState === 'live') return Promise.resolve();
+    return navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+      .then(function (s) { micTrack = s.getAudioTracks()[0]; })
+      .catch(function () { micTrack = null; }); // no mic: clips are silent, camera still works
+  }
+  function start() {
+    $('msg').classList.remove('on');
+    openCamera().then(openMic).catch(function (e) {
+      var m = 'The camera could not start. Allow camera access for this page, then try again.';
+      if (e && e.message === 'nocam') m = 'This browser cannot open the camera on this page. Open the link in Safari or Chrome.';
+      if (e && e.name === 'NotFoundError') m = 'No camera was found on this device.';
+      say(m);
+    });
+  }
+
+  /* ---------- recording ---------- */
+  function pickType() {
+    var list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    for (var i = 0; i < list.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(list[i])) return list[i];
+    return '';
+  }
+  function startRec() {
+    if (!window.MediaRecorder || !view.captureStream) { say('This browser cannot record video from this page.', 'Back'); return; }
+    var out = view.captureStream(30);
+    if (micTrack && micTrack.readyState === 'live') out.addTrack(micTrack);
+    var type = pickType(), opt = { videoBitsPerSecond: 6000000 };
+    if (type) opt.mimeType = type;
+    try { recorder = new MediaRecorder(out, opt); } catch (e) { say('Recording could not start on this browser.', 'Back'); return; }
+    chunks = [];
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = function () {
+      var t = recorder.mimeType || type || 'video/mp4';
+      lastExt = t.indexOf('webm') >= 0 ? 'webm' : 'mp4';
+      lastBlob = new Blob(chunks, { type: t.split(';')[0] });
+      $('playback').src = URL.createObjectURL(lastBlob);
+      $('done').classList.add('on');
+    };
+    recorder.start(1000);
+    recording = true; recStart = performance.now();
+    app.classList.add('rec'); $('state').textContent = 'REC'; $('flipKey').disabled = true;
+  }
+  function stopRec() {
+    recording = false;
+    app.classList.remove('rec'); $('state').textContent = 'STBY'; $('flipKey').disabled = false;
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+  }
+
+  /* ---------- keys ---------- */
+  $('startKey').onclick = start;
+  $('shutter').onclick = function () { if (!haveFrame) return; recording ? stopRec() : startRec(); };
+  $('flipKey').onclick = function () {
+    if (recording) return;
+    facing = facing === 'user' ? 'environment' : 'user';
+    openCamera().catch(function () { facing = facing === 'user' ? 'environment' : 'user'; openCamera().catch(function () {}); });
+  };
+  $('dateKey').onclick = function () { dateOn = !dateOn; this.setAttribute('aria-pressed', dateOn); };
+  $('saveKey').onclick = function () {
+    if (!lastBlob) return;
+    var name = 'camcorder-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.' + lastExt;
+    var file; try { file = new File([lastBlob], name, { type: lastBlob.type }); } catch (e) { file = null; }
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(function () {});
+    } else {
+      var a = document.createElement('a'); a.href = $('playback').src; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+  };
+  $('backKey').onclick = function () {
+    var p = $('playback'); p.pause(); if (p.src) URL.revokeObjectURL(p.src); p.removeAttribute('src'); p.load();
+    lastBlob = null; $('clock').textContent = '0:00:00'; $('done').classList.remove('on');
+  };
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && recording) stopRec();
+    else if (!document.hidden && camStream && camStream.getVideoTracks()[0].readyState !== 'live' && !$('msg').classList.contains('on')) start();
+  });
+
+  try { initGL(); } catch (e) { glOK = false; }
+  if (!glOK) { say('This phone could not start the picture effect.', 'Try again'); }
+  else {
+    $('msgText').textContent = 'This page needs your camera and microphone.';
+    if (useRVFC) cam.requestVideoFrameCallback(onVideoFrame);
+    requestAnimationFrame(draw);
+  }
+})();
+</script>
+</body>
+</html>
