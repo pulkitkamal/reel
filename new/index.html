@@ -1285,7 +1285,7 @@ body.v5 #cam .tile5:active,body.v5 .row5:active,body.v5 .sh5:active{transform:sc
 body.v5 #cam #trigger:active b{transform:scale(.92)}
 body.v5 #cam #trigger b{transition:transform .12s ease,border-radius .15s,width .15s,height .15s}
 /* 8. it stays put like an app: no page bounce, no page zoom, no text picking or long-press menus */
-html,body.v5{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none}
+html,body.v5{overflow:hidden;overscroll-behavior:none}   /* (v63 pinned the page with position:fixed; on iPhone that cut the bottom off, so it is gone) */
 body.v5,body.v5 *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.v5 img,body.v5 canvas,body.v5 video{-webkit-user-drag:none}
 body.v5 #settings,body.v5 #gallery .clips,body.v5 .fbody5,body.v5 #cam #labRow{overscroll-behavior:contain}
