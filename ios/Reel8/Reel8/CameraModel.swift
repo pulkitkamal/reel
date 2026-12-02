@@ -74,21 +74,24 @@ final class CameraModel: NSObject, ObservableObject,
         if let mic = AVCaptureDevice.default(for: .audio), let ai = try? AVCaptureDeviceInput(device: mic), session.canAddInput(ai) {
             session.addInput(ai)
         }
-        let pick = pickFormat(dev)
-        hlg = pick?.hlg ?? false
-        videoOut.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String:
-            hlg ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+        // outputs first, then the camera's mode, then ask for the picture kind the output can really give
         videoOut.alwaysDiscardsLateVideoFrames = true
         videoOut.setSampleBufferDelegate(self, queue: videoQueue)
         if session.canAddOutput(videoOut) { session.addOutput(videoOut) }
         audioOut.setSampleBufferDelegate(self, queue: audioQueue)
         if session.canAddOutput(audioOut) { session.addOutput(audioOut) }
 
+        let pick = pickFormat(dev)
         if let pick, (try? dev.lockForConfiguration()) != nil {
             dev.activeFormat = pick.format
             if pick.hlg { dev.activeColorSpace = .HLG_BT2020 }
             dev.unlockForConfiguration()
         }
+        let ten = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, eight = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        let canTen = videoOut.availableVideoPixelFormatTypes.contains(ten)
+        hlg = (pick?.hlg ?? false) && canTen
+        let fmt: OSType = hlg ? ten : (videoOut.availableVideoPixelFormatTypes.contains(eight) ? eight : videoOut.availableVideoPixelFormatTypes.first ?? eight)
+        videoOut.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: fmt]
         if let c = videoOut.connection(with: .video) {
             if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }   // upright pictures
             if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .standard }
