@@ -1543,20 +1543,23 @@ void main(){
 const FS_HSRC=COMMON+`uniform sampler2D uTex;uniform vec2 uPx;
 float mx(vec2 o){vec3 c=texture2D(uTex,vUv+o*uPx).rgb;return max(c.r,max(c.g,c.b));}
 void main(){float m=max(max(mx(vec2(-.5,-.5)),mx(vec2(.5,-.5))),max(mx(vec2(-.5,.5)),mx(vec2(.5,.5))));   // the brightest of the four picture pixels: a thin neon tube still counts as burnt out
-  gl_FragColor=vec4(vec3(smoothstep(.93,.995,m)),1.);}`;
+  vec3 c=texture2D(uTex,vUv).rgb;
+  gl_FragColor=vec4(smoothstep(.93,.995,m),dot(c,vec3(.3,.5,.2)),0.,1.);}`;   // red: burnt out; green: how bright the picture is here (to tell a lamp from white text, below)
 // two glows laid together: a close one and a wide one. Together they fall off the way halation does: strong right at the light, then a long soft tail
 const FS_MIX2=COMMON+`uniform sampler2D uA,uB,uC;uniform float uWa,uWb;
 void main(){vec2 a=texture2D(uA,vUv).rg;gl_FragColor=vec4(a.x*uWa+texture2D(uB,vUv).r*uWb,texture2D(uC,vUv).r,a.y,1.);}`;   // red: the two glows laid together; green: how deep inside a burnt-out light a point is; blue: the close glow of hot lights only
 // How hot each burnt-out spot really is (see the halation passes). A spot counts fully when little else around it is burnt out,
 // and less in a bright scene: a lamp at night is far brighter than the film can hold; a glint in daylight is only just over.
-const FS_HOTW=COMMON+`uniform sampler2D uA,uB,uC;uniform float uArea,uBn,uBd,uEmax;
+const FS_HOTW=COMMON+`uniform sampler2D uA,uB,uC,uD;uniform float uArea,uBn,uBd,uEmax;
 void main(){
   float a=texture2D(uA,vUv).r,b=texture2D(uB,vUv).r,m=0.;
   for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec3 c=texture2D(uC,(vec2(float(i),float(j))+.5)/4.).rgb;m+=min(dot(c*c,vec3(.3,.5,.2)),.2);}   // bright parts count only so much: a lit sign in a dark room is still a dark scene
   float day=smoothstep(.04,.14,m/16.);
   float w=a*max(1.-uArea*day*smoothstep(.22,.6,b),.06);          // how hot this burnt-out spot is likely to be. In the dark anything burnt out is a light far brighter than the film holds (a lamp, a lit sign, a screen); only in daylight is a big white area just a sky, barely over
   vec3 c=texture2D(uC,vUv).rgb;float y=dot(c*c,vec3(.3,.5,.2));    // the light here, as light (not as picture values)
-  float E=y*(1.+(mix(uBn,uBd,day)-1.)*w);                         // the phone cut it off at white; the film saw far more. Stretch it back.
+  vec2 n=texture2D(uD,vUv).rg;float near=max(n.y-n.x,0.)/max(1.-n.x,.05);   // how bright it is just round the burnt-out spot, leaving the spot itself out
+  float lamp=mix(mix(.2,1.,smoothstep(.04,.18,near)),1.,day);    // v59: a real lamp always comes with a soft glow of light round it in the phone's picture (its lens spreads it); white text on a screen, or a white mark on a dark page, has a hard edge straight to dark. Only the lamp is far brighter than white.
+  float E=y*(1.+(mix(uBn,uBd,day)-1.)*w*lamp);                    // the phone cut it off at white; the film saw far more. Stretch it back.
   gl_FragColor=vec4(E/uEmax,w*(1.-day)*(1.-day),0.,1.);          // red: light reaching the film (scaled to fit); green: the heart of a hot light at night
 }`;
 // the three bounces laid together (each half the one before), plus what the film's heart treatment needs
@@ -2588,7 +2591,8 @@ function develop(now){
     const blur2=(src,a,b,s1)=>{if(s1>1.8){const k=s1>3.6?4:2,q=s1/Math.sqrt(k);blur1(src,a,b,q);for(let i=1;i<k;i++)blur1(b,a,b,q);}else blur1(src,a,b,s1);};   // at most four passes
     bind(0,Ps.tex);use(PR.hsrc,{uTex:{tex:0},uPx:[1/pw,1/ph]});draw(HS);
     blur1(HS,HA,HB,sig*2.5);blur1(HB,HA,HB,sig*5.);blur1(HB,HA,HB,sig*9.);  // how much of a wide area round each burnt-out spot is burnt out too (a lamp alone, or a white sky); wide, so a lamp counts the same all over
-    bind(0,HS.tex);bind(1,HB.tex);bind(2,Ps.tex);use(PR.hotw,{uA:{tex:0},uB:{tex:1},uC:{tex:2},uArea:HALO.area,uBn:HALO.night,uBd:HALO.day,uEmax:hf?1:HALO.emax});draw(HC);
+    blur2(HS,HA,HD,stp(sig*2.5));                       // what lies just round each burnt-out spot (green: the picture, red: what is burnt out)
+    bind(0,HS.tex);bind(1,HB.tex);bind(2,Ps.tex);bind(3,HD.tex);use(PR.hotw,{uA:{tex:0},uB:{tex:1},uC:{tex:2},uD:{tex:3},uArea:HALO.area,uBn:HALO.night,uBd:HALO.day,uEmax:hf?1:HALO.emax});draw(HC);
     blur2(HC,HA,HB,stp(sig));                            // first bounce
     blur2(HB,HA,HD,stp(sig*1.732));                      // second: twice as far in all
     blur2(HD,HA,HF2,stp(sig*2.236));                      // third: three times
