@@ -1246,16 +1246,17 @@ body.v5 #cam #view{object-fit:cover}
 body.v5 #cam .finder,body.v5 #cam main.finder{margin:0!important}
 body.v5 #cam .dk4{margin:0!important}
 /* camera screen (his 15:55 screen): zoom and video/photo float on the foot of the picture, the name above them; under the picture only the keys and the shutter */
-body.v5 #cam .cz5{position:absolute;left:4px;right:4px;bottom:4px;z-index:8;display:flex;gap:8px;height:37px}
+body.v5 #cam .cz5{position:absolute;left:8px;right:8px;bottom:8px;z-index:8;display:flex;gap:8px;height:37px}
 body.v5 #cam.tabbed .cz5,body.v5 #cam.carded .cz5,body.v5 #cam.filmson .cz5,body.v5 #cam.labon .cz5{display:none}
-body.v5 #cam #zoomPills{height:37px!important;border-radius:19px!important}
-body.v5 #cam #zoomPills button{height:37px!important}
+body.v5 #cam #zoomPills{height:37px!important;border-radius:19px!important;padding:3px!important;box-sizing:border-box}
+body.v5 #cam #zoomPills button{height:31px!important;border-radius:16px!important}
 body.v5 .mode5{width:115px;height:37px;border-radius:19px;padding:3px}
 body.v5 .mode5 button{height:31px}
-body.v5 #cam:not(.tabbed):not(.filmson):not(.labon) .pname5{bottom:52px}
+body.v5 #cam:not(.tabbed):not(.filmson):not(.labon) .pname5{bottom:56px}
 body.v5 #cam .dk4{padding:15px 16px max(12px,env(safe-area-inset-bottom))!important}
 body.v5 #cam .tools4{margin-top:0!important}
 body.v5 #cam .shoot4{margin-top:18px!important}
+body.v5 #cam #peek canvas{object-fit:cover}
 /* things the new screens do not show */
 body.v5 #cam .histov{z-index:3}
 body.v5 #srcChip{display:none!important}
@@ -2527,7 +2528,7 @@ function drawPeek(U,f,lt){
 // Only the part of its card that can be seen is drawn (a slice at the edge until the finger pulls it in), so it costs little.
 function peekSlice(U,f,lt,vis){
   const pc=$("peekCv");if(pc.width!==cv.width||pc.height!==cv.height){pc.width=cv.width;pc.height=cv.height;PK.ctx=null;}
-  const k=cv.width/PK.w,wpx=Math.min(cv.width,Math.ceil(vis*k));
+  const wpx=cv.width;   // v62: the card is shown cropped to fill its room, like the picture, so the whole card is drawn (a slice would land in the cropped-off part)
   if(wpx<2) return false;
   const x0=PK.dir>0?0:cv.width-wpx,nb=peekStock(),L=stockLook(nb,f),st=FILM_STOCKS[nb];
   bind(5,L.lt||noiseTex);
@@ -2572,7 +2573,7 @@ function sizeCanvas(aspect){
   if(css!==cvCss){
     cvCss=css;
     for(const el of [cv,picBox]){el.style.width=cw+"px";el.style.height=ch+"px";el.style.left=x+"px";el.style.top=y+"px";}
-    PK.x=x;PK.w=cw;{const p=$("peek");p.style.width=cw+"px";p.style.height=ch+"px";p.style.top=y+"px";}placePeek();
+    PK.x=0;PK.w=bw;{const p=$("peek");p.style.width=bw+"px";p.style.height=bh+"px";p.style.top="0px";}placePeek();   // v62: the picture fills its whole room, so the next film's card does too (no jump in shape while sliding)
     const under=bh0-(y+ch);picBox.style.setProperty("--zb",(under<58?68-under:10)+"px");
     $("cam").classList.toggle("noline",under<92);                                        // the line of readings needs clear space under the picture     // where the shape keys lie over the picture, the zoom slider sits above them
   }
