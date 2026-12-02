@@ -1,0 +1,122 @@
+import SwiftUI
+import UIKit
+
+/// The picture. It also reads the finger, like the web app:
+/// slide up or down on the left half for contrast, on the right half for exposure,
+/// a sideways flick for the next film, press and hold to see it without the film, pinch to zoom.
+final class PreviewUIView: UIView {
+    override class var layerClass: AnyClass { CAMetalLayer.self }
+    var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
+
+    enum Slide { case contrast, exposure }
+    var onSlideBegin: ((Slide) -> Void)?
+    var onSlide: ((Slide, Float) -> Void)?      // how far, as a share of the picture's height (up is +)
+    var onSlideEnd: (() -> Void)?
+    var onSwipe: ((Int) -> Void)?               // +1 next film, -1 the one before
+    var onHold: ((Bool) -> Void)?
+    var onZoom: ((CGFloat, Bool) -> Void)?      // scale since the pinch began, and whether it has ended
+
+    private var start: CGPoint = .zero
+    private var mode: Int = 0                   // 0 nothing yet, 1 slide, 2 swipe, 3 hold
+    private var slide: Slide = .exposure
+    private var holdTimer: Timer?
+    private var fingers = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        metalLayer.pixelFormat = .bgra8Unorm
+        metalLayer.framebufferOnly = true
+        metalLayer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+        metalLayer.backgroundColor = UIColor.black.cgColor
+        isMultipleTouchEnabled = true
+        let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
+        pinch.cancelsTouchesInView = false
+        addGestureRecognizer(pinch)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let s = window?.screen.scale ?? UIScreen.main.scale
+        metalLayer.contentsScale = s
+        metalLayer.drawableSize = CGSize(width: bounds.width * s, height: bounds.height * s)
+    }
+
+    @objc private func pinched(_ g: UIPinchGestureRecognizer) {
+        cancelHold()
+        if mode == 1 { onSlideEnd?() }
+        mode = 2                                   // nothing else for the rest of this touch
+        onZoom?(g.scale, g.state == .ended || g.state == .cancelled)
+    }
+
+    private func cancelHold() { holdTimer?.invalidate(); holdTimer = nil }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        fingers += touches.count
+        guard fingers == 1, let t = touches.first else { cancelHold(); return }
+        start = t.location(in: self); mode = 0
+        cancelHold()
+        holdTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
+            guard let self, self.mode == 0 else { return }
+            self.mode = 3; self.onHold?(true)
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard fingers == 1, let t = touches.first else { return }
+        let p = t.location(in: self), dx = p.x - start.x, dy = p.y - start.y
+        if mode == 0 {
+            if hypot(dx, dy) > 10 { cancelHold() }
+            if abs(dy) > 14 && abs(dy) > abs(dx) * 1.5 {
+                mode = 1; slide = start.x < bounds.midX ? .contrast : .exposure
+                onSlideBegin?(slide)
+            } else if abs(dx) > 14 && abs(dx) > abs(dy) * 1.5 {
+                mode = 2
+            }
+        }
+        if mode == 1 {
+            let d = dy - (dy > 0 ? 14 : -14)
+            onSlide?(slide, Float(-d / max(bounds.height, 1)))
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { finish(touches, cancelled: false) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { finish(touches, cancelled: true) }
+
+    private func finish(_ touches: Set<UITouch>, cancelled: Bool) {
+        fingers = max(0, fingers - touches.count)
+        cancelHold()
+        let p = touches.first?.location(in: self) ?? start
+        switch mode {
+        case 3: onHold?(false)
+        case 1: onSlideEnd?()
+        case 2:
+            let dx = p.x - start.x
+            if !cancelled && abs(dx) > 50 && fingers == 0 { onSwipe?(dx < 0 ? 1 : -1) }
+        default: break
+        }
+        if fingers == 0 { mode = 0 }
+    }
+}
+
+struct PreviewView: UIViewRepresentable {
+    let renderer: FilmRenderer?
+    var onSlideBegin: (PreviewUIView.Slide) -> Void
+    var onSlide: (PreviewUIView.Slide, Float) -> Void
+    var onSlideEnd: () -> Void
+    var onSwipe: (Int) -> Void
+    var onHold: (Bool) -> Void
+    var onZoom: (CGFloat, Bool) -> Void
+
+    func makeUIView(context: Context) -> PreviewUIView {
+        let v = PreviewUIView(frame: .zero)
+        if let r = renderer { v.metalLayer.device = r.device; r.layer = v.metalLayer }
+        update(v)
+        return v
+    }
+    func updateUIView(_ v: PreviewUIView, context: Context) { update(v) }
+    private func update(_ v: PreviewUIView) {
+        v.onSlideBegin = onSlideBegin; v.onSlide = onSlide; v.onSlideEnd = onSlideEnd
+        v.onSwipe = onSwipe; v.onHold = onHold; v.onZoom = onZoom
+    }
+}
