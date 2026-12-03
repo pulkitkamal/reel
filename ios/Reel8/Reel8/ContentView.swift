@@ -87,7 +87,7 @@ struct ContentView: View {
 
     // MARK: - on the picture: film speed, (recording time), torch, as glass buttons floating over it
     private var finderControls: some View {
-        GlassGroup(spacing: 8) {
+        Group {                       // no glass group: inside one, Apple draws the glass over the buttons' text
             HStack(alignment: .top) {
                 Button { guard !recording else { return }; fps = fps == 18 ? 24 : 18; cam.setFPS(fps); tick() } label: {
                     VStack(spacing: -1) {
