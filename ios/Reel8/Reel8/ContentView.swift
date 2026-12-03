@@ -234,8 +234,11 @@ struct ContentView: View {
     /// The numbers stay put; the one the pill covers fades away under it.
     private var zoomPills: some View {
         GeometryReader { g in
-            let inner = g.size.width - 8, slot = inner / 4
-            let cx = { (z: CGFloat) in 4 + slot * (z - 1 + 0.5) }          // centre of the pill for a zoom
+            // The pill keeps the same 4 pt inset as every selected pill, at 1× and 4× too: its centre runs from
+            // 4 + half its width at 1× to the far end less the same at 4×; the numbers sit at those same stops.
+            let pw: CGFloat = 52
+            let first = 4 + pw / 2, last = g.size.width - 4 - pw / 2, slot = (last - first) / 3
+            let cx = { (z: CGFloat) in first + slot * (z - 1) }
             let at = (zoom - 1)
             let label = abs(zoom - zoom.rounded()) < 0.05 ? "\(Int(zoom.rounded()))×" : String(format: "%.1f×", zoom)
             ZStack(alignment: .topLeading) {
@@ -247,7 +250,7 @@ struct ContentView: View {
                         .accessibilityAction { zoomGoal = CGFloat(n) }
                 }
                 Text(label).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.accent)
-                    .padding(.horizontal, 12).frame(minWidth: 46).frame(height: 36)
+                    .frame(width: pw, height: 36)
                     .selectedLens()
                     .position(x: cx(zoom), y: g.size.height / 2)
                     .allowsHitTesting(false)
@@ -267,7 +270,7 @@ struct ContentView: View {
                 }
                 .onEnded { v in
                     if let d = zoomDrag, !d.moved {
-                        zoomGoal = CGFloat(max(1, min(4, Int((v.location.x - 4) / slot) + 1))); tick()
+                        zoomGoal = CGFloat(max(1, min(4, Int(((v.location.x - first) / slot).rounded()) + 1))); tick()
                     }
                     zoomDrag = nil
                 })
