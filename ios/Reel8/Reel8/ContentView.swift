@@ -47,7 +47,6 @@ struct ContentView: View {
             VStack(spacing: 8) {
                 viewfinder
                 VStack(spacing: 8) {
-                    filmStrip
                     controlRow
                     bottomRow
                 }
@@ -138,10 +137,13 @@ struct ContentView: View {
                             onTap: { })
                     .frame(width: w, height: h)
                     .overlay(alignment: .bottom) {
-                        if dialShown { ZoomDial(zoom: zoom).frame(width: w, height: min(h * 0.4, 150)).transition(.opacity) }
+                        if dialShown { ZoomDial(zoom: zoom).frame(width: w, height: min(h * 0.4, 150)).padding(.bottom, 64).transition(.opacity) }
                     }
                     .animation(.easeOut(duration: 0.2), value: dialShown)
-                    .overlay(alignment: .bottom) { finderControls.padding(10) }      // 18 fps and the torch along the bottom of the picture
+                    .overlay(alignment: .top) { finderControls.padding(10) }         // 18 fps and the torch in the top corners
+                    .overlay(alignment: .bottom) {                                     // the films on a glass bar along the foot of the picture
+                        filmStrip.padding(.horizontal, 4).containerGlass(Capsule()).padding(10)
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
                 if let r = readout {
