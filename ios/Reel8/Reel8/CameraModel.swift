@@ -45,6 +45,9 @@ final class CameraModel: NSObject, ObservableObject,
     func stop() { videoQueue.async { if self.session.isRunning { self.session.stopRunning() } } }
 
     private struct Pick { let format: AVCaptureDevice.Format; let hlg: Bool }
+    /// The film looks were made on the phone's normal (SDR) camera picture, the same one the web app gets.
+    /// The HDR (HLG) feed is flatter and rawer, so the same film looked different on it. Off until the looks are re-made for it.
+    static let useHDR = false
 
     private func pickFormat(_ dev: AVCaptureDevice) -> Pick? {
         var best: (Pick, Int)?
@@ -54,7 +57,7 @@ final class CameraModel: NSObject, ObservableObject,
             guard h > 0, abs(w * 3 - h * 4) < 8 else { continue }                 // 4:3 only
             guard f.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 18 && $0.maxFrameRate >= 24 }) else { continue }
             let tenBit = CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
-            let isHlg = tenBit && f.supportedColorSpaces.contains(.HLG_BT2020)
+            let isHlg = Self.useHDR && tenBit && f.supportedColorSpaces.contains(.HLG_BT2020)
             let eightBit = CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
             guard isHlg || eightBit else { continue }
             var score = -abs(w - 1920)
@@ -93,6 +96,7 @@ final class CameraModel: NSObject, ObservableObject,
         if let pick, (try? dev.lockForConfiguration()) != nil {
             dev.activeFormat = pick.format
             if pick.hlg { dev.activeColorSpace = .HLG_BT2020 }
+            else if pick.format.supportedColorSpaces.contains(.sRGB) { dev.activeColorSpace = .sRGB }   // same colours as the web app
             dev.unlockForConfiguration()
         }
         let ten = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, eight = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
