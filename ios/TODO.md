@@ -12,4 +12,5 @@
 - **Halation, spektrafilm's way** (3 Dec, for tomorrow; Pulkit said yes). Write our own version of spektrafilm's
   model (do not copy its GPL code): rebuild light above clipping from the camera's real exposure, light scatter in
   the emulsion, then 3 back-bounces (strength R 5%, G 1.5%, B 0; first spread 65 µm on a Super 8 frame, each
-  bounce sqrt(k) wider, half as strong). Show before/after on a night street with lamps first.
+  bounce sqrt(k) wider, half as strong). Show before/after first, on Pulkit's corridor clip with a bright tube light
+  (/home/claude/halation_ref/corridor_tube_light.mov, plain iPhone 15 video, 15 s).
