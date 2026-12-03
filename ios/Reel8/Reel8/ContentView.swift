@@ -70,9 +70,9 @@ struct ContentView: View {
             MoreSheet(look: $look, cam: cam, film: film,
                       fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
                       shape: $shape, recording: recording)
-                .presentationDetents([.height(300)])               // the dial sheet (3 Dec): short, so most of the picture shows
+                .presentationDetents([.height(MoreSheet.height)])               // the dial sheet (3 Dec): short, so most of the picture shows
                 .presentationDragIndicator(.visible)
-                .presentationBackgroundInteraction(.enabled(upThrough: .height(300)))
+                .presentationBackgroundInteraction(.enabled(upThrough: .height(MoreSheet.height)))
                 .presentationBackground(Color.black)
         }
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }

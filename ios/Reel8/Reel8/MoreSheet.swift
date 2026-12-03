@@ -34,6 +34,8 @@ struct MoreSheet: View {
     @State private var group: Pane = .look
     @State private var picked: [Pane: Int] = [:]
 
+    static let panelH: CGFloat = 148                 // chips 32 + 16 + value 34 + name 16 + 8 + dial 44
+    static let height: CGFloat = 28 + 40 + 16 + panelH + 16 + 44 + 12 + 12   // the sheet's height
     private static let back = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)     // the back pills' colour
     private static let chosen = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour
 
@@ -41,15 +43,16 @@ struct MoreSheet: View {
     private var current: Effect? { list.isEmpty ? nil : list[min(picked[group] ?? 0, list.count - 1)] }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
+        // Spacing (3 Dec): Pulkit's system — 12 at the sides, 16 between rows, 8 between items, room under the grab handle
+        VStack(spacing: 16) {
+            header.padding(.horizontal, 12)
             Group {
-                if group == .camera { cameraPanel } else if let e = current { dialPanel(e) }
+                if group == .camera { cameraPanel.padding(.horizontal, 12) } else if let e = current { dialPanel(e) }
             }
-            .frame(maxHeight: .infinity)
-            groups
+            .frame(height: Self.panelH, alignment: .top)
+            groups.padding(.horizontal, 12)
         }
-        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
+        .padding(.top, 28).padding(.bottom, 12)
         .foregroundStyle(R8.text)
         .background(Color.black)
         .preferredColorScheme(.dark)
@@ -57,27 +60,37 @@ struct MoreSheet: View {
 
     // MARK: - film name, put back, done
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Button("Put back") { look = look.resetEffects(); UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-                .font(.subheadline).foregroundStyle(R8.text.opacity(0.6))
-                .accessibilityHint("Puts every effect back to the film's own look")
-            Spacer()
-            VStack(spacing: 1) {
+        // as iOS 26 sheets: round glass buttons in the corners, the title between them
+        HStack(spacing: 8) {
+            Button { look = look.resetEffects(); UIImpactFeedbackGenerator(style: .light).impactOccurred() } label: {
+                Image(systemName: "arrow.counterclockwise").font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(R8.text).frame(width: 40, height: 40).containerGlass(Circle())
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel("Put every effect back")
+            VStack(spacing: 2) {
                 Text(film.name).font(.headline)
                 Text(film.about).font(.caption2).foregroundStyle(R8.text.opacity(0.5)).lineLimit(1)
             }
-            Spacer()
-            Button("Done") { dismiss() }.font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
+            .frame(maxWidth: .infinity)
+            Button { dismiss() } label: {
+                Image(systemName: "checkmark").font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(R8.accent).frame(width: 40, height: 40)
+                    .background(Circle().fill(Self.chosen))
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel("Done")
         }
+        .frame(height: 40)
     }
 
     // MARK: - chips, the value, the dial
     private func dialPanel(_ e: Effect) -> some View {
         let v = look[keyPath: e.key]
-        return VStack(spacing: 6) {
+        return VStack(spacing: 0) {
             ScrollViewReader { sv in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         ForEach(Array(list.enumerated()), id: \.1.id) { i, x in
                             let on = x.id == e.id
                             Button { picked[group] = i; tick() } label: {
@@ -94,17 +107,20 @@ struct MoreSheet: View {
                         }
                     }
                 }
+                .contentMargins(.horizontal, 12, for: .scrollContent)      // chips start 12 in, and scroll to the sheet's edges
                 .onChange(of: e.id) { _, id in withAnimation(.easeOut(duration: 0.2)) { sv.scrollTo(id, anchor: .center) } }
             }
-            .padding(.top, 14)
-            Spacer(minLength: 4)
+            .frame(height: 32)
+            Spacer().frame(height: 16)
             Text(label(e, v, short: false))
                 .font(.system(size: 28, weight: .semibold)).monospacedDigit()
                 .foregroundStyle(abs(v) < 0.005 ? R8.text : R8.accent)
                 .contentTransition(.numericText())
                 .onTapGesture(count: 2) { look[keyPath: e.key] = 0; tick() }
                 .accessibilityHint("Double-tap to put it back to none")
-            Text(e.name).font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+                .frame(height: 34)
+            Text(e.name).font(.footnote).foregroundStyle(R8.text.opacity(0.55)).frame(height: 16)
+            Spacer().frame(height: 8)
             Dial(value: Binding(get: { look[keyPath: e.key] }, set: { look[keyPath: e.key] = $0 }), lo: e.lo)
                 .frame(height: 44)
                 .id(e.id)
@@ -115,7 +131,7 @@ struct MoreSheet: View {
                     let step: Float = d == .increment ? 0.05 : -0.05
                     look[keyPath: e.key] = min(1, max(e.lo, ((v + step) * 100).rounded() / 100))
                 }
-            Spacer(minLength: 4)
+                .padding(.horizontal, 12)
         }
     }
 
@@ -130,8 +146,8 @@ struct MoreSheet: View {
 
     // MARK: - camera: frame rate, shape, switches, credit
     private var cameraPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Frame rate").font(.caption).foregroundStyle(R8.text.opacity(0.55))
                     pills(["18", "24"], selected: fps == 18 ? 0 : 1) { i in guard !recording else { return }; fps = i == 0 ? 18 : 24 }
@@ -148,7 +164,6 @@ struct MoreSheet: View {
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4))
         }
         .tint(R8.accent)
-        .padding(.top, 14)
     }
 
     private func pills(_ items: [String], selected: Int, pick: @escaping (Int) -> Void) -> some View {
@@ -171,7 +186,7 @@ struct MoreSheet: View {
 
     // MARK: - the four groups along the bottom
     private var groups: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             ForEach(Pane.allCases, id: \.self) { g in
                 Button { group = g; tick() } label: {
                     Text(g.rawValue).font(.footnote)
