@@ -31,6 +31,8 @@ struct ContentView: View {
     @State private var flash = false
     @State private var showShots = false
     @State private var showMore = false
+    @State private var saveTask: Task<Void, Never>?
+    @State private var sheetSize: PresentationDetent = .fraction(0.5)
     @Namespace private var zoomNS
     private var dialShown: Bool { zoomStart != nil || zoomDrag?.moved == true }
 
@@ -62,12 +64,14 @@ struct ContentView: View {
             if cam.denied { deniedCard.frame(maxHeight: .infinity) }
         }
         .preferredColorScheme(.dark)
+        .onChange(of: showMore) { _, on in if on { sheetSize = .fraction(0.5) } }      // always opens at half height
         .sheet(isPresented: $showMore) {
             // half height (3 Dec), so the live picture stays in sight above and every change shows as it is made
             MoreSheet(look: $look, cam: cam, film: film,
                       fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
                       shape: $shape, recording: recording)
-                .presentationDetents([.fraction(0.5), .large])
+                .presentationDetents([.fraction(0.5), .large], selection: $sheetSize)
+                .presentationContentInteraction(.scrolls)        // scrolling moves the list; only the handle resizes the sheet
                 .presentationDragIndicator(.visible)
                 .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.5)))
                 .presentationBackground(Color.black)
@@ -76,8 +80,14 @@ struct ContentView: View {
         .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); cam.start(); push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
         .onChange(of: look) { _, l in
             push()
-            var keep = l; keep.compare = false
-            if let d = try? JSONEncoder().encode(keep) { UserDefaults.standard.set(d, forKey: "look2") }
+            // saved once the change settles, not on every slider step (that was making the app stutter)
+            saveTask?.cancel()
+            saveTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                guard !Task.isCancelled else { return }
+                var keep = l; keep.compare = false
+                if let d = try? JSONEncoder().encode(keep) { UserDefaults.standard.set(d, forKey: "look2") }
+            }
         }
         .onChange(of: look.autoExposure) { _, on in cam.setAutoExposure(on) }
         .onChange(of: filmIndex) { _, i in push(); UserDefaults.standard.set(i, forKey: "film") }
