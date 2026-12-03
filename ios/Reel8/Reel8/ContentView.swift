@@ -137,11 +137,6 @@ struct ContentView: View {
                             },
                             onTap: { })
                     .frame(width: w, height: h)
-                    .overlay(alignment: .bottom) {                 // the shape's name at the foot of the shot, between 18 fps and the torch
-                        Text(shape).font(.caption2).foregroundStyle(R8.text.opacity(0.58))
-                            .padding(.bottom, (h - sh) / 2 + 11)
-                            .allowsHitTesting(false)
-                    }
                     .overlay(alignment: .bottom) {
                         if dialShown { ZoomDial(zoom: zoom).frame(width: w, height: min(h * 0.4, 150)).transition(.opacity) }
                     }
