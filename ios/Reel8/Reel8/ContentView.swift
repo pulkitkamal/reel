@@ -376,7 +376,7 @@ struct ContentView: View {
     private func modeButton(video: Bool) -> some View {
         let on = video != photoMode
         return Button { guard !recording else { return }; withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { photoMode = !video }; tick() } label: {
-            Image(systemName: video ? "video.fill" : "camera.fill").font(.system(size: 11))
+            Image(systemName: video ? "play.rectangle.fill" : "camera.fill").font(.system(size: 13))
                 .foregroundStyle(on ? R8.accent : R8.text)
                 .frame(width: 38, height: 36)
                 .background { if on { SelectedGlass().matchedGeometryEffect(id: "modeLens", in: zoomNS) } }

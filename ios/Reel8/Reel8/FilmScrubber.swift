@@ -168,7 +168,7 @@ private struct StripDrawing: View, Animatable {
             .frame(width: size.width, height: size.height)
             .mask(pill.fill(.black))
             // with Apple's glass, the lens is the glass behind these orange names: they sit on it, and it bends the cream names around it
-            .glassBehind(pill, tint: .white.opacity(0.14))
+            .glassBehind(pill, tint: R8.selectedFill)
         }
     }
 }

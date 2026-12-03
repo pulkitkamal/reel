@@ -84,7 +84,7 @@ enum R8 {
 /// behind it. Before iOS 26: Figma's rgba(178,178,178,0.2) pill with light on its rim.
 struct SelectedGlass: View {
     var body: some View {
-        if R8.realGlass { Color.clear.glass(Capsule(), tint: .white.opacity(0.14)).overlay(GlassRim(shape: Capsule(), strength: 0.7)) }
+        if R8.realGlass { Color.clear.glass(Capsule(), tint: R8.selectedFill).overlay(GlassRim(shape: Capsule())) }
         else { DrawnSelectedGlass() }
     }
 }
@@ -146,6 +146,8 @@ extension View {
 extension R8 {
     /// Pulkit's Figma glass for the back pills: fill #181818 at 50%.
     static let glassFill = Color(red: 0x18 / 255.0, green: 0x18 / 255.0, blue: 0x18 / 255.0).opacity(0.5)
+    /// The selected pill: fill #B2B2B2 at 20%, same glass and light.
+    static let selectedFill = Color(red: 0xB2 / 255.0, green: 0xB2 / 255.0, blue: 0xB2 / 255.0).opacity(0.2)
 }
 
 /// The light on a glass edge, as the Figma's glass (light at −45°, 80%): bright where the light strikes the top-left edge,
