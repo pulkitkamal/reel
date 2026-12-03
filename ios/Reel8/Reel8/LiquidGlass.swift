@@ -72,12 +72,12 @@ enum R8 {
     static let group = Color(red: 24 / 255.0, green: 24 / 255.0, blue: 24 / 255.0).opacity(0.73)   // the dark pill behind a set of buttons
     static let shutterRing = Color(red: 61 / 255.0, green: 61 / 255.0, blue: 61 / 255.0).opacity(0.73)
     static let outline = Color(red: 39 / 255.0, green: 39 / 255.0, blue: 39 / 255.0).opacity(0.97)
-    /// Reel 8/Body: 13, line 20, letter spacing −2%
-    static let body = Font.system(size: 13)
-    static let bodyKern: CGFloat = -0.26
-    static let small = Font.system(size: 10)                                                     // Reel 8/Small
-    static let b1 = Font.system(size: 10.5)                                                      // b1
-    static let speed = Font.system(size: 14, weight: .bold).width(.condensed)                    // "18", in place of Fjalla One
+    /// Apple's own type (San Francisco) in Apple's text styles, so it reads and scales like the system apps.
+    static let body = Font.footnote                                  // 13, for film names, zoom, shape
+    static let bodyKern: CGFloat = 0                                 // San Francisco's own spacing
+    static let small = Font.caption2                                 // 11
+    static let b1 = Font.caption2                                    // 11, "fps"
+    static let speed = Font.subheadline.weight(.semibold)            // 15, "18"
 }
 
 /// The selected button. On iOS 26: Apple's own Liquid Glass, lightly tinted and alive under the finger, bending whatever is

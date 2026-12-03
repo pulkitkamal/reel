@@ -19,7 +19,7 @@ struct FilmScrubber: View {
     @State private var lastTick = -1
 
     static let accent = R8.accent
-    private static let font = UIFont.systemFont(ofSize: 13)
+    private static let font = UIFont.preferredFont(forTextStyle: .footnote)        // Apple's footnote style, San Francisco
     private static let kern: CGFloat = R8.bodyKern
     private static let gap: CGFloat = 19          // between names (and between the pill and its neighbours)
     private static let pillPad: CGFloat = 12

@@ -103,7 +103,7 @@ struct ContentView: View {
                 .buttonStyle(GlassPress())
                 .accessibilityLabel("Film speed \(fps). Press to change")
                 Spacer()
-                if recording { recBadge.padding(.top, 10) }
+                if recording { recBadge.padding(.top, 12) } else { shapeButton }
                 Spacer()
                 Button { cam.setTorch(!cam.torch); tick() } label: {
                     Image(systemName: cam.torch ? "bolt.fill" : "bolt").font(.system(size: 16, weight: .regular))
@@ -197,19 +197,23 @@ struct ContentView: View {
             }
             .padding(4).frame(width: 84, height: 44).glass(Capsule())
 
-            Button(action: nextShape) {
-                HStack(spacing: 8) {
-                    RoundedRectangle(cornerRadius: 2).strokeBorder(R8.accent, lineWidth: 1)
-                        .frame(width: 10, height: 10 * ratio(shape))
-                    Text(shape).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.text)
-                        .contentTransition(.numericText())
-                }
-                .padding(.horizontal, 24).frame(height: 44).glass(Capsule())
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel("Picture shape \(shape). Next shape")
         }
         .frame(height: 44)
+    }
+
+    /// The picture's shape, as a glass pill on the picture. Tap for the next shape.
+    private var shapeButton: some View {
+        Button(action: nextShape) {
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 2).strokeBorder(R8.accent, lineWidth: 1)
+                    .frame(width: 10, height: 10 * ratio(shape))
+                Text(shape).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.text)
+                    .contentTransition(.numericText())
+            }
+            .padding(.horizontal, 18).frame(height: 44).glass(Capsule())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Picture shape \(shape). Next shape")
     }
 
     /// Tap the shape for the next one: 1:1, 4:3, 16:9, then round again.
