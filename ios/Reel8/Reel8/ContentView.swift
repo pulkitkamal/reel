@@ -45,18 +45,18 @@ struct ContentView: View {
         // and every control floating on it in glass.
         GeometryReader { g in
             let size = g.size, top = g.safeAreaInsets.top, bottom = g.safeAreaInsets.bottom
-            let shot = shotFrame(size, top: top, bottom: bottom)
+            let shot = shotFrame(size, top: top, bottom: bottom), open = openArea(size, top: top, bottom: bottom)
             ZStack(alignment: .topLeading) {
                 Color.black
                 finder.frame(width: size.width, height: size.height)
-                shotOverlays(shot.size)
-                    .frame(width: shot.width, height: shot.height)
-                    .offset(x: shot.minX, y: shot.minY)
-                // 18 fps and the torch: along the bottom of the shot
+                shotOverlays(open.size)
+                    .frame(width: open.width, height: open.height)
+                    .offset(x: open.minX, y: open.minY)
+                // 18 fps and the torch: just above the film strip
                 finderControls
                     .padding(.horizontal, 12)
-                    .frame(width: shot.width)
-                    .offset(x: shot.minX, y: min(shot.maxY, size.height - max(bottom, 8) - 4 - Self.footerHeight - 8) - 44 - 12)
+                    .frame(width: size.width)
+                    .offset(y: open.maxY - 44 - 4)
                 VStack(spacing: 8) {
                     Spacer(minLength: 0)
                     filmStrip
@@ -134,15 +134,14 @@ struct ContentView: View {
     // MARK: - the picture
     private static let footerHeight: CGFloat = 48 + 8 + 44 + 8 + 80     // film strip, control row, shutter row
 
-    /// Where the shot sits: full width, between the top buttons and the controls when it fits there; a shot too tall for that
-    /// (16:9) is centred on the screen and the controls float over it.
+    /// The picture fills the whole screen, top to bottom (3 Dec), and the controls float on it.
     private func shotFrame(_ size: CGSize, top: CGFloat, bottom: CGFloat) -> CGRect {
-        let r = ratio(shape)
-        var w = size.width, h = w * r
-        if h > size.height { h = size.height; w = h / r }
-        let from = top + 8, to = size.height - max(bottom, 8) - 4 - Self.footerHeight - 8
-        let y = h <= to - from ? from + (to - from - h) / 2 : max(0, (size.height - h) / 2)
-        return CGRect(x: (size.width - w) / 2, y: y, width: w, height: h)
+        CGRect(origin: .zero, size: size)
+    }
+    /// The part of the screen between the top and the controls, for the zoom dial, the readings and 18 fps / torch.
+    private func openArea(_ size: CGSize, top: CGFloat, bottom: CGFloat) -> CGRect {
+        let to = size.height - max(bottom, 8) - 4 - Self.footerHeight - 8
+        return CGRect(x: 0, y: top, width: size.width, height: max(0, to - top))
     }
     private func place(_ r: CGRect, in size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
@@ -171,7 +170,7 @@ struct ContentView: View {
             Color.white.opacity(flash ? 0.7 : 0)
             if dialShown {
                 ZoomDial(zoom: zoom).frame(width: s.width, height: min(s.height * 0.4, 150))
-                    .frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity)
+                    .padding(.bottom, 56).frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity)
             }
             if let r = readout {
                 VStack(spacing: 1) {

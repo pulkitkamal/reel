@@ -274,6 +274,7 @@ vertex VOut presentVS(uint vid [[vertex_id]]) {
 }
 fragment float4 presentFS(VOut in [[stage_in]], texture2d<float> tex [[texture(0)]], constant ScreenP &p [[buffer(0)]]) {
     constexpr sampler s(address::clamp_to_edge, filter::linear);
+    if (p.fill.w > 0.5) return float4(tex.sample(s, 0.5 + (in.uv - 0.5) * p.fill.xy).rgb, 1.0);   // the picture filling the whole screen
     float2 q = (in.uv - p.shot.xy) / p.shot.zw;
     if (all(q >= 0.0) && all(q <= 1.0)) return float4(tex.sample(s, q).rgb, 1.0);
     float2 f = 0.5 + (in.uv - 0.5) * p.fill.xy;                     // the picture enlarged to fill the screen
