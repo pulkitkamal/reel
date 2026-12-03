@@ -120,10 +120,9 @@ struct ContentView: View {
         GeometryReader { g in
             let r = ratio(shape)
             // One fixed viewfinder for every shape (3 Dec): 4:3's width (the full width) and 16:9's height (all the room there is).
-            // The shot shows bright inside it; what the chosen shape trims off is shown dimmed (never black bars).
+            // The picture fills it, so there are never bars; the clip itself keeps the chosen shape.
             let w = g.size.width, h = g.size.height
-            let sw = w * r <= h ? w : h / r, sh = sw * r
-            let shotKey = "\(shape) \(Int(w))x\(Int(h))"
+            let _ = r
             ZStack {
                 PreviewView(renderer: cam.renderer,
                             onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
@@ -138,9 +137,6 @@ struct ContentView: View {
                             },
                             onTap: { })
                     .frame(width: w, height: h)
-                    .task(id: shotKey) {
-                        cam.renderer?.shotRect = CGRect(x: (w - sw) / 2 / w, y: (h - sh) / 2 / h, width: sw / w, height: sh / h)
-                    }
                     .overlay(alignment: .bottom) {                 // the shape's name at the foot of the shot, between 18 fps and the torch
                         Text(shape).font(.caption2).foregroundStyle(R8.text.opacity(0.58))
                             .padding(.bottom, (h - sh) / 2 + 11)
