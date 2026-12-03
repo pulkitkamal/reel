@@ -1,0 +1,23 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct fs_hmix_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_hmix_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_hmix_out fs_hmix(fs_hmix_in in [[stage_in]], texture2d<float> uA [[texture(1)]], texture2d<float> uB [[texture(2)]], texture2d<float> uC [[texture(3)]], texture2d<float> uD [[texture(4)]], sampler uASmplr [[sampler(1)]], sampler uBSmplr [[sampler(2)]], sampler uCSmplr [[sampler(3)]], sampler uDSmplr [[sampler(4)]])
+{
+    fs_hmix_out out = {};
+    float2 a = uA.sample(uASmplr, in.vUv).xy;
+    out.oColor = float4((((0.550000011920928955078125 * a.x) + (0.64999997615814208984375 * uB.sample(uBSmplr, in.vUv).x)) + (0.449999988079071044921875 * uC.sample(uCSmplr, in.vUv).x)) / 1.64999997615814208984375, uD.sample(uDSmplr, in.vUv).x, a.y, 1.0);
+    return out;
+}
+

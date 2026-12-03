@@ -1,0 +1,29 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct UB
+{
+    float uShare;
+};
+
+struct fs_mix_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_mix_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_mix_out fs_mix(fs_mix_in in [[stage_in]], constant UB& _38 [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uB [[texture(2)]], sampler uASmplr [[sampler(1)]], sampler uBSmplr [[sampler(2)]])
+{
+    fs_mix_out out = {};
+    float3 a = uA.sample(uASmplr, in.vUv).xyz;
+    float3 b = uB.sample(uBSmplr, in.vUv).xyz;
+    out.oColor = float4(sqrt(mix(a * a, b * b, float3(_38.uShare))), 1.0);
+    return out;
+}
+

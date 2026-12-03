@@ -1,0 +1,63 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct UB
+{
+    float uDf;
+    float uSm;
+    float uAsp;
+    float2 uSmK;
+};
+
+struct fs_fx_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_fx_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_fx_out fs_fx(fs_fx_in in [[stage_in]], constant UB& _24 [[buffer(0)]], texture2d<float> uTex [[texture(1)]], texture2d<float> uDiff [[texture(2)]], texture2d<float> uSmH [[texture(3)]], texture2d<float> uDirt [[texture(4)]], texture2d<float> uStk [[texture(5)]], sampler uTexSmplr [[sampler(1)]], sampler uDiffSmplr [[sampler(2)]], sampler uSmHSmplr [[sampler(3)]], sampler uDirtSmplr [[sampler(4)]], sampler uStkSmplr [[sampler(5)]])
+{
+    fs_fx_out out = {};
+    float3 c = uTex.sample(uTexSmplr, in.vUv).xyz;
+    if (_24.uDf > 0.0)
+    {
+        float3 b = uDiff.sample(uDiffSmplr, in.vUv).xyz;
+        c = mix(c, float3(1.0) - ((float3(1.0) - c) * (float3(1.0) - (b * 0.800000011920928955078125))), float3(_24.uDf));
+        c = mix(c, b, float3(_24.uDf * 0.2199999988079071044921875));
+    }
+    if (_24.uSm > 0.0)
+    {
+        float3 hz = uSmH.sample(uSmHSmplr, in.vUv).xyz;
+        float3 sk = uStk.sample(uStkSmplr, in.vUv).xyz;
+        float2 q = in.vUv - float2(0.5);
+        float a = _24.uAsp;
+        if (a < 1.0)
+        {
+            q = float2(q.y, -q.x);
+            a = 1.0 / a;
+        }
+        if (a < 1.77779996395111083984375)
+        {
+            q.x *= (a / 1.77779996395111083984375);
+        }
+        else
+        {
+            q.y *= (1.77779996395111083984375 / a);
+        }
+        float dt = dot(uDirt.sample(uDirtSmplr, ((q * 0.3499999940395355224609375) + float2(0.5))).xyz, float3(0.33329999446868896484375));
+        float3 L = (hz * _24.uSmK.x) + (sk * _24.uSmK.y);
+        L /= float3(1.0 + (14.0 * dot(hz, float3(0.33329999446868896484375))));
+        float l = dot(L, float3(0.33329999446868896484375));
+        float3 x = fast::min((mix(float3(l), L, float3(0.3499999940395355224609375)) * (0.699999988079071044921875 + (0.60000002384185791015625 * dt))) * _24.uSm, float3(0.85000002384185791015625));
+        c = float3(1.0) - ((float3(1.0) - c) * (float3(1.0) - x));
+    }
+    out.oColor = float4(c, 1.0);
+    return out;
+}
+

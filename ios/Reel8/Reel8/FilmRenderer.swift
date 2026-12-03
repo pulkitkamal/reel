@@ -1,296 +1,476 @@
+import Foundation
 import Metal
-import MetalPerformanceShaders
-import CoreVideo
-import CoreMedia
-import QuartzCore
-import UIKit
 import MetalKit
+import CoreVideo
+import AVFoundation
+import UIKit
+import QuartzCore
 
-private struct IngestP { var hlg, ev, jx, jy, mirror, srcAspect, dstAspect, hdrWhite: Float }
-private struct BrightP { var threshold: Float; var pad0: Float = 0, pad1: Float = 0, pad2: Float = 0 }
-private struct FilmP { var contrast, grain, halation, vignette, seed, bw, lutOn, flicker,
-                       diffusion, bloom, temp, dust, smudge, leak, leakSide, pad,
-                       split, splitLeft, lutOnB, bwB,
-                       cyan, magenta, yellow, pad2: Float }
-private struct GrainP { var rot: SIMD4<Float>; var offs: SIMD4<Float>; var misc: SIMD4<Float>; var misc2: SIMD4<Float> }
-private struct PresentP { var sx, sy: Float; var pad0: Float = 0, pad1: Float = 0 }
-
-/// Turns each camera frame into a film frame, shows it, and hands it to the recorder.
+/// The film, drawn exactly as the web app draws it (app.js: step, camFrame, beginFrame, expose, develop, aeStep, weaveStep,
+/// rollFilmFlare, rollDamage). The shaders are the web's own (WebGPU.swift); this file is the web's frame code in Swift,
+/// in the same order with the same numbers. Where the web reads a setting (S.x), the same setting is read here from Look.
 final class FilmRenderer {
-    let W = 1080, H = 1440                       // 3:4, upright
+    // the picture on the screen: what the web's canvas is on his phone (384 points wide, 3 pixels a point)
+    let W = 1152, H = 1536
 
     let device: MTLDevice
     private let queue: MTLCommandQueue
     private var cache: CVMetalTextureCache?
-    private let ingestPSO, brightPSO, halfPSO, filmPSO: MTLComputePipelineState
+    private let gpu: WebGPU
+    private let ingestPSO: MTLRenderPipelineState
     private let presentPSO: MTLRenderPipelineState
-    private let lin, bright, glow1, glow2, halfT, softT, out: MTLTexture
-    private let blur1, blur2, blur3: MPSImageGaussianBlur
-    private var luts: [String: MTLTexture] = [:]
-    private let blankLut: MTLTexture
-    private let dustTex: MTLTexture, noiseTex: MTLTexture, grainTex: MTLTexture
-    private var breath: Float = 0
-    private static let rots: [SIMD4<Float>] = [[1,0,0,1],[0,1,-1,0],[-1,0,0,-1],[0,-1,1,0],[-1,0,0,1],[1,0,0,-1],[0,1,1,0],[0,-1,-1,0]]
-    private let damage = Damage()
+    private let screen: MTLTexture
+    private let aeTex: MTLTexture                     // 16 x 16, read back by the CPU (the web's AE target + readPixels)
+    private var sfLut: [String: MTLTexture] = [:]
+    private let noiseTex: MTLTexture, grainTex: MTLTexture, dustTex: MTLTexture
 
     weak var layer: CAMetalLayer?
     var recorder: Recorder?
+    var mirror = false
 
     private let lock = NSLock()
     private var _look = Look()
     private var _film = Films.all[0]
     private var photoWanted: ((UIImage?) -> Void)?
-    private var _preview: (film: Film, split: Float, left: Bool)?
-    /// While choosing a film: the next film shown over part of the picture (split 0...1 across, left = it comes from the left).
-    var preview: (film: Film, split: Float, left: Bool)? {
-        get { lock.lock(); defer { lock.unlock() }; return _preview }
-        set { lock.lock(); _preview = newValue; lock.unlock() }
-    }
-    var look: Look {
-        get { lock.lock(); defer { lock.unlock() }; return _look }
-        set { lock.lock(); _look = newValue; lock.unlock() }
-    }
-    var film: Film {
-        get { lock.lock(); defer { lock.unlock() }; return _film }
-        set { lock.lock(); _film = newValue; lock.unlock() }
-    }
-    /// The next frame is also made into a photo.
+    var look: Look { get { lock.lock(); defer { lock.unlock() }; return _look } set { lock.lock(); _look = newValue; lock.unlock() } }
+    var film: Film { get { lock.lock(); defer { lock.unlock() }; return _film } set { lock.lock(); _film = newValue; lock.unlock() } }
+    /// the split comparison of two films is not drawn by the web's camera; kept so the screens still build
+    var preview: (film: Film, split: Float, left: Bool)?
     func takePhoto(_ done: @escaping (UIImage?) -> Void) { lock.lock(); photoWanted = done; lock.unlock() }
+    /// a clip starts: the web's film flare at the start of a roll (when "light leak" is on)
+    func flashLeak() { lock.lock(); flareWanted = true; lock.unlock() }
+    private var flareWanted = false
+    var fps = 18                                      // the film's speed (S.fps)
 
-    private var frameNo: Float = 0
-    var mirror = false                            // front camera
-    private var leakStart: CFTimeInterval = -10
-    private var leakRight = true
-    /// A light leak washes in now (called as a clip starts).
-    func flashLeak() { lock.lock(); leakStart = CACurrentMediaTime(); leakRight.toggle(); lock.unlock() }
-    private var wx: Float = 0, wy: Float = 0     // the gate's sway, wandering slowly
-    private var wvS: [Float] = [0, 0], wvM: [Float] = [0, 0], wvK: Float = 0
-    private func gauss() -> Float {                  // a bell-shaped random number, as the web's wvG
-        (Float.random(in: 0..<1) + Float.random(in: 0..<1) + Float.random(in: 0..<1) - 1.5) * 2
-    }
+    private struct PresentP { var sx, sy: Float; var pad0: Float = 0, pad1: Float = 0 }
 
     init?() {
-        guard let dev = MTLCreateSystemDefaultDevice(), let q = dev.makeCommandQueue(),
-              let lib = dev.makeDefaultLibrary() else { return nil }
-        device = dev; queue = q
+        guard let dev = MTLCreateSystemDefaultDevice(), let q = dev.makeCommandQueue(), let lib = dev.makeDefaultLibrary(),
+              let g = WebGPU(device: dev, library: lib) else { return nil }
+        device = dev; queue = q; gpu = g
         CVMetalTextureCacheCreate(nil, nil, dev, nil, &cache)
-        do {
-            ingestPSO = try dev.makeComputePipelineState(function: lib.makeFunction(name: "ingest")!)
-            brightPSO = try dev.makeComputePipelineState(function: lib.makeFunction(name: "bright")!)
-            halfPSO = try dev.makeComputePipelineState(function: lib.makeFunction(name: "half_")!)
-            filmPSO = try dev.makeComputePipelineState(function: lib.makeFunction(name: "film")!)
-            let pd = MTLRenderPipelineDescriptor()
-            pd.vertexFunction = lib.makeFunction(name: "presentVS")
-            pd.fragmentFunction = lib.makeFunction(name: "presentFS")
-            pd.colorAttachments[0].pixelFormat = .bgra8Unorm
-            presentPSO = try dev.makeRenderPipelineState(descriptor: pd)
-        } catch { print("Reel8 shaders:", error); return nil }
-
-        func tex(_ w: Int, _ h: Int, _ f: MTLPixelFormat) -> MTLTexture {
-            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: w, height: h, mipmapped: false)
-            d.usage = [.shaderRead, .shaderWrite]
-            d.storageMode = .private
-            return dev.makeTexture(descriptor: d)!
+        func pso(_ v: String, _ f: String, _ fmt: MTLPixelFormat) -> MTLRenderPipelineState? {
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = lib.makeFunction(name: v); d.fragmentFunction = lib.makeFunction(name: f)
+            d.colorAttachments[0].pixelFormat = fmt
+            return try? dev.makeRenderPipelineState(descriptor: d)
         }
-        lin = tex(W, H, .rgba16Float)
-        bright = tex(W / 2, H / 2, .rgba16Float)
-        glow1 = tex(W / 2, H / 2, .rgba16Float)
-        glow2 = tex(W / 2, H / 2, .rgba16Float)
-        halfT = tex(W / 2, H / 2, .rgba16Float)
-        softT = tex(W / 2, H / 2, .rgba16Float)
-        out = tex(W, H, .bgra8Unorm)
-        blur1 = MPSImageGaussianBlur(device: dev, sigma: 5)
-        blur2 = MPSImageGaussianBlur(device: dev, sigma: 22)
-        blur3 = MPSImageGaussianBlur(device: dev, sigma: 7)
-        blur1.edgeMode = .clamp; blur2.edgeMode = .clamp; blur3.edgeMode = .clamp
-
-        let d3 = MTLTextureDescriptor()
-        d3.textureType = .type3D; d3.pixelFormat = .rgba8Unorm
-        d3.width = 2; d3.height = 2; d3.depth = 2; d3.usage = .shaderRead
-        blankLut = dev.makeTexture(descriptor: d3)!
-        // the web app's own dust sheet and noise, as pictures
+        guard let ip = pso("web_vs", "web_ingest", .rgba8Unorm), let pp = pso("presentVS", "presentFS", .bgra8Unorm) else { return nil }
+        ingestPSO = ip; presentPSO = pp
+        let sd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: W, height: H, mipmapped: false)
+        sd.usage = [.renderTarget, .shaderRead]; sd.storageMode = .private
+        screen = dev.makeTexture(descriptor: sd)!
+        let ad = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 16, height: 16, mipmapped: false)
+        ad.usage = [.renderTarget, .shaderRead]; ad.storageMode = .shared
+        aeTex = dev.makeTexture(descriptor: ad)!
         let loader = MTKTextureLoader(device: dev)
-        func pic(_ n: String, mips: Bool) -> MTLTexture {
-            if let u = Bundle.main.url(forResource: n, withExtension: "png"),
-               let t = try? loader.newTexture(URL: u, options: [.SRGB: false, .generateMipmaps: mips, .textureUsage: MTLTextureUsage.shaderRead.rawValue]) { return t }
-            print("Reel8: missing", n); return FilmRenderer.blankPic(dev)
+        func pic(_ n: String, mips: Bool) -> MTLTexture? {
+            guard let u = Bundle.main.url(forResource: n, withExtension: "png") else { return nil }
+            return try? loader.newTexture(URL: u, options: [.SRGB: false, .generateMipmaps: mips, .textureUsage: MTLTextureUsage.shaderRead.rawValue])
         }
-        dustTex = pic("dust_atlas", mips: true)
-        noiseTex = pic("noise_512", mips: false)
-        grainTex = pic("grain_1024", mips: false)
-        for f in Films.all { if let n = f.lut, let t = loadLut(n) { luts[n] = t } }
-    }
-
-    private static func blankPic(_ dev: MTLDevice) -> MTLTexture {
-        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 2, height: 2, mipmapped: false)
-        d.usage = .shaderRead
-        return dev.makeTexture(descriptor: d)!
-    }
-
-    private func loadLut(_ name: String) -> MTLTexture? {
-        let url = Bundle.main.url(forResource: name, withExtension: "bin")
-            ?? Bundle.main.url(forResource: name, withExtension: "bin", subdirectory: "LUTs")
-        guard let u = url, let data = try? Data(contentsOf: u), data.count == 33 * 33 * 33 * 4 else {
-            print("Reel8: no colour table", name); return nil
+        guard let n = pic("noise_512", mips: false), let gr = pic("grain_1024", mips: false), let du = pic("dust_atlas", mips: true) else { return nil }
+        noiseTex = n; grainTex = gr; dustTex = du
+        gpu.register(n, .wrap); gpu.register(gr, .wrap); gpu.register(du, .mip)
+        gpu.register(screen, .clamp)
+        for k in ["100D", "200T", "250D", "400H", "500T", "50D", "EKTAR", "GOLD", "K64", "P400", "VELVIA"] {
+            if let t = pic("sf_" + k, mips: false) { gpu.register(t, .clamp); sfLut[k] = t }
         }
-        let d = MTLTextureDescriptor()
-        d.textureType = .type3D; d.pixelFormat = .rgba8Unorm
-        d.width = 33; d.height = 33; d.depth = 33; d.usage = .shaderRead
-        guard let t = device.makeTexture(descriptor: d) else { return nil }
-        data.withUnsafeBytes { raw in
-            t.replace(region: MTLRegionMake3D(0, 0, 0, 33, 33, 33), mipmapLevel: 0, slice: 0,
-                      withBytes: raw.baseAddress!, bytesPerRow: 33 * 4, bytesPerImage: 33 * 33 * 4)
+        gpu.screen = screen
+    }
+
+    // ---------------------------------------------------------------- the settings, as the web's S
+    fileprivate struct S {
+        var stock = "200T", fps = 18
+        var grainAmt: Float = 1, halAmt: Float = 0, bloomAmt: Float = 1, vigAmt: Float = 1, breathAmt: Float = 1
+        var weaveAmt: Float = 1, dmgAmt: Float = 1, diffAmt: Float = 0, filter = 4, con: Float = 0, ev: Float = 0
+        var ae = true, burn = true, cmy: [Float] = [1, 1, 1]
+        func withoutEffects() -> S {                    // the web's hold: every effect at 0, the plain filter; the film's colour stays
+            var s = self
+            s.grainAmt = 0; s.halAmt = 0; s.bloomAmt = 0; s.vigAmt = 0; s.breathAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.diffAmt = 0; s.filter = 4
+            return s
         }
-        return t
     }
-
-    private func dispatch(_ enc: MTLComputeCommandEncoder, _ pso: MTLComputePipelineState, _ w: Int, _ h: Int) {
-        enc.setComputePipelineState(pso)
-        let tw = pso.threadExecutionWidth, th = max(1, pso.maxTotalThreadsPerThreadgroup / tw)
-        enc.dispatchThreads(MTLSize(width: w, height: h, depth: 1), threadsPerThreadgroup: MTLSize(width: tw, height: th, depth: 1))
-    }
-
-    private func planeTexture(_ pb: CVPixelBuffer, _ plane: Int, _ fmt: MTLPixelFormat) -> CVMetalTexture? {
-        guard let cache else { return nil }
-        var ref: CVMetalTexture?
-        CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, fmt,
-                                                  CVPixelBufferGetWidthOfPlane(pb, plane),
-                                                  CVPixelBufferGetHeightOfPlane(pb, plane), plane, &ref)
-        return ref
-    }
-
-    /// Called on the camera's queue for every frame.
-    func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool) {
-        let tenBit = CVPixelBufferGetPixelFormatType(pb) == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
-        guard let yRef = planeTexture(pb, 0, tenBit ? .r16Unorm : .r8Unorm),
-              let cRef = planeTexture(pb, 1, tenBit ? .rg16Unorm : .rg8Unorm),
-              let yT = CVMetalTextureGetTexture(yRef), let cT = CVMetalTextureGetTexture(cRef),
-              let cb = queue.makeCommandBuffer() else { return }
-
+    private func settings() -> S {
         let lk = look, fm = film
+        var s = S()
+        s.stock = fm.id == "BW" ? "B&W" : fm.id
+        s.fps = fps
+        s.con = lk.contrast; s.ev = lk.ev; s.ae = lk.autoExposure; s.burn = lk.leak
+        s.cmy = [exp2(-0.5 * lk.cyan), exp2(-0.5 * lk.magenta), exp2(-0.5 * lk.yellow)]   // the colour head, as light filtered before the film
+        if lk.compare { return s.withoutEffects() }                                       // holding the picture: the web's "Before"
+        s.diffAmt = clamp01(lk.diffusion); s.bloomAmt = max(0, 1 + lk.bloom); s.halAmt = max(0, min(2, lk.halation + lk.glow))
+        s.grainAmt = max(0, 1 + lk.grain); s.vigAmt = max(0, 1 + lk.corners); s.breathAmt = max(0, 1 + lk.flicker)
+        s.weaveAmt = max(0, 1 + lk.wobble); s.dmgAmt = max(0, 1 + lk.dust)
+        s.filter = max(0, min(8, 4 - Int((lk.filter * 4).rounded())))                      // warm ... cool, the web's nine filters
+        return s
+    }
+    private func clamp01(_ x: Float) -> Float { max(0, min(1, x)) }
+
+    // ---------------------------------------------------------------- the web's frame-to-frame state
+    private struct Dyn { var breath: Float = 0, ae: Float = 0, aeRef: Float = 0, aeN = 0, aeT: Double = 0, aeF: Double = 0, aeX: Float = 0, aeY: Float = 0 }
+    private var dyn = Dyn()
+    private struct WVs { var s: [Float] = [0, 0], m: [Float] = [0, 0], k: Float = 0, seed: UInt32 = 90210, x: Float = 0, y: Float = 0 }
+    private var WV = WVs()
+    private struct Flr { var n = 1_000_000_000, len = 0, amp: Float = 0, y: Float = 0.5, reach: Float = 0.3, white = 0, far = false, flip = false, flash: Float = 1
+                         var LK: [Float] = [0, 0, 0, 0], LK2: [Float] = [0, 0, 0, 0], mul: Float = 1 }
+    private var FLR = Flr()
+    private let damage = Damage()
+    private func R() -> Float { Float.random(in: 0..<1) }
+    private static let ROT: [[Float]] = [[1,0,0,1],[0,1,-1,0],[-1,0,0,-1],[0,-1,1,0],[-1,0,0,1],[1,0,0,-1],[0,1,1,0],[0,-1,-1,0]]
+    private static let GM = (gs: Float(0.85), k: Float(0.0685), rho: Float(0.15), skew: Float(0.35), jit: Float(0.5))   // GRAIN[2], the grain he chose
+
+    private func wvR() -> Float { WV.seed = WV.seed &* 1664525 &+ 1013904223; return Float(Double(WV.seed) / 4294967296) }
+    private func wvG() -> Float { (wvR() + wvR() + wvR() - 1.5) * 2 }
+    private func weaveStep() {
+        for i in 0..<2 { let up: Float = i == 1 ? 1.5 : 1
+            WV.s[i] = WV.s[i] * 0.985 + wvG() * 0.000086 * up
+            WV.m[i] = WV.m[i] * 0.8 + wvG() * 0.00021 * up }
+        if wvR() < 0.012 { WV.k += wvG() * 0.0012 }
+        WV.k *= 0.6
+        WV.x = WV.s[0] + WV.m[0] + wvG() * 0.00022; WV.y = WV.s[1] + WV.m[1] + wvG() * 0.0003 + WV.k
+    }
+    private func startFilmFlare(_ k: Float) {
+        FLR.n = 0; FLR.len = Int((6 + (6 + 12 * R()) * k).rounded())
+        FLR.amp = (0.6 + 0.8 * R()) * k
+        FLR.white = k > 0.6 && R() < 0.6 ? 1 + Int(floor(R() * 3)) : 0
+        FLR.y = R(); FLR.reach = 0.12 + (0.08 + 0.38 * R()) * k
+        FLR.far = R() < 0.3; FLR.flip = R() < 0.3
+        FLR.flash = 1 + (1.5 + 2.5 * R()) * min(1, 0.4 + k)
+    }
+    private func rollFilmFlare() {
+        FLR.LK = [0, 0, 0, 0]; FLR.LK2 = [0, 0, 0, 0]; FLR.mul = 1
+        if FLR.n >= FLR.len { return }
+        let t = Float(FLR.n) / Float(FLR.len), env = pow(1 - t, 1.5)
+        let a = FLR.amp * env * (0.3 + 0.7 * R()) * (R() < 0.12 ? 0.15 : 1) * 2.6
+        let near = FLR.flip ? (FLR.far ? a * 0.5 * R() : 0) : a, far = FLR.flip ? a : (FLR.far ? a * 0.5 * R() : 0)
+        FLR.LK[0] = near; FLR.LK[1] = FLR.y + (R() - 0.5) * 0.6; FLR.LK[2] = FLR.reach * (0.45 + 0.8 * env) * (0.7 + 0.6 * R()); FLR.LK[3] = R() * 200
+        FLR.LK2[0] = FLR.n < FLR.white ? (3.2 - Float(FLR.n)) * (0.6 + 0.4 * R()) : a * 0.05 * R()
+        FLR.LK2[1] = far; FLR.LK2[2] = R() < 0.5 ? a * 0.9 * R() : 0; FLR.LK2[3] = R()
+        FLR.mul = FLR.n == 0 ? FLR.flash : FLR.n == 1 ? 1 + (FLR.flash - 1) * 0.3 : FLR.n == 2 ? 1 + (FLR.flash - 1) * 0.08 : 1
+        FLR.n += 1
+    }
+
+    // ---------------------------------------------------------------- movement: film frames in step with the camera (the web's MV)
+    private static let NOMINAL: [Double] = [15,18,20,24,25,30,36,48,50,54,60,72,90,96,100,108,120]
+    private struct Mv { var locked = false, A = 0.0, B = 0, nom = 0.0, rate = 0.0, base = 0, count = 0, curF = -1, parts = 0, wsum: Float = 0, done = true
+                        var good = 0, bad = 0, samples: [(Double, Int)] = [], lastRender = 0.0 }
+    private var MV = Mv()
+    private var lastFrame = 0.0
+    private func nominalRate(_ r: Double) -> Double { var best = 0.0; for n in Self.NOMINAL where abs(r - n) < abs(r - best) { best = n }
+        return best > 0 && abs(r - best) <= best * 0.035 ? best : 0 }
+    private func rateFits(_ nom: Double, _ fps: Int) -> Bool { nom > 0 && (nom == Double(fps) || nom >= Double(fps) * 1.9) }
+    private func groupStart(_ F: Int, _ A: Double, _ B: Int) -> Int { Int(ceil(Double(F) * A / Double(B))) }
+    private func shutterWeight(_ k: Int, _ g: Int) -> Float { let m = max(1, Int((Double(g) * 0.55).rounded())); return k < m ? 1 : (g == 2 && k == 1 ? 0.6 : 0) }
+
+    // ---------------------------------------------------------------- one camera picture arrives
+    private var frames = 0
+    private var srcAspect: Float = 0.75
+    private var FG: (pw: Int, ph: Int, Pt: WebGPU.Target)?
+
+    func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool) {
+        let now = CACurrentMediaTime() * 1000
+        let s = settings()
+        lock.lock(); let fw = flareWanted; flareWanted = false; lock.unlock()
+        if fw && s.burn { let u = R(); startFilmFlare(u < 0.2 ? 1 : u < 0.65 ? 0.55 : 0.22) }
+        guard let cb = queue.makeCommandBuffer() else { return }
+        gpu.cb = cb
+        var yRef: CVMetalTexture?, cRef: CVMetalTexture?
+        var developed = false
+        defer {
+            if !developed { let keep = (yRef, cRef); cb.addCompletedHandler { _ in _ = keep }; cb.commit() }
+        }
+        // the camera picture, as the browser hands it to WebGL
+        let srcW = CVPixelBufferGetWidth(pb), srcH = CVPixelBufferGetHeight(pb)
+        func upload() -> Bool {
+            guard yRef == nil else { return true }
+            guard let cache else { return false }
+            CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, .r8Unorm, CVPixelBufferGetWidthOfPlane(pb, 0), CVPixelBufferGetHeightOfPlane(pb, 0), 0, &yRef)
+            CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, .rg8Unorm, CVPixelBufferGetWidthOfPlane(pb, 1), CVPixelBufferGetHeightOfPlane(pb, 1), 0, &cRef)
+            guard let yR = yRef, let cR = cRef, let yT = CVMetalTextureGetTexture(yR), let cT = CVMetalTextureGetTexture(cR) else { return false }
+            let src = gpu.target("SRC", srcW, srcH)
+            let rp = MTLRenderPassDescriptor()
+            rp.colorAttachments[0].texture = src.tex; rp.colorAttachments[0].loadAction = .dontCare; rp.colorAttachments[0].storeAction = .store
+            guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return false }
+            enc.setRenderPipelineState(ingestPSO)
+            var flip: Float = -1; enc.setVertexBytes(&flip, length: 4, index: 0)
+            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1)
+            enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); enc.endEncoding()
+            srcAspect = Float(srcW) / Float(srcH)
+            return true
+        }
+
+        // camFrame: does the camera's speed fit the film's? then each film frame is a few camera pictures mixed (the shutter)
+        let t = time.seconds
+        MV.count += 1
+        MV.samples.append((now, MV.count))
+        while MV.samples.count > 2, now - MV.samples[0].0 > 1500 { MV.samples.removeFirst() }
+        if MV.samples.count >= 12, let f0 = MV.samples.first, let f1 = MV.samples.last, f1.0 - f0.0 > 600 {
+            MV.rate = Double(f1.1 - f0.1) / ((f1.0 - f0.0) / 1000)
+        }
+        let nom = nominalRate(MV.rate)
+        if !MV.locked {
+            MV.good = rateFits(nom, s.fps) && nom == MV.nom ? MV.good + 1 : 0; MV.nom = nom
+            if MV.good >= 12 { MV.locked = true; MV.A = nom; MV.B = s.fps; MV.base = Int((t * nom).rounded()); MV.curF = -1; MV.done = true; MV.bad = 0; MV.lastRender = now }
+        } else {
+            MV.bad = nom == MV.A ? 0 : MV.bad + 1
+            if MV.bad >= 30 || s.fps != MV.B { MV.locked = false; MV.good = 0; MV.bad = 0; MV.curF = -1; MV.done = true; lastFrame = now }
+        }
+        if MV.locked {
+            let i = Int((t * MV.A).rounded()) - MV.base
+            let Fn = Int(floor(Double(i) * Double(MV.B) / MV.A)), s0 = groupStart(Fn, MV.A, MV.B), g = groupStart(Fn + 1, MV.A, MV.B) - s0, k = i - s0
+            if Fn != MV.curF { MV.curF = Fn; MV.parts = 0; MV.wsum = 0; MV.done = false }
+            if MV.done { return }
+            var last = 0; var j = g - 1; while j > 0 { if shutterWeight(j, g) > 0 { last = j; break }; j -= 1 }
+            let w = shutterWeight(k, g), wk = w > 0 ? w : (MV.parts == 0 ? 1 : 0)
+            if wk > 0, upload() {
+                if MV.parts == 0 { beginFrame() }
+                expose(share: wk / (MV.wsum + wk), s: s); MV.parts += 1; MV.wsum += wk
+            }
+            if k >= last && MV.parts > 0 { MV.done = true; MV.lastRender = now; developed = true; develop(now: now, s: s, cb: cb, keep: (yRef, cRef), time: time) }
+            return
+        }
+        // the plain way (camera speed does not fit): the film takes the newest camera picture, fps times a second
+        let iv = 1000 / Double(s.fps)
+        if now - lastFrame < iv - 1 { return }
+        lastFrame = (now - lastFrame > iv * 2) ? now : lastFrame + iv
+        guard upload() else { return }
+        beginFrame(); expose(share: 1, s: s)
+        developed = true; develop(now: now, s: s, cb: cb, keep: (yRef, cRef), time: time)
+    }
+
+    // ---------------------------------------------------------------- beginFrame, expose: the camera picture into the small film frame
+    private func beginFrame() {
+        let pShort = Int(WebData.s8PShort), a = Float(W) / Float(H)
+        let pw = a >= 1 ? Int((Float(pShort) * a).rounded()) : pShort, ph = a >= 1 ? pShort : Int((Float(pShort) / a).rounded())
+        gpu.target("P2", pw, ph); gpu.target("PB", pw, ph)
+        FG = (pw, ph, gpu.target("P", pw, ph))
+    }
+    private func expose(share: Float, s: S) {
+        guard var fg = FG, let src = gpu.existing("SRC") else { return }
+        let P = gpu.existing("P")
+        let mixIn = share < 1 && gpu.has("mix")
+        let to = mixIn ? gpu.target("PB", fg.pw, fg.ph) : fg.Pt
+        let out: WebGPU.Target? = mixIn ? gpu.target(fg.Pt === P ? "P2" : "P", fg.pw, fg.ph) : nil
+        gpu.bind(0, src.tex)
+        let cz: Float = 1                                   // the phone's own zoom does all of it (as the web with the camera's zoom)
+        let C = (from: Float(1.1), span: Float(0.7), px0: Float(1.45), pxk: Float(0.45), k: Float(140))   // CLEAN
+        let sw = Float(src.w), sh = Float(src.h)
+        _ = gpu.use("prep", ["uTex": .tex(0), "uSrcA": .f(srcAspect), "uPicA": .f(Float(W) / Float(H)), "uZoom": .f(cz), "uMirror": .f(mirror ? 1 : 0),
+                             "uClean": .f(min(1, max(0, (cz - C.from) / C.span))), "uCk": .f(C.k),
+                             "uPx": .v([(C.px0 + C.pxk * (cz - 1)) / sw, (C.px0 + C.pxk * (cz - 1)) / sh])])
+        gpu.draw(to)
+        if mixIn, let out {
+            gpu.bind(0, fg.Pt.tex); gpu.bind(1, to.tex)
+            _ = gpu.use("mix", ["uA": .tex(0), "uB": .tex(1), "uShare": .f(share)]); gpu.draw(out)
+            fg.Pt = out; FG = fg
+        }
+    }
+
+    // ---------------------------------------------------------------- develop: the web's develop() for film
+    private func develop(now: Double, s: S, cb firstCB: MTLCommandBuffer, keep: (CVMetalTexture?, CVMetalTexture?), time: CMTime) {
+        guard let fg = FG else { firstCB.commit(); return }
+        var cb = firstCB
+        let pw = fg.pw, ph = fg.ph, Pt = fg.Pt
+        let f0 = WebData.filters[s.filter], f = [f0[0] * s.cmy[0], f0[1] * s.cmy[1], f0[2] * s.cmy[2]]
+        let off1 = [R(), R()], off2 = [R(), R()], seed = R() * 10
+        guard let st = WebData.stocks[s.stock], let ch = WebData.char[s.stock] else { firstCB.commit(); return }
+        let lutKey = st.lut ?? s.stock
+        let lt: MTLTexture? = st.sf ? sfLut[lutKey] : nil      // S.colour is 0: only the films that are made with a table use one
+        let fpw = Float(pw), fph = Float(ph)
+        func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
+            gpu.bind(0, src.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v(dir), "uThr": .f(thr)]); gpu.draw(dst)
+        }
+        // pass 2: soften the picture (real small-gauge film is far softer than a phone)
+        var Ps = Pt
+        if s.diffAmt > 0, gpu.has("fx") {
+            let PX = gpu.target("PX", pw, ph), dw = max(16, pw >> 2), dh = max(16, ph >> 2)
+            let DA = gpu.target("DA", dw, dh), DB = gpu.target("DB", dw, dh), MB = gpu.target("MB", dw, dh)
+            blur(Ps, DA, [0.0055, 0]); blur(DA, DB, [0, 0.0055 * fpw / fph])
+            blur(DB, DA, [0.016, 0]); blur(DA, DB, [0, 0.016 * fpw / fph])
+            gpu.bind(1, DB.tex); gpu.bind(4, noiseTex); gpu.bind(6, noiseTex); gpu.bind(5, noiseTex)
+            gpu.bind(0, Ps.tex)
+            _ = gpu.use("fx", ["uTex": .tex(0), "uDiff": .tex(1), "uSmH": .tex(4), "uDirt": .tex(6), "uStk": .tex(5), "uAsp": .f(fpw / fph),
+                               "uDf": .f(s.diffAmt), "uSm": .f(0), "uSmK": .v([0, 0])])
+            gpu.draw(PX); _ = MB
+            Ps = PX
+        }
+        let T1 = gpu.target("T1", pw, ph), PB = gpu.target("PB", pw, ph), so = WebData.s8Soft * fpw / 600
+        blur(Ps, T1, [so / fpw, 0]); blur(T1, PB, [0, so / fph])
+        // pass 3: glow from the bright parts only
+        let gw = max(16, pw >> 1), gh = max(16, ph >> 1), fgw = Float(gw), fgh = Float(gh)
+        let A = gpu.target("GA", gw, gh), B = gpu.target("GB", gw, gh), hs = WebData.s8Halo * fgw / 300
+        blur(Ps, A, [hs / fgw, 0], 0.38); blur(A, B, [0, hs / fgh])
+        // pass 3b: halation, as spektrafilm models it
+        let H0 = WebData.halo
+        let HS = gpu.target("HS", gw, gh), HA = gpu.target("HA", gw, gh, true), HB = gpu.target("HB", gw, gh, true), HC = gpu.target("HC", gw, gh, true)
+        let HD = gpu.target("HD", gw, gh, true), HF2 = gpu.target("HF", gw, gh, true)
+        let halReach: Float = s.halAmt <= 1 ? 1 : 1 + (s.halAmt - 1) * 0.7
+        let halAmt: Float = s.halAmt <= 1 ? s.halAmt : 1 + (s.halAmt - 1) * 0.55
+        let sig = H0["sig"]! * fgw * halReach
+        func stp(_ v: Float) -> Float { v / 1.45 }
+        func blur1(_ src: WebGPU.Target, _ a: WebGPU.Target, _ b: WebGPU.Target, _ s1: Float) { blur(src, a, [s1 / fgw, 0]); blur(a, b, [0, s1 / fgh]) }
+        func blur2(_ src: WebGPU.Target, _ a: WebGPU.Target, _ b: WebGPU.Target, _ s1: Float) {
+            if s1 > 1.8 { let k = s1 > 3.6 ? 4 : 2, q = s1 / Float(k).squareRoot(); blur1(src, a, b, q); for _ in 1..<k { blur1(b, a, b, q) } }
+            else { blur1(src, a, b, s1) }
+        }
+        gpu.bind(0, Ps.tex); _ = gpu.use("hsrc", ["uTex": .tex(0), "uPx": .v([1 / fpw, 1 / fph])]); gpu.draw(HS)
+        blur1(HS, HA, HB, sig * 2.5); blur1(HB, HA, HB, sig * 5); blur1(HB, HA, HB, sig * 9)
+        blur2(HS, HA, HD, stp(sig * 2.5))
+        gpu.bind(0, HS.tex); gpu.bind(1, HB.tex); gpu.bind(2, Ps.tex); gpu.bind(3, HD.tex)
+        _ = gpu.use("hotw", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uArea": .f(H0["area"]!), "uBn": .f(H0["night"]!), "uBd": .f(H0["day"]!), "uEmax": .f(1)])
+        gpu.draw(HC)
+        blur2(HC, HA, HB, stp(sig)); blur2(HB, HA, HD, stp(sig * 1.732)); blur2(HD, HA, HF2, stp(sig * 2.236))
+        let HE = HC; blur2(HS, HA, HE, stp(sig * 0.6))
+        gpu.bind(0, HB.tex); gpu.bind(1, HD.tex); gpu.bind(2, HF2.tex); gpu.bind(3, HE.tex)
+        _ = gpu.use("hmix", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3)]); gpu.draw(HA)
+        let HB2 = HA
+        // film movement, flare and damage that carry from frame to frame
+        dyn.breath += (R() - 0.5) * 0.006; dyn.breath *= 0.94
+        damage.roll(WebData.s8Dmg * s.dmgAmt); rollFilmFlare()
+        let wv = WebData.s8Weave * s.weaveAmt; weaveStep()
+        // aeStep: how bright the camera's picture is against what it has been lately (read back every third frame)
+        if !s.ae { dyn.ae = 0; dyn.aeY = 0; dyn.aeX = 0; dyn.aeRef = 0 } else {
+            if dyn.aeN % 3 == 0 {
+                gpu.bind(0, PB.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v([0, 0]), "uThr": .f(0)])
+                gpu.draw(WebGPU.Target(tex: aeTex, w: 16, h: 16, half: false))
+                cb.commit(); cb.waitUntilCompleted()                         // the web reads it back at once (readPixels)
+                var px = [UInt8](repeating: 0, count: 16 * 16 * 4)
+                aeTex.getBytes(&px, bytesPerRow: 64, from: MTLRegionMake2D(0, 0, 16, 16), mipmapLevel: 0)
+                var sum: Double = 0
+                for i in stride(from: 0, to: 1024, by: 4) { sum += pow((Double(px[i]) * 0.2126 + Double(px[i + 1]) * 0.7152 + Double(px[i + 2]) * 0.0722) / 255, 2.2) }
+                let L = max(1e-4, sum / 256), dt = min(1, max(0.01, (now - dyn.aeT) / 1000)); dyn.aeT = now
+                if dyn.aeRef == 0 { dyn.aeRef = Float(L) }
+                let x = max(-2, min(2, log2(L / Double(dyn.aeRef))))
+                dyn.aeRef *= Float(pow(L / Double(dyn.aeRef), 1 - exp(-dt / 4)))
+                dyn.aeX = abs(x) < 0.15 ? 0 : Float(x)
+                guard let nb = queue.makeCommandBuffer() else { return }
+                cb = nb; gpu.cb = nb
+            }
+            dyn.aeN += 1
+            let dt = Float(min(0.25, max(0.005, (now - dyn.aeF) / 1000))); dyn.aeF = now
+            let x = dyn.aeX, y = dyn.aeY
+            dyn.aeY = (x * y >= 0 && abs(x) > abs(y)) ? y + (x - y) * 0.6 : y * exp(-dt / 1.1)
+            if abs(dyn.aeY) < 0.01 { dyn.aeY = 0 }
+            dyn.ae = max(-1.5, min(1.5, dyn.aeY - x))
+        }
+        // the film itself
+        gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(7, HB2.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex); gpu.bind(4, noiseTex)
+        gpu.bind(5, lt ?? noiseTex); gpu.bind(6, grainTex)
+        let GM = Self.GM, gpx = Float(min(W, H)) / 1080
+        let stG = st.grain * WebData.s8GrainMul
+        let D = damage
+        var U = [String: WebGPU.V]()
+        U["uCon"] = .f(s.con)
+        U["uP"] = .tex(0)
+        U["uGlow"] = .tex(1)
+        U["uHalo"] = .tex(7)
+        U["uHalK"] = .f(H0["k"]!)
+        U["uHalCore"] = .f(H0["core"]!)
+        U["uHalNear"] = .f(H0["near"]!)
+        U["uHalE"] = .f(1)
+        U["uShoulder"] = .f(WebData.lookShoulder)
+        U["uNoise"] = .tex(2)
+        U["uDustTex"] = .tex(3)
+        U["uFlare"] = .tex(4)
+        U["uFl"] = .f(0)
+        U["uLk"] = .v(FLR.LK)
+        U["uLk2"] = .v(FLR.LK2)
+        U["uLkWb"] = .v(lt != nil ? f : st.wb)
+        U["uFlash"] = .f(FLR.mul)
+        U["uLut"] = .tex(5)
+        U["uLutOn"] = .f(lt != nil ? 1 : 0)
+        U["uGrainTex"] = .tex(6)
+        U["uGm"] = .f(2)
+        U["uGk"] = .f(GM.k)
+        U["uGrho"] = .f(GM.rho)
+        U["uGskew"] = .f(GM.skew)
+        U["uGrot"] = .v(Self.ROT[Int(R() * 8) & 7])
+        U["uJit"] = .v([GM.jit * stG * 10.64 * gpx / Float(W), GM.jit * stG * 10.64 * gpx / Float(H)])
+        U["uDp"] = .v(D.dp)
+        U["uDq"] = .v(D.dq)
+        U["uSc"] = .v(D.sc)
+        U["uSd"] = .v(D.sd)
+        U["uHr"] = .v(D.hr)
+        U["uHq"] = .v(D.hq)
+        U["uHp"] = .v(D.hp)
+        U["uDsz"] = .f(WebData.s8Dsz)
+        U["uOut"] = .v([Float(W), Float(H)])
+        U["uWeave"] = .v([WV.x * wv, WV.y * wv])
+        U["uOff1"] = .v(off1)
+        U["uOff2"] = .v(off2)
+        U["uWb"] = .v(lt != nil ? f : [st.wb[0] * f[0], st.wb[1] * f[1], st.wb[2] * f[2]])
+        U["uBlack"] = .v(st.black)
+        U["uWhite"] = .v(st.white)
+        U["uSeed"] = .f(seed)
+        U["uEv"] = .f(s.ev + dyn.ae)
+        U["uSat"] = .f(st.sat)
+        U["uK"] = .f(st.k)
+        U["uGain"] = .f(st.gain)
+        U["uOff"] = .f(st.off)
+        U["uGam"] = .v(st.gam)
+        U["uSh"] = .f(st.sh)
+        U["uKc"] = .v(st.kc)
+        U["uHd"] = .f(st.hd)
+        U["uTone"] = .v(st.tone)
+        U["uVexp"] = .f(WebData.s8Vexp)
+        U["uGrain"] = .f(stG * s.grainAmt)
+        U["uGs"] = .f(GM.gs * gpx)
+        U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? 1))
+        U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
+        U["uLift"] = .f(st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
+        U["uBw"] = .f(st.bw)
+        U["uFlicker"] = .f(1 + ((R() - 0.5) * 0.03 + dyn.breath) * s.breathAmt)
+        U["uOver"] = .f(0)
+        U["uSide"] = .f(0)
+        U["uFmt"] = .f(0)
+        U["uVig"] = .f(min(0.98, WebData.s8Vig * s.vigAmt))
+        U["uCa"] = .f(WebData.s8Ca)
+        U["uCorner"] = .f(WebData.s8Corner)
+        U["uT"] = .f(0)
+        U["uE"] = .f(0)
+        U["uM0"] = .v(ch.m0)
+        U["uM1"] = .v(ch.m1)
+        U["uM2"] = .v(ch.m2)
+        U["uShT"] = .v(ch.shT)
+        U["uHiT"] = .v(ch.hiT)
+        U["uCh"] = .v(ch.ch)
+        _ = gpu.use("film", U); gpu.draw(nil)
+        frames += 1
+        finish(cb: cb, keep: keep, time: time)
+    }
+
+    // ---------------------------------------------------------------- the finished picture: screen, clip, photo
+    private func finish(cb: MTLCommandBuffer, keep: (CVMetalTexture?, CVMetalTexture?), time: CMTime) {
         lock.lock(); let photo = photoWanted; photoWanted = nil; lock.unlock()
-        let plain = lk.compare
-        frameNo += 1
-
-        // the gate's sway, as on the web (weaveStep): a slow drift, a quicker sway, and now and then a kick at a splice
-        let wob: Float = plain ? 0 : max(0, 1 + lk.wobble)
-        for i in 0..<2 {
-            let up: Float = i == 1 ? 1.5 : 1
-            wvS[i] = wvS[i] * 0.985 + gauss() * 0.000086 * up
-            wvM[i] = wvM[i] * 0.8 + gauss() * 0.00021 * up
-        }
-        if Float.random(in: 0..<1) < 0.012 { wvK += gauss() * 0.0012 }
-        wvK *= 0.6
-        let m = Float(min(W, H))
-        wx = (wvS[0] + wvM[0] + gauss() * 0.00022) * wob * m / Float(W)
-        wy = (wvS[1] + wvM[1] + gauss() * 0.0003 + wvK) * wob * m / Float(H)
-
-        breath += (Float.random(in: 0..<1) - 0.5) * 0.006; breath *= 0.94     // the web's slow flicker drift
-        lock.lock(); let ls = leakStart, lr = leakRight; lock.unlock()
-        let lt = Float(CACurrentMediaTime() - ls)
-        let leak: Float = plain || !lk.leak ? 0 : (lt < 0.25 ? lt / 0.25 : max(0, 1 - (lt - 0.25) / 0.6)) * 0.9
-
-        var ip = IngestP(hlg: hlg && tenBit ? 1 : 0, ev: lk.ev, jx: wx, jy: wy, mirror: mirror ? 1 : 0,
-                         srcAspect: Float(yT.width) / Float(yT.height), dstAspect: Float(W) / Float(H),
-                         hdrWhite: 0.265)
-        var bp = BrightP(threshold: hlg && tenBit ? 0.9 : 0.8)
-        let lut = fm.lut.flatMap { luts[$0] }
-        var fp = FilmP(contrast: lk.contrast,
-                       grain: plain ? 0 : 0.45 * (1 + lk.grain),
-                       halation: plain ? 0 : lk.halation,
-                       vignette: plain ? 0 : 0.58 * (1 + lk.corners),
-                       seed: Float(Int(frameNo) % 997) * 1.618,
-                       bw: !plain && fm.bw ? 1 : 0,
-                       lutOn: !plain && lut != nil ? 1 : 0,
-                       flicker: plain ? 1 : 1 + ((Float.random(in: 0..<1) - 0.5) * 0.03 + breath) * (1 + lk.flicker),
-                       diffusion: plain ? 0 : lk.diffusion,
-                       bloom: plain ? 0 : 0.2 * (1 + lk.bloom),
-                       temp: plain ? 0 : lk.filter,
-                       dust: plain ? 0 : 1 + lk.dust,
-                       smudge: plain ? 0 : lk.smudge,
-                       leak: leak, leakSide: lr ? 1 : 0, pad: hlg && tenBit ? 1 : 0,
-                       split: 1, splitLeft: 0, lutOnB: 0, bwB: 0,
-                       cyan: plain ? 0 : lk.cyan, magenta: plain ? 0 : lk.magenta, yellow: plain ? 0 : lk.yellow, pad2: 0)
-        damage.roll(plain ? 0 : max(0, 1 + lk.dust))
-        // the web's grain for this frame: turned or flipped at random, and moved
-        let gpx = Float(min(W, H)) / 1080, gAmt = plain ? 0 : fm.grain * max(0, 1 + lk.grain)
-        var gp = GrainP(rot: Self.rots[Int.random(in: 0..<8)],
-                        offs: SIMD4(Float.random(in: 0..<1), Float.random(in: 0..<1), Float.random(in: 0..<1), Float.random(in: 0..<1)),
-                        misc: SIMD4(0.5 * gAmt * 10.64 * gpx / Float(W), 0.5 * gAmt * 10.64 * gpx / Float(H), 0.85 * gpx, gAmt),
-                        misc2: SIMD4(0.15, 0.35, 0.0685, 0))
-        var dmg = damage.packed
-        let pv = plain ? nil : preview
-        let lutB = pv.flatMap { $0.film.lut }.flatMap { luts[$0] }
-        if let pv {
-            fp.split = pv.split; fp.splitLeft = pv.left ? 1 : 0
-            fp.lutOnB = lutB != nil ? 1 : 0; fp.bwB = pv.film.bw ? 1 : 0
-        }
-
-        if let enc = cb.makeComputeCommandEncoder() {
-            enc.setTexture(yT, index: 0); enc.setTexture(cT, index: 1); enc.setTexture(lin, index: 2)
-            enc.setBytes(&ip, length: MemoryLayout<IngestP>.stride, index: 0)
-            dispatch(enc, ingestPSO, W, H)
-            enc.setTexture(lin, index: 0); enc.setTexture(bright, index: 1)
-            enc.setBytes(&bp, length: MemoryLayout<BrightP>.stride, index: 0)
-            dispatch(enc, brightPSO, W / 2, H / 2)
-            enc.setTexture(lin, index: 0); enc.setTexture(halfT, index: 1)
-            dispatch(enc, halfPSO, W / 2, H / 2)
-            enc.endEncoding()
-        }
-        blur1.encode(commandBuffer: cb, sourceTexture: bright, destinationTexture: glow1)
-        blur2.encode(commandBuffer: cb, sourceTexture: bright, destinationTexture: glow2)
-        blur3.encode(commandBuffer: cb, sourceTexture: halfT, destinationTexture: softT)
-        if let enc = cb.makeComputeCommandEncoder() {
-            enc.setTexture(lin, index: 0); enc.setTexture(glow1, index: 1); enc.setTexture(glow2, index: 2)
-            enc.setTexture(lut ?? blankLut, index: 3); enc.setTexture(out, index: 4); enc.setTexture(softT, index: 5); enc.setTexture(lutB ?? blankLut, index: 6); enc.setTexture(dustTex, index: 7); enc.setTexture(noiseTex, index: 8)
-            enc.setBytes(&dmg, length: dmg.count * MemoryLayout<Float>.stride, index: 1)
-            enc.setTexture(grainTex, index: 9); enc.setBytes(&gp, length: MemoryLayout<GrainP>.stride, index: 2)
-            enc.setBytes(&fp, length: MemoryLayout<FilmP>.stride, index: 0)
-            dispatch(enc, filmPSO, W, H)
-            enc.endEncoding()
-        }
-
-        // on the screen
         if let layer, let drawable = layer.nextDrawable() {
             let rp = MTLRenderPassDescriptor()
-            rp.colorAttachments[0].texture = drawable.texture
-            rp.colorAttachments[0].loadAction = .dontCare
-            rp.colorAttachments[0].storeAction = .store
+            rp.colorAttachments[0].texture = drawable.texture; rp.colorAttachments[0].loadAction = .dontCare; rp.colorAttachments[0].storeAction = .store
             let ds = layer.drawableSize
             let da = Float(ds.width / max(ds.height, 1)), ta = Float(W) / Float(H)
             var pp = da > ta ? PresentP(sx: 1, sy: ta / da) : PresentP(sx: da / ta, sy: 1)
             if let enc = cb.makeRenderCommandEncoder(descriptor: rp) {
                 enc.setRenderPipelineState(presentPSO)
                 enc.setVertexBytes(&pp, length: MemoryLayout<PresentP>.stride, index: 0)
-                enc.setFragmentTexture(out, index: 0)
+                enc.setFragmentTexture(screen, index: 0)
                 enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
                 enc.endEncoding()
             }
             cb.present(drawable)
         }
-
-        // into the film being recorded
         var target0: (CVPixelBuffer, CVMetalTexture)?
         if let rec = recorder, rec.isRecording, let target = rec.makeTarget(cache: cache),
            let t = CVMetalTextureGetTexture(target.1), let blit = cb.makeBlitCommandEncoder() {
-            blit.copy(from: out, to: t)
-            blit.endEncoding()
-            target0 = target
+            blit.copy(from: screen, to: t); blit.endEncoding(); target0 = target
         }
-
-        // a photo: a copy the CPU can read
         var snap: MTLTexture?
         if photo != nil {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: W, height: H, mipmapped: false)
             d.storageMode = .shared
-            if let t = device.makeTexture(descriptor: d), let blit = cb.makeBlitCommandEncoder() {
-                blit.copy(from: out, to: t); blit.endEncoding(); snap = t
-            }
+            if let t = device.makeTexture(descriptor: d), let blit = cb.makeBlitCommandEncoder() { blit.copy(from: screen, to: t); blit.endEncoding(); snap = t }
         }
-
         let w = W, h = H, recTarget = target0
         cb.addCompletedHandler { [weak self] _ in
-            _ = yRef; _ = cRef                                     // keep the camera frame until the chip is done with it
+            _ = keep                                            // keep the camera picture until the chip is done with it
             if let rt = recTarget { self?.recorder?.appendVideo(rt.0, time: time) }
             if let photo { photo(snap.flatMap { Self.image(from: $0, w, h) }) }
         }

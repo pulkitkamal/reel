@@ -55,12 +55,13 @@ final class CameraModel: NSObject, ObservableObject,
             let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
             let w = Int(max(d.width, d.height)), h = Int(min(d.width, d.height))
             guard h > 0, abs(w * 3 - h * 4) < 8 else { continue }                 // 4:3 only
-            guard f.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 18 && $0.maxFrameRate >= 24 }) else { continue }
+            guard f.videoSupportedFrameRateRanges.contains(where: { $0.maxFrameRate >= 30 }) else { continue }
             let tenBit = CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
             let isHlg = Self.useHDR && tenBit && f.supportedColorSpaces.contains(.HLG_BT2020)
             let eightBit = CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
             guard isHlg || eightBit else { continue }
             var score = -abs(w - 1920)
+            if f.videoSupportedFrameRateRanges.contains(where: { $0.maxFrameRate >= 60 }) { score += 5_000 }   // 60 a second, for the shutter's smear
             if isHlg { score += 10_000 }
             if w > 2200 { score -= 3_000 }                                       // big pictures cost battery for nothing
             if best == nil || score > best!.1 { best = (Pick(format: f, hlg: isHlg), score) }
@@ -106,7 +107,7 @@ final class CameraModel: NSObject, ObservableObject,
         videoOut.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: fmt]
         if let c = videoOut.connection(with: .video) {
             if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }   // upright pictures
-            if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .standard }
+            if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .off }   // a browser's camera is not steadied either
         }
         session.commitConfiguration()
         setFPS(fps)
@@ -114,16 +115,18 @@ final class CameraModel: NSObject, ObservableObject,
         DispatchQueue.main.async { self.hdr = isHdr; self.front = isFront; self.torch = false }
     }
 
-    /// The camera itself runs at the film's speed, so each frame is a real frame (with the blur of a slow shutter).
+    /// As the web app: the camera runs at 60 a second when it can, and the film (18 or 24 a second) is made from groups of
+    /// two or three camera pictures, mixed while the shutter is open (FilmRenderer, the web's camFrame). If 60 is not on offer,
+    /// the camera runs at 30 and the film takes the newest picture each time.
     func setFPS(_ fps: Int) {
         self.fps = fps
+        renderer?.fps = fps
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
-        let ok = dev.activeFormat.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= Double(fps) && $0.maxFrameRate >= Double(fps) }
-        if ok {
-            let t = CMTime(value: 1, timescale: CMTimeScale(fps))
-            dev.activeVideoMinFrameDuration = t
-            dev.activeVideoMaxFrameDuration = t
-        }
+        let ranges = dev.activeFormat.videoSupportedFrameRateRanges
+        let rate = ranges.contains { $0.maxFrameRate >= 60 } ? 60 : ranges.contains { $0.maxFrameRate >= 30 } ? 30 : fps
+        let t = CMTime(value: 1, timescale: CMTimeScale(rate))
+        dev.activeVideoMinFrameDuration = t
+        dev.activeVideoMaxFrameDuration = t
         dev.unlockForConfiguration()
     }
 

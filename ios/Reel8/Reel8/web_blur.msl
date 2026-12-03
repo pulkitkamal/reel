@@ -1,0 +1,57 @@
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct UB
+{
+    float2 uDir;
+    float uThr;
+};
+
+struct fs_blur_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_blur_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+static inline __attribute__((always_inline))
+float3 s(thread const float2& uv, texture2d<float> uTex, sampler uTexSmplr, constant UB& v_27)
+{
+    float3 c = uTex.sample(uTexSmplr, uv).xyz;
+    if (v_27.uThr > 0.0)
+    {
+        c *= c;
+        c = fast::max(c - float3(v_27.uThr), float3(0.0)) / float3(1.0 - v_27.uThr);
+        c = sqrt(c);
+    }
+    return c;
+}
+
+fragment fs_blur_out fs_blur(fs_blur_in in [[stage_in]], constant UB& v_27 [[buffer(0)]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
+{
+    fs_blur_out out = {};
+    float2 param = in.vUv;
+    float3 c = s(param, uTex, uTexSmplr, v_27) * 0.2269999980926513671875;
+    float2 param_1 = in.vUv + v_27.uDir;
+    float2 param_2 = in.vUv - v_27.uDir;
+    c += ((s(param_1, uTex, uTexSmplr, v_27) + s(param_2, uTex, uTexSmplr, v_27)) * 0.1940000057220458984375);
+    float2 param_3 = in.vUv + (v_27.uDir * 2.0);
+    float2 param_4 = in.vUv - (v_27.uDir * 2.0);
+    c += ((s(param_3, uTex, uTexSmplr, v_27) + s(param_4, uTex, uTexSmplr, v_27)) * 0.122000001370906829833984375);
+    float2 param_5 = in.vUv + (v_27.uDir * 3.0);
+    float2 param_6 = in.vUv - (v_27.uDir * 3.0);
+    c += ((s(param_5, uTex, uTexSmplr, v_27) + s(param_6, uTex, uTexSmplr, v_27)) * 0.0540000014007091522216796875);
+    float2 param_7 = in.vUv + (v_27.uDir * 4.0);
+    float2 param_8 = in.vUv - (v_27.uDir * 4.0);
+    c += ((s(param_7, uTex, uTexSmplr, v_27) + s(param_8, uTex, uTexSmplr, v_27)) * 0.01600000075995922088623046875);
+    out.oColor = float4(c, 1.0);
+    return out;
+}
+

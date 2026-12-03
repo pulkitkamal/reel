@@ -1,0 +1,42 @@
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct UB
+{
+    float2 uPx;
+};
+
+struct fs_hsrc_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_hsrc_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+static inline __attribute__((always_inline))
+float mx(thread const float2& o, texture2d<float> uTex, sampler uTexSmplr, thread float2& vUv, constant UB& v_27)
+{
+    float3 c = uTex.sample(uTexSmplr, (vUv + (o * v_27.uPx))).xyz;
+    return fast::max(c.x, fast::max(c.y, c.z));
+}
+
+fragment fs_hsrc_out fs_hsrc(fs_hsrc_in in [[stage_in]], constant UB& v_27 [[buffer(0)]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
+{
+    fs_hsrc_out out = {};
+    float2 param = float2(-0.5);
+    float2 param_1 = float2(0.5, -0.5);
+    float2 param_2 = float2(-0.5, 0.5);
+    float2 param_3 = float2(0.5);
+    float m = fast::max(fast::max(mx(param, uTex, uTexSmplr, in.vUv, v_27), mx(param_1, uTex, uTexSmplr, in.vUv, v_27)), fast::max(mx(param_2, uTex, uTexSmplr, in.vUv, v_27), mx(param_3, uTex, uTexSmplr, in.vUv, v_27)));
+    float3 c = uTex.sample(uTexSmplr, in.vUv).xyz;
+    out.oColor = float4(smoothstep(0.930000007152557373046875, 0.99500000476837158203125, m), dot(c, float3(0.300000011920928955078125, 0.5, 0.20000000298023223876953125)), 0.0, 1.0);
+    return out;
+}
+

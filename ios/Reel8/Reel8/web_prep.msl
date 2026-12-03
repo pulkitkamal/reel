@@ -1,0 +1,79 @@
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct UB
+{
+    float uSrcA;
+    float uPicA;
+    float uZoom;
+    float uMirror;
+    float uClean;
+    float uCk;
+    float2 uPx;
+};
+
+struct fs_prep_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_prep_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+static inline __attribute__((always_inline))
+float3 clean(thread const float2& q, thread const float3& c0, texture2d<float> uTex, sampler uTexSmplr, constant UB& v_65)
+{
+    float3 acc = c0;
+    float ws = 1.0;
+    for (int j = -2; j <= 2; j++)
+    {
+        for (int i = -2; i <= 2; i++)
+        {
+            if ((i == 0) && (j == 0))
+            {
+                continue;
+            }
+            float3 c = uTex.sample(uTexSmplr, (q + (float2(float(i), float(j)) * v_65.uPx))).xyz;
+            float3 d = c - c0;
+            float w = exp(((-dot(d, d)) * v_65.uCk) - (float((i * i) + (j * j)) * 0.10999999940395355224609375));
+            acc += (c * w);
+            ws += w;
+        }
+    }
+    return mix(c0, acc / float3(ws), float3(v_65.uClean));
+}
+
+fragment fs_prep_out fs_prep(fs_prep_in in [[stage_in]], constant UB& v_65 [[buffer(0)]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
+{
+    fs_prep_out out = {};
+    float2 q = (in.vUv - float2(0.5)) / float2(v_65.uZoom);
+    if (v_65.uSrcA > v_65.uPicA)
+    {
+        q.x *= (v_65.uPicA / v_65.uSrcA);
+    }
+    else
+    {
+        q.y *= (v_65.uSrcA / v_65.uPicA);
+    }
+    q += float2(0.5);
+    if (v_65.uMirror > 0.5)
+    {
+        q.x = 1.0 - q.x;
+    }
+    float3 c = uTex.sample(uTexSmplr, q).xyz;
+    if (v_65.uClean > 0.001000000047497451305389404296875)
+    {
+        float2 param = q;
+        float3 param_1 = c;
+        c = clean(param, param_1, uTex, uTexSmplr, v_65);
+    }
+    out.oColor = float4(c, 1.0);
+    return out;
+}
+

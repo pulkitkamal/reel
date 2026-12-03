@@ -273,3 +273,22 @@ fragment float4 presentFS(VOut in [[stage_in]], texture2d<float> tex [[texture(0
     constexpr sampler s(address::clamp_to_edge, filter::linear);
     return float4(tex.sample(s, in.uv).rgb, 1.0);
 }
+
+// ---------- for the web app's own shaders (WebGPU.swift) ----------
+// The web draws a strip of four corners (-1..1) and passes vUv = a*.5+.5. Here the same, drawn upside down (flip -1) for every pass
+// but the last, so pictures are kept bottom row first, as WebGL keeps them, and every shader reads them exactly as on the web.
+struct WebV { float4 pos [[position]]; float2 vUv [[user(locn0)]]; };
+vertex WebV web_vs(uint vid [[vertex_id]], constant float &flip [[buffer(0)]]) {
+    float2 a = float2((vid & 1) ? 1.0 : -1.0, (vid & 2) ? 1.0 : -1.0);
+    WebV o; o.vUv = a * 0.5 + 0.5; o.pos = float4(a.x, a.y * flip, 0.0, 1.0); return o;
+}
+// The camera picture as a browser hands it to WebGL: plain 8-bit RGB (BT.709, video range), top of the picture at vUv.y = 1.
+fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]]) {
+    constexpr sampler s(address::clamp_to_edge, filter::linear);
+    float2 q = float2(in.vUv.x, 1.0 - in.vUv.y);
+    float y = (yTex.sample(s, q).r - 16.0 / 255.0) / (219.0 / 255.0);
+    float2 c = (cTex.sample(s, q).rg - 128.0 / 255.0) / (224.0 / 255.0);
+    float3 rgb = float3(y + 1.5748 * c.y, y - 0.1873 * c.x - 0.4681 * c.y, y + 1.8556 * c.x);
+    return float4(clamp(rgb, 0.0, 1.0), 1.0);
+}
+// The finished picture on the screen, fitted inside it.
