@@ -334,11 +334,11 @@ final class FilmRenderer {
                 blur(MB, MA, [0.022, 0]); blur(MA, MB, [0, 0.022 * fpw / fph])
                 blur(MB, MA, [0.045, 0]); blur(MA, MB, [0, 0.045 * fpw / fph])
             }
-            if s.diffAmt > 0 {                          // a wide, soft copy of the picture
+            if s.diffAmt > 0 || smOn {                  // a wide, soft copy of the picture (the smear uses it too)
                 blur(Ps, DA, [0.0055, 0]); blur(DA, DB, [0, 0.0055 * fpw / fph])
                 blur(DB, DA, [0.016, 0]); blur(DA, DB, [0, 0.016 * fpw / fph])
             }
-            gpu.bind(1, s.diffAmt > 0 ? DB.tex : noiseTex); gpu.bind(4, smOn ? MB.tex : noiseTex)
+            gpu.bind(1, (s.diffAmt > 0 || smOn) ? DB.tex : noiseTex); gpu.bind(4, smOn ? MB.tex : noiseTex)
             gpu.bind(6, smOn ? smudgeTex : noiseTex); gpu.bind(5, smOn ? SMS.tex : noiseTex)
             gpu.bind(0, Ps.tex)
             _ = gpu.use("fx", ["uTex": .tex(0), "uDiff": .tex(1), "uSmH": .tex(4), "uDirt": .tex(6), "uStk": .tex(5), "uAsp": .f(fpw / fph),
