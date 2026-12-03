@@ -171,7 +171,7 @@ extension View {
     func containerGlass<S: InsettableShape>(_ shape: S) -> some View {
         // Apple's plain Liquid Glass, as the Camera app's buttons (no tint, no drawn light); the drawn Figma pill before iOS 26
         Group {
-            if R8.realGlass { self.background { Color.clear.glass(shape, tint: Color.black.opacity(0.45)) } } else { self.background(BackPill(shape: shape)) }   // glass behind, so a selected pill on it can swell past its edge without being cut
+            if R8.realGlass { self.background { Color.clear.glass(shape) } } else { self.background(BackPill(shape: shape)) }   // glass behind, so a selected pill on it can swell past its edge without being cut
         }
     }
 }
@@ -229,13 +229,10 @@ extension View {
 }
 
 struct LensOnly: View {
-    var light = false            // light glass: the selected pill on a dark back pill (zoom, video or photo)
     var body: some View {
         #if compiler(>=6.2)
-        // frosted; darkened on the picture so an orange name reads over anything, lightened on the dark back pills (3 Dec)
-        if #available(iOS 26.0, *) {
-            Color.clear.glassEffect(.regular.tint(light ? Color.white.opacity(0.22) : Color.black.opacity(0.35)).interactive(), in: Capsule()).allowsHitTesting(false)
-        }
+        // frosted and lightly darkened, so an orange name on it reads over any picture (clear glass took on the picture's colour)
+        if #available(iOS 26.0, *) { Color.clear.glassEffect(.regular.tint(Color.black.opacity(0.35)).interactive(), in: Capsule()).allowsHitTesting(false) }
         else { SelectedPill() }
         #else
         SelectedPill()
@@ -258,8 +255,7 @@ extension View {
 /// The lens's glass body, swelling with the press as the bend does.
 struct LensBody: View {
     var press: CGFloat
-    var light = false
     var body: some View {
-        LensOnly(light: light).scaleEffect(x: 1 + 0.12 * press, y: 1 + 0.32 * press)
+        LensOnly().scaleEffect(x: 1 + 0.12 * press, y: 1 + 0.32 * press)
     }
 }

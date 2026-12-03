@@ -194,7 +194,7 @@ struct ContentView: View {
     private var controlRow: some View {
         HStack(spacing: 8) {
             ZStack(alignment: .leading) {
-                LensBody(press: 0, light: true).frame(width: 44, height: 36).offset(x: photoMode ? 44 : 0)    // the glass under the chosen one
+                LensBody(press: 0).frame(width: 44, height: 36).offset(x: photoMode ? 44 : 0)    // the glass under the chosen one
                 HStack(spacing: 0) {
                     modeButton(video: true)
                     modeButton(video: false)
@@ -245,7 +245,7 @@ struct ContentView: View {
             let label = abs(zoom - zoom.rounded()) < 0.05 ? "\(Int(zoom.rounded()))×" : String(format: "%.1f×", zoom)
             let zPress: CGFloat = zoomDrag?.moved == true ? 1 : 0
             ZStack(alignment: .topLeading) {
-                LensBody(press: zPress, light: true).frame(width: pw, height: 36)
+                LensBody(press: zPress).frame(width: pw, height: 36)
                     .position(x: cx(zoom), y: g.size.height / 2).allowsHitTesting(false)
                 ZStack(alignment: .topLeading) {
                 ForEach([1, 2, 3, 4], id: \.self) { n in
