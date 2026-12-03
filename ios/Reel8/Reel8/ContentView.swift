@@ -104,14 +104,7 @@ struct ContentView: View {
                 Spacer()
                 if recording { recBadge.padding(.top, 12) }
                 Spacer()
-                Button { cam.setTorch(!cam.torch); tick() } label: {
-                    Image(systemName: cam.torch ? "bolt.fill" : "bolt").font(.system(size: 16, weight: .regular))
-                        .foregroundStyle(cam.torch ? R8.accent : R8.text)
-                        .frame(width: 44, height: 44)
-                        .containerGlass(Circle())
-                }
-                .buttonStyle(GlassPress())
-                .accessibilityLabel(cam.torch ? "Switch the light off" : "Switch the light on")
+                Color.clear.frame(width: 44, height: 44)      // keeps the timer centred now the torch has moved to the row below
             }
         }
     }
@@ -191,6 +184,17 @@ struct ContentView: View {
     }
 
     // MARK: - zoom, video or photo, shape
+    private var torchButton: some View {
+        Button { cam.setTorch(!cam.torch); tick() } label: {
+            Image(systemName: cam.torch ? "bolt.fill" : "bolt").font(.system(size: 16, weight: .regular))
+                .foregroundStyle(cam.torch ? R8.accent : R8.text)
+                .frame(width: 44, height: 44)
+                .containerGlass(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel(cam.torch ? "Switch the light off" : "Switch the light on")
+    }
+
     private var controlRow: some View {
         HStack(spacing: 8) {
             ZStack(alignment: .leading) {
@@ -202,6 +206,7 @@ struct ContentView: View {
                 .r8Lens(centre: CGPoint(x: photoMode ? 66 : 22, y: 18), half: CGSize(width: 22, height: 18), press: 0)
             }
             .padding(4).frame(width: 96, height: 44).containerGlass(Capsule())
+            torchButton                     // the torch, next to video or photo (3 Dec)
             // shapeButton        // taken off the screen for now (3 Dec); kept in the code, just in case
             zoomPills                       // on the right, taking the rest of the row
         }
