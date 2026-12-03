@@ -18,17 +18,19 @@ struct FilmScrubber: View {
     @State private var dragFrom: CGFloat?
     @State private var lastTick = -1
 
-    static let accent = Color(red: 1, green: 0.62, blue: 0.04)
-    private static let font = UIFont.systemFont(ofSize: 14, weight: .medium)
-    private static let kern: CGFloat = 1.1
-    private static let pad: CGFloat = 15
+    static let accent = R8.accent
+    // Pulkit's Figma: names in Body (13, −2% spacing), the one in use in a 36 high pill with 12 either side,
+    // the others fading out: 0.6 next to it, 0.3 beyond.
+    private static let font = UIFont.systemFont(ofSize: 13)
+    private static let kern: CGFloat = R8.bodyKern
+    private static let pad: CGFloat = 14
     private static let height: CGFloat = 44
-    private static let lensH: CGFloat = 34
+    private static let lensH: CGFloat = 36
     private static let snap = Animation.spring(response: 0.42, dampingFraction: 0.78)   // the magnetic settle
 
     private var widths: [CGFloat] {
         names.map { n in
-            ceil(NSAttributedString(string: n.uppercased(), attributes: [.font: Self.font, .kern: Self.kern]).size().width) + Self.pad * 2
+            ceil(NSAttributedString(string: n, attributes: [.font: Self.font, .kern: Self.kern]).size().width) + Self.pad * 2
         }
     }
     private func centers(_ w: [CGFloat]) -> [CGFloat] { var c: [CGFloat] = [], x: CGFloat = 0; for v in w { c.append(x + v / 2); x += v }; return c }
@@ -36,10 +38,11 @@ struct FilmScrubber: View {
     /// The lens width between two names, so it changes size smoothly while sliding.
     private func lensWidth(_ p: CGFloat, _ c: [CGFloat], _ w: [CGFloat]) -> CGFloat {
         guard let f = c.first, let l = c.last else { return 80 }
-        if p <= f { return w[0] - 6 }
-        if p >= l { return w[w.count - 1] - 6 }
+        let extra = 24 - Self.pad * 2           // the pill is the name plus 12 each side
+        if p <= f { return w[0] + extra }
+        if p >= l { return w[w.count - 1] + extra }
         let i = c.lastIndex { $0 <= p } ?? 0, t = (p - c[i]) / (c[i + 1] - c[i])
-        return w[i] + (w[i + 1] - w[i]) * t - 6
+        return w[i] + (w[i + 1] - w[i]) * t + extra
     }
 
     var body: some View {
@@ -51,28 +54,25 @@ struct FilmScrubber: View {
             let lens = Capsule().size(width: lw, height: Self.lensH).offset(x: mid - lw / 2, y: (g.size.height - Self.lensH) / 2)
 
             ZStack(alignment: .topLeading) {
-                // the track
-                LiquidGlass(shape: Capsule(), strength: 0.35).frame(width: g.size.width, height: g.size.height)
-                // the lens body, under the names
-                LiquidGlass(shape: Capsule(), strength: 1)
+                // the pill under the film in use
+                SelectedGlass()
                     .frame(width: lw, height: Self.lensH)
                     .scaleEffect(x: pressing ? 1.05 : 1, y: pressing ? 1.1 : 1)
                     .position(x: mid, y: g.size.height / 2)
                 // names outside the lens: white
-                labels(w, color: .white.opacity(0.92))
+                labels(w, c, p, inLens: false)
                     .frame(width: g.size.width, height: g.size.height, alignment: .leading)
                     .offset(x: mid - p)
                     .mask(Rectangle().overlay(lens.fill(.black).blendMode(.destinationOut)).compositingGroup())
                 // names inside the lens: the accent colour, a touch larger, as through glass
-                labels(w, color: Self.accent)
+                labels(w, c, p, inLens: true)
                     .frame(width: g.size.width, height: g.size.height, alignment: .leading)
                     .offset(x: mid - p)
-                    .scaleEffect(1.05, anchor: UnitPoint(x: 0.5, y: 0.5))
                     .mask(lens.fill(.black))
             }
             .frame(width: g.size.width, height: g.size.height)
-            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
-                                         .init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
+                                         .init(color: .black, location: 0.94), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: pressing)
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .local) { pt in
@@ -122,12 +122,16 @@ struct FilmScrubber: View {
         .frame(height: Self.height)
     }
 
-    private func labels(_ w: [CGFloat], color: Color) -> some View {
-        HStack(spacing: 0) {
+    /// The names. Outside the pill they fade with distance from the middle, as in the Figma: 0.6 for the next, 0.3 beyond.
+    private func labels(_ w: [CGFloat], _ c: [CGFloat], _ p: CGFloat, inLens: Bool) -> some View {
+        let slot = w.isEmpty ? 60 : w.reduce(0, +) / CGFloat(w.count)
+        return HStack(spacing: 0) {
             ForEach(names.indices, id: \.self) { i in
-                Text(names[i].uppercased())
+                let d = abs(c[i] - p) / slot
+                let o = d < 1 ? 1 - 0.4 * d : max(0.3, 0.6 - 0.3 * (d - 1))
+                Text(names[i])
                     .font(Font(Self.font)).kerning(Self.kern)
-                    .foregroundStyle(color)
+                    .foregroundStyle(inLens ? Self.accent : R8.text.opacity(o))
                     .lineLimit(1).fixedSize()
                     .frame(width: w[i], height: Self.height)
             }

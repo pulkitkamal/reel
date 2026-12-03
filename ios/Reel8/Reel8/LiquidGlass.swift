@@ -63,3 +63,39 @@ struct GlassPress: ButtonStyle {
             .animation(.spring(response: 0.28, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
+
+/// Reel 8's colours and type, from Pulkit's Figma file (3 Dec). Apple's own fonts stand in for Fjalla One, Outfit and Inclusive Sans.
+enum R8 {
+    static let text = Color(red: 0xF6 / 255.0, green: 0xEC / 255.0, blue: 0xD8 / 255.0)       // Reel 8/Text  #F6ECD8
+    static let accent = Color(red: 1, green: 0x8E / 255.0, blue: 0x04 / 255.0)                 // Reel 8/Accent #FF8E04
+    static let track = Color(red: 0x48 / 255.0, green: 0x48 / 255.0, blue: 0x4C / 255.0)       // Reel 8/Track  #48484C
+    static let group = Color(red: 24 / 255.0, green: 24 / 255.0, blue: 24 / 255.0).opacity(0.73)   // the dark pill behind a set of buttons
+    static let shutterRing = Color(red: 61 / 255.0, green: 61 / 255.0, blue: 61 / 255.0).opacity(0.73)
+    static let outline = Color(red: 39 / 255.0, green: 39 / 255.0, blue: 39 / 255.0).opacity(0.97)
+    /// Reel 8/Body: 13, line 20, letter spacing −2%
+    static let body = Font.system(size: 13)
+    static let bodyKern: CGFloat = -0.26
+    static let small = Font.system(size: 10)                                                     // Reel 8/Small
+    static let b1 = Font.system(size: 10.5)                                                      // b1
+    static let speed = Font.system(size: 14, weight: .bold).width(.condensed)                    // "18", in place of Fjalla One
+}
+
+/// The selected button: Figma's rgba(178,178,178,0.2) pill, with Liquid Glass light on its rim.
+struct SelectedGlass: View {
+    var body: some View {
+        ZStack {
+            Capsule().fill(Color(white: 178 / 255.0).opacity(0.2))
+            Capsule().strokeBorder(AngularGradient(stops: [
+                .init(color: .white.opacity(0.06), location: 0.00),
+                .init(color: .white.opacity(0.42), location: 0.12),
+                .init(color: .white.opacity(0.05), location: 0.25),
+                .init(color: .white.opacity(0.04), location: 0.38),
+                .init(color: .white.opacity(0.32), location: 0.50),
+                .init(color: .white.opacity(0.06), location: 0.62),
+                .init(color: .white.opacity(0.03), location: 0.75),
+                .init(color: .white.opacity(0.06), location: 1.00)], center: .center, angle: .degrees(180)), lineWidth: 1)
+            Capsule().inset(by: 1.2).strokeBorder(LinearGradient(colors: [.white.opacity(0.16), .clear], startPoint: .top, endPoint: .center), lineWidth: 0.6)
+        }
+        .compositingGroup()
+    }
+}
