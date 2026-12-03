@@ -35,9 +35,9 @@ struct MoreSheet: View {
 
     static let back = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)     // the back pills' colour
     static let chosen = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour
-    static let rowH: CGFloat = 68
-    /// the sheet's height: room for the longest tab (Wear, five rows)
-    static let height: CGFloat = 16 + 40 + 16 + 40 + 12 + (5 * rowH + 8) + 16
+    static let rowH: CGFloat = 48
+    /// the sheet's height: room for the longest tab (Wear, five rows), nothing more
+    static let height: CGFloat = 20 + 36 + 16 + 40 + 12 + (5 * rowH + 8) + 12
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,7 +48,7 @@ struct MoreSheet: View {
             if tab == .camera { cameraCard } else { sliderCard(Self.effects[tab] ?? []) }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12).padding(.top, 16)
+        .padding(.horizontal, 12).padding(.top, 20)
         .foregroundStyle(R8.text)
         .background(Color.black)
         .preferredColorScheme(.dark)
@@ -58,26 +58,27 @@ struct MoreSheet: View {
     private var header: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(film.name).font(.headline)
-                Text(film.about).font(.caption2).foregroundStyle(R8.text.opacity(0.5)).lineLimit(1)
+                Text(film.name.capitalized).font(.title3.weight(.semibold))
+                Text(film.about).font(.caption).foregroundStyle(R8.text.opacity(0.5)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 4)
             Button { look = look.resetEffects(); UIImpactFeedbackGenerator(style: .light).impactOccurred() } label: {
-                Image(systemName: "arrow.counterclockwise").font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(R8.text).frame(width: 40, height: 40)
+                Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(R8.text).frame(width: 36, height: 36)
                     .background(Circle().fill(Self.back))
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Put every effect back")
             Button { dismiss() } label: {
-                Image(systemName: "checkmark").font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(R8.accent).frame(width: 40, height: 40)
+                Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(R8.accent).frame(width: 36, height: 36)
                     .background(Circle().fill(Self.chosen))
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Done")
         }
-        .frame(height: 40)
+        .frame(height: 36)
     }
 
     // MARK: - the four tabs
@@ -110,18 +111,16 @@ struct MoreSheet: View {
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Self.back))
     }
 
+    /// one line, as the Photos app's edit sliders: name, slider, value
     private func sliderRow(_ e: Effect) -> some View {
         let v = look[keyPath: e.key]
-        return VStack(spacing: 6) {
-            HStack {
-                Text(e.name).font(.subheadline)
-                Spacer()
-                Text(label(e, v)).font(.subheadline).monospacedDigit().foregroundStyle(R8.text.opacity(0.55))
-            }
-            .contentShape(Rectangle())
-            .onTapGesture(count: 2) { look[keyPath: e.key] = 0; tick() }       // double-tap the name to put it back
+        return HStack(spacing: 12) {
+            Text(e.name).font(.subheadline).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(width: 92, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { look[keyPath: e.key] = 0; tick() }       // double-tap the name to put it back
             FilmSlider(value: Binding(get: { look[keyPath: e.key] }, set: { look[keyPath: e.key] = $0 }), lo: e.lo)
-                .frame(height: 24)
+                .frame(height: 32)
                 .accessibilityElement()
                 .accessibilityLabel(e.name)
                 .accessibilityValue(label(e, v))
@@ -129,9 +128,15 @@ struct MoreSheet: View {
                     let step: Float = d == .increment ? 0.05 : -0.05
                     look[keyPath: e.key] = min(1, max(e.lo, ((v + step) * 100).rounded() / 100))
                 }
+            Text(short(v, e.lo)).font(.subheadline).monospacedDigit()
+                .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.4) : R8.accent)
+                .frame(width: 38, alignment: .trailing)
         }
-        .padding(.vertical, 10)
         .frame(height: Self.rowH)
+    }
+
+    private func short(_ v: Float, _ lo: Float) -> String {
+        let n = Int((v * 100).rounded()); return lo < 0 && n > 0 ? "+\(n)" : "\(n)"
     }
 
     private func label(_ e: Effect, _ v: Float) -> String {
@@ -144,15 +149,15 @@ struct MoreSheet: View {
     private var cameraCard: some View {
         VStack(spacing: 12) {
             VStack(spacing: 0) {
-                pillRow("Frame rate", ["18 fps", "24 fps"], selected: fps == 18 ? 0 : 1) { i in guard !recording else { return }; fps = i == 0 ? 18 : 24 }
+                pillRow("Frame rate", ["18", "24"], selected: fps == 18 ? 0 : 1) { i in guard !recording else { return }; fps = i == 0 ? 18 : 24 }
                 divider
                 pillRow("Shape", ["1:1", "4:3", "16:9"], selected: ["1:1", "4:3", "16:9"].firstIndex(of: shape) ?? 1) { i in
                     guard !recording else { return }; shape = ["1:1", "4:3", "16:9"][i]
                 }
                 divider
-                Toggle("Auto exposure", isOn: $look.autoExposure).font(.subheadline).frame(height: 52)
+                Toggle("Auto exposure", isOn: $look.autoExposure).font(.subheadline).frame(height: Self.rowH)
                 divider
-                Toggle("Light leak when a clip starts", isOn: $look.leak).font(.subheadline).frame(height: 52)
+                Toggle("Light leak when a clip starts", isOn: $look.leak).font(.subheadline).frame(height: Self.rowH)
             }
             .tint(R8.accent)
             .padding(.horizontal, 16).padding(.vertical, 4)
@@ -165,25 +170,26 @@ struct MoreSheet: View {
     private var divider: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
 
     private func pillRow(_ name: String, _ items: [String], selected: Int, pick: @escaping (Int) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 12) {
             Text(name).font(.subheadline)
+            Spacer(minLength: 8)
             HStack(spacing: 0) {
                 ForEach(items.indices, id: \.self) { i in
                     Button { pick(i); tick() } label: {
                         Text(items[i]).font(.footnote).monospacedDigit()
                             .foregroundStyle(i == selected ? R8.accent : R8.text)
-                            .frame(maxWidth: .infinity).frame(height: 30)
+                            .frame(width: 52, height: 28)
                             .background { if i == selected { Capsule().fill(Self.chosen) } }
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(3)
+            .padding(2)
             .background(Capsule().fill(Color.black))
             .opacity(recording ? 0.5 : 1)
         }
-        .padding(.vertical, 12)
+        .frame(height: Self.rowH)
     }
 
     private func tick() { UISelectionFeedbackGenerator().selectionChanged() }
@@ -194,7 +200,7 @@ struct MoreSheet: View {
 struct FilmSlider: View {
     @Binding var value: Float
     let lo: Float
-    private let knob: CGFloat = 22
+    private let knob: CGFloat = 18
 
     var body: some View {
         GeometryReader { g in
@@ -203,7 +209,7 @@ struct FilmSlider: View {
             let pz = x0 + CGFloat((max(lo, 0) - lo) / (1 - lo)) * w
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.white.opacity(0.12)).frame(height: 4)
-                if lo < 0 { Rectangle().fill(Color.white.opacity(0.3)).frame(width: 2, height: 12).offset(x: pz - 1) }
+                if lo < 0 { Rectangle().fill(Color.white.opacity(0.3)).frame(width: 2, height: 10).offset(x: pz - 1) }
                 Capsule().fill(R8.accent).frame(width: abs(px - pz), height: 4).offset(x: min(px, pz))
                 Circle().fill(R8.text).frame(width: knob, height: knob)
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
