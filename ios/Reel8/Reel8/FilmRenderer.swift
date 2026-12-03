@@ -531,8 +531,8 @@ final class FilmRenderer {
                 self.perfGpu += (c.gpuEndTime - c.gpuStartTime) * 1000; self.perfN += 1
                 if t0 - self.perfT > 2 {
                     if self.perfT > 0 { let el = t0 - self.perfT, busy = (self.perfIn + self.perfPre + self.perfGpu) / (el * 10)
-                    print(String(format: "Reel8 speed: camera %.0f/s, film %.1f/s | chip busy %.0f%% | per film frame: extra camera pictures %.1f ms (%ld), develop %.1f ms, film pass + screen %.1f ms | %ldx%ld",
-                                 Double(self.perfCam) / el, Double(self.perfN) / el, busy, self.perfIn / Double(max(1, self.perfN)), self.perfInN, self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h)) }
+                    print(String(format: "Reel8 speed: camera %.0f/s, film %.1f/s | chip busy %.0f%% | per film frame: extra camera pictures %.1f ms (%ld), develop %.1f ms, film pass + screen %.1f ms | %ldx%ld | heat %@",
+                                 Double(self.perfCam) / el, Double(self.perfN) / el, busy, self.perfIn / Double(max(1, self.perfN)), self.perfInN, self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h, ["normal", "warm", "hot (slowed)", "very hot (slowed a lot)"][ProcessInfo.processInfo.thermalState.rawValue] as NSString)) }
                     self.perfT = t0; self.perfGpu = 0; self.perfPre = 0; self.perfN = 0; self.perfIn = 0; self.perfInN = 0; self.perfCam = 0
                 }
             }

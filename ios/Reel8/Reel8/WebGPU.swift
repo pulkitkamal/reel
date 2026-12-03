@@ -8,6 +8,7 @@ import MetalKit
 /// Pictures are kept the way WebGL keeps them: row 0 at the bottom. Every pass is drawn upside down (flip -1), so a point at vUv
 /// is written where vUv reads it back. Only the last pass (draw(nil)) is drawn the right way up, into the picture shown on screen.
 final class WebGPU {
+    static let quickMaths = true
     struct Uniform { let offset: Int; let count: Int; let stride: Int; let type: String }
     final class Prog {
         let name: String
@@ -51,7 +52,9 @@ final class WebGPU {
         guard let u = Bundle.main.url(forResource: "web_layout", withExtension: "json"), let data = try? Data(contentsOf: u),
               let lay = try? JSONSerialization.jsonObject(with: data) as? [String: [String: Any]] else { return nil }
         let opts = MTLCompileOptions()
-        if #available(iOS 18.0, *) { opts.mathMode = .safe } else { opts.fastMathEnabled = false }   // full-precision maths, as WebGL gets
+        // speed test (3 Dec): the chip's quick maths instead of full precision
+        if WebGPU.quickMaths { if #available(iOS 18.0, *) { opts.mathMode = .fast } else { opts.fastMathEnabled = true } }
+        else { if #available(iOS 18.0, *) { opts.mathMode = .safe } else { opts.fastMathEnabled = false } }   // full-precision maths, as WebGL gets
         for (name, L) in lay {
             guard let fnName = L["fn"] as? String, let size = L["size"] as? Int,
                   let su = Bundle.main.url(forResource: "web_" + name, withExtension: "msl"), let src = try? String(contentsOf: su, encoding: .utf8),
