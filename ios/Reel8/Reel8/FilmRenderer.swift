@@ -29,6 +29,7 @@ final class FilmRenderer {
     private let aeTex: MTLTexture                     // 16 x 16, read back by the CPU (the web's AE target + readPixels)
     private var sfLut: [String: MTLTexture] = [:]
     private let noiseTex: MTLTexture, grainTex: MTLTexture, dustTex: MTLTexture
+    private var smudgeTex: MTLTexture?                // the web's SMUDGE_IMG: how thick the grease is from place to place
 
     weak var layer: CAMetalLayer?
     var recorder: Recorder?
@@ -83,6 +84,7 @@ final class FilmRenderer {
         guard let n = pic("noise_512", mips: false), let gr = pic("grain_1024", mips: false), let du = pic("dust_atlas", mips: true) else { return nil }
         noiseTex = n; grainTex = gr; dustTex = du
         gpu.register(n, .wrap); gpu.register(gr, .wrap); gpu.register(du, .mip)
+        if let sm = pic("smudge_dirt", mips: false) { gpu.register(sm, .clamp); smudgeTex = sm }
         gpu.register(screen, .clamp)
         for k in ["100D", "200T", "250D", "400H", "500T", "50D", "EKTAR", "GOLD", "K64", "P400", "VELVIA"] {
             if let t = pic("sf_" + k, mips: false) { gpu.register(t, .clamp); sfLut[k] = t }
@@ -94,11 +96,11 @@ final class FilmRenderer {
     fileprivate struct S {
         var stock = "200T", fps = 18
         var grainAmt: Float = 1, halAmt: Float = 0, bloomAmt: Float = 1, vigAmt: Float = 1, breathAmt: Float = 1
-        var weaveAmt: Float = 1, dmgAmt: Float = 1, diffAmt: Float = 0, filter = 4, con: Float = 0, ev: Float = 0
+        var weaveAmt: Float = 1, dmgAmt: Float = 1, diffAmt: Float = 0, smAmt: Float = 0, filter = 4, con: Float = 0, ev: Float = 0
         var ae = true, burn = true, cmy: [Float] = [1, 1, 1]
         func withoutEffects() -> S {                    // the web's hold: every effect at 0, the plain filter; the film's colour stays
             var s = self
-            s.grainAmt = 0; s.halAmt = 0; s.bloomAmt = 0; s.vigAmt = 0; s.breathAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.diffAmt = 0; s.filter = 4
+            s.grainAmt = 0; s.halAmt = 0; s.bloomAmt = 0; s.vigAmt = 0; s.breathAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.diffAmt = 0; s.smAmt = 0; s.filter = 4
             return s
         }
     }
@@ -110,7 +112,7 @@ final class FilmRenderer {
         s.con = lk.contrast; s.ev = lk.ev; s.ae = lk.autoExposure; s.burn = lk.leak
         s.cmy = [exp2(-0.5 * lk.cyan), exp2(-0.5 * lk.magenta), exp2(-0.5 * lk.yellow)]   // the colour head, as light filtered before the film
         if lk.compare { return s.withoutEffects() }                                       // holding the picture: the web's "Before"
-        s.diffAmt = clamp01(lk.diffusion); s.bloomAmt = max(0, 1 + lk.bloom); s.halAmt = max(0, min(2, lk.halation + lk.glow))
+        s.diffAmt = clamp01(lk.diffusion); s.smAmt = clamp01(lk.smudge); s.bloomAmt = max(0, 1 + lk.bloom); s.halAmt = max(0, min(2, lk.halation + lk.glow))
         s.grainAmt = max(0, 1 + lk.grain); s.vigAmt = max(0, 1 + lk.corners); s.breathAmt = max(0, 1 + lk.flicker)
         s.weaveAmt = max(0, 1 + lk.wobble); s.dmgAmt = max(0, 1 + lk.dust)
         s.filter = max(0, min(8, 4 - Int((lk.filter * 4).rounded())))                      // warm ... cool, the web's nine filters
@@ -189,6 +191,8 @@ final class FilmRenderer {
     // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
     private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0, perfIn = 0.0, perfInN = 0, perfCam = 0, perfCpu = 0.0
     private var camGain = 0.0, filmLog = 0.0, filmT = 0.0, realLogT = 0.0
+    // the web's SMUDGE and SMUDGE_THR
+    static let smAng: Float = -0.42, smSteps: [Float] = [0.008, 0.016, 0.032, 0.064, 0.12], smHaze: Float = 0.5, smStreak: Float = 2.6, smThr: Float = 0.84
     static let realLight = false                    // off: tried 3 Dec, the glow came out far too strong when the camera darkened. Same halation as the web app.
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil) {
         let now = CACurrentMediaTime() * 1000
@@ -312,18 +316,34 @@ final class FilmRenderer {
         func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
             gpu.bind(0, src.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v(dir), "uThr": .f(thr)]); gpu.draw(dst)
         }
-        // pass 2: soften the picture (real small-gauge film is far softer than a phone)
+        // pass 2: soften the picture (real small-gauge film is far softer than a phone), and the lens smudge — the web's, line for line
         var Ps = Pt
-        if s.diffAmt > 0, gpu.has("fx") {
+        let smOn = s.smAmt > 0 && smudgeTex != nil
+        if (s.diffAmt > 0 || smOn), gpu.has("fx") {
             let PX = gpu.target("PX", pw, ph), dw = max(16, pw >> 2), dh = max(16, ph >> 2)
-            let DA = gpu.target("DA", dw, dh), DB = gpu.target("DB", dw, dh), MB = gpu.target("MB", dw, dh)
-            blur(Ps, DA, [0.0055, 0]); blur(DA, DB, [0, 0.0055 * fpw / fph])
-            blur(DB, DA, [0.016, 0]); blur(DA, DB, [0, 0.016 * fpw / fph])
-            gpu.bind(1, DB.tex); gpu.bind(4, noiseTex); gpu.bind(6, noiseTex); gpu.bind(5, noiseTex)
+            let DA = gpu.target("DA", dw, dh), DB = gpu.target("DB", dw, dh), MA = gpu.target("MA", dw, dh), MB = gpu.target("MB", dw, dh)
+            var SMS = MB
+            if smOn {                                   // light that reaches the dust: only what is burnt out (a lamp, the sun, a white sky), spread wide
+                blur(Ps, MA, [0.007, 0], Self.smThr); blur(MA, MB, [0, 0.007 * fpw / fph])
+                // a smear of grease on the glass, wiped one way, draws each light out into a soft streak across the wipe
+                let MC = gpu.target("MC", dw, dh), MD = gpu.target("MD", dw, dh)
+                let ca = cos(Self.smAng), sa = sin(Self.smAng) * fpw / fph
+                var src = MB, dst = MC
+                for st in Self.smSteps { blur(src, dst, [ca * st, sa * st]); src = dst; dst = dst === MC ? MD : MC }
+                SMS = src
+                blur(MB, MA, [0.022, 0]); blur(MA, MB, [0, 0.022 * fpw / fph])
+                blur(MB, MA, [0.045, 0]); blur(MA, MB, [0, 0.045 * fpw / fph])
+            }
+            if s.diffAmt > 0 {                          // a wide, soft copy of the picture
+                blur(Ps, DA, [0.0055, 0]); blur(DA, DB, [0, 0.0055 * fpw / fph])
+                blur(DB, DA, [0.016, 0]); blur(DA, DB, [0, 0.016 * fpw / fph])
+            }
+            gpu.bind(1, s.diffAmt > 0 ? DB.tex : noiseTex); gpu.bind(4, smOn ? MB.tex : noiseTex)
+            gpu.bind(6, smOn ? smudgeTex : noiseTex); gpu.bind(5, smOn ? SMS.tex : noiseTex)
             gpu.bind(0, Ps.tex)
             _ = gpu.use("fx", ["uTex": .tex(0), "uDiff": .tex(1), "uSmH": .tex(4), "uDirt": .tex(6), "uStk": .tex(5), "uAsp": .f(fpw / fph),
-                               "uDf": .f(s.diffAmt), "uSm": .f(0), "uSmK": .v([0, 0])])
-            gpu.draw(PX); _ = MB
+                               "uDf": .f(s.diffAmt), "uSm": .f(s.smAmt), "uSmK": .v([Self.smHaze, Self.smStreak])])
+            gpu.draw(PX)
             Ps = PX
         }
         let T1 = gpu.target("T1", pw, ph), PB = gpu.target("PB", pw, ph), so = WebData.s8Soft * fpw / 600
