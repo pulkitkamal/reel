@@ -103,7 +103,7 @@ struct ContentView: View {
                 .buttonStyle(GlassPress())
                 .accessibilityLabel("Film speed \(fps). Press to change")
                 Spacer()
-                if recording { recBadge.padding(.top, 12) } else { shapeButton }
+                if recording { recBadge.padding(.top, 12) }
                 Spacer()
                 Button { cam.setTorch(!cam.torch); tick() } label: {
                     Image(systemName: cam.torch ? "bolt.fill" : "bolt").font(.system(size: 16, weight: .regular))
@@ -196,12 +196,13 @@ struct ContentView: View {
                 modeButton(video: false)
             }
             .padding(4).frame(width: 84, height: 44).glass(Capsule())
+            shapeButton
 
         }
         .frame(height: 44)
     }
 
-    /// The picture's shape, as a glass pill on the picture. Tap for the next shape.
+    /// The picture's shape, at the end of the row under the films. Tap for the next shape.
     private var shapeButton: some View {
         Button(action: nextShape) {
             HStack(spacing: 8) {
@@ -210,7 +211,7 @@ struct ContentView: View {
                 Text(shape).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.text)
                     .contentTransition(.numericText())
             }
-            .padding(.horizontal, 18).frame(height: 44).glass(Capsule())
+            .padding(.horizontal, 24).frame(height: 44).glass(Capsule())
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel("Picture shape \(shape). Next shape")
