@@ -190,14 +190,13 @@ struct ContentView: View {
     // MARK: - zoom, video or photo, shape
     private var controlRow: some View {
         HStack(spacing: 8) {
-            zoomPills
             HStack(spacing: 0) {
                 modeButton(video: true)
                 modeButton(video: false)
             }
             .padding(4).frame(width: 84, height: 44).glass(Capsule())
             shapeButton
-
+            zoomPills                       // on the right, taking the rest of the row
         }
         .frame(height: 44)
     }
