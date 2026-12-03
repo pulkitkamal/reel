@@ -49,24 +49,34 @@ final class CameraModel: NSObject, ObservableObject,
     /// The HDR (HLG) feed is flatter and rawer, so the same film looked different on it. Off until the looks are re-made for it.
     static let useHDR = false
 
+    /// The camera mode, chosen the way Safari chooses it for the web app (WebKit: AVVideoCaptureSource::generatePresets and
+    /// RealtimeVideoCaptureSource::bestSupportedSizeFrameRateAndZoom), for what the web app asks: 1920 x 1440, 60 a second.
+    /// Safari keeps only the first mode the camera lists for each size. It takes that size exactly if it can run at 60; if not, a
+    /// larger 4:3 mode that can (the phone's power-saving "binned" mode first) and scales its pictures down to 1920 x 1440.
+    private(set) var scaleTo: (Int, Int)? = nil
     private func pickFormat(_ dev: AVCaptureDevice) -> Pick? {
-        var best: (Pick, Int)?
+        var presets: [(w: Int, h: Int, f: AVCaptureDevice.Format)] = []
         for f in dev.formats {
             let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
-            let w = Int(max(d.width, d.height)), h = Int(min(d.width, d.height))
-            guard h > 0, abs(w * 3 - h * 4) < 8 else { continue }                 // 4:3 only
-            guard f.videoSupportedFrameRateRanges.contains(where: { $0.maxFrameRate >= 30 }) else { continue }
-            let tenBit = CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
-            let isHlg = Self.useHDR && tenBit && f.supportedColorSpaces.contains(.HLG_BT2020)
-            let eightBit = CMFormatDescriptionGetMediaSubType(f.formatDescription) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-            guard isHlg || eightBit else { continue }
-            var score = -abs(w - 1920)
-            if f.videoSupportedFrameRateRanges.contains(where: { $0.maxFrameRate >= 60 }) { score += 5_000 }   // 60 a second, for the shutter's smear
-            if isHlg { score += 10_000 }
-            if w > 2200 { score -= 3_000 }                                       // big pictures cost battery for nothing
-            if best == nil || score > best!.1 { best = (Pick(format: f, hlg: isHlg), score) }
+            let w = Int(d.width), h = Int(d.height)
+            if presets.contains(where: { $0.w == w && $0.h == h }) { continue }       // the first mode of each size only
+            presets.append((w, h, f))
         }
-        return best?.0
+        let rw = 1920, rh = 1440, rate = 60.0
+        func fits(_ f: AVCaptureDevice.Format) -> Bool { f.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= rate && $0.maxFrameRate >= rate } }
+        var exact: AVCaptureDevice.Format?, aspect: (Int, Int, AVCaptureDevice.Format)?
+        for p in presets where fits(p.f) {
+            if p.w < rw || p.h < rh { continue }                                       // never a smaller one
+            if p.w == rw && p.h == rh { if exact == nil || p.f.isVideoBinned { exact = p.f }; continue }
+            if abs(Double(p.w) / Double(p.h) - 4.0 / 3.0) < 1e-6 {
+                if aspect == nil || (p.f.isVideoBinned && !aspect!.2.isVideoBinned) || (p.w <= aspect!.0 && p.h <= aspect!.1 && p.f.isVideoBinned) { aspect = (p.w, p.h, p.f) }
+            }
+        }
+        if let exact { scaleTo = nil; return Pick(format: exact, hlg: false) }
+        if let aspect { scaleTo = (rh, rw); return Pick(format: aspect.2, hlg: false) }      // upright: 1440 wide, 1920 high
+        // nothing runs at 60: the first 1920 x 1440 mode at whatever speed it has (the film then takes the newest picture)
+        if let p = presets.first(where: { $0.w == rw && $0.h == rh }) { scaleTo = nil; return Pick(format: p.f, hlg: false) }
+        return nil
     }
 
     private func configure() {
@@ -74,7 +84,7 @@ final class CameraModel: NSObject, ObservableObject,
         session.beginConfiguration()
         for i in session.inputs { session.removeInput(i) }
         for o in session.outputs { session.removeOutput(o) }
-        session.automaticallyConfiguresCaptureDeviceForWideColor = false
+        session.automaticallyConfiguresCaptureDeviceForWideColor = true    // left as it is, as Safari leaves it
         session.sessionPreset = .inputPriority
         let isFront = facingFront
         renderer?.mirror = isFront
@@ -96,11 +106,12 @@ final class CameraModel: NSObject, ObservableObject,
         let pick = pickFormat(dev)
         if let pick, (try? dev.lockForConfiguration()) != nil {
             dev.activeFormat = pick.format
+            let d = CMVideoFormatDescriptionGetDimensions(pick.format.formatDescription)
+            print("Reel8 camera mode: \(d.width)x\(d.height) binned=\(pick.format.isVideoBinned) fps=\(pick.format.videoSupportedFrameRateRanges.map { $0.maxFrameRate }) scaled to \(String(describing: scaleTo))")
             if pick.hlg { dev.activeColorSpace = .HLG_BT2020 }
-            else if pick.format.supportedColorSpaces.contains(.sRGB) { dev.activeColorSpace = .sRGB }   // same colours as the web app
             dev.unlockForConfiguration()
         }
-        let ten = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, eight = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        let ten = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, eight = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange   // as Safari on iPhone
         let canTen = videoOut.availableVideoPixelFormatTypes.contains(ten)
         hlg = (pick?.hlg ?? false) && canTen
         let fmt: OSType = hlg ? ten : (videoOut.availableVideoPixelFormatTypes.contains(eight) ? eight : videoOut.availableVideoPixelFormatTypes.first ?? eight)
@@ -110,6 +121,7 @@ final class CameraModel: NSObject, ObservableObject,
             if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .off }   // a browser's camera is not steadied either
         }
         session.commitConfiguration()
+        renderer?.scaleTo = scaleTo
         setFPS(fps)
         let isHdr = hlg
         DispatchQueue.main.async { self.hdr = isHdr; self.front = isFront; self.torch = false }

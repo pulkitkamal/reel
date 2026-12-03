@@ -283,11 +283,12 @@ vertex WebV web_vs(uint vid [[vertex_id]], constant float &flip [[buffer(0)]]) {
     WebV o; o.vUv = a * 0.5 + 0.5; o.pos = float4(a.x, a.y * flip, 0.0, 1.0); return o;
 }
 // The camera picture as a browser hands it to WebGL: plain 8-bit RGB (BT.709, video range), top of the picture at vUv.y = 1.
-fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]]) {
+fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]], constant float &full [[buffer(0)]]) {
     constexpr sampler s(address::clamp_to_edge, filter::linear);
     float2 q = float2(in.vUv.x, 1.0 - in.vUv.y);
-    float y = (yTex.sample(s, q).r - 16.0 / 255.0) / (219.0 / 255.0);
-    float2 c = (cTex.sample(s, q).rg - 128.0 / 255.0) / (224.0 / 255.0);
+    float y = yTex.sample(s, q).r;
+    float2 c = cTex.sample(s, q).rg - 128.0 / 255.0;
+    if (full < 0.5) { y = (y - 16.0 / 255.0) / (219.0 / 255.0); c = c / (224.0 / 255.0); }     // video range; Safari on iPhone gets full range
     float3 rgb = float3(y + 1.5748 * c.y, y - 0.1873 * c.x - 0.4681 * c.y, y + 1.8556 * c.x);
     return float4(clamp(rgb, 0.0, 1.0), 1.0);
 }

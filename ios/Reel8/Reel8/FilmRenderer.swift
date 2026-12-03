@@ -41,6 +41,7 @@ final class FilmRenderer {
     func flashLeak() { lock.lock(); flareWanted = true; lock.unlock() }
     private var flareWanted = false
     var fps = 18                                      // the film's speed (S.fps)
+    var scaleTo: (Int, Int)?                          // Safari scales a bigger camera mode down to this size
 
     private struct PresentP { var sx, sy: Float; var pad0: Float = 0, pad1: Float = 0 }
 
@@ -180,7 +181,8 @@ final class FilmRenderer {
             if !developed { let keep = (yRef, cRef); cb.addCompletedHandler { _ in _ = keep }; cb.commit() }
         }
         // the camera picture, as the browser hands it to WebGL
-        let srcW = CVPixelBufferGetWidth(pb), srcH = CVPixelBufferGetHeight(pb)
+        let srcW = scaleTo?.0 ?? CVPixelBufferGetWidth(pb), srcH = scaleTo?.1 ?? CVPixelBufferGetHeight(pb)
+        var full: Float = CVPixelBufferGetPixelFormatType(pb) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ? 1 : 0
         func upload() -> Bool {
             guard yRef == nil else { return true }
             guard let cache else { return false }
@@ -193,7 +195,7 @@ final class FilmRenderer {
             guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return false }
             enc.setRenderPipelineState(ingestPSO)
             var flip: Float = -1; enc.setVertexBytes(&flip, length: 4, index: 0)
-            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1)
+            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); enc.endEncoding()
             srcAspect = Float(srcW) / Float(srcH)
             return true
