@@ -192,7 +192,7 @@ struct ContentView: View {
                 modeButton(video: true)
                 modeButton(video: false)
             }
-            .padding(4).frame(width: 84, height: 44).containerGlass(Capsule())
+            .padding(4).frame(width: 96, height: 44).containerGlass(Capsule())
             shapeButton
             zoomPills                       // on the right, taking the rest of the row
         }
@@ -284,21 +284,21 @@ struct ContentView: View {
             Button { showShots = true } label: {
                 Group {
                     if let t = shots.list.first?.thumb { Image(uiImage: t).resizable().scaledToFill() }
-                    else { Circle().strokeBorder(R8.text, lineWidth: 1).frame(width: 16.73, height: 16.73) }
+                    else { Circle().strokeBorder(R8.text, lineWidth: 1.5).frame(width: 20, height: 20) }
                 }
-                .frame(width: 40, height: 40).clipShape(Circle()).containerGlass(Circle())
+                .frame(width: 48, height: 48).clipShape(Circle()).containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Open clips and photos")
             shutter
             Button { guard !recording else { return }; cam.flip(); tick() } label: {
-                Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 14, weight: .light)).foregroundStyle(R8.text)
-                    .frame(width: 40, height: 40).containerGlass(Circle())
+                Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 17, weight: .regular)).foregroundStyle(R8.text)
+                    .frame(width: 48, height: 48).containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Turn to the other camera")
         }
-        .frame(height: 76)
+        .frame(height: 80)
         .frame(maxWidth: .infinity)
     }
 
@@ -307,12 +307,12 @@ struct ContentView: View {
         Button(action: shutterTap) {
             ZStack {
                 // the orange button sits on its glass ring (the glass is behind it, never over it)
-                RoundedRectangle(cornerRadius: recording ? 7 : 30, style: .continuous)
+                RoundedRectangle(cornerRadius: recording ? 8 : 33, style: .continuous)
                     .fill(R8.accent)
-                    .frame(width: recording ? 28 : 60, height: recording ? 28 : 60)
+                    .frame(width: recording ? 30 : 66, height: recording ? 30 : 66)
                     .shadow(color: .black.opacity(0.53), radius: 2.6, x: 4, y: 4)
                     .animation(.snappy(duration: 0.22), value: recording)
-                    .frame(width: 76, height: 76)
+                    .frame(width: 80, height: 80)
                     .containerGlass(Circle())
             }
             .contentShape(Circle())
@@ -375,7 +375,7 @@ struct ContentView: View {
         return Button { guard !recording else { return }; withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { photoMode = !video }; tick() } label: {
             Image(systemName: video ? "play.rectangle.fill" : "camera.fill").font(.system(size: 13))
                 .foregroundStyle(on ? R8.accent : R8.text)
-                .frame(width: 38, height: 36)
+                .frame(width: 44, height: 36)
                 .modifier(LensIf(on: on))
         }
         .buttonStyle(GlassPress())

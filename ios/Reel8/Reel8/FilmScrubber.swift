@@ -23,8 +23,8 @@ struct FilmScrubber: View {
     private static let kern: CGFloat = R8.bodyKern
     private static let gap: CGFloat = 19          // between names (and between the pill and its neighbours)
     private static let pillPad: CGFloat = 12
-    static let height: CGFloat = 44
-    static let pillH: CGFloat = 36
+    static let height: CGFloat = 48
+    static let pillH: CGFloat = 44          // Apple's 44 point minimum, as the Camera app's lens
     private static let snap = Animation.spring(response: 0.42, dampingFraction: 0.8)
 
     var textW: [CGFloat] {
