@@ -1,0 +1,13 @@
+const fs=require('fs'),vm=require('vm');
+const lines=fs.readFileSync('/home/claude/super8/app.js','utf8').split('\n');
+const N=+process.argv[2];
+let code=lines.slice(2,N).join('\n');
+const ctx={console,window:{},document:{},location:{search:''},navigator:{userAgent:''},localStorage:{getItem(){return null},setItem(){}}};vm.createContext(ctx);
+vm.runInContext(code.replace(/^(\s*)const /mg,'$1var ').replace(/^(\s*)let /mg,'$1var '),ctx);
+vm.runInContext(fs.readFileSync('/home/claude/super8/luts.js','utf8').replace(/^const /mg,'var '),ctx);
+const ch={};for(const k in ctx.FILM_STOCKS) ch[k]=ctx.charU(k);
+const out={FILM_STOCKS:ctx.FILM_STOCKS,CHAR_U:ch,HALFIT:ctx.HALFIT,FILTERS:ctx.FILTERS,TONE0:ctx.TONE0,LOOK:ctx.LOOK,HALO:ctx.HALO,FORMATS:ctx.FORMATS,SHAPES:ctx.SHAPES};
+fs.writeFileSync('data.json',JSON.stringify(out,null,1));
+console.log(Object.keys(out.FILM_STOCKS).length,'stocks:',Object.keys(out.FILM_STOCKS).join(' '));
+for(const k of ['200T','MOCHA','B&W','NOIRA']) console.log(k,JSON.stringify(out.FILM_STOCKS[k]));
+console.log('filters',JSON.stringify(out.FILTERS));
