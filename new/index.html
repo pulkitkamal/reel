@@ -3858,7 +3858,11 @@ function stepStock(dir,quiet){
   });
   fd.addEventListener("pointermove",e=>{
     PK.idle=performance.now();
-    if(HOLD.on) return;                                     // v65: holding to compare, nothing else moves
+    if(HOLD.on){                                            // v65: holding to compare, nothing else moves
+      // v66: unless the finger was already moving before the hold time was up (a busy phone can run the hold timer late,
+      // after a swipe has begun): then it was a swipe, not a hold
+      if(e.pointerId===HOLD.id&&e.timeStamp-HOLD.t0<480&&Math.hypot(e.clientX-HOLD.x,e.clientY-HOLD.y)>10) holdOff(); else return;
+    }
     const p=pts.get(e.pointerId);if(!p) return;
     p.x=e.clientX;p.y=e.clientY;
     if(two&&pts.size===2){S.zoom=Math.min(4,Math.max(1,two.z*gap()/two.d));$("zoomRead").textContent=S.zoom.toFixed(1)+"×";return;}
@@ -4197,7 +4201,7 @@ function holdOff(){clearTimeout(HOLD.t);HOLD.id=-1;if(!HOLD.on) return;for(const
  fd.addEventListener("pointerdown",e=>{on.add(e.pointerId);
    if(e.button>0||(e.target.closest&&e.target.closest(".card,.chip,.bar,.shape,.fader,.picname,.torch,.zp4,.shotcard,#briSl,#evRead,.ptop5,.pdo5,.cz5"))) return;
    if(on.size>1){clearTimeout(HOLD.t);HOLD.id=-1;return;}               // two fingers: a pinch
-   HOLD.id=e.pointerId;HOLD.x=e.clientX;HOLD.y=e.clientY;clearTimeout(HOLD.t);
+   HOLD.id=e.pointerId;HOLD.x=e.clientX;HOLD.y=e.clientY;HOLD.t0=e.timeStamp;clearTimeout(HOLD.t);
    HOLD.t=setTimeout(()=>{if(HOLD.id===e.pointerId&&!$("cam").classList.contains("gliding")&&!PK.dx) holdOn();},500);});
  fd.addEventListener("pointermove",e=>{if(e.pointerId===HOLD.id&&!HOLD.on&&Math.hypot(e.clientX-HOLD.x,e.clientY-HOLD.y)>10){clearTimeout(HOLD.t);HOLD.id=-1;}});
 const up=e=>{on.delete(e.pointerId);if(e.pointerId===HOLD.id||HOLD.on) holdOff();};
