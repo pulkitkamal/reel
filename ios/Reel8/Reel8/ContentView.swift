@@ -119,7 +119,10 @@ struct ContentView: View {
     private var viewfinder: some View {
         GeometryReader { g in
             let r = ratio(shape)
-            let w = min(g.size.width, g.size.height / r), h = w * r
+            // One fixed viewfinder for every shape (3 Dec): 4:3's width (the full width) and 16:9's height (all the room there is).
+            // The picture fills it, so there are never bars; the clip itself keeps the chosen shape.
+            let w = g.size.width, h = g.size.height
+            let _ = r
             ZStack {
                 PreviewView(renderer: cam.renderer,
                             onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
