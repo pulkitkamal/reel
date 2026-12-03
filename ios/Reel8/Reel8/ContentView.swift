@@ -149,7 +149,7 @@ struct ContentView: View {
                             onTap: { })
                     .frame(width: w, height: h)
                     .overlay(alignment: .bottom) {
-                        if dialShown { ZoomDial(zoom: zoom).frame(width: w, height: min(h * 0.4, 150)).padding(.bottom, 64).transition(.opacity) }
+                        // the half-circle zoom dial is gone (3 Dec); the pill shows the zoom
                     }
                     .animation(.easeOut(duration: 0.2), value: dialShown)
                     .overlay(alignment: .top) { finderControls.padding(12) }         // 18 fps and the torch in the top corners
@@ -272,7 +272,7 @@ struct ContentView: View {
                 ZStack(alignment: .topLeading) {
                 ForEach([1, 2, 3, 4], id: \.self) { n in
                     Text("\(n)×").font(R8.body).kerning(R8.bodyKern).monospacedDigit()
-                        .foregroundStyle(R8.text.opacity(Double(min(1, abs(CGFloat(n - 1) - at) * 1.6))))
+                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(n - 1) - at) - 0.4) / 0.4)))))   // fully hidden under the pill, so no ghost number
                         .position(x: cx(CGFloat(n)), y: g.size.height / 2)
                         .accessibilityElement().accessibilityLabel("Zoom \(n) times").accessibilityAddTraits(.isButton)
                         .accessibilityAction { zoomGoal = CGFloat(n) }
