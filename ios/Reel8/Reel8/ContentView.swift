@@ -31,11 +31,12 @@ struct ContentView: View {
     @State private var flash = false
     @State private var showShots = false
     @State private var showMore = false
+    @Namespace private var zoomNS
+    private var dialShown: Bool { zoomStart != nil || zoomDrag?.moved == true }
 
     struct Readout: Equatable { let label: String; let value: String }
     private var film: Film { Films.all[min(max(filmIndex, 0), Films.all.count - 1)] }
-    private static let orange = Color(red: 1, green: 0.55, blue: 0.0)
-    private static let chip = Color.white.opacity(0.16)
+    private static let orange = FilmScrubber.accent
     private static let shapes: [(String, CGFloat)] = [("1:1", 1), ("4:3", 4.0 / 3.0), ("16:9", 16.0 / 9.0)]   // height over width, upright
     private func ratio(_ s: String) -> CGFloat { Self.shapes.first { $0.0 == s }?.1 ?? 4.0 / 3.0 }
 
@@ -92,7 +93,7 @@ struct ContentView: View {
                 .foregroundStyle(.white).padding(.horizontal, 14).frame(height: 36)
                 .glass(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPress())
             .accessibilityLabel("\(fps) frames a second")
             Spacer()
             if recording { recBadge }
@@ -103,7 +104,7 @@ struct ContentView: View {
                     .frame(width: 36, height: 36)
                     .glass(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPress())
             .accessibilityLabel(cam.torch ? "Torch on" : "Torch off")
         }
         .padding(.horizontal, 8)
@@ -126,11 +127,14 @@ struct ContentView: View {
                             onZoom: { s, end in
                                 if zoomStart == nil { zoomStart = zoom; zoomGoal = nil }
                                 zoom = min(4, max(1, (zoomStart ?? 1) * s)); cam.setZoom(zoom)
-                                readout = Readout(label: "Zoom", value: String(format: "%.1f×", zoom))
-                                if end { zoomStart = nil; hideReadout() }
+                                if end { withAnimation(.easeOut(duration: 0.25).delay(0.5)) { zoomStart = nil } }
                             },
                             onTap: { })
                     .frame(width: w, height: h)
+                    .overlay(alignment: .bottom) {
+                        if dialShown { ZoomDial(zoom: zoom).frame(width: w, height: min(h * 0.4, 150)).transition(.opacity) }
+                    }
+                    .animation(.easeOut(duration: 0.2), value: dialShown)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
                 if let r = readout {
@@ -185,7 +189,7 @@ struct ContentView: View {
                 modeButton(video: true)
                 modeButton(video: false)
             }
-            .padding(3).glass(Capsule())
+            .padding(3).background(LiquidGlass(shape: Capsule(), strength: 0.35))
 
             Button(action: nextShape) {
                 HStack(spacing: 6) {
@@ -194,9 +198,9 @@ struct ContentView: View {
                     Text(shape).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(.white)
                         .contentTransition(.numericText())
                 }
-                .padding(.horizontal, 13).frame(height: 40).glass(Capsule())
+                .padding(.horizontal, 13).frame(height: 40).background(LiquidGlass(shape: Capsule(), strength: 0.35))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPress())
             .accessibilityLabel("Picture shape \(shape). Next shape")
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -218,16 +222,23 @@ struct ContentView: View {
             HStack(spacing: 0) {
                 ForEach([1, 2, 3, 4], id: \.self) { n in
                     let on = n == near
-                    Text(on && abs(zoom - CGFloat(n)) >= 0.05 ? String(format: "%.1f×", zoom) : "\(n)×")
-                        .font(.system(size: 13, weight: on ? .semibold : .regular)).monospacedDigit()
-                        .foregroundStyle(on ? Self.orange : .white)
+                    // as the Camera app: plain numbers; the one in use sits in a glass circle with the exact zoom and ×
+                    Text(on ? (abs(zoom - CGFloat(n)) >= 0.05 ? String(format: "%.1f×", zoom) : "\(n)×") : "\(n)")
+                        .font(.system(size: on ? 12 : 13, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(on ? Self.orange : .white.opacity(0.9))
                         .frame(maxWidth: .infinity).frame(height: 34)
-                        .background { if on { Capsule().fill(Self.chip) } }
+                        .background {
+                            if on {
+                                LiquidGlass(shape: Circle(), strength: 1).frame(width: 34, height: 34)
+                                    .matchedGeometryEffect(id: "zoomLens", in: zoomNS)
+                            }
+                        }
                         .accessibilityElement().accessibilityLabel("Zoom \(n) times").accessibilityAddTraits(.isButton)
                         .accessibilityAction { zoomGoal = CGFloat(n); tick() }
                 }
             }
             .padding(3)
+            .animation(.spring(response: 0.35, dampingFraction: 0.75), value: near)
             .contentShape(Capsule())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { v in
@@ -249,7 +260,7 @@ struct ContentView: View {
                 })
         }
         .frame(height: 40)
-        .glass(Capsule())
+        .background(LiquidGlass(shape: Capsule(), strength: 0.35))
     }
 
     /// The web app's zoom: each frame it moves part of the way to where it is going, so it eases in and settles.
@@ -272,7 +283,7 @@ struct ContentView: View {
                 .frame(width: 46, height: 46).clipShape(Circle())
                 .glass(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPress())
             .accessibilityLabel("Your shots")
             Spacer()
             shutter
@@ -281,25 +292,28 @@ struct ContentView: View {
                 Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 16, weight: .medium)).foregroundStyle(.white)
                     .frame(width: 46, height: 46).glass(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPress())
             .accessibilityLabel("Front or back camera")
         }
         .padding(.horizontal, 36)
         .frame(height: 88)
     }
 
+    /// As the Camera app: a glass collar, then a white ring (fine ticks in video), then the button.
     private var shutter: some View {
         Button(action: shutterTap) {
             ZStack {
-                Circle().strokeBorder(.white, lineWidth: 3.5).frame(width: 76, height: 76)
-                RoundedRectangle(cornerRadius: recording ? 7 : 31, style: .continuous)
+                LiquidGlass(shape: Circle(), strength: 0.7).frame(width: 86, height: 86)
+                if photoMode { Circle().strokeBorder(.white, lineWidth: 3.5).frame(width: 74, height: 74) }
+                else { TickRing().frame(width: 74, height: 74) }
+                RoundedRectangle(cornerRadius: recording ? 7 : 30, style: .continuous)
                     .fill(Self.orange)
-                    .frame(width: recording ? 28 : 62, height: recording ? 28 : 62)
+                    .frame(width: recording ? 28 : 60, height: recording ? 28 : 60)
                     .animation(.snappy(duration: 0.22), value: recording)
             }
             .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPress())
         .accessibilityLabel(photoMode ? "Take a photo" : recording ? "Stop recording" : "Start recording")
     }
 
@@ -354,13 +368,13 @@ struct ContentView: View {
 
     private func modeButton(video: Bool) -> some View {
         let on = video != photoMode
-        return Button { guard !recording else { return }; withAnimation(.snappy) { photoMode = !video }; tick() } label: {
+        return Button { guard !recording else { return }; withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { photoMode = !video }; tick() } label: {
             Image(systemName: video ? "video.fill" : "camera.fill").font(.system(size: 14, weight: .medium))
-                .foregroundStyle(on ? Self.orange : .white)
-                .frame(width: 40, height: 34)
-                .background { if on { Capsule().fill(Self.chip) } }
+                .foregroundStyle(on ? Self.orange : .white.opacity(0.9))
+                .frame(width: 42, height: 34)
+                .background { if on { LiquidGlass(shape: Capsule(), strength: 1).matchedGeometryEffect(id: "modeLens", in: zoomNS) } }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPress())
         .accessibilityLabel(video ? "Video" : "Photo")
     }
 
