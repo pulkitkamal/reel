@@ -171,7 +171,7 @@ extension View {
     func containerGlass<S: InsettableShape>(_ shape: S) -> some View {
         // Apple's plain Liquid Glass, as the Camera app's buttons (no tint, no drawn light); the drawn Figma pill before iOS 26
         Group {
-            if R8.realGlass { self.glass(shape) } else { self.background(BackPill(shape: shape)) }
+            if R8.realGlass { self.background { Color.clear.glass(shape) } } else { self.background(BackPill(shape: shape)) }   // glass behind, so a selected pill on it can swell past its edge without being cut
         }
     }
 }
