@@ -12,9 +12,18 @@ struct Film: Identifiable, Hashable {
     var bw: Bool { family == "bw" }
     /// the film's own grain, from the web
     var grain: Float { Films.grain[id] ?? 0.45 }
+    /// its little icon (Apple's SF Symbols), shown beside the name when the film is chosen (3 Dec, Pulkit's pick 1)
+    var icon: String { Films.icons[id] ?? "film" }
 }
 
 enum Films {
+    static let icons: [String: String] = [
+        "200T": "beach.umbrella", "50D": "cloud", "100D": "snowflake", "250D": "sunset", "500T": "tree",
+        "K64": "house", "VELVIA": "mountain.2", "400H": "drop", "P400": "building.columns", "GOLD": "sun.max",
+        "EKTAR": "cup.and.saucer", "MOCHA": "mug", "CHAI": "cup.and.heat.waves", "MATCHA": "leaf", "ESPRESSO": "bolt",
+        "CORTADO": "drop.halffull", "BW": "circle.lefthalf.filled", "CINDRA": "diamond", "SOLANE": "sun.horizon",
+        "LAGRA": "flask", "ROSEL": "camera.macro", "NOCTAR": "moon", "UMBRIN": "photo", "RUBRA": "flame", "NOIRA": "moon.stars",
+    ]
     static let all: [Film] = [
         Film(id: "200T", name: "islands", about: "Teal shadows, warm light", family: "classic"),
         Film(id: "50D", name: "clario50", about: "Airy, pale and soft", family: "classic"),

@@ -9,6 +9,7 @@ import UIKit
 /// Tap a name to go to it; tap the one in the pill for its settings.
 struct FilmScrubber: View {
     let names: [String]
+    var icons: [String] = []                      // each film's icon, shown beside the name once it is in the pill
     @Binding var index: Int
     var locked: Bool = false
     var onLocked: () -> Void = {}
@@ -25,7 +26,8 @@ struct FilmScrubber: View {
     private static let gap: CGFloat = 19          // between names (and between the pill and its neighbours)
     private static let pillPad: CGFloat = 24          // room for the lens's slight magnification, so longer names (cortado) keep air
     static let height: CGFloat = 48
-    static let pillH: CGFloat = 44          // Apple's 44 point minimum, as the Camera app's lens
+    static let pillH: CGFloat = 44
+    static let iconW: CGFloat = 22                // the icon (16) and its gap to the name (6)          // Apple's 44 point minimum, as the Camera app's lens
     private static let snap = Animation.spring(response: 0.42, dampingFraction: 0.8)
 
     /// each name's width, measured once (3 Dec): it was measured again on every frame of a swipe
@@ -43,7 +45,7 @@ struct FilmScrubber: View {
     func centres(_ t: [CGFloat], _ f: CGFloat) -> [CGFloat] {
         var c: [CGFloat] = [], x: CGFloat = 0
         for i in t.indices {
-            let w = t[i] + 2 * Self.pillPad * share(i, f)
+            let w = t[i] + (2 * Self.pillPad + iconRoom) * share(i, f)
             c.append(x + w / 2); x += w + Self.gap
         }
         return c
@@ -56,7 +58,18 @@ struct FilmScrubber: View {
     func pillWidth(_ t: [CGFloat], _ f: CGFloat) -> CGFloat {
         guard !t.isEmpty else { return 80 }
         let a = max(0, min(CGFloat(t.count - 1), f)), i = Int(a.rounded(.down)), j = min(i + 1, t.count - 1), k = a - CGFloat(i)
-        return t[i] + (t[j] - t[i]) * k + 2 * Self.pillPad
+        return t[i] + (t[j] - t[i]) * k + 2 * Self.pillPad + iconRoom
+    }
+    var iconRoom: CGFloat { icons.isEmpty ? 0 : Self.iconW }
+    /// where name i sits: moved right by half the icon's room as it comes into the pill, so icon and name stay centred
+    func nameX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat { c[i] + iconRoom * share(i, f) / 2 }
+    func iconX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat { c[i] - (t[i] + iconRoom * share(i, f)) / 2 + 8 }
+    func icon(_ i: Int) -> some View {
+        Image(systemName: icons.indices.contains(i) ? icons[i] : "film")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(R8.accent)
+            .frame(width: 16, height: 20)
+            .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
     }
     /// 1 in the pill, 0.6 for the next, 0.3 beyond, then gone: the Figma's five.
     func alpha(_ d: CGFloat) -> Double {
@@ -167,14 +180,20 @@ private struct StripDrawing: View, Animatable {
                 ZStack {
                     ForEach(0..<n, id: \.self) { i in
                         s.name(i, color: R8.text.opacity(s.alpha(abs(CGFloat(i) - f))))
-                            .position(x: c[i] + shift, y: size.height / 2)
+                            .position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
                     }
                 }
                 .frame(width: size.width, height: size.height)
                 .mask(Rectangle().overlay(inner.fill(.black).blendMode(.destinationOut)).compositingGroup())
                 ZStack {
                     ForEach(0..<n, id: \.self) { i in
-                        s.name(i, color: R8.accent).position(x: c[i] + shift, y: size.height / 2)
+                        s.name(i, color: R8.accent).position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
+                        if s.iconRoom > 0 && s.share(i, f) > 0.01 {
+                            s.icon(i)
+                                .opacity(Double(s.share(i, f)))
+                                .scaleEffect(0.6 + 0.4 * s.share(i, f))
+                                .position(x: s.iconX(c, t, i, f) + shift, y: size.height / 2)
+                        }
                     }
                 }
                 .frame(width: size.width, height: size.height)

@@ -229,7 +229,7 @@ struct ContentView: View {
 
     /// The strip, as the Camera app's modes: drag it and let go, it settles on the film in the middle. Tap the film in use for its settings.
     private var filmStrip: some View {
-        FilmScrubber(names: Films.all.map(\.name), index: $filmIndex, locked: recording,
+        FilmScrubber(names: Films.all.map(\.name), icons: Films.all.map(\.icon), index: $filmIndex, locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { showMore = true })
     }
 
