@@ -476,57 +476,63 @@ struct FilmHeader: View {
         }
         .foregroundStyle(R8.text)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 18).padding(.trailing, 122).padding(.bottom, 16)   // room on the right for reset and done
+        .padding(.leading, 18).padding(.trailing, 110).padding(.bottom, 16)   // room on the right for reset and done
         .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-/// (4 Dec, Pulkit) Favourite, Reset and Done as icons stacked up the right side of the picture, Done at the foot.
+/// (4 Dec, Pulkit) Reset and Done side by side at the foot of the picture, on the right
 struct FinderActions: View {
     @Binding var look: Look
-    let film: Film
     var onDone: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {
+                Image(systemName: "arrow.counterclockwise").foregroundStyle(R8.text)
+                    .modifier(RoundAction(fill: Color.black.opacity(0.45)))
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel("Reset every effect")
+            Button(action: onDone) {
+                Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                    .modifier(RoundAction(fill: R8.accent))
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel("Done")
+        }
+    }
+}
+
+/// (4 Dec, Pulkit) Favourite in the top-right corner of the picture, the same size as reset and done
+struct FinderStar: View {
+    let film: Film
     @AppStorage("favs") private var favs = ""
     private var starred: Bool { MoreSheet.favList(favs).contains(film.id) }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 12) {          // (4 Dec, Pulkit) the star on top; reset and done side by side under it
-            Button {
-                var l = MoreSheet.favList(favs)
-                if let i = l.firstIndex(of: film.id) { l.remove(at: i) } else { l.append(film.id) }
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { favs = l.joined(separator: ",") }
-                Haptics.tick()
-            } label: {
-                Image(systemName: starred ? "star.fill" : "star")
-                    .contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: starred)
-                    .foregroundStyle(starred ? R8.accent : R8.text)
-                    .modifier(RoundAction(fill: Color.black.opacity(0.45)))
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel(starred ? "Remove from favourites" : "Add to favourites")
-            HStack(spacing: 10) {
-                Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {
-                    Image(systemName: "arrow.counterclockwise").foregroundStyle(R8.text)
-                        .modifier(RoundAction(fill: Color.black.opacity(0.45)))
-                }
-                .buttonStyle(GlassPress())
-                .accessibilityLabel("Reset every effect")
-                Button(action: onDone) {
-                    Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
-                        .modifier(RoundAction(fill: R8.accent))
-                }
-                .buttonStyle(GlassPress())
-                .accessibilityLabel("Done")
-            }
+        Button {
+            var l = MoreSheet.favList(favs)
+            if let i = l.firstIndex(of: film.id) { l.remove(at: i) } else { l.append(film.id) }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { favs = l.joined(separator: ",") }
+            Haptics.tick()
+        } label: {
+            Image(systemName: starred ? "star.fill" : "star")
+                .contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: starred)
+                .foregroundStyle(starred ? R8.accent : R8.text)
+                .modifier(RoundAction(fill: Color.black.opacity(0.45)))
         }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel(starred ? "Remove from favourites" : "Add to favourites")
     }
 }
 
 private struct RoundAction: ViewModifier {
     let fill: Color
     func body(content: Content) -> some View {
-        content.font(.system(size: 16, weight: .semibold))
-            .frame(width: 44, height: 44)
+        content.font(.system(size: 14, weight: .semibold))
+            .frame(width: 38, height: 38)
+            .contentShape(Circle().inset(by: -3))
             .background(Circle().fill(fill))
             .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
     }

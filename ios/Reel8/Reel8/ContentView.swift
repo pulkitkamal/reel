@@ -187,7 +187,7 @@ struct ContentView: View {
                 Spacer()
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
-                if cartridge { rollBadge.transition(.scale.combined(with: .opacity)) }   // film left on the roll
+                if cartridge && !showMore { rollBadge.transition(.scale.combined(with: .opacity)) }   // film left on the roll
                 else { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred now the torch has moved to the row below
             }
             }
@@ -249,9 +249,14 @@ struct ContentView: View {
                                 .transition(.opacity)
                         }
                     }
+                    .overlay(alignment: .topTrailing) {                  // favourite in the top-right corner (4 Dec)
+                        if showMore {
+                            FinderStar(film: film).padding(12).transition(.opacity)
+                        }
+                    }
                     .overlay(alignment: .bottomTrailing) {               // favourite, reset, done up the right side (4 Dec)
                         if showMore {
-                            FinderActions(look: $look, film: film,
+                            FinderActions(look: $look,
                                           onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
                                 .padding(.trailing, 14).padding(.bottom, 16)
                                 .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
