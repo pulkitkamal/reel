@@ -184,14 +184,15 @@ final class FilmRenderer {
     private var hqFlip = false, hqN = 0, hqSize = 0
     private var aeReady = false
     private var lastCheck = 0.0
-    static let speedLog = false      // speed lines in Xcode's console (3 Dec lag hunt)
+    static let speedLog = true       // speed lines in Xcode's console (3 Dec lag hunt)
     static let mathsCheck = false    // quick vs full-precision maths, pass by pass (3 Dec: final picture at most 1/255 apart in 0.04% of values)
     // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
-    private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0, perfIn = 0.0, perfInN = 0, perfCam = 0
+    private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0, perfIn = 0.0, perfInN = 0, perfCam = 0, perfCpu = 0.0
     private var camGain = 0.0, filmLog = 0.0, filmT = 0.0, realLogT = 0.0
     static let realLight = false                    // off: tried 3 Dec, the glow came out far too strong when the camera darkened. Same halation as the web app.
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil) {
         let now = CACurrentMediaTime() * 1000
+        defer { perfCpu += CACurrentMediaTime() * 1000 - now }
         if let g = gain, g > 0 { camGain = g }
         let s = settings()
         lock.lock(); let fw = flareWanted; flareWanted = false; let ws = wantShape; wantShape = nil; lock.unlock()
@@ -537,9 +538,9 @@ final class FilmRenderer {
                 self.perfGpu += (c.gpuEndTime - c.gpuStartTime) * 1000; self.perfN += 1
                 if t0 - self.perfT > 2 {
                     if self.perfT > 0 && FilmRenderer.speedLog { let el = t0 - self.perfT, busy = (self.perfIn + self.perfPre + self.perfGpu) / (el * 10)
-                    print(String(format: "Reel8 speed: camera %.0f/s, film %.1f/s | chip busy %.0f%% | per film frame: extra camera pictures %.1f ms (%ld), develop %.1f ms, film pass + screen %.1f ms | %ldx%ld | heat %@",
-                                 Double(self.perfCam) / el, Double(self.perfN) / el, busy, self.perfIn / Double(max(1, self.perfN)), self.perfInN, self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h, ["normal", "warm", "hot (slowed)", "very hot (slowed a lot)"][ProcessInfo.processInfo.thermalState.rawValue] as NSString)) }
-                    self.perfT = t0; self.perfGpu = 0; self.perfPre = 0; self.perfN = 0; self.perfIn = 0; self.perfInN = 0; self.perfCam = 0
+                    print(String(format: "Reel8 speed: camera %.0f/s, film %.1f/s | chip busy %.0f%% | per film frame: extra camera pictures %.1f ms (%ld), develop %.1f ms, film pass + screen %.1f ms | %ldx%ld | video thread %.1f ms per camera picture | heat %@",
+                                 Double(self.perfCam) / el, Double(self.perfN) / el, busy, self.perfIn / Double(max(1, self.perfN)), self.perfInN, self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h, self.perfCpu / Double(max(1, self.perfCam)), ["normal", "warm", "hot (slowed)", "very hot (slowed a lot)"][ProcessInfo.processInfo.thermalState.rawValue] as NSString)) }
+                    self.perfT = t0; self.perfGpu = 0; self.perfPre = 0; self.perfN = 0; self.perfIn = 0; self.perfInN = 0; self.perfCam = 0; self.perfCpu = 0
                 }
             }
             if !checks.isEmpty {
