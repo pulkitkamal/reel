@@ -14,6 +14,8 @@ final class Recorder {
     private var started = false
     private var url: URL?
     private var _rec = false
+    private var soundCfg = (film: true, whirr: false, fps: 18)
+    private var stripe: SoundStripe?            // the clip's sound: film stripe and camera whirr (made from the first buffer's rate)
     var isRecording: Bool { lock.lock(); defer { lock.unlock() }; return _rec }
 
     func start(width: Int, height: Int, fps: Int) -> Bool {
@@ -42,6 +44,8 @@ final class Recorder {
         w.add(v); if w.canAdd(a) { w.add(a) }
         guard w.startWriting() else { return false }
         writer = w; vIn = v; aIn = a; adaptor = ad; url = u; started = false; _rec = true
+        let d = UserDefaults.standard
+        soundCfg = (film: d.object(forKey: "filmSound") as? Bool ?? true, whirr: d.bool(forKey: "whirr"), fps: fps); stripe = nil
         return true
     }
 
@@ -69,6 +73,10 @@ final class Recorder {
     func appendAudio(_ sb: CMSampleBuffer) {
         lock.lock(); defer { lock.unlock() }
         guard _rec, started, let w = writer, let a = aIn, w.status == .writing, a.isReadyForMoreMediaData else { return }
+        if stripe == nil, let fd = CMSampleBufferGetFormatDescription(sb), let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee {
+            stripe = SoundStripe(rate: asbd.mSampleRate, film: soundCfg.film, whirr: soundCfg.whirr, fps: soundCfg.fps)
+        }
+        stripe?.process(sb)
         a.append(sb)
     }
 

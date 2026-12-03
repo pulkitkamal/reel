@@ -18,7 +18,7 @@ struct MoreSheet: View {
         var left: String? = nil; var right: String? = nil
         var id: String { name }
     }
-    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", wear = "Wear", camera = "Camera" }
+    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", wear = "Wear", camera = "Camera", more = "More" }
     static let effects: [Tab: [Effect]] = [
         .look: [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Glow", key: \.glow, lo: 0),
                 Effect(name: "Bloom", key: \.bloom, lo: -1), Effect(name: "Diffusion", key: \.diffusion, lo: 0)],
@@ -33,6 +33,15 @@ struct MoreSheet: View {
 
     @State private var tab: Tab = .look
     @Namespace private var tabNS
+    // the extras (3 Dec), kept apart from the look so older saved looks still load
+    @AppStorage("filmSound") private var filmSound = true
+    @AppStorage("whirr") private var whirr = false
+    @AppStorage("cartridge") private var cartridge = false
+    @AppStorage("photoFrame") private var photoFrame = 0
+    @AppStorage("favs") private var favs = ""
+    @AppStorage("filmShow") private var filmShow = "all"
+    private var starred: Bool { Self.favList(favs).contains(film.id) }
+    static func favList(_ s: String) -> [String] { s.split(separator: ",").map(String.init) }
 
     static let back = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)     // the back pills' colour
     static let chosen = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour
@@ -42,7 +51,7 @@ struct MoreSheet: View {
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
     /// the sheet fits the tab that is open, so there is never empty space at the bottom
     static func height(_ t: Tab) -> CGFloat {
-        let body: CGFloat = t == .camera ? 4 * rowH + 8 + 36 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
+        let body: CGFloat = t == .camera ? 4 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
         return top + headH + 28 + tabsH + 8 + body + 12
     }
     static let height: CGFloat = height(.look)
@@ -53,7 +62,7 @@ struct MoreSheet: View {
             Spacer().frame(height: 28)
             tabs
             Spacer().frame(height: 8)
-            if tab == .camera { cameraCard } else { sliders(Self.effects[tab] ?? []) }
+            if tab == .camera { cameraCard } else if tab == .more { moreCard } else { sliders(Self.effects[tab] ?? []) }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Self.side).padding(.top, Self.top)
@@ -72,6 +81,20 @@ struct MoreSheet: View {
                 Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.5)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                var l = Self.favList(favs)
+                if let i = l.firstIndex(of: film.id) { l.remove(at: i) } else { l.append(film.id) }
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { favs = l.joined(separator: ",") }
+                Haptics.tick()
+            } label: {
+                Image(systemName: starred ? "star.fill" : "star").font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(starred ? R8.accent : R8.text).frame(width: 36, height: 36)
+                    .background(Circle().fill(Self.back))
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce, value: starred)
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel(starred ? "Remove from favourites" : "Add to favourites")
             Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {   // the sliders sweep back
                 Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(R8.text).frame(width: 36, height: 36)
@@ -174,6 +197,32 @@ struct MoreSheet: View {
             Text("Film colours use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).multilineTextAlignment(.center)
         }
+    }
+
+    // MARK: - more: sound, the roll, photo frames, which films the strip shows
+    private var moreCard: some View {
+        VStack(spacing: 0) {
+            Toggle("Film sound", isOn: $filmSound).font(.subheadline).frame(height: Self.rowH)
+            divider
+            Toggle("Camera whirr", isOn: $whirr).font(.subheadline).frame(height: Self.rowH)
+            divider
+            Toggle("Roll countdown (3:20 a cartridge)", isOn: $cartridge).font(.subheadline).frame(height: Self.rowH)
+            divider
+            pillRow("Photo frame", ["None", "Film", "Date"], selected: photoFrame) { i in photoFrame = i }
+            divider
+            HStack {
+                Text("Films in the strip").font(.subheadline)
+                Spacer()
+                Picker("Films in the strip", selection: $filmShow) {
+                    Text("All").tag("all"); Text("Favourites").tag("favs")
+                    Text("Classic").tag("classic"); Text("Latte").tag("latte"); Text("Odd").tag("odd"); Text("Black and white").tag("bw")
+                }
+                .pickerStyle(.menu).tint(R8.accent)
+            }
+            .frame(height: Self.rowH)
+        }
+        .tint(R8.accent)
+        .padding(.top, 8)
     }
 
     private var divider: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }

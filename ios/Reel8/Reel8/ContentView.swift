@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 
 /// Reel 8, laid out as Pulkit's design (3 Dec): film speed and torch on top, the picture, a strip of films,
 /// one row for zoom, video or photo and the picture's shape, then shots, the shutter and the camera flip.
@@ -49,6 +50,15 @@ struct ContentView: View {
     @State private var filmFade: Double = 0        // a soft dip as the picture changes to a new film
     @State private var launched = false            // the picture fades up and the controls rise in when the app opens
     @State private var flipTurns: Double = 0       // the flip icon turns round
+    // extras (3 Dec)
+    @AppStorage("cartridge") private var cartridge = false            // a roll of Super 8: 3600 frames, 3:20 at 18 fps
+    @AppStorage("rollUsed") private var rollUsed: Double = 0          // frames shot on this roll
+    @AppStorage("photoFrame") private var photoFrame = 0
+    @AppStorage("favs") private var favs = ""
+    @AppStorage("filmShow") private var filmShow = "all"
+    @AppStorage("tipStep") private var tipStep = 0                    // first-time tips: 0, 1, 2 shown; 3 done
+    @State private var rollTask: Task<Void, Never>?
+    static let rollFrames: Double = 3600
     @State private var showShots = false
     @State private var showMore = false
     @State private var saveTask: Task<Void, Never>?
@@ -87,6 +97,7 @@ struct ContentView: View {
             if cam.denied { deniedCard.frame(maxHeight: .infinity) }
         }
         .preferredColorScheme(.dark)
+        .modifier(CaptureButton { shutterTap() })            // the volume buttons and Camera Control's press take the shot
         .sheet(isPresented: $showMore) {
             // half height (3 Dec), so the live picture stays in sight above and every change shows as it is made
             MoreSheet(look: $look, cam: cam, film: film,
@@ -99,6 +110,11 @@ struct ContentView: View {
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
         .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
+            cam.onFilmPicked = { i in                                     // Camera Control: slide along the side button for films
+                guard !recording, Films.all.indices.contains(i), i != filmIndex else { return }
+                withAnimation(.snappy) { filmIndex = i }; tick()
+            }
+            cam.showFilm(filmIndex)
             push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
         .onChange(of: look) { _, l in
             push()
@@ -113,7 +129,7 @@ struct ContentView: View {
         }
         .onChange(of: look.autoExposure) { _, on in cam.setAutoExposure(on) }
         .onChange(of: filmIndex) { _, i in
-            push(); UserDefaults.standard.set(i, forKey: "film")
+            push(); UserDefaults.standard.set(i, forKey: "film"); cam.showFilm(i)
             filmFade = 0.4; withAnimation(.easeOut(duration: 0.35)) { filmFade = 0 }     // the new film's look fades in
         }
         .onChange(of: shape) { _, s in cam.setShape(s); UserDefaults.standard.set(s, forKey: "shape") }
@@ -148,7 +164,8 @@ struct ContentView: View {
                 Spacer()
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
-                Color.clear.frame(width: 44, height: 44)      // keeps the timer centred now the torch has moved to the row below
+                if cartridge { rollBadge.transition(.scale.combined(with: .opacity)) }   // film left on the roll
+                else { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred now the torch has moved to the row below
             }
         }
     }
@@ -189,6 +206,12 @@ struct ContentView: View {
                         .allowsHitTesting(false)
                     }
                     .overlay(alignment: .bottom) { filmStrip.padding(.horizontal, 12).padding(.bottom, 12) }   // the films at the foot, no bar
+                    .overlay(alignment: .bottom) {                       // first-time tips, once
+                        if launched && tipStep < 3 && !recording {
+                            tipCard.padding(.horizontal, 12).padding(.bottom, 72)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
+                    }
                     .overlay(Color.black.opacity(launched ? filmFade : 1).allowsHitTesting(false))   // fades up on opening, dips on a film change
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
@@ -234,15 +257,30 @@ struct ContentView: View {
     }
 
     // MARK: - the films
+    /// the films the strip shows (Settings › More): all, favourites or one family; the one in use is always there
+    private var visibleFilms: [Int] {
+        let fav = Set(MoreSheet.favList(favs))
+        var v = Films.all.indices.filter { i in
+            let f = Films.all[i]
+            switch filmShow { case "all": return true; case "favs": return fav.contains(f.id); default: return f.family == filmShow }
+        }
+        if v.isEmpty { v = Array(Films.all.indices) }
+        if !v.contains(filmIndex) { v.append(filmIndex); v.sort() }
+        return v
+    }
     private func step(_ d: Int) {
         guard !recording else { say("Stop recording to change film."); return }
-        withAnimation(.snappy) { filmIndex = (filmIndex + d + Films.all.count) % Films.all.count }
+        let v = visibleFilms, at = v.firstIndex(of: filmIndex) ?? 0
+        withAnimation(.snappy) { filmIndex = v[(at + d + v.count) % v.count] }
         tick()
     }
 
     /// The strip, as the Camera app's modes: drag it and let go, it settles on the film in the middle. Tap the film in use for its settings.
     private var filmStrip: some View {
-        FilmScrubber(names: Films.all.map(\.name), icons: Films.all.map(\.icon), index: $filmIndex, locked: recording,
+        let vis = visibleFilms
+        return FilmScrubber(names: vis.map { Films.all[$0].name }, icons: vis.map { Films.all[$0].icon },
+                     index: Binding(get: { vis.firstIndex(of: filmIndex) ?? 0 }, set: { i in if vis.indices.contains(i) { filmIndex = vis[i] } }),
+                     locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { showMore = true })
     }
 
@@ -460,7 +498,7 @@ struct ContentView: View {
             cam.renderer?.takePhoto { img in
                 DispatchQueue.main.async {
                     guard let img else { say("Could not take the photo."); return }
-                    shots.addPhoto(img, film: name)
+                    shots.addPhoto(PhotoFrame.apply(img, style: photoFrame), film: name)
                 }
             }
             return
@@ -468,6 +506,7 @@ struct ContentView: View {
         if recording {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = false }
             Haptics.recStop()
+            endRollClock()
             let name = film.name, f = fps
             cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) } else { say("Could not keep the clip.") } } }
         } else if cam.startRecording(fps: fps) {
@@ -475,7 +514,80 @@ struct ContentView: View {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = true }
             Haptics.recStart()
             cam.renderer?.flashLeak()
+            startRollClock()
         } else { say("Could not start recording.") }
+    }
+
+    // MARK: - first-time tips
+    private static let tips: [(String, String)] = [
+        ("Pick a film", "Swipe the film names. Tap the one in the middle for its settings."),
+        ("Light and contrast", "Slide up or down on the picture: the right side for light, the left side for contrast."),
+        ("See the difference", "Hold the picture to see it without the film's effects."),
+    ]
+    private var tipCard: some View {
+        let t = Self.tips[min(tipStep, Self.tips.count - 1)]
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Tip \(tipStep + 1) of 3").font(.caption).foregroundStyle(R8.text.opacity(0.5))
+            Text(t.0).font(.headline).foregroundStyle(R8.text)
+            Text(t.1).font(.subheadline).foregroundStyle(R8.text.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 16) {
+                Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { tipStep += 1 }; tick() } label: {
+                    Text(tipStep < 2 ? "Next" : "Got it").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
+                        .padding(.horizontal, 16).frame(height: 36).background(Capsule().fill(MoreSheet.chosen))
+                }
+                .buttonStyle(GlassPress())
+                if tipStep < 2 {
+                    Button("Skip") { withAnimation(.easeOut(duration: 0.25)) { tipStep = 3 } }
+                        .font(.subheadline).foregroundStyle(R8.text.opacity(0.6))
+                }
+            }
+            .padding(.top, 4)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(white: 0.05).opacity(0.94)))
+        .id(tipStep)
+    }
+
+    // MARK: - the roll (cartridge countdown)
+    private var rollLeft: Double { max(0, (Self.rollFrames - rollUsed) / Double(fps)) }          // seconds left at this speed
+    private func startRollClock() {
+        guard cartridge else { return }
+        if rollLeft < 0.5 { rollUsed = 0; say("A fresh roll is in.") }
+        let left = rollLeft, started = recStart
+        rollTask?.cancel()
+        rollTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000))
+            guard !Task.isCancelled, recording, recStart == started else { return }
+            shutterTap()                                   // the roll has run out: the camera stops, as a real one does
+            Haptics.edge()
+            say("That's the end of the roll. A fresh one is loaded.")
+            rollUsed = 0
+        }
+    }
+    private func endRollClock() {
+        rollTask?.cancel(); rollTask = nil
+        guard cartridge else { return }
+        rollUsed = min(Self.rollFrames, rollUsed + Date().timeIntervalSince(recStart) * Double(fps))
+    }
+    private var rollBadge: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let shooting = recording ? ctx.date.timeIntervalSince(recStart) : 0
+            let s = max(0, Int((rollLeft - shooting).rounded(.up)))
+            let used = min(1, (rollUsed + shooting * Double(fps)) / Self.rollFrames)
+            VStack(spacing: 1) {
+                Text(String(format: "%d:%02d", s / 60, s % 60)).font(R8.speed).monospacedDigit()
+                    .contentTransition(.numericText(value: Double(s)))
+                    .animation(.snappy, value: s)
+                Capsule().fill(R8.text.opacity(0.25)).frame(width: 26, height: 3)
+                    .overlay(alignment: .leading) { Capsule().fill(s < 20 ? Color.red : R8.accent).frame(width: 26 * (1 - used), height: 3) }
+            }
+            .foregroundStyle(R8.text)
+            .frame(width: 52, height: 44)
+            .background(DrawnGlass(shape: Capsule(), fill: R8.backPillColour))
+        }
+        .allowsHitTesting(false)
+        .accessibilityLabel("Film left on the roll")
     }
 
     private func stopIfRecording() {
@@ -517,5 +629,15 @@ private struct LensIf: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View {
         if on { content.selectedLens() } else { content }
+    }
+}
+
+/// Pressing a volume button or Camera Control takes the shot, as in Apple's Camera (iOS 18).
+private struct CaptureButton: ViewModifier {
+    let action: () -> Void
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onCameraCaptureEvent { e in if e.phase == .ended { action() } }
+        } else { content }
     }
 }

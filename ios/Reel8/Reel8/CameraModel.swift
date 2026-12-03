@@ -9,6 +9,10 @@ final class CameraModel: NSObject, ObservableObject,
     let session = AVCaptureSession()
     let renderer = FilmRenderer()
     let recorder = Recorder()
+    /// Camera Control (iPhone 16 and later, 3 Dec): sliding along the button picks a film; the app sets what happens
+    var onFilmPicked: ((Int) -> Void)?
+    private var filmPicker: AnyObject?
+    private let controlsQueue = DispatchQueue(label: "reel8.controls")
     @Published var hdr = false
     @Published var ready = false
     @Published var denied = false
@@ -128,6 +132,7 @@ final class CameraModel: NSObject, ObservableObject,
             if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }   // upright pictures
             if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .off }   // a browser's camera is not steadied either
         }
+        addCameraControl()
         session.commitConfiguration()
         renderer?.scaleTo = scaleTo
         setFPS(fps)
@@ -221,4 +226,29 @@ final class CameraModel: NSObject, ObservableObject,
             recorder.appendAudio(sb)
         }
     }
+}
+
+// MARK: - Camera Control: a film picker on the side button (iOS 18)
+extension CameraModel {
+    fileprivate func addCameraControl() {
+        guard #available(iOS 18.0, *), session.supportsControls else { return }
+        for c in session.controls { session.removeControl(c) }
+        let picker = AVCaptureIndexPicker("Film", symbolName: "film", localizedIndexTitles: Films.all.map(\.name))
+        picker.setActionQueue(.main) { [weak self] i in self?.onFilmPicked?(i) }
+        if session.canAddControl(picker) { session.addControl(picker); filmPicker = picker }
+        session.setControlsDelegate(self, queue: controlsQueue)
+    }
+    /// keep the side button's film in step with the strip
+    func showFilm(_ i: Int) {
+        guard #available(iOS 18.0, *), let p = filmPicker as? AVCaptureIndexPicker, i >= 0, i < p.localizedIndexTitles.count else { return }
+        if p.selectedIndex != i { p.selectedIndex = i }
+    }
+}
+
+@available(iOS 18.0, *)
+extension CameraModel: AVCaptureSessionControlsDelegate {
+    func sessionControlsDidBecomeActive(_ session: AVCaptureSession) {}
+    func sessionControlsWillEnterFullscreenAppearance(_ session: AVCaptureSession) {}
+    func sessionControlsWillExitFullscreenAppearance(_ session: AVCaptureSession) {}
+    func sessionControlsDidBecomeInactive(_ session: AVCaptureSession) {}
 }

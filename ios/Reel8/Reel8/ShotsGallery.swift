@@ -35,6 +35,17 @@ struct ShotsGallery: View {
                 }
         }
         .buttonStyle(.plain)
+        .contextMenu {                                   // hold a tile: share, save or delete without opening it (3 Dec)
+            ShareLink(item: s.url) { Label("Share", systemImage: "square.and.arrow.up") }
+            if !s.saved {
+                Button { shots.save(s) { ok in say(ok ? "Saved to Photos" : "Allow Photos in Settings to save.") } } label: {
+                    Label("Save to Photos", systemImage: "square.and.arrow.down")
+                }
+            }
+            Button(role: .destructive) { withAnimation(.snappy) { shots.delete(s) } } label: { Label("Delete", systemImage: "trash") }
+        } preview: {
+            if let t = s.thumb { Image(uiImage: t).resizable().scaledToFit().frame(maxWidth: 320) }
+        }
     }
 
     var body: some View {
@@ -72,6 +83,7 @@ struct ShotPager: View {
     @State var current: UUID
     let say: (String) -> Void
     @State private var asking = false
+    @State private var chrome = true                     // tap the shot to hide everything else, full screen
     @Environment(\.dismiss) private var dismiss
 
     init(shots: Shots, start: UUID, say: @escaping (String) -> Void) {
@@ -88,6 +100,10 @@ struct ShotPager: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .background(Color.black.ignoresSafeArea())
+        .ignoresSafeArea(edges: chrome ? [] : .all)
+        .onTapGesture { withAnimation(.easeInOut(duration: 0.25)) { chrome.toggle() } }
+        .toolbar(chrome ? .visible : .hidden, for: .navigationBar, .bottomBar)
+        .statusBarHidden(!chrome)
         .navigationTitle(shot.map { $0.film } ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -128,12 +144,18 @@ private struct ShotPage: View {
                 Image(uiImage: im).resizable().scaledToFit()
             } else if let p = player {
                 VideoPlayer(player: p)
+                    .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: p.currentItem)) { _ in
+                        p.seek(to: .zero); p.play()                      // clips loop, as a projector on a loop
+                    }
             } else {
                 Color.black
             }
         }
-        .onAppear { if !shot.isPhoto && player == nil { player = AVPlayer(url: shot.url) } }
-        .onChange(of: active) { _, a in if !a { player?.pause() } }
+        .onAppear {
+            if !shot.isPhoto && player == nil { player = AVPlayer(url: shot.url) }
+            if active { player?.play() }                         // a clip plays as soon as it is open, with its sound
+        }
+        .onChange(of: active) { _, a in if a { player?.play() } else { player?.pause() } }
         .onDisappear { player?.pause() }
     }
 }
