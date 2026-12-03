@@ -58,6 +58,12 @@ struct ContentView: View {
     @AppStorage("filmShow") private var filmShow = "all"
     @AppStorage("tipStep") private var tipStep = 0                    // first-time tips: 0, 1, 2 shown; 3 done
     @State private var rollTask: Task<Void, Never>?
+    // the new design on trial (3 Dec): off by default, switched on in settings
+    @AppStorage("newUI") private var newUI = false
+    enum Panel { case none, films, adjust }
+    @State private var panel: Panel = .none
+    @State private var adjSel = 0
+    @State private var showAdv = false
     static let rollFrames: Double = 3600
     @State private var showShots = false
     @State private var showMore = false
@@ -80,9 +86,14 @@ struct ContentView: View {
             // Spacing (Pulkit, 3 Dec 14:06): 12 at the sides, 0 top and bottom, 12 picture to controls, 16 to the shutter row, 12 inside the picture
             VStack(spacing: 12) {
                 viewfinder
-                VStack(spacing: 16) {
-                    controlRow
-                    bottomRow
+                Group {
+                    if newUI { newControls }
+                    else {
+                        VStack(spacing: 16) {
+                            controlRow
+                            bottomRow
+                        }
+                    }
                 }
                 .opacity(launched ? 1 : 0)
                 .offset(y: launched ? 0 : 24)
@@ -107,6 +118,14 @@ struct ContentView: View {
                 .presentationBackgroundInteraction(.enabled)
                 .presentationBackground(Color.black)
         }
+        .sheet(isPresented: $showAdv) {
+            AdvancedSheet(look: $look, film: film,
+                          fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
+                          recording: recording, newUI: $newUI)
+                .presentationDetents([.fraction(0.5), .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.5)))
+        }
+        .onChange(of: newUI) { _, on in if !on { panel = .none; showAdv = false } }
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
         .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
@@ -148,7 +167,8 @@ struct ContentView: View {
 
     // MARK: - on the picture: film speed, (recording time), torch, as glass buttons floating over it
     private var finderControls: some View {
-        Group {                       // no glass group: inside one, Apple draws the glass over the buttons' text
+        Group {
+            if newUI { newFinderTop } else {                       // no glass group: inside one, Apple draws the glass over the buttons' text
             HStack(alignment: .top) {
                 Button { guard !recording else { return }; withAnimation(.snappy) { fps = fps == 18 ? 24 : 18 }; cam.setFPS(fps); tick() } label: {
                     VStack(spacing: -1) {
@@ -166,6 +186,7 @@ struct ContentView: View {
                 Spacer()
                 if cartridge { rollBadge.transition(.scale.combined(with: .opacity)) }   // film left on the roll
                 else { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred now the torch has moved to the row below
+            }
             }
         }
     }
@@ -203,11 +224,15 @@ struct ContentView: View {
                         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: 0.5),
                                                .init(color: .black.opacity(0.7), location: 1)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 120)
+                        .opacity(newUI ? 0 : 1)
                         .allowsHitTesting(false)
                     }
-                    .overlay(alignment: .bottom) { filmStrip.padding(.horizontal, 12).padding(.bottom, 12) }   // the films at the foot, no bar
+                    .overlay(alignment: .bottom) {
+                        if newUI { newZoom.padding(.bottom, 12) }
+                        else { filmStrip.padding(.horizontal, 12).padding(.bottom, 12) }   // the films at the foot, no bar
+                    }
                     .overlay(alignment: .bottom) {                       // first-time tips, once
-                        if launched && tipStep < 3 && !recording {
+                        if launched && tipStep < 3 && !recording && !newUI {
                             tipCard.padding(.horizontal, 12).padding(.bottom, 72)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
@@ -639,5 +664,261 @@ private struct CaptureButton: ViewModifier {
         if #available(iOS 18.0, *) {
             content.onCameraCaptureEvent { e in if e.phase == .ended { action() } }
         } else { content }
+    }
+}
+
+// MARK: - the new design on trial (3 Dec). Same camera, same film, same shutter; only what is around them changes.
+extension ContentView {
+    /// over the picture: the torch on the left; the recording time in the middle; the speed (video) or Done (a panel open) on the right
+    fileprivate var newFinderTop: some View {
+        HStack(alignment: .center) {
+            if panel == .adjust {
+                Button { withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {
+                    Text("Reset").font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
+                        .padding(.horizontal, 14).frame(height: 36)
+                        .background(DrawnGlass(shape: Capsule(), fill: R8.backPillColour))
+                }
+                .buttonStyle(GlassPress())
+            } else {
+                Button { cam.setTorch(!cam.torch); tick() } label: {
+                    Image(systemName: cam.torch ? "flashlight.on.fill" : "flashlight.off.fill").font(.system(size: 16))
+                        .foregroundStyle(cam.torch ? Color.black : R8.text)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 44, height: 44)
+                        .background(DrawnGlass(shape: Circle(), fill: cam.torch ? R8.accent : R8.backPillColour))
+                }
+                .buttonStyle(GlassPress())
+                .accessibilityLabel(cam.torch ? "Switch the light off" : "Switch the light on")
+            }
+            Spacer()
+            if recording { recBadge.transition(.move(edge: .top).combined(with: .opacity)) }
+            Spacer()
+            if panel != .none {
+                Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { panel = .none }; tick() } label: {
+                    Text("Done").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
+                        .padding(.horizontal, 14).frame(height: 36)
+                        .background(DrawnGlass(shape: Capsule(), fill: R8.backPillColour))
+                }
+                .buttonStyle(GlassPress())
+            } else if !photoMode {
+                Button { guard !recording else { say("Stop recording to change the speed."); return }; withAnimation(.snappy) { fps = fps == 18 ? 24 : 18 }; cam.setFPS(fps); tick() } label: {
+                    Text("\(fps) fps").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(R8.text.opacity(recording ? 0.5 : 1))
+                        .contentTransition(.numericText(value: Double(fps)))
+                        .padding(.horizontal, 12).frame(height: 36)
+                        .background(DrawnGlass(shape: Capsule(), fill: R8.backPillColour))
+                }
+                .buttonStyle(GlassPress())
+                .accessibilityLabel("Film speed \(fps). Press to change")
+            } else {
+                Color.clear.frame(width: 44, height: 44)
+            }
+        }
+        .frame(height: 44)
+    }
+
+    /// zoom on the picture: four steps on a dark see-through capsule, the chosen one in a lighter circle
+    fileprivate var newZoom: some View {
+        HStack(spacing: 2) {
+            ForEach([1, 2, 3, 4], id: \.self) { n in
+                let on = abs(zoom - CGFloat(n)) < 0.5
+                Button { zoomGoal = CGFloat(n); tick() } label: {
+                    Text(on ? (abs(zoom - zoom.rounded()) < 0.05 ? "\(n)×" : String(format: "%.1f", zoom)) : "\(n)")
+                        .font(.system(size: on ? 13 : 12, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(on ? R8.accent : R8.text)
+                        .frame(width: 36, height: 36)
+                        .background { if on { Circle().fill(Color.white.opacity(0.14)) } }
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Zoom \(n) times")
+            }
+        }
+        .padding(.horizontal, 4)
+        .background(Capsule().fill(Color.black.opacity(0.35)))
+        .opacity(panel == .none ? 1 : 0.0)
+        .allowsHitTesting(panel == .none)
+    }
+
+    /// under the picture: film and Adjust (or the open panel), Photo / Video, then shots, shutter, flip
+    fileprivate var newControls: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                switch panel {
+                case .none: newMain.transition(.move(edge: .bottom).combined(with: .opacity))
+                case .films: newFilms.transition(.move(edge: .bottom).combined(with: .opacity))
+                case .adjust: newAdjust.transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .frame(height: 132, alignment: .bottom)
+            .animation(.spring(response: 0.4, dampingFraction: 0.85), value: panel)
+            bottomRow
+        }
+    }
+
+    fileprivate var newMain: some View {
+        VStack(spacing: 16) {
+            if recording {
+                VStack(spacing: 8) {
+                    if cartridge {
+                        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                            let s = max(0, Int((rollLeft - ctx.date.timeIntervalSince(recStart)).rounded(.up)))
+                            Text("\(film.name.capitalized) · \(s / 60):\(String(format: "%02d", s % 60)) left on this roll")
+                                .font(.footnote).foregroundStyle(R8.text.opacity(0.8)).monospacedDigit()
+                        }
+                    } else {
+                        Text(film.name.capitalized).font(.footnote).foregroundStyle(R8.text.opacity(0.8))
+                    }
+                }
+                .frame(height: 44)
+            } else {
+                HStack(spacing: 8) {
+                    Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { panel = .films }; tick() } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: film.icon).font(.system(size: 14)).foregroundStyle(R8.accent)
+                            Text(film.name.capitalized).font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
+                            Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(R8.text.opacity(0.6))
+                        }
+                        .padding(.horizontal, 16).frame(height: 44)
+                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                    }
+                    .buttonStyle(GlassPress())
+                    .accessibilityLabel("Film: \(film.name). Choose another")
+                    Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { panel = .adjust }; tick() } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "slider.horizontal.3").font(.system(size: 14)).foregroundStyle(R8.text)
+                            Text("Adjust").font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
+                            if look.resetEffects() != look { Circle().fill(R8.accent).frame(width: 6, height: 6) }
+                        }
+                        .padding(.horizontal, 16).frame(height: 44)
+                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                    }
+                    .buttonStyle(GlassPress())
+                }
+            }
+            HStack(spacing: 24) {
+                ForEach([false, true], id: \.self) { video in
+                    let on = video != photoMode
+                    Button { guard !recording else { return }; withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { photoMode = !video }; tick() } label: {
+                        Text(video ? "Video" : "Photo").font(.footnote.weight(on ? .semibold : .regular))
+                            .foregroundStyle(on ? R8.accent : R8.text.opacity(0.6))
+                            .frame(minWidth: 44, minHeight: 32)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .opacity(recording ? 0 : 1)
+        }
+    }
+
+    /// Films: the family chips, the chosen film's line with its star, then a row of films to tap
+    fileprivate var newFilms: some View {
+        let fam: [(String, String)] = [("all", "All"), ("favs", "Favourites")] + Films.families.filter { $0.0 != "all" }
+        let vis = visibleFilms
+        let fav = MoreSheet.favList(favs).contains(film.id)
+        return VStack(alignment: .leading, spacing: 10) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(fam.indices, id: \.self) { j in
+                        let f = fam[j], on = filmShow == f.0
+                        Button { withAnimation(.snappy) { filmShow = f.0 }; tick() } label: {
+                            Text(f.1).font(.footnote.weight(.medium)).foregroundStyle(on ? Color.black : R8.text)
+                                .padding(.horizontal, 12).frame(height: 30)
+                                .background(Capsule().fill(on ? R8.accent : Color.white.opacity(0.1)))
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(height: 30)
+            HStack(spacing: 8) {
+                Text(film.name.capitalized).font(.footnote.weight(.semibold)).foregroundStyle(R8.text)
+                Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.6)).lineLimit(1)
+                Spacer(minLength: 4)
+                Button {
+                    var l = MoreSheet.favList(favs)
+                    if let i = l.firstIndex(of: film.id) { l.remove(at: i) } else { l.append(film.id) }
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { favs = l.joined(separator: ",") }; tick()
+                } label: {
+                    Image(systemName: fav ? "star.fill" : "star").font(.system(size: 15))
+                        .foregroundStyle(fav ? R8.accent : R8.text.opacity(0.7))
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(fav ? "Remove from favourites" : "Add to favourites")
+            }
+            .frame(height: 24)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(vis, id: \.self) { i in
+                            let f = Films.all[i], on = i == filmIndex
+                            Button { guard !recording else { say("Stop recording to change film."); return }; withAnimation(.snappy) { filmIndex = i }; tick() } label: {
+                                VStack(spacing: 4) {
+                                    Image(systemName: f.icon).font(.system(size: 16))
+                                        .foregroundStyle(on ? R8.accent : R8.text)
+                                        .frame(width: 44, height: 44)
+                                        .background(Circle().fill(Color.white.opacity(on ? 0.16 : 0.08)))
+                                        .overlay(Circle().strokeBorder(on ? R8.accent : Color.clear, lineWidth: 2))
+                                    Text(f.name).font(.caption2).foregroundStyle(on ? R8.accent : R8.text.opacity(0.7)).lineLimit(1)
+                                }
+                                .frame(width: 56)
+                            }
+                            .buttonStyle(.plain)
+                            .id(i)
+                        }
+                    }
+                }
+                .onAppear { proxy.scrollTo(filmIndex, anchor: .center) }
+            }
+            .frame(height: 62)
+        }
+    }
+
+    /// Adjust: one ruler for the chosen effect, then the five effects and Advanced
+    fileprivate var newAdjust: some View {
+        let q = NewUI.quick[min(adjSel, NewUI.quick.count - 1)]
+        let v = look[keyPath: q.key]
+        return VStack(spacing: 12) {
+            HStack {
+                Text(q.name).font(.footnote.weight(.semibold)).foregroundStyle(R8.text)
+                Spacer()
+                Text(NewUI.value(v, lo: q.lo)).font(.footnote.monospacedDigit()).foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.5) : R8.accent)
+                    .contentTransition(.numericText(value: Double(v)))
+                    .animation(.snappy(duration: 0.2), value: v)
+            }
+            RulerSlider(value: Binding(get: { look[keyPath: q.key] }, set: { look[keyPath: q.key] = $0 }), lo: q.lo)
+                .frame(height: 22)
+                .accessibilityElement().accessibilityLabel(q.name).accessibilityValue(NewUI.value(v, lo: q.lo))
+            HStack(spacing: 0) {
+                ForEach(NewUI.quick.indices, id: \.self) { i in
+                    let e = NewUI.quick[i], on = i == adjSel, changed = abs(look[keyPath: e.key]) > 0.005
+                    Button { withAnimation(.snappy) { adjSel = i }; tick() } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: e.icon).font(.system(size: 16))
+                                .foregroundStyle(on ? Color.black : R8.text)
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(on ? R8.accent : Color.white.opacity(0.1)))
+                                .overlay(alignment: .topTrailing) { if changed && !on { Circle().fill(R8.accent).frame(width: 7, height: 7) } }
+                            Text(e.name).font(.caption2).foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Button { showAdv = true; tick() } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: "ellipsis").font(.system(size: 16)).foregroundStyle(R8.text)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(Color.white.opacity(0.1)))
+                        Text("Advanced").font(.caption2).foregroundStyle(R8.text.opacity(0.7))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 }
