@@ -187,7 +187,7 @@ struct ContentView: View {
                 Spacer()
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
-                if cartridge { rollBadge.transition(.scale.combined(with: .opacity)) }   // film left on the roll
+                if cartridge && !showMore { rollBadge.transition(.scale.combined(with: .opacity)) }   // film left on the roll
                 else { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred now the torch has moved to the row below
             }
             }
@@ -242,12 +242,23 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (4 Dec, Pulkit) the film's name sits on the foot of the picture while settings are open
                         if showMore {
-                            FilmHeader(look: $look, film: film,
-                                       onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
-                                .padding(.horizontal, 16).padding(.bottom, 14).padding(.top, 44)
-                                .background(LinearGradient(colors: [.clear, .black.opacity(0.55), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+                            FilmHeader(look: $look, film: film)
+                                .padding(.top, 56)
+                                .background(LinearGradient(colors: [.clear, .black.opacity(0.5), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
                                                 .allowsHitTesting(false))
                                 .transition(.opacity)
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) {                  // Done, in the top corner while settings are open
+                        if showMore {
+                            Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } } label: {
+                                Text("Done").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
+                                    .padding(.horizontal, 16).frame(height: 34)
+                                    .background(DrawnGlass(shape: Capsule(), fill: R8.backPillColour))
+                            }
+                            .buttonStyle(GlassPress())
+                            .padding(12)
+                            .transition(.opacity)
                         }
                     }
                     .overlay(Color.black.opacity(launched ? filmFade : 1).allowsHitTesting(false))   // fades up on opening, dips on a film change
