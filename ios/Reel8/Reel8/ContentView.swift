@@ -136,6 +136,10 @@ struct ContentView: View {
             }
             cam.showFilm(filmIndex)
             cam.setWhiteBalance(UserDefaults.standard.integer(forKey: "whiteBalance"))
+            // "My films" (4 Dec): a starter ten the first time; an older, longer list of stars is cut to ten
+            let mine = MoreSheet.favList(favs).filter { id in Films.all.contains { $0.id == id } }
+            if mine.isEmpty { favs = MoreSheet.starter.joined(separator: ",") }
+            else if mine.count > MoreSheet.stackMax || mine.count != MoreSheet.favList(favs).count { favs = mine.prefix(MoreSheet.stackMax).joined(separator: ",") }
             push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
         .onChange(of: look) { _, l in
             push()
@@ -256,7 +260,7 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .topTrailing) {                  // favourite in the top-right corner (4 Dec)
                         if showMore {
-                            FinderStar(film: film).padding(12).transition(.opacity)
+                            FinderStar(film: film, say: say).padding(12).transition(.opacity)
                         }
                     }
                     .overlay(alignment: .bottomTrailing) {               // favourite, reset, done up the right side (4 Dec)
@@ -312,13 +316,10 @@ struct ContentView: View {
     }
 
     // MARK: - the films
-    /// the films the strip shows (Settings › More): all, favourites or one family; the one in use is always there
+    /// the films the strip shows: "My films" (4 Dec), the starred ones, ten at most; the one in use is always there
     private var visibleFilms: [Int] {
         let fav = Set(MoreSheet.favList(favs))
-        var v = Films.all.indices.filter { i in
-            let f = Films.all[i]
-            switch filmShow { case "all": return true; case "favs": return fav.contains(f.id); default: return f.family == filmShow }
-        }
+        var v = Films.all.indices.filter { fav.contains(Films.all[$0].id) }
         if v.isEmpty { v = Array(Films.all.indices) }
         if !v.contains(filmIndex) { v.append(filmIndex); v.sort() }
         return v

@@ -90,6 +90,21 @@ struct MoreSheet: View {
     @AppStorage("newUI") private var newUI = false
     private var starred: Bool { Self.favList(favs).contains(film.id) }
     static func favList(_ s: String) -> [String] { s.split(separator: ",").map(String.init) }
+    // (4 Dec, Pulkit) "My films": the starred films ARE the strip, ten at most
+    static let stackMax = 10
+    static let starter = ["C200", "P160", "P800", "EKTAR", "MOCHA", "200T", "250D", "BW", "NEON", "VERITA"]
+    enum StackChange { case added, removed, full, last }
+    /// stars or un-stars a film; refuses an eleventh, and refuses to empty the strip
+    static func toggle(_ id: String, in favs: inout String) -> StackChange {
+        var l = favList(favs)
+        if let i = l.firstIndex(of: id) {
+            guard l.count > 1 else { return .last }
+            l.remove(at: i); favs = l.joined(separator: ","); return .removed
+        }
+        guard l.count < stackMax else { return .full }
+        l.append(id); favs = l.joined(separator: ","); return .added
+    }
+    @State private var pickFilms = false
 
     static let back = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)     // the back pills' colour
     static let chosen = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour
@@ -276,16 +291,17 @@ struct MoreSheet: View {
             divider
             pillRow("Photo frame", ["None", "Film", "Date"], selected: photoFrame) { i in photoFrame = i }
             divider
-            HStack {
-                named("Films in the strip")
-                Spacer()
-                Picker("Films in the strip", selection: $filmShow) {
-                    Text("All").tag("all"); Text("Favourites").tag("favs")
-                    Text("Classic").tag("classic"); Text("Latte").tag("latte"); Text("Odd").tag("odd"); Text("Black and white").tag("bw")
+            Button { pickFilms = true; tick() } label: {
+                HStack(spacing: 6) {
+                    named("My films")
+                    Spacer()
+                    Text("\(Self.favList(favs).count) of \(Self.stackMax)").font(.footnote.monospacedDigit()).foregroundStyle(R8.accent)
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(R8.text.opacity(0.4))
                 }
-                .pickerStyle(.menu).tint(R8.accent)
+                .frame(height: Self.rowH).contentShape(Rectangle())
             }
-            .frame(height: Self.rowH)
+            .buttonStyle(.plain)
+            .sheet(isPresented: $pickFilms) { FilmPicker() }
             Text("Film colours use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -504,18 +520,21 @@ struct FinderActions: View {
     }
 }
 
-/// (4 Dec, Pulkit) Favourite in the top-right corner of the picture, the same size as reset and done
+/// (4 Dec, Pulkit) The star in the top-right corner of the picture: in "My films" or not
 struct FinderStar: View {
     let film: Film
+    var say: (String) -> Void = { _ in }
     @AppStorage("favs") private var favs = ""
     private var starred: Bool { MoreSheet.favList(favs).contains(film.id) }
 
     var body: some View {
         Button {
-            var l = MoreSheet.favList(favs)
-            if let i = l.firstIndex(of: film.id) { l.remove(at: i) } else { l.append(film.id) }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { favs = l.joined(separator: ",") }
-            Haptics.tick()
+            var f = favs
+            switch MoreSheet.toggle(film.id, in: &f) {
+            case .full: Haptics.edge(); say("My films is full (\(MoreSheet.stackMax)). Remove one first.")
+            case .last: Haptics.edge(); say("Keep at least one film.")
+            default: withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { favs = f }; Haptics.tick()
+            }
         } label: {
             Image(systemName: starred ? "star.fill" : "star").resizable().scaledToFit()
                 .contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: starred)
@@ -523,7 +542,96 @@ struct FinderStar: View {
                 .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
         }
         .buttonStyle(GlassPress())
-        .accessibilityLabel(starred ? "Remove from favourites" : "Add to favourites")
+        .accessibilityLabel(starred ? "Remove from My films" : "Add to My films")
+    }
+}
+
+/// (4 Dec, Pulkit) Every film, in groups. Tap to put a film in the strip or take it out; ten at most.
+struct FilmPicker: View {
+    @AppStorage("favs") private var favs = ""
+    @Environment(\.dismiss) private var dismiss
+    @State private var nudge = 0
+
+    static func group(_ f: Film) -> String {
+        switch f.family {
+        case "bw": return "Black and white"
+        case "latte": return "Latte"
+        case "odd": return "Odd"
+        default: return f.about.contains("In the spirit of") ? "Real films" : "Everyday"
+        }
+    }
+    private static let order = ["Real films", "Everyday", "Latte", "Black and white", "Odd"]
+
+    var body: some View {
+        let mine = MoreSheet.favList(favs), full = mine.count >= MoreSheet.stackMax
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("My films").font(.title3.weight(.semibold))
+                    Text(full ? "\(mine.count) of \(MoreSheet.stackMax). Remove one to add another." : "\(mine.count) of \(MoreSheet.stackMax). These show in the film strip.")
+                        .font(.footnote).foregroundStyle(full ? R8.accent : R8.text.opacity(0.55))
+                        .modifier(Shake(n: CGFloat(nudge)))
+                }
+                Spacer()
+                Button("Done") { dismiss() }.font(.body.weight(.semibold)).tint(R8.accent)
+            }
+            .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 8)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Self.order, id: \.self) { g in
+                        let films = Films.all.filter { Self.group($0) == g }
+                        if !films.isEmpty {
+                            Text(g).font(.footnote.weight(.medium)).foregroundStyle(R8.text.opacity(0.5))
+                                .padding(.top, 20).padding(.bottom, 8)
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+                                ForEach(films, id: \.id) { f in cell(f, on: mine.contains(f.id), full: full) }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 20).padding(.bottom, 32)
+            }
+        }
+        .foregroundStyle(R8.text)
+        .background(Color(white: 0.05).ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func cell(_ f: Film, on: Bool, full: Bool) -> some View {
+        Button {
+            var s = favs
+            switch MoreSheet.toggle(f.id, in: &s) {
+            case .full, .last: Haptics.edge(); withAnimation(.linear(duration: 0.35)) { nudge += 1 }
+            default: withAnimation(.snappy(duration: 0.2)) { favs = s }; Haptics.tick()
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: f.icon).font(.system(size: 15)).frame(width: 22)
+                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.6))
+                Text(f.name.capitalized).font(.subheadline.weight(on ? .semibold : .regular)).lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: on ? "star.fill" : "star").font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.3))
+            }
+            .padding(.horizontal, 14).frame(height: 48)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? MoreSheet.chosen : Color.white.opacity(0.07)))
+            .opacity(!on && full ? 0.5 : 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(f.name)
+        .accessibilityValue(on ? "In My films" : "Not in My films")
+    }
+}
+
+/// a small sideways shake, for "no, it is full"
+private struct Shake: GeometryEffect {
+    var n: CGFloat
+    var animatableData: CGFloat { get { n } set { n = newValue } }
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 6 * sin(n * .pi * 4), y: 0))
     }
 }
 

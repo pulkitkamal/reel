@@ -28,3 +28,6 @@
   Not yet checked on a clip from the phone app itself; the clips he has sent so far came from the web app.
 - Still unanswered: loosening the Super 8 ties (name, frame softness, 18 fps start, roll countdown); the list of
   8 small animations.
+- **My films** (built 4 Dec): the starred films are the strip, ten at most (MoreSheet.toggle / stackMax / starter;
+  FilmPicker opens from More › My films). A starter ten is set the first time. Films outside the ten are reached
+  only through that list. Pulkit's later thought: extra stacks (more than one set of ten) could be a paid add-on.
