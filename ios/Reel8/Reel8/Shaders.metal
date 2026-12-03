@@ -277,7 +277,7 @@ fragment float4 presentFS(VOut in [[stage_in]], texture2d<float> tex [[texture(0
     constexpr sampler s(address::clamp_to_edge, filter::linear);
     if (p.fill.w > 0.5) return float4(tex.sample(s, 0.5 + (in.uv - 0.5) * p.fill.xy).rgb, 1.0);   // the picture filling the whole screen
     // The shot (3 Dec): sharp, with rounded corners (fill.z = corner radius as a part of the frame's height);
-    // what the chosen shape trims off is a plain dark tint, as the back pills (#181818 at 80% over black).
+    // what the chosen shape trims off is the picture, dimmed.
     float2 q = (in.uv - p.shot.xy) / p.shot.zw;
     float aspect = p.frame.x;                                     // frame width over height, to keep the corners round
     float2 hs = p.shot.zw * 0.5, cen = p.shot.xy + hs;
@@ -288,9 +288,11 @@ fragment float4 presentFS(VOut in [[stage_in]], texture2d<float> tex [[texture(0
     float sd = length(dc) + min(max(d.x + rad, d.y + rad), 0.0) - rad;    // < 0 inside the rounded shot
     float px = max(fwidth(in.uv.y), 1e-5);
     float inside = 1.0 - smoothstep(-px, px, sd);
-    float3 tint = float3(0.075);
-    float3 pic = tex.sample(s, clamp(q, 0.0, 1.0)).rgb;
-    return float4(mix(tint, pic, inside), 1.0);
+    // Beyond the shot the picture carries on, sharp but dimmed: the camera has nothing there, so it is the shot's edge
+    // reflected outward, which runs on from the shot with no break at its rounded edge.
+    constexpr sampler m(address::mirrored_repeat, filter::linear);
+    float3 pic = tex.sample(m, q).rgb;
+    return float4(pic * mix(0.38, 1.0, inside), 1.0);
 }
 
 // ---------- for the web app's own shaders (WebGPU.swift) ----------
