@@ -265,7 +265,7 @@ struct VOut { float4 pos [[position]]; float2 uv; };
 // The finished picture on the whole screen (3 Dec): the shot is drawn sharp inside its rectangle (shot.xy = top-left,
 // shot.zw = size, both as parts of the screen); around it the same picture, enlarged to fill the screen, softened and dimmed,
 // so the screen is all picture while it stays plain what is in the shot.
-struct ScreenP { float4 shot; float4 fill; };    // fill.xy: how much of the picture the full screen spans (aspect fill); fill.z: dim
+struct ScreenP { float4 shot; float4 fill; float4 frame; };   // frame.x: frame width over height; frame.y: corner radius (part of height)    // fill.xy: how much of the picture the full screen spans (aspect fill); fill.z: dim
 vertex VOut presentVS(uint vid [[vertex_id]]) {
     float2 pos = float2((vid << 1) & 2, vid & 2) * 2.0 - 1.0;
     VOut o;
@@ -276,28 +276,21 @@ vertex VOut presentVS(uint vid [[vertex_id]]) {
 fragment float4 presentFS(VOut in [[stage_in]], texture2d<float> tex [[texture(0)]], constant ScreenP &p [[buffer(0)]]) {
     constexpr sampler s(address::clamp_to_edge, filter::linear);
     if (p.fill.w > 0.5) return float4(tex.sample(s, 0.5 + (in.uv - 0.5) * p.fill.xy).rgb, 1.0);   // the picture filling the whole screen
+    // The shot (3 Dec): sharp, with rounded corners (fill.z = corner radius as a part of the frame's height);
+    // what the chosen shape trims off is a plain dark tint, as the back pills (#181818 at 80% over black).
     float2 q = (in.uv - p.shot.xy) / p.shot.zw;
-    if (all(q >= 0.0) && all(q <= 1.0)) return float4(tex.sample(s, q).rgb, 1.0);
-    float2 f = 0.5 + (in.uv - 0.5) * p.fill.xy;                     // the picture enlarged to fill the frame
-    // The trim, as frosted glass (3 Dec): a wide soft blur, calmer colour, light near the shot and deepening outwards,
-    // a soft shadow where it meets the shot, and a fine light line along the shot's edge.
-    float3 c = float3(0.0); float w = 0.0;
-    for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) {   // close samples, so no doubled edges
-        float k = exp(-float(i * i + j * j) / 9.0);
-        c += tex.sample(s, f + float2(i, j) * 0.013).rgb * k; w += k;
-    }
-    c /= w;
-    float l = dot(c, float3(0.299, 0.587, 0.114));
-    c = mix(float3(l), c, 0.65);                                   // calmer colour
-    c = mix(c, float3(l) * 0.9 + 0.06, 0.18);                      // a little frost
-    float2 dd = max(max(p.shot.xy - in.uv, in.uv - (p.shot.xy + p.shot.zw)), 0.0);
-    float dist = length(dd);                                       // how far outside the shot
-    c *= mix(0.62, 0.38, smoothstep(0.0, 0.22, dist));             // light by the shot, deeper outwards
-    c *= 1.0 - 0.38 * exp(-dist * 90.0);                           // a soft shadow at the shot's edge
-    float px = max(fwidth(in.uv.x), fwidth(in.uv.y));
-    float rim = 1.0 - smoothstep(0.0, px * 1.5, dist);
-    c = mix(c, float3(1.0), 0.32 * rim);                          // the fine light edge
-    return float4(c, 1.0);
+    float aspect = p.frame.x;                                     // frame width over height, to keep the corners round
+    float2 hs = p.shot.zw * 0.5, cen = p.shot.xy + hs;
+    float2 d = abs(in.uv - cen) - hs;                             // in frame parts
+    d.x *= aspect;                                                // measure across in the same units as down
+    float rad = p.frame.y;
+    float2 dc = max(d + rad, 0.0);
+    float sd = length(dc) + min(max(d.x + rad, d.y + rad), 0.0) - rad;    // < 0 inside the rounded shot
+    float px = max(fwidth(in.uv.y), 1e-5);
+    float inside = 1.0 - smoothstep(-px, px, sd);
+    float3 tint = float3(0.075);
+    float3 pic = tex.sample(s, clamp(q, 0.0, 1.0)).rgb;
+    return float4(mix(tint, pic, inside), 1.0);
 }
 
 // ---------- for the web app's own shaders (WebGPU.swift) ----------

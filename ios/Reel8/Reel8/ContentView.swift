@@ -141,6 +141,11 @@ struct ContentView: View {
                     .task(id: shotKey) {
                         cam.renderer?.shotRect = CGRect(x: (w - sw) / 2 / w, y: (h - sh) / 2 / h, width: sw / w, height: sh / h)
                     }
+                    .overlay(alignment: .topLeading) {             // the shape's name in the shot's top-left corner (bottom-left has 18 fps)
+                        Text(shape).font(.caption2).foregroundStyle(R8.text.opacity(0.58))
+                            .padding(.leading, (w - sw) / 2 + 15).padding(.top, (h - sh) / 2 + 11)
+                            .allowsHitTesting(false)
+                    }
                     .overlay(alignment: .bottom) {
                         if dialShown { ZoomDial(zoom: zoom).frame(width: w, height: min(h * 0.4, 150)).transition(.opacity) }
                     }

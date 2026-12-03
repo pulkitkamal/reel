@@ -49,7 +49,7 @@ final class FilmRenderer {
     var fps = 18                                      // the film's speed (S.fps)
     var scaleTo: (Int, Int)?                          // Safari scales a bigger camera mode down to this size
 
-    private struct ScreenP { var shot: SIMD4<Float>; var fill: SIMD4<Float> }
+    private struct ScreenP { var shot: SIMD4<Float>; var fill: SIMD4<Float>; var frame: SIMD4<Float> }
     /// Where the shot sits on the screen, as parts of the screen (x, y from the top-left, width, height). Nil: the shot fills the view.
     /// (Its own lock: the frame code already holds `lock` when it draws, and NSLock cannot be taken twice.)
     var shotRect: CGRect? { get { rectLock.lock(); defer { rectLock.unlock() }; return _shotRect } set { rectLock.lock(); _shotRect = newValue; rectLock.unlock() } }
@@ -491,7 +491,8 @@ final class FilmRenderer {
             let r = shotRect ?? CGRect(x: 0, y: 0, width: 1, height: 1)
             let fill: SIMD2<Float> = da > ta ? [1, ta / da] : [da / ta, 1]
             var pp = ScreenP(shot: [Float(r.minX), Float(r.minY), Float(max(r.width, 0.001)), Float(max(r.height, 0.001))],
-                             fill: [fill.x, fill.y, 0.38, r.width >= 0.999 && r.height >= 0.999 ? 1 : 0])   // whole screen: picture fills it
+                             fill: [fill.x, fill.y, 0.38, r.width >= 0.999 && r.height >= 0.999 ? 1 : 0],   // whole frame: picture fills it
+                             frame: [da, Float(12 * layer.contentsScale / max(ds.height, 1)), 0, 0])        // 12 pt rounded corners
             if let enc = cb.makeRenderCommandEncoder(descriptor: rp) {
                 enc.setRenderPipelineState(presentPSO)
                 enc.setFragmentBytes(&pp, length: MemoryLayout<ScreenP>.stride, index: 0)
