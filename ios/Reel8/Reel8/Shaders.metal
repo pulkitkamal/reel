@@ -320,16 +320,25 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
 // Applied to the strip's names. pill = centre x, centre y, half width, half height (points).
 // Inside the pill the names are seen slightly enlarged; in a band along its rim, what lies just outside is drawn in and
 // bent around the rim's curve, so a letter crossing the edge stretches and curls the way it does under real glass.
-[[ stitchable ]] half4 r8Lens(float2 p, SwiftUI::Layer layer, float4 pill, float band) {
-    float2 c = pill.xy, q = p - c;
-    float a = max(pill.z - pill.w, 0.0);
+[[ stitchable ]] half4 r8Lens(float2 p, SwiftUI::Layer layer, float4 pill, float band, float press) {
+    // press (0..1): a finger is on it. Then, as the Health app's tab bar, the lens swells past the strip, magnifies more,
+    // bends harder at its rim and splits the light there into a faint rainbow.
+    float2 c = pill.xy;
+    float2 hsz = pill.zw * float2(1.0 + 0.12 * press, 1.0 + 0.32 * press);
+    float2 q = p - c;
+    float a = max(hsz.x - hsz.y, 0.0);
     float qx = max(abs(q.x) - a, 0.0);
-    float2 e = float2(sign(q.x) * qx, q.y);                 // from the nearest point of the capsule's spine
-    float d = length(e) - pill.w;                           // < 0 inside the pill
+    float2 e = float2(sign(q.x) * qx, q.y);
+    float d = length(e) - hsz.y;                            // < 0 inside the lens
     if (d >= 0.0) return layer.sample(p);
     float2 n = length(e) > 0.001 ? normalize(e) : float2(0.0, sign(q.y));
-    float2 s = c + q / 1.06;                                // a touch of magnification inside the glass
-    float t = clamp(1.0 + d / band, 0.0, 1.0);              // 0 deep inside, 1 at the rim
-    s += n * band * t * t * 1.15;                           // near the rim: reach outward, so the outside bends in
-    return layer.sample(s);
+    float bd = band * (1.0 + 0.6 * press);
+    float2 s = c + q / (1.06 + 0.16 * press);               // magnification
+    float t = clamp(1.0 + d / bd, 0.0, 1.0);                // 0 deep inside, 1 at the rim
+    s += n * bd * t * t * (1.15 + 0.5 * press);             // the rim bends what lies just outside inward
+    float disp = press * 2.2 * t;                           // a faint rainbow at the rim while pressed
+    half4 g = layer.sample(s);
+    half4 r = layer.sample(s + n * disp);
+    half4 b = layer.sample(s - n * disp);
+    return half4(r.r, g.g, b.b, max(max(r.a, g.a), b.a));
 }

@@ -64,9 +64,8 @@ struct FilmScrubber: View {
             let pressing = dragFrom != nil
             let spacing = t.isEmpty ? 60 : t.reduce(0, +) / CGFloat(t.count) + Self.gap + Self.pillPad
 
-            StripDrawing(scrubber: self, f: fp, pressing: pressing, size: g.size)
-            .frame(width: g.size.width, height: g.size.height)
-            .clipped()
+            StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, size: g.size)
+            .frame(width: g.size.width, height: g.size.height)        // not clipped: a pressed lens may swell past the strip
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: pressing)
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .local) { pt in
@@ -131,9 +130,9 @@ struct FilmScrubber: View {
 private struct StripDrawing: View, Animatable {
     let scrubber: FilmScrubber
     var f: CGFloat
-    let pressing: Bool
+    var press: CGFloat                    // 0..1, a finger on the strip (animated, so the lens swells smoothly)
     let size: CGSize
-    var animatableData: CGFloat { get { f } set { f = newValue } }
+    var animatableData: AnimatablePair<CGFloat, CGFloat> { get { .init(f, press) } set { f = newValue.first; press = newValue.second } }
 
     var body: some View {
         let s = scrubber, t = s.textW, n = s.names.count
@@ -145,7 +144,7 @@ private struct StripDrawing: View, Animatable {
         let inner = Capsule().size(width: iw, height: h).offset(x: mid - iw / 2, y: (size.height - h) / 2)
         let lens = LensOnly()
             .frame(width: pw, height: h)
-            .scaleEffect(x: pressing ? 1.05 : 1, y: pressing ? 1.08 : 1)
+            .scaleEffect(x: 1 + 0.12 * press, y: 1 + 0.32 * press)
             .position(x: mid, y: size.height / 2)
         ZStack {
             lens                                 // the glass pill, behind the names
@@ -169,8 +168,8 @@ private struct StripDrawing: View, Animatable {
                 .mask(pill.fill(.black))
             }
             .frame(width: size.width, height: size.height)
-            .layerEffect(ShaderLibrary.r8Lens(.float4(Float(mid), Float(size.height / 2), Float(pw / 2), Float(h / 2)), .float(9)),
-                         maxSampleOffset: CGSize(width: 14, height: 14))
+            .layerEffect(ShaderLibrary.r8Lens(.float4(Float(mid), Float(size.height / 2), Float(pw / 2), Float(h / 2)), .float(9), .float(Float(press))),
+                         maxSampleOffset: CGSize(width: 24, height: 24))
             .allowsHitTesting(false)
         }
     }

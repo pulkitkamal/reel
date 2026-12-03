@@ -191,9 +191,13 @@ struct ContentView: View {
     // MARK: - zoom, video or photo, shape
     private var controlRow: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 0) {
-                modeButton(video: true)
-                modeButton(video: false)
+            ZStack(alignment: .leading) {
+                LensBody(press: 0).frame(width: 44, height: 36).offset(x: photoMode ? 44 : 0)    // the glass under the chosen one
+                HStack(spacing: 0) {
+                    modeButton(video: true)
+                    modeButton(video: false)
+                }
+                .r8Lens(centre: CGPoint(x: photoMode ? 66 : 22, y: 18), half: CGSize(width: 22, height: 18), press: 0)
             }
             .padding(4).frame(width: 96, height: 44).containerGlass(Capsule())
             shapeButton
@@ -237,7 +241,11 @@ struct ContentView: View {
             let cx = { (z: CGFloat) in first + slot * (z - 1) }
             let at = (zoom - 1)
             let label = abs(zoom - zoom.rounded()) < 0.05 ? "\(Int(zoom.rounded()))×" : String(format: "%.1f×", zoom)
+            let zPress: CGFloat = zoomDrag?.moved == true ? 1 : 0
             ZStack(alignment: .topLeading) {
+                LensBody(press: zPress).frame(width: pw, height: 36)
+                    .position(x: cx(zoom), y: g.size.height / 2).allowsHitTesting(false)
+                ZStack(alignment: .topLeading) {
                 ForEach([1, 2, 3, 4], id: \.self) { n in
                     Text("\(n)×").font(R8.body).kerning(R8.bodyKern).monospacedDigit()
                         .foregroundStyle(R8.text.opacity(Double(min(1, abs(CGFloat(n - 1) - at) * 1.6))))
@@ -247,10 +255,13 @@ struct ContentView: View {
                 }
                 Text(label).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.accent)
                     .frame(width: pw, height: 36)
-                    .selectedLens()
                     .position(x: cx(zoom), y: g.size.height / 2)
                     .allowsHitTesting(false)
+                }
+                .frame(width: g.size.width, height: g.size.height)
+                .r8Lens(centre: CGPoint(x: cx(zoom), y: g.size.height / 2), half: CGSize(width: pw / 2, height: 18), press: zPress)
             }
+            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: zPress)
             .frame(width: g.size.width, height: g.size.height)
             .contentShape(Capsule())
             .gesture(DragGesture(minimumDistance: 0)
@@ -382,7 +393,6 @@ struct ContentView: View {
             Image(systemName: video ? "play.rectangle.fill" : "camera.fill").font(.system(size: 13))
                 .foregroundStyle(on ? R8.accent : R8.text)
                 .frame(width: 44, height: 36)
-                .modifier(LensIf(on: on))
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel(video ? "Video" : "Photo")

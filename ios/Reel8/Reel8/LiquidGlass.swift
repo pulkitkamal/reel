@@ -238,3 +238,23 @@ struct LensOnly: View {
         #endif
     }
 }
+
+
+/// The one lens used everywhere a choice is made (film strip, zoom, video or photo), as Apple's own (3 Dec):
+/// what is under it is magnified a touch and bent at its rim; with a finger on it, it swells, bends harder and
+/// splits the light at its rim into a faint rainbow. centre and half size in the view's own points.
+extension View {
+    func r8Lens(centre: CGPoint, half: CGSize, press: CGFloat) -> some View {
+        self.layerEffect(ShaderLibrary.r8Lens(.float4(Float(centre.x), Float(centre.y), Float(half.width), Float(half.height)),
+                                              .float(9), .float(Float(press))),
+                         maxSampleOffset: CGSize(width: 24, height: 24))
+    }
+}
+
+/// The lens's glass body, swelling with the press as the bend does.
+struct LensBody: View {
+    var press: CGFloat
+    var body: some View {
+        LensOnly().scaleEffect(x: 1 + 0.12 * press, y: 1 + 0.32 * press)
+    }
+}
