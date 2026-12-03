@@ -184,7 +184,7 @@ final class FilmRenderer {
     private var hqFlip = false, hqN = 0, hqSize = 0
     private var aeReady = false
     // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
-    private var perfGpu = 0.0, perfN = 0, perfT = 0.0
+    private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0
     private var camGain = 0.0, filmLog = 0.0, filmT = 0.0, realLogT = 0.0
     static let realLight = false                    // off: tried 3 Dec, the glow came out far too strong when the camera darkened. Same halation as the web app.
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil) {
@@ -400,6 +400,11 @@ final class FilmRenderer {
             if abs(dyn.aeY) < 0.01 { dyn.aeY = 0 }
             dyn.ae = max(-1.5, min(1.5, dyn.aeY - x))
         }
+        // (timing, 3 Dec: everything before the film pass in its own batch, so the two can be measured apart)
+        cb.addCompletedHandler { [weak self] c in self?.perfPre += (c.gpuEndTime - c.gpuStartTime) * 1000 }
+        cb.commit()
+        guard let nb = queue.makeCommandBuffer() else { return }
+        cb = nb; gpu.cb = nb
         // the film itself
         gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(7, HB2.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex); gpu.bind(4, noiseTex)
         gpu.bind(5, lt ?? noiseTex); gpu.bind(6, grainTex)
@@ -525,8 +530,8 @@ final class FilmRenderer {
             if let self {
                 self.perfGpu += (c.gpuEndTime - c.gpuStartTime) * 1000; self.perfN += 1
                 if t0 - self.perfT > 2 {
-                    if self.perfT > 0 { print(String(format: "Reel8 speed: %.1f film frames/s, chip %.1f ms each, %dx%d", Double(self.perfN) / (t0 - self.perfT), self.perfGpu / Double(max(1, self.perfN)), w, h)) }
-                    self.perfT = t0; self.perfGpu = 0; self.perfN = 0
+                    if self.perfT > 0 { print(String(format: "Reel8 speed: %.1f film frames/s, chip: %.1f ms before the film pass, %.1f ms film pass + screen, %dx%d", Double(self.perfN) / (t0 - self.perfT), self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h)) }
+                    self.perfT = t0; self.perfGpu = 0; self.perfPre = 0; self.perfN = 0
                 }
             }
             _ = keep                                            // keep the camera picture until the chip is done with it
