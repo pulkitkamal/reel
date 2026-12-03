@@ -278,13 +278,26 @@ fragment float4 presentFS(VOut in [[stage_in]], texture2d<float> tex [[texture(0
     if (p.fill.w > 0.5) return float4(tex.sample(s, 0.5 + (in.uv - 0.5) * p.fill.xy).rgb, 1.0);   // the picture filling the whole screen
     float2 q = (in.uv - p.shot.xy) / p.shot.zw;
     if (all(q >= 0.0) && all(q <= 1.0)) return float4(tex.sample(s, q).rgb, 1.0);
-    float2 f = 0.5 + (in.uv - 0.5) * p.fill.xy;                     // the picture enlarged to fill the screen
+    float2 f = 0.5 + (in.uv - 0.5) * p.fill.xy;                     // the picture enlarged to fill the frame
+    // The trim, as frosted glass (3 Dec): a wide soft blur, calmer colour, light near the shot and deepening outwards,
+    // a soft shadow where it meets the shot, and a fine light line along the shot's edge.
     float3 c = float3(0.0); float w = 0.0;
-    for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {   // a soft blur (25 looks)
-        float k = exp(-float(i * i + j * j) / 4.0);
-        c += tex.sample(s, f + float2(i, j) * 0.016).rgb * k; w += k;
+    for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) {   // close samples, so no doubled edges
+        float k = exp(-float(i * i + j * j) / 9.0);
+        c += tex.sample(s, f + float2(i, j) * 0.013).rgb * k; w += k;
     }
-    return float4(c / w * p.fill.z, 1.0);
+    c /= w;
+    float l = dot(c, float3(0.299, 0.587, 0.114));
+    c = mix(float3(l), c, 0.65);                                   // calmer colour
+    c = mix(c, float3(l) * 0.9 + 0.06, 0.18);                      // a little frost
+    float2 dd = max(max(p.shot.xy - in.uv, in.uv - (p.shot.xy + p.shot.zw)), 0.0);
+    float dist = length(dd);                                       // how far outside the shot
+    c *= mix(0.62, 0.38, smoothstep(0.0, 0.22, dist));             // light by the shot, deeper outwards
+    c *= 1.0 - 0.38 * exp(-dist * 90.0);                           // a soft shadow at the shot's edge
+    float px = max(fwidth(in.uv.x), fwidth(in.uv.y));
+    float rim = 1.0 - smoothstep(0.0, px * 1.5, dist);
+    c = mix(c, float3(1.0), 0.32 * rim);                          // the fine light edge
+    return float4(c, 1.0);
 }
 
 // ---------- for the web app's own shaders (WebGPU.swift) ----------
