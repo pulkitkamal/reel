@@ -202,7 +202,7 @@ struct ContentView: View {
                 .r8Lens(centre: CGPoint(x: photoMode ? 66 : 22, y: 18), half: CGSize(width: 22, height: 18), press: 0)
             }
             .padding(4).frame(width: 96, height: 44).containerGlass(Capsule())
-            shapeButton
+            // shapeButton        // taken off the screen for now (3 Dec); kept in the code, just in case
             zoomPills                       // on the right, taking the rest of the row
         }
         .frame(height: 44)
