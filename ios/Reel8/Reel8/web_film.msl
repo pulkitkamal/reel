@@ -658,14 +658,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         gd += (n1 - 0.5) * 0.012 * m + (n2 - 0.5) * 0.0018 * m - smoothstep(0.8, 0.93, n3) * 0.016 * m - smoothstep(0.62, 0.85, n4) * 0.006 * m;
         float gk = smoothstep(-1.8 * (m / 1080.0), 1.8 * (m / 1080.0), gd);
         float px = m / 1080.0;
-        // specks of dirt on the film, new ones every frame: mostly dark, now and then a bright one (as in an 8mm overlay)
-        float2 sq = P / m * 0.35;
-        float3 s1 = uNoise.sample(uNoiseSmplr, sq + float2(sd * 0.371, sd * 0.713)).xyz;
-        float3 s2 = uNoise.sample(uNoiseSmplr, sq * 1.6 + float2(sd * 0.529, sd * 0.177)).xyz;
-        float dark = smoothstep(0.6, 0.65, fast::min(s1.x, fast::min(s1.y, s1.z)));
-        float lite = smoothstep(0.63, 0.67, fast::min(s2.x, fast::min(s2.y, s2.z)));
-        outc = mix(outc, outc * 0.12, float3(dark));
-        outc = mix(outc, float3(0.92, 0.93, 0.9), float3(lite * 0.8));
+        // (3 Dec) the dirt specks were taken out again: Pulkit did not want black dust here
         // the long scratch: one thin line down the film that stays for a while and drifts
         if (v_179.uLab3.y > 0.0)
         {
