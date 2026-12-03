@@ -153,6 +153,15 @@ struct ContentView: View {
                     }
                     .animation(.easeOut(duration: 0.2), value: dialShown)
                     .overlay(alignment: .top) { finderControls.padding(12) }         // 18 fps and the torch in the top corners
+                    .overlay(alignment: .bottom) {                 // a soft blur and darkening rising from the foot, behind the films
+                        ZStack {
+                            Rectangle().fill(.ultraThinMaterial)
+                                .mask(LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: .top, endPoint: .bottom))
+                            LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+                        }
+                        .frame(height: 120)
+                        .allowsHitTesting(false)
+                    }
                     .overlay(alignment: .bottom) { filmStrip.padding(.horizontal, 12).padding(.bottom, 12) }   // the films at the foot, no bar
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
