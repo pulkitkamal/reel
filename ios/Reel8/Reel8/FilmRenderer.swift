@@ -184,6 +184,7 @@ final class FilmRenderer {
     private var hqFlip = false, hqN = 0, hqSize = 0
     private var aeReady = false
     private var lastCheck = 0.0
+    static let speedLog = false
     // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
     private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0, perfIn = 0.0, perfInN = 0, perfCam = 0
     private var camGain = 0.0, filmLog = 0.0, filmT = 0.0, realLogT = 0.0
@@ -201,7 +202,7 @@ final class FilmRenderer {
         if fw && s.burn { let u = R(); startFilmFlare(u < 0.2 ? 1 : u < 0.65 ? 0.55 : 0.22) }
         guard let cb = queue.makeCommandBuffer() else { return }
         gpu.cb = cb
-        if now - lastCheck > 4000, !gpu.checking { lastCheck = now; gpu.checking = true; gpu.checks = [] }
+        if now - lastCheck > 12000, !gpu.checking { lastCheck = now; gpu.checking = true; gpu.checks = [] }
         var yRef: CVMetalTexture?, cRef: CVMetalTexture?
         var developed = false
         defer {
@@ -534,7 +535,7 @@ final class FilmRenderer {
             if let self {
                 self.perfGpu += (c.gpuEndTime - c.gpuStartTime) * 1000; self.perfN += 1
                 if t0 - self.perfT > 2 {
-                    if self.perfT > 0 { let el = t0 - self.perfT, busy = (self.perfIn + self.perfPre + self.perfGpu) / (el * 10)
+                    if self.perfT > 0 && FilmRenderer.speedLog { let el = t0 - self.perfT, busy = (self.perfIn + self.perfPre + self.perfGpu) / (el * 10)
                     print(String(format: "Reel8 speed: camera %.0f/s, film %.1f/s | chip busy %.0f%% | per film frame: extra camera pictures %.1f ms (%ld), develop %.1f ms, film pass + screen %.1f ms | %ldx%ld | heat %@",
                                  Double(self.perfCam) / el, Double(self.perfN) / el, busy, self.perfIn / Double(max(1, self.perfN)), self.perfInN, self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h, ["normal", "warm", "hot (slowed)", "very hot (slowed a lot)"][ProcessInfo.processInfo.thermalState.rawValue] as NSString)) }
                     self.perfT = t0; self.perfGpu = 0; self.perfPre = 0; self.perfN = 0; self.perfIn = 0; self.perfInN = 0; self.perfCam = 0
