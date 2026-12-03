@@ -17,7 +17,7 @@ struct MoreSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
-    static let inlineBodyH: CGFloat = 4.5 * settingH
+    static let inlineBodyH: CGFloat = 4 * 60 + 22         // (4 Dec) four settings, and the top of a fifth peeking when there is more
     static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .wear: "film",
                                           .camera: "camera", .more: "ellipsis.circle", .lab: "flask"]
     static let icons: [String: String] = [
@@ -112,10 +112,10 @@ struct MoreSheet: View {
                 Spacer().frame(height: 28)
             } else {
                 actions
-                Spacer().frame(height: 18)
+                Spacer().frame(height: 14)
             }
             tabs
-            Spacer().frame(height: inline ? 4 : 8)
+            Spacer().frame(height: inline ? 0 : 8)
             if tab == .lab { labCard }
             else if inline {
                 ScrollView(.vertical) { tabContent.padding(.trailing, 4) }
@@ -127,7 +127,7 @@ struct MoreSheet: View {
             } else { tabContent }
             if !inline { Spacer(minLength: 0) }
         }
-        .padding(.horizontal, inline ? 8 : Self.side).padding(.top, inline ? 8 : Self.top).padding(.bottom, inline ? 8 : 0)
+        .padding(.horizontal, inline ? 8 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 8 : 0)
         .foregroundStyle(R8.text)
         .background(Color.black)
         .preferredColorScheme(.dark)
@@ -164,7 +164,6 @@ struct MoreSheet: View {
             }
             .buttonStyle(GlassPress())
         }
-        .padding(.top, 4)
     }
 
     @ViewBuilder private var tabContent: some View {
@@ -238,7 +237,7 @@ struct MoreSheet: View {
                     look[keyPath: e.key] = min(1, max(e.lo, ((v + step) * 100).rounded() / 100))
                 }
         }
-        .frame(height: Self.settingH, alignment: .bottom)
+        .frame(height: inline ? 60 : Self.settingH, alignment: .bottom)
     }
 
     private func label(_ e: Effect, _ v: Float) -> String {
