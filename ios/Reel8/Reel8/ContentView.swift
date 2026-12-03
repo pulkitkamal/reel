@@ -43,6 +43,7 @@ struct ContentView: View {
     private func ratio(_ s: String) -> CGFloat { Self.shapes.first { $0.0 == s }?.1 ?? 4.0 / 3.0 }
 
     var body: some View {
+        let _ = ScreenMeter.main += 1
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             // Pulkit's Figma (3 Dec): 8 around and between; top 54, the picture, then the footer (strip 44, row 44, shutter row 76, 8 apart)
@@ -77,7 +78,7 @@ struct ContentView: View {
                 .presentationBackground(Color.black)
         }
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
-        .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); cam.start(); push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
+        .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); cam.start(); push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
         .onChange(of: look) { _, l in
             push()
             // saved once the change settles, not on every slider step (that was making the app stutter)

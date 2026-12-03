@@ -16,6 +16,7 @@ struct MoreSheet: View {
     private static let chosen = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour
 
     var body: some View {
+        let _ = ScreenMeter.sheet += 1
         NavigationStack {
             List {
                 Section { Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.6)).frame(maxWidth: .infinity).listRowBackground(Self.card) }

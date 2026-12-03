@@ -57,6 +57,7 @@ struct FilmScrubber: View {
     }
 
     var body: some View {
+        let _ = ScreenMeter.films += 1
         GeometryReader { g in
             let t = textW, n = names.count
             let fp = f < 0 ? CGFloat(index) : f
