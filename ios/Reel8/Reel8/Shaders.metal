@@ -261,29 +261,17 @@ kernel void film(texture2d<float, access::sample> lin [[texture(0)]],
 
 // 4. put the picture on the screen, filling it
 struct VOut { float4 pos [[position]]; float2 uv; };
-// The finished picture on the whole screen (3 Dec): the shot is drawn sharp inside its rectangle (shot.xy = top-left,
-// shot.zw = size, both as parts of the screen); around it the same picture, enlarged to fill the screen, softened and dimmed,
-// so the screen is all picture while it stays plain what is in the shot.
-struct ScreenP { float4 shot; float4 fill; };    // fill.xy: how much of the picture the full screen spans (aspect fill); fill.z: dim
-vertex VOut presentVS(uint vid [[vertex_id]]) {
+vertex VOut presentVS(uint vid [[vertex_id]], constant PresentP &p [[buffer(0)]]) {
     float2 pos = float2((vid << 1) & 2, vid & 2) * 2.0 - 1.0;
     VOut o;
     o.pos = float4(pos, 0.0, 1.0);
-    o.uv = float2(pos.x * 0.5 + 0.5, 1.0 - (pos.y * 0.5 + 0.5));     // place on the screen, 0..1, top-left first
+    float2 uv = float2(pos.x * 0.5 + 0.5, 1.0 - (pos.y * 0.5 + 0.5));
+    o.uv = 0.5 + (uv - 0.5) * float2(p.sx, p.sy);
     return o;
 }
-fragment float4 presentFS(VOut in [[stage_in]], texture2d<float> tex [[texture(0)]], constant ScreenP &p [[buffer(0)]]) {
+fragment float4 presentFS(VOut in [[stage_in]], texture2d<float> tex [[texture(0)]]) {
     constexpr sampler s(address::clamp_to_edge, filter::linear);
-    if (p.fill.w > 0.5) return float4(tex.sample(s, 0.5 + (in.uv - 0.5) * p.fill.xy).rgb, 1.0);   // the picture filling the whole screen
-    float2 q = (in.uv - p.shot.xy) / p.shot.zw;
-    if (all(q >= 0.0) && all(q <= 1.0)) return float4(tex.sample(s, q).rgb, 1.0);
-    float2 f = 0.5 + (in.uv - 0.5) * p.fill.xy;                     // the picture enlarged to fill the screen
-    float3 c = float3(0.0); float w = 0.0;
-    for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {   // a soft blur (25 looks)
-        float k = exp(-float(i * i + j * j) / 4.0);
-        c += tex.sample(s, f + float2(i, j) * 0.016).rgb * k; w += k;
-    }
-    return float4(c / w * p.fill.z, 1.0);
+    return float4(tex.sample(s, in.uv).rgb, 1.0);
 }
 
 // ---------- for the web app's own shaders (WebGPU.swift) ----------

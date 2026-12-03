@@ -49,12 +49,7 @@ final class FilmRenderer {
     var fps = 18                                      // the film's speed (S.fps)
     var scaleTo: (Int, Int)?                          // Safari scales a bigger camera mode down to this size
 
-    private struct ScreenP { var shot: SIMD4<Float>; var fill: SIMD4<Float> }
-    /// Where the shot sits on the screen, as parts of the screen (x, y from the top-left, width, height). Nil: the shot fills the view.
-    /// (Its own lock: the frame code already holds `lock` when it draws, and NSLock cannot be taken twice.)
-    var shotRect: CGRect? { get { rectLock.lock(); defer { rectLock.unlock() }; return _shotRect } set { rectLock.lock(); _shotRect = newValue; rectLock.unlock() } }
-    private var _shotRect: CGRect?
-    private let rectLock = NSLock()
+    private struct PresentP { var sx, sy: Float; var pad0: Float = 0, pad1: Float = 0 }
 
     init?() {
         guard let dev = MTLCreateSystemDefaultDevice(), let q = dev.makeCommandQueue(), let lib = dev.makeDefaultLibrary(),
@@ -488,13 +483,10 @@ final class FilmRenderer {
             rp.colorAttachments[0].texture = drawable.texture; rp.colorAttachments[0].loadAction = .dontCare; rp.colorAttachments[0].storeAction = .store
             let ds = layer.drawableSize
             let da = Float(ds.width / max(ds.height, 1)), ta = Float(W) / Float(H)
-            let r = shotRect ?? CGRect(x: 0, y: 0, width: 1, height: 1)
-            let fill: SIMD2<Float> = da > ta ? [1, ta / da] : [da / ta, 1]
-            var pp = ScreenP(shot: [Float(r.minX), Float(r.minY), Float(max(r.width, 0.001)), Float(max(r.height, 0.001))],
-                             fill: [fill.x, fill.y, 0.38, r.width >= 0.999 && r.height >= 0.999 ? 1 : 0])   // whole screen: picture fills it
+            var pp = da > ta ? PresentP(sx: 1, sy: ta / da) : PresentP(sx: da / ta, sy: 1)
             if let enc = cb.makeRenderCommandEncoder(descriptor: rp) {
                 enc.setRenderPipelineState(presentPSO)
-                enc.setFragmentBytes(&pp, length: MemoryLayout<ScreenP>.stride, index: 0)
+                enc.setVertexBytes(&pp, length: MemoryLayout<PresentP>.stride, index: 0)
                 enc.setFragmentTexture(screen, index: 0)
                 enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
                 enc.endEncoding()
