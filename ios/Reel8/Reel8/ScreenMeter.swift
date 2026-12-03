@@ -22,9 +22,11 @@ final class ScreenMeter: NSObject {
         if t0 == 0 { t0 = now }
         if now - t0 >= 2 {
             let el = now - t0
+            if stalls > 0 || Self.main + Self.sheet + Self.films + Self.zoom > 0 || Double(frames) / el < 55 {
             print(String(format: "Reel8 screen: %.0f frames/s, stalls %ld, longest gap %.0f ms | rebuilt per s: camera screen %.0f, settings %.0f, films %.0f, zoom %.0f | heat %@",
                          Double(frames) / el, stalls, longest * 1000, Double(Self.main) / el, Double(Self.sheet) / el, Double(Self.films) / el, Double(Self.zoom) / el,
                          ["normal", "warm", "hot", "very hot"][ProcessInfo.processInfo.thermalState.rawValue] as NSString))
+            }
             t0 = now; frames = 0; stalls = 0; longest = 0; Self.main = 0; Self.sheet = 0; Self.films = 0; Self.zoom = 0
         }
     }
