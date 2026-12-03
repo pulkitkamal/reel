@@ -17,7 +17,7 @@ final class WebGPU {
         var units: [String: Int] = [:]        // which texture unit each sampler reads (WebGL's sampler uniform value; 0 if never set)
         var bytes: [UInt8]                     // the program's uniform values: kept from one use to the next, as WebGL keeps them
         var pso: [MTLPixelFormat: MTLRenderPipelineState] = [:]
-        init(name: String, fn: MTLFunction, size: Int) { self.name = name; self.fn = fn; bytes = [UInt8](repeating: 0, count: max(16, size)) }
+        init(name: String, fn: MTLFunction, size: Int) { self.name = name; self.fn = fn; bytes = [UInt8](repeating: 0, count: (size + 15) / 16 * 16 + 16) }   // Metal rounds a block up to 16 bytes
     }
     final class Target {
         let tex: MTLTexture; let w: Int; let h: Int; let half: Bool
