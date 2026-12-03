@@ -95,6 +95,7 @@ struct ContentView: View {
                                   fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
                                   shape: $shape, recording: recording, inline: true,
                                   onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
+                            .fixedSize(horizontal: false, vertical: true)    // settings take what they need; the picture takes the rest
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     } else {
                         VStack(spacing: 16) {

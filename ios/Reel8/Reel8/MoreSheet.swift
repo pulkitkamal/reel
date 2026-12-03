@@ -108,9 +108,9 @@ struct MoreSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            Spacer().frame(height: inline ? 16 : 28)
+            Spacer().frame(height: inline ? 20 : 28)
             tabs
-            Spacer().frame(height: 8)
+            Spacer().frame(height: inline ? 4 : 8)
             if tab == .lab { labCard }
             else if inline {
                 ScrollView(.vertical) { tabContent.padding(.trailing, 4) }
@@ -120,9 +120,9 @@ struct MoreSheet: View {
                     .scrollIndicatorsFlash(onAppear: true)
                     .mask(fade)
             } else { tabContent }
-            Spacer(minLength: 0)
+            if !inline { Spacer(minLength: 0) }
         }
-        .padding(.horizontal, inline ? 8 : Self.side).padding(.top, inline ? 16 : Self.top)
+        .padding(.horizontal, inline ? 8 : Self.side).padding(.top, inline ? 8 : Self.top).padding(.bottom, inline ? 8 : 0)
         .foregroundStyle(R8.text)
         .background(Color.black)
         .preferredColorScheme(.dark)
@@ -141,7 +141,7 @@ struct MoreSheet: View {
 
     // MARK: - the film's name on the left; put back and done on the right
     private var header: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(film.name.capitalized).font(.title3.weight(.semibold))
                 Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.5))
@@ -178,6 +178,7 @@ struct MoreSheet: View {
             .accessibilityLabel("Done")
         }
         .frame(minHeight: Self.headH, alignment: .top)
+        .fixedSize(horizontal: false, vertical: true)           // never squeezed: the words always show whole
     }
 
     // MARK: - the four tabs: words, the open one bright with an orange dot under it
@@ -408,13 +409,13 @@ private struct RulerDrawing: View, Animatable {
     var body: some View {
         Canvas { ctx, size in
             let w = size.width - 4, x0: CGFloat = 2, v = Float(value)
-            let n = Int(((1 - lo) * 50).rounded())                   // a tick every 0.02
+            let n = 100                                               // (4 Dec) the same fine ticks on every slider, one way or two
             let a = min(v, max(lo, 0)), b = max(v, max(lo, 0))
             for i in 0...n {
-                let t = lo + Float(i) / 50
+                let t = lo + Float(i) / Float(n) * (1 - lo)
                 let x = x0 + CGFloat(Float(i) / Float(n)) * w
                 let lit = t >= a - 0.001 && t <= b + 0.001 && abs(v) > 0.005
-                let tall = Int((t * 100).rounded()) % 10 == 0
+                let tall = i % 10 == 0
                 let h: CGFloat = tall ? 10 : 6
                 ctx.fill(Path(CGRect(x: x - 0.5, y: (size.height - h) / 2, width: 1, height: h)),
                          with: .color(lit ? R8.accent : Color.white.opacity(0.22)))
