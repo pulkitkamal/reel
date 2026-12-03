@@ -159,7 +159,6 @@ private struct StripDrawing: View, Animatable {
             }
             .frame(width: size.width, height: size.height)
             .mask(Rectangle().overlay(inner.fill(.black).blendMode(.destinationOut)).compositingGroup())
-            if R8.realGlass { lens }
             // names inside the pill, orange
             ZStack {
                 ForEach(0..<n, id: \.self) { i in
@@ -168,6 +167,8 @@ private struct StripDrawing: View, Animatable {
             }
             .frame(width: size.width, height: size.height)
             .mask(pill.fill(.black))
+            // with Apple's glass, the lens is the glass behind these orange names: they sit on it, and it bends the cream names around it
+            .glassBehind(pill, tint: .white.opacity(0.14))
         }
     }
 }

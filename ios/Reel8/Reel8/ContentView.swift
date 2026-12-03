@@ -305,12 +305,14 @@ struct ContentView: View {
     private var shutter: some View {
         Button(action: shutterTap) {
             ZStack {
-                Color.clear.frame(width: 76, height: 76).glass(Circle())
+                // the orange button sits on its glass ring (the glass is behind it, never over it)
                 RoundedRectangle(cornerRadius: recording ? 7 : 30, style: .continuous)
                     .fill(R8.accent)
                     .frame(width: recording ? 28 : 60, height: recording ? 28 : 60)
                     .shadow(color: .black.opacity(0.53), radius: 2.6, x: 4, y: 4)
                     .animation(.snappy(duration: 0.22), value: recording)
+                    .frame(width: 76, height: 76)
+                    .glass(Circle())
             }
             .contentShape(Circle())
         }

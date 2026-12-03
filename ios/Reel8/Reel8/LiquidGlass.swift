@@ -130,3 +130,15 @@ struct DrawnSelectedGlass: View {
         .compositingGroup()
     }
 }
+
+extension View {
+    /// Apple's glass behind this view, in any shape (used for the film strip's lens, which moves and changes width).
+    /// The view itself stays on top of its glass. Without Apple's glass, nothing is added.
+    @ViewBuilder func glassBehind<S: Shape>(_ shape: S, tint: Color? = nil) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { self.glassEffect(Self.glassKind(tint, true), in: shape) } else { self }
+        #else
+        self
+        #endif
+    }
+}
