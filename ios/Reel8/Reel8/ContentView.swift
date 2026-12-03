@@ -62,7 +62,16 @@ struct ContentView: View {
             if cam.denied { deniedCard.frame(maxHeight: .infinity) }
         }
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showMore) { MoreSheet(look: $look, cam: cam).presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
+        .sheet(isPresented: $showMore) {
+            // half height (3 Dec), so the live picture stays in sight above and every change shows as it is made
+            MoreSheet(look: $look, cam: cam, film: film,
+                      fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
+                      shape: $shape, recording: recording)
+                .presentationDetents([.fraction(0.5), .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.5)))
+                .presentationBackground(Color.black)
+        }
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
         .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); cam.start(); push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
         .onChange(of: look) { _, l in
