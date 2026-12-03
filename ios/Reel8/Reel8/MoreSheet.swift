@@ -267,8 +267,6 @@ struct MoreSheet: View {
                 }
                 .padding(.top, 14)
                 ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
-                Toggle("Film border with sprocket hole", isOn: Binding(get: { look.lab.border }, set: { v in guard !recording else { return }; look.lab.border = v }))
-                    .font(.subheadline).frame(height: Self.rowH).padding(.top, 10).tint(R8.accent)
                 Text("Prints are spektrafilm's measured print films and papers (Andrea Volpato, CC BY-SA 4.0).")
                     .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
                     .padding(.vertical, 12)
