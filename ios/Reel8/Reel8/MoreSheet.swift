@@ -464,6 +464,8 @@ struct FilmHeader: View {
     var body: some View {
         let (words, stock) = Self.split(film.about)
         VStack(alignment: .leading, spacing: 3) {
+            Image(systemName: film.icon).font(.system(size: 20, weight: .regular))      // the film's own symbol, as on the film strip (4 Dec)
+                .foregroundStyle(R8.accent).frame(height: 24).padding(.bottom, 4)
             Text(film.name.capitalized).font(.title2.weight(.semibold))
             Text(words).font(.subheadline).foregroundStyle(R8.text.opacity(0.8))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
@@ -489,13 +491,13 @@ struct FinderActions: View {
     var body: some View {
         HStack(spacing: 10) {
             Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {
-                Image(systemName: "arrow.counterclockwise").foregroundStyle(R8.text)
+                Image(systemName: "arrow.counterclockwise").resizable().scaledToFit().foregroundStyle(R8.text)
                     .modifier(RoundAction(fill: Color.black.opacity(0.45)))
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Reset every effect")
             Button(action: onDone) {
-                Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
                     .modifier(RoundAction(fill: R8.accent))
             }
             .buttonStyle(GlassPress())
@@ -517,7 +519,7 @@ struct FinderStar: View {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { favs = l.joined(separator: ",") }
             Haptics.tick()
         } label: {
-            Image(systemName: starred ? "star.fill" : "star")
+            Image(systemName: starred ? "star.fill" : "star").resizable().scaledToFit()
                 .contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: starred)
                 .foregroundStyle(starred ? R8.accent : R8.text)
                 .modifier(RoundAction(fill: Color.black.opacity(0.45)))
@@ -531,6 +533,7 @@ private struct RoundAction: ViewModifier {
     let fill: Color
     func body(content: Content) -> some View {
         content.font(.system(size: 14, weight: .semibold))
+            .frame(width: 15, height: 15)                         // (4 Dec) one box for every glyph, so they all read the same size
             .frame(width: 38, height: 38)
             .contentShape(Circle().inset(by: -3))
             .background(Circle().fill(fill))
