@@ -184,7 +184,7 @@ final class FilmRenderer {
     private var hqFlip = false, hqN = 0, hqSize = 0
     private var aeReady = false
     // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
-    private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0
+    private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0, perfIn = 0.0, perfInN = 0, perfCam = 0
     private var camGain = 0.0, filmLog = 0.0, filmT = 0.0, realLogT = 0.0
     static let realLight = false                    // off: tried 3 Dec, the glow came out far too strong when the camera darkened. Same halation as the web app.
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil) {
@@ -203,7 +203,7 @@ final class FilmRenderer {
         var yRef: CVMetalTexture?, cRef: CVMetalTexture?
         var developed = false
         defer {
-            if !developed { let keep = (yRef, cRef); cb.addCompletedHandler { _ in _ = keep }; cb.commit() }
+            if !developed { let keep = (yRef, cRef), used = yRef != nil; cb.addCompletedHandler { [weak self] c in _ = keep; if used { self?.perfIn += (c.gpuEndTime - c.gpuStartTime) * 1000; self?.perfInN += 1 } }; cb.commit() }
         }
         // the camera picture, as the browser hands it to WebGL
         let srcW = scaleTo?.0 ?? CVPixelBufferGetWidth(pb), srcH = scaleTo?.1 ?? CVPixelBufferGetHeight(pb)
@@ -228,7 +228,7 @@ final class FilmRenderer {
 
         // camFrame: does the camera's speed fit the film's? then each film frame is a few camera pictures mixed (the shutter)
         let t = time.seconds
-        MV.count += 1
+        MV.count += 1; perfCam += 1
         MV.samples.append((now, MV.count))
         while MV.samples.count > 2, now - MV.samples[0].0 > 1500 { MV.samples.removeFirst() }
         if MV.samples.count >= 12, let f0 = MV.samples.first, let f1 = MV.samples.last, f1.0 - f0.0 > 600 {
@@ -530,8 +530,10 @@ final class FilmRenderer {
             if let self {
                 self.perfGpu += (c.gpuEndTime - c.gpuStartTime) * 1000; self.perfN += 1
                 if t0 - self.perfT > 2 {
-                    if self.perfT > 0 { print(String(format: "Reel8 speed: %.1f film frames/s, chip: %.1f ms before the film pass, %.1f ms film pass + screen, %dx%d", Double(self.perfN) / (t0 - self.perfT), self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h)) }
-                    self.perfT = t0; self.perfGpu = 0; self.perfPre = 0; self.perfN = 0
+                    if self.perfT > 0 { let el = t0 - self.perfT, busy = (self.perfIn + self.perfPre + self.perfGpu) / (el * 10)
+                    print(String(format: "Reel8 speed: camera %.0f/s, film %.1f/s | chip busy %.0f%% | per film frame: extra camera pictures %.1f ms (%ld), develop %.1f ms, film pass + screen %.1f ms | %ldx%ld",
+                                 Double(self.perfCam) / el, Double(self.perfN) / el, busy, self.perfIn / Double(max(1, self.perfN)), self.perfInN, self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h)) }
+                    self.perfT = t0; self.perfGpu = 0; self.perfPre = 0; self.perfN = 0; self.perfIn = 0; self.perfInN = 0; self.perfCam = 0
                 }
             }
             _ = keep                                            // keep the camera picture until the chip is done with it
