@@ -229,7 +229,11 @@ extension View {
 }
 
 struct LensOnly: View {
+    var drawn = false                      // true over the live picture: the same look, drawn, so it costs nothing each frame
     var body: some View {
+        if drawn { DrawnGlass(shape: Capsule(), fill: R8.selectedPillColour, bright: true) } else { live }
+    }
+    @ViewBuilder private var live: some View {
         #if compiler(>=6.2)
         // frosted and lightly darkened, so an orange name on it reads over any picture (clear glass took on the picture's colour)
         if #available(iOS 26.0, *) { Color.clear.glassEffect(.regular.tint(R8.selectedPillColour).interactive(), in: Capsule()).allowsHitTesting(false) }
@@ -265,4 +269,27 @@ extension R8 {
     /// Pulkit's colours from the UI editor (3 Dec 14:21): back pills #121212, selected pill #3F2608 — laid on Apple's glass.
     static let backPillColour = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0).opacity(0.85)
     static let selectedPillColour = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0).opacity(0.85)
+}
+
+
+/// Glass drawn by hand for things sitting on the live picture (3 Dec): Pulkit's colour, a light on the rim and a soft shadow.
+/// It looks like the real glass but does not re-sample the moving picture every frame, so it keeps the camera smooth.
+struct DrawnGlass<S: InsettableShape>: View {
+    var shape: S
+    var fill: Color
+    var bright = false
+    var body: some View {
+        ZStack {
+            shape.fill(fill)
+            shape.strokeBorder(LinearGradient(stops: [
+                .init(color: .white.opacity(bright ? 0.40 : 0.22), location: 0.0),
+                .init(color: .white.opacity(bright ? 0.12 : 0.06), location: 0.3),
+                .init(color: .clear, location: 0.5),
+                .init(color: .white.opacity(bright ? 0.10 : 0.06), location: 0.75),
+                .init(color: .white.opacity(bright ? 0.32 : 0.24), location: 1.0)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+        }
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+        .allowsHitTesting(false)
+    }
 }

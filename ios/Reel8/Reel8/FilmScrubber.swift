@@ -143,7 +143,7 @@ private struct StripDrawing: View, Animatable {
         // with Apple's glass, cream names show only near the lens's rim, where the glass bends them; inside it they are orange
         let iw = pw
         let inner = Capsule().size(width: iw, height: h).offset(x: mid - iw / 2, y: (size.height - h) / 2)
-        let lens = LensOnly()
+        let lens = LensOnly(drawn: true)      // drawn glass: it sits on the moving picture, where live glass is costly
             .frame(width: pw, height: h)
             .scaleEffect(x: 1 + 0.12 * press, y: 1 + 0.32 * press)
             .position(x: mid, y: size.height / 2)

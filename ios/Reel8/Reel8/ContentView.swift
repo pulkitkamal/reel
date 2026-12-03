@@ -114,7 +114,7 @@ struct ContentView: View {
                     }
                     .foregroundStyle(R8.text)
                     .frame(width: 44, height: 44)
-                    .containerGlass(Circle())
+                    .background(DrawnGlass(shape: Circle(), fill: R8.backPillColour))   // drawn, not live glass: over the moving picture live glass is costly
                 }
                 .buttonStyle(GlassPress())
                 .accessibilityLabel("Film speed \(fps). Press to change")
@@ -154,11 +154,9 @@ struct ContentView: View {
                     .animation(.easeOut(duration: 0.2), value: dialShown)
                     .overlay(alignment: .top) { finderControls.padding(12) }         // 18 fps and the torch in the top corners
                     .overlay(alignment: .bottom) {                 // a soft blur and darkening rising from the foot, behind the films
-                        ZStack {
-                            Rectangle().fill(.ultraThinMaterial)
-                                .mask(LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: .top, endPoint: .bottom))
-                            LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
-                        }
+                        // a plain dark fade (3 Dec): a live blur here re-blurred the moving picture every frame and made the app lag
+                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: 0.5),
+                                               .init(color: .black.opacity(0.7), location: 1)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 120)
                         .allowsHitTesting(false)
                     }
