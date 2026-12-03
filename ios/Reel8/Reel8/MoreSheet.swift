@@ -490,13 +490,13 @@ struct FinderActions: View {
         HStack(spacing: 10) {
             Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {
                 Image(systemName: "arrow.counterclockwise").resizable().scaledToFit().foregroundStyle(R8.text)
-                    .modifier(RoundAction(fill: Color.black.opacity(0.45)))
+                    .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Reset every effect")
             Button(action: onDone) {
                 Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
-                    .modifier(RoundAction(fill: R8.accent))
+                    .modifier(RoundAction(fill: R8.accent, glyph: 13))
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Done")
@@ -520,7 +520,7 @@ struct FinderStar: View {
             Image(systemName: starred ? "star.fill" : "star").resizable().scaledToFit()
                 .contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: starred)
                 .foregroundStyle(starred ? R8.accent : R8.text)
-                .modifier(RoundAction(fill: Color.black.opacity(0.45)))
+                .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel(starred ? "Remove from favourites" : "Add to favourites")
@@ -528,14 +528,17 @@ struct FinderStar: View {
 }
 
 private struct RoundAction: ViewModifier {
+    /// a solid grey disc: the see-through dark one melted into dark pictures and looked smaller than the orange one
+    static let grey = Color(white: 0.22)
     let fill: Color
+    /// the glyph's box: the tick is a heavier shape than the arrow or the star, so it gets a smaller box to look the same size
+    var glyph: CGFloat = 16
     func body(content: Content) -> some View {
-        content.font(.system(size: 14, weight: .semibold))
-            .frame(width: 15, height: 15)                         // (4 Dec) one box for every glyph, so they all read the same size
+        content.fontWeight(.semibold)
+            .frame(width: glyph, height: glyph)
             .frame(width: 38, height: 38)
             .contentShape(Circle().inset(by: -3))
             .background(Circle().fill(fill))
-            .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
     }
 }
 
