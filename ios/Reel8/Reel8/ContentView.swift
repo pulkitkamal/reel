@@ -121,7 +121,7 @@ struct ContentView: View {
     private var viewfinder: some View {
         GeometryReader { g in
             let r = ratio(shape)
-            let ow = min(g.size.width, g.size.height / ratio("16:9"))           // the width all three shape outlines share
+            let ow = g.size.width          // as the Figma: every shape outline is the full width; a shape taller than the room is cut to the room
             let w = min(ow, g.size.height / r), h = w * r
             ZStack {
                 // the three shapes, drawn as outlines behind the picture, each named in its lower-left corner
