@@ -37,18 +37,18 @@ struct MoreSheet: View {
     static let chosen = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour
     static let rowH: CGFloat = 48
     /// the sheet's height: room for the longest tab (Wear, five rows), nothing more
-    static let height: CGFloat = 20 + 36 + 16 + 40 + 12 + (5 * rowH + 8) + 12
+    static let height: CGFloat = 32 + 36 + 24 + 40 + 16 + (5 * rowH + 8) + 16
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Spacer().frame(height: 16)
+            Spacer().frame(height: 24)
             tabs
-            Spacer().frame(height: 12)
+            Spacer().frame(height: 16)
             if tab == .camera { cameraCard } else { sliderCard(Self.effects[tab] ?? []) }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12).padding(.top, 20)
+        .padding(.horizontal, 16).padding(.top, 32)     // room to breathe (3 Dec): 32 under the sheet's top, 16 at the sides
         .foregroundStyle(R8.text)
         .background(Color.black)
         .preferredColorScheme(.dark)
@@ -62,7 +62,6 @@ struct MoreSheet: View {
                 Text(film.about).font(.caption).foregroundStyle(R8.text.opacity(0.5)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 4)
             Button { look = look.resetEffects(); UIImpactFeedbackGenerator(style: .light).impactOccurred() } label: {
                 Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(R8.text).frame(width: 36, height: 36)
