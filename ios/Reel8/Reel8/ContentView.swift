@@ -22,7 +22,22 @@ struct ContentView: View {
     @State private var zoomGoal: CGFloat?                 // as the web app: the zoom glides toward this
     @State private var zoomDrag: (x: CGFloat, z: CGFloat, moved: Bool)?
     @State private var glideClock = GlideClock()           // not drawn, so no redraw each tick
-    final class GlideClock { var t = Date() }
+    /// The zoom glide's clock (3 Dec): ticks with the screen only while the zoom is gliding, instead of a timer firing
+    /// 60 times a second all the time.
+    final class GlideClock: NSObject {
+        var t = Date()
+        var tick: ((Date) -> Void)?
+        private var link: CADisplayLink?
+        func start() {
+            guard link == nil else { return }
+            t = Date()
+            let l = CADisplayLink(target: self, selector: #selector(step))
+            l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+            l.add(to: .main, forMode: .common); link = l
+        }
+        func stop() { link?.invalidate(); link = nil }
+        @objc private func step() { tick?(Date()) }
+    }
     @State private var recording = false
     @State private var recStart = Date()
     @State private var readout: Readout?
@@ -90,7 +105,9 @@ struct ContentView: View {
         .onChange(of: look.autoExposure) { _, on in cam.setAutoExposure(on) }
         .onChange(of: filmIndex) { _, i in push(); UserDefaults.standard.set(i, forKey: "film") }
         .onChange(of: shape) { _, s in cam.setShape(s); UserDefaults.standard.set(s, forKey: "shape") }
-        .onReceive(Timer.publish(every: 1.0 / 60, on: .main, in: .common).autoconnect()) { now in glide(now) }
+        .onChange(of: zoomGoal) { _, g in
+            if g != nil { glideClock.tick = { now in glide(now) }; glideClock.start() } else { glideClock.stop() }
+        }
         .onChange(of: phase) { _, p in
             if p == .active { cam.start() } else if p == .background { stopIfRecording(); cam.stop() }
         }

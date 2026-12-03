@@ -28,8 +28,14 @@ struct FilmScrubber: View {
     static let pillH: CGFloat = 44          // Apple's 44 point minimum, as the Camera app's lens
     private static let snap = Animation.spring(response: 0.42, dampingFraction: 0.8)
 
-    var textW: [CGFloat] {
-        names.map { ceil(NSAttributedString(string: $0, attributes: [.font: Self.font, .kern: Self.kern]).size().width) }
+    /// each name's width, measured once (3 Dec): it was measured again on every frame of a swipe
+    var textW: [CGFloat] { names.map(Self.width) }
+    private static var widths: [String: CGFloat] = [:]
+    private static func width(_ name: String) -> CGFloat {
+        if let w = widths[name] { return w }
+        let w = ceil(NSAttributedString(string: name, attributes: [.font: font, .kern: kern]).size().width)
+        widths[name] = w
+        return w
     }
     /// How much of the pill each name has at position f (1 for the one in the middle, shared between two while moving).
     func share(_ i: Int, _ f: CGFloat) -> CGFloat { max(0, 1 - abs(CGFloat(i) - f)) }
