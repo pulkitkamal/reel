@@ -41,27 +41,39 @@ struct ContentView: View {
     private func ratio(_ s: String) -> CGFloat { Self.shapes.first { $0.0 == s }?.1 ?? 4.0 / 3.0 }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Color.black.ignoresSafeArea()
-            // Pulkit's Figma (3 Dec): 8 around and between; top 54, the picture, then the footer (strip 44, row 44, shutter row 76, 8 apart)
-            VStack(spacing: 8) {
-                viewfinder
+        // The whole screen is picture (3 Dec): the shot sharp in its place, the same scene softened and dimmed all around it,
+        // and every control floating on it in glass.
+        GeometryReader { g in
+            let size = g.size, top = g.safeAreaInsets.top, bottom = g.safeAreaInsets.bottom
+            let shot = shotFrame(size, top: top, bottom: bottom)
+            ZStack(alignment: .topLeading) {
+                Color.black
+                finder.frame(width: size.width, height: size.height)
+                shotOverlays(shot.size)
+                    .frame(width: shot.width, height: shot.height)
+                    .offset(x: shot.minX, y: shot.minY)
                 VStack(spacing: 8) {
+                    finderControls
+                    Spacer(minLength: 0)
                     filmStrip
                     controlRow
                     bottomRow
                 }
+                .padding(.horizontal, 8)
+                .padding(.top, top + 4).padding(.bottom, max(bottom, 8) + 4)
+                .frame(width: size.width, height: size.height)
+                if let toast {
+                    Text(toast).font(.subheadline.weight(.medium)).foregroundStyle(.white)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .glass(Capsule(), interactive: false)
+                        .frame(width: size.width).padding(.top, top + 70).transition(.opacity).allowsHitTesting(false)
+                }
+                if cam.denied { deniedCard.frame(width: size.width, height: size.height) }
             }
-            .padding(.top, 8)
-            .padding(.horizontal, 8)
-            if let toast {
-                Text(toast).font(.subheadline.weight(.medium)).foregroundStyle(.white)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .glass(Capsule(), interactive: false)
-                    .padding(.top, 120).transition(.opacity).allowsHitTesting(false)
-            }
-            if cam.denied { deniedCard.frame(maxHeight: .infinity) }
+            .onAppear { place(shot, in: size) }
+            .onChange(of: shot) { _, r in place(r, in: size) }
         }
+        .ignoresSafeArea()
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showMore) { MoreSheet(look: $look, cam: cam).presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
@@ -116,44 +128,59 @@ struct ContentView: View {
     }
 
     // MARK: - the picture
-    private var viewfinder: some View {
-        GeometryReader { g in
-            let r = ratio(shape)
-            let w = min(g.size.width, g.size.height / r), h = w * r
-            ZStack {
-                PreviewView(renderer: cam.renderer,
-                            onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
-                            onSlide: slid,
-                            onSlideEnd: hideReadout,
-                            onSwipe: { d in step(d) },
-                            onHold: { on in look.compare = on; readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
-                            onZoom: { s, end in
-                                if zoomStart == nil { zoomStart = zoom; zoomGoal = nil }
-                                zoom = min(4, max(1, (zoomStart ?? 1) * s)); cam.setZoom(zoom)
-                                if end { withAnimation(.easeOut(duration: 0.25).delay(0.5)) { zoomStart = nil } }
-                            },
-                            onTap: { })
-                    .frame(width: w, height: h)
-                    .overlay(alignment: .bottom) {
-                        if dialShown { ZoomDial(zoom: zoom).frame(width: w, height: min(h * 0.4, 150)).transition(.opacity) }
-                    }
-                    .animation(.easeOut(duration: 0.2), value: dialShown)
-                    .overlay(alignment: .top) { finderControls.padding(10) }
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
-                if let r = readout {
-                    VStack(spacing: 1) {
-                        Text(r.label).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.7))
-                        Text(r.value).font(.system(size: 17, weight: .semibold).monospacedDigit())
-                    }
-                    .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 8)
-                    .glass(RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false)
-                    .allowsHitTesting(false)
-                }
+    private static let footerHeight: CGFloat = 48 + 8 + 44 + 8 + 80     // film strip, control row, shutter row
+
+    /// Where the shot sits: full width, between the top buttons and the controls when it fits there; a shot too tall for that
+    /// (16:9) is centred on the screen and the controls float over it.
+    private func shotFrame(_ size: CGSize, top: CGFloat, bottom: CGFloat) -> CGRect {
+        let r = ratio(shape)
+        var w = size.width, h = w * r
+        if h > size.height { h = size.height; w = h / r }
+        let from = top + 4 + 44 + 8, to = size.height - max(bottom, 8) - 4 - Self.footerHeight - 8
+        let y = h <= to - from ? from + (to - from - h) / 2 : max(0, (size.height - h) / 2)
+        return CGRect(x: (size.width - w) / 2, y: y, width: w, height: h)
+    }
+    private func place(_ r: CGRect, in size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        cam.renderer?.shotRect = CGRect(x: r.minX / size.width, y: r.minY / size.height, width: r.width / size.width, height: r.height / size.height)
+    }
+
+    /// The live picture over the whole screen. Its gestures work anywhere the controls are not.
+    private var finder: some View {
+        PreviewView(renderer: cam.renderer,
+                    onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
+                    onSlide: slid,
+                    onSlideEnd: hideReadout,
+                    onSwipe: { d in step(d) },
+                    onHold: { on in look.compare = on; readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
+                    onZoom: { s, end in
+                        if zoomStart == nil { zoomStart = zoom; zoomGoal = nil }
+                        zoom = min(4, max(1, (zoomStart ?? 1) * s)); cam.setZoom(zoom)
+                        if end { withAnimation(.easeOut(duration: 0.25).delay(0.5)) { zoomStart = nil } }
+                    },
+                    onTap: { })
+    }
+
+    /// What sits on the shot itself: the zoom dial at its foot, the photo flash, and the contrast / light reading.
+    private func shotOverlays(_ s: CGSize) -> some View {
+        ZStack {
+            Color.white.opacity(flash ? 0.7 : 0)
+            if dialShown {
+                ZoomDial(zoom: zoom).frame(width: s.width, height: min(s.height * 0.4, 150))
+                    .frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity)
             }
-            .frame(width: g.size.width, height: g.size.height)
+            if let r = readout {
+                VStack(spacing: 1) {
+                    Text(r.label).font(.caption2.weight(.medium)).foregroundStyle(.white.opacity(0.7))
+                    Text(r.value).font(.headline.monospacedDigit())
+                }
+                .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 8)
+                .glass(RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false)
+            }
         }
-        .frame(maxHeight: .infinity)
+        .animation(.easeOut(duration: 0.2), value: dialShown)
+        .clipped()
+        .allowsHitTesting(false)
     }
 
     private func slid(_ s: PreviewUIView.Slide, _ d: Float) {
