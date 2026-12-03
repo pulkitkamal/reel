@@ -135,7 +135,7 @@ extension View {
     /// The view itself stays on top of its glass. Without Apple's glass, nothing is added.
     @ViewBuilder func glassBehind<S: Shape>(_ shape: S, tint: Color? = nil) -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) { self.glassEffect(Self.glassKind(tint, true), in: shape) } else { self }
+        if #available(iOS 26.0, *) { self.glassEffect(.clear.interactive(), in: shape) } else { self }
         #else
         self
         #endif
@@ -220,7 +220,7 @@ extension View {
     @ViewBuilder func selectedLens() -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            self.overlay { Color.clear.glassEffect(.clear.interactive(), in: Capsule()).allowsHitTesting(false) }
+            self.glassEffect(.clear.interactive(), in: Capsule())       // the text sits on its own clear glass
         } else { self.background(SelectedPill()) }
         #else
         self.background(SelectedPill())

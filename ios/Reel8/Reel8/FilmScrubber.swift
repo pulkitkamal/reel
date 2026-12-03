@@ -167,7 +167,7 @@ private struct StripDrawing: View, Animatable {
             }
             .frame(width: size.width, height: size.height)
             .mask(pill.fill(.black))
-            if R8.realGlass { lens }             // Apple's clear glass: over the names, bending them at its rim
+            .glassBehind(pill)                   // Apple's clear glass under the orange name, the name on top
             // with Apple's glass, the lens is the glass behind these orange names: they sit on it, and it bends the cream names around it
         }
     }

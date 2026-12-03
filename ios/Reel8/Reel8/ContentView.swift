@@ -376,8 +376,7 @@ struct ContentView: View {
             Image(systemName: video ? "play.rectangle.fill" : "camera.fill").font(.system(size: 13))
                 .foregroundStyle(on ? R8.accent : R8.text)
                 .frame(width: 38, height: 36)
-                .overlay { if on && R8.realGlass { LensOnly().matchedGeometryEffect(id: "modeLens", in: zoomNS) } }
-                .background { if on && !R8.realGlass { SelectedPill().matchedGeometryEffect(id: "modeLens", in: zoomNS) } }
+                .modifier(LensIf(on: on))
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel(video ? "Video" : "Photo")
@@ -388,5 +387,13 @@ struct ContentView: View {
     private func say(_ s: String) {
         withAnimation { toast = s }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { withAnimation { if toast == s { toast = nil } } }
+    }
+}
+
+/// The lens on the selected button only.
+private struct LensIf: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.selectedLens() } else { content }
     }
 }
