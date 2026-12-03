@@ -249,6 +249,14 @@ struct ContentView: View {
                                 .transition(.opacity)
                         }
                     }
+                    .overlay(alignment: .bottomTrailing) {               // favourite, reset, done up the right side (4 Dec)
+                        if showMore {
+                            FinderActions(look: $look, film: film,
+                                          onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
+                                .padding(.trailing, 14).padding(.bottom, 16)
+                                .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
+                        }
+                    }
                     .overlay(Color.black.opacity(launched ? filmFade : 1).allowsHitTesting(false))   // fades up on opening, dips on a film change
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
