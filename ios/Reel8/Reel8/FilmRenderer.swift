@@ -10,8 +10,14 @@ import QuartzCore
 /// rollFilmFlare, rollDamage). The shaders are the web's own (WebGPU.swift); this file is the web's frame code in Swift,
 /// in the same order with the same numbers. Where the web reads a setting (S.x), the same setting is read here from Look.
 final class FilmRenderer {
-    // the picture on the screen: what the web's canvas is on his phone (384 points wide, 3 pixels a point)
-    let W = 1152, H = 1536
+    // the picture on the screen: what the web's canvas is on his phone (384 points wide, 3 pixels a point); its height follows the shape
+    private(set) var W = 1152, H = 1536
+    private var wantShape: (Int, Int)?
+    /// 1:1, 4:3 or 16:9 (upright). Takes effect from the next frame.
+    func setShape(_ shape: String) {
+        let h = shape == "1:1" ? 1152 : shape == "16:9" ? 2048 : 1536
+        lock.lock(); wantShape = (1152, h); lock.unlock()
+    }
 
     let device: MTLDevice
     private let queue: MTLCommandQueue
@@ -19,7 +25,7 @@ final class FilmRenderer {
     private let gpu: WebGPU
     private let ingestPSO: MTLRenderPipelineState
     private let presentPSO: MTLRenderPipelineState
-    private let screen: MTLTexture
+    private var screen: MTLTexture
     private let aeTex: MTLTexture                     // 16 x 16, read back by the CPU (the web's AE target + readPixels)
     private var sfLut: [String: MTLTexture] = [:]
     private let noiseTex: MTLTexture, grainTex: MTLTexture, dustTex: MTLTexture
@@ -177,7 +183,12 @@ final class FilmRenderer {
         let now = CACurrentMediaTime() * 1000
         if let g = gain, g > 0 { camGain = g }
         let s = settings()
-        lock.lock(); let fw = flareWanted; flareWanted = false; lock.unlock()
+        lock.lock(); let fw = flareWanted; flareWanted = false; let ws = wantShape; wantShape = nil; lock.unlock()
+        if let ws, ws.0 != W || ws.1 != H, !(recorder?.isRecording ?? false) {
+            let sd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: ws.0, height: ws.1, mipmapped: false)
+            sd.usage = [.renderTarget, .shaderRead]; sd.storageMode = .private
+            if let t = device.makeTexture(descriptor: sd) { screen = t; gpu.register(t, .clamp); gpu.screen = t; W = ws.0; H = ws.1; MV.curF = -1; MV.done = true }
+        }
         if fw && s.burn { let u = R(); startFilmFlare(u < 0.2 ? 1 : u < 0.65 ? 0.55 : 0.22) }
         guard let cb = queue.makeCommandBuffer() else { return }
         gpu.cb = cb

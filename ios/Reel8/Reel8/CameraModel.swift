@@ -63,18 +63,18 @@ final class CameraModel: NSObject, ObservableObject,
             if presets.contains(where: { $0.w == w && $0.h == h }) { continue }       // the first mode of each size only
             presets.append((w, h, f))
         }
-        let rw = 1920, rh = 1440, rate = 60.0
+        let rw = 1920, rh = wantH, rate = 60.0
         func fits(_ f: AVCaptureDevice.Format) -> Bool { f.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= rate && $0.maxFrameRate >= rate } }
         var exact: AVCaptureDevice.Format?, aspect: (Int, Int, AVCaptureDevice.Format)?
         for p in presets where fits(p.f) {
             if p.w < rw || p.h < rh { continue }                                       // never a smaller one
             if p.w == rw && p.h == rh { if exact == nil || p.f.isVideoBinned { exact = p.f }; continue }
-            if abs(Double(p.w) / Double(p.h) - 4.0 / 3.0) < 1e-6 {
+            if abs(Double(p.w) / Double(p.h) - Double(rw) / Double(rh)) < 1e-6 {
                 if aspect == nil || (p.f.isVideoBinned && !aspect!.2.isVideoBinned) || (p.w <= aspect!.0 && p.h <= aspect!.1 && p.f.isVideoBinned) { aspect = (p.w, p.h, p.f) }
             }
         }
         if let exact { scaleTo = nil; return Pick(format: exact, hlg: false) }
-        if let aspect { scaleTo = (rh, rw); return Pick(format: aspect.2, hlg: false) }      // upright: 1440 wide, 1920 high
+        if let aspect { scaleTo = (rh, rw); return Pick(format: aspect.2, hlg: false) }      // upright: 1440 (or 1080) wide, 1920 high
         // nothing runs at 60: the first 1920 x 1440 mode at whatever speed it has (the film then takes the newest picture)
         if let p = presets.first(where: { $0.w == rw && $0.h == rh }) { scaleTo = nil; return Pick(format: p.f, hlg: false) }
         return nil
@@ -150,6 +150,19 @@ final class CameraModel: NSObject, ObservableObject,
     }
 
     /// Front or back camera: the camera is set up again from the start.
+    /// The picture's shape. As the web app: 1:1 and 4:3 take the camera's whole 4:3 picture (1920 x 1440); 16:9 asks for its wide one (1920 x 1080).
+    private var wantH = 1440
+    func setShape(_ shape: String) {
+        renderer?.setShape(shape)
+        let h = shape == "16:9" ? 1080 : 1440
+        videoQueue.async {
+            guard h != self.wantH else { return }
+            self.wantH = h
+            self.configure()
+            if !self.session.isRunning { self.session.startRunning() }
+        }
+    }
+
     func flip() {
         videoQueue.async {
             self.facingFront.toggle()
