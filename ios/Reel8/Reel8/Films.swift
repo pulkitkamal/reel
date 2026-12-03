@@ -108,7 +108,7 @@ struct Lab: Equatable, Codable {
     var bypass: Float = 0       // 0...1 bleach bypass
     var cross: Float = 0        // 0...1 cross process
     var rolloff: Float = 0      // 0...1 extra highlight roll-off
-    var border = false          // show the film's edge and sprocket hole round the picture
+    var border = false          // the film gate: a rough black edge with round corners (the name stays so saved looks load)
     var isOff: Bool { self == Lab() }
     /// print films and papers from spektrafilm (tables CC BY-SA 4.0, Andrea Volpato)
     static let prints: [(short: String, about: String, tag: String)] = [

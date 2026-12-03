@@ -638,6 +638,27 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         base = mix(base, float3(1.0, 0.9700000286102294921875, 0.89999997615814208984375) * v_179.uFlicker, float3(1.0 - smoothstep(-2.0, 2.0, dh)));
         outc = mix(base, g, float3(inside));
     }
+    // the film gate (3 Dec, from Pulkit's two pictures): a black edge with round corners, rough and chipped like a real gate
+    if (v_179.uLab2.z > 0.5)
+    {
+        float sd = v_179.uLab2.w;
+        float2 c0 = float2(W, H) * 0.5;
+        float2 hf = c0 - float2(0.034 * m);
+        float rc = 0.07 * m;
+        float2 qd = abs(P - c0) - (hf - float2(rc));
+        float gd = length(fast::max(qd, float2(0.0))) + fast::min(fast::max(qd.x, qd.y), 0.0) - rc;
+        float2 nq = P / m;
+        float n1 = uNoise.sample(uNoiseSmplr, nq * 0.06 + float2(0.17, 0.61)).x;                 // gentle waves along the edge
+        float n2 = uNoise.sample(uNoiseSmplr, nq * 0.6 + float2(sd * 0.0005, 0.29)).y;         // a little grit
+        float n3 = uNoise.sample(uNoiseSmplr, nq * 0.15 + float2(0.43, 0.07)).z;                // now and then a nick
+        bool side = abs(qd.x) > abs(qd.y);                                                       // nearer a left or right edge
+        float n4 = uNoise.sample(uNoiseSmplr, side ? nq * float2(0.5, 0.03) + float2(0.31, 0.5) : nq * float2(0.03, 0.5) + float2(0.5, 0.31)).x;   // streaks along the edge
+        gd += (n1 - 0.5) * 0.012 * m + (n2 - 0.5) * 0.0018 * m - smoothstep(0.8, 0.93, n3) * 0.016 * m - smoothstep(0.62, 0.85, n4) * 0.006 * m;
+        float px = m / 1080.0;
+        float gk = smoothstep(-1.8 * px, 1.8 * px, gd);
+        outc *= 1.0 - 0.22 * exp(-fast::max(-gd, 0.0) / (0.018 * m));                          // light falls off just inside the gate
+        outc = mix(outc, float3(0.018, 0.018, 0.016), float3(gk));
+    }
     out.oColor = float4(fast::clamp(outc, float3(0.0), float3(1.0)), 1.0);
     return out;
 }

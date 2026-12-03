@@ -123,7 +123,7 @@ final class FilmRenderer {
         s.fps = fps
         s.con = lk.contrast; s.ev = lk.ev; s.ae = lk.autoExposure; s.burn = lk.leak
         s.cmy = [exp2(-0.5 * lk.cyan), exp2(-0.5 * lk.magenta), exp2(-0.5 * lk.yellow)]   // the colour head, as light filtered before the film
-        s.lab = lk.lab; s.lab.border = false             // (3 Dec) Pulkit disliked the film border: taken out
+        s.lab = lk.lab
         if lk.compare { return s.withoutEffects() }                                       // holding the picture: the web's "Before"
         s.diffAmt = clamp01(lk.diffusion); s.smAmt = clamp01(lk.smudge); s.bloomAmt = max(0, 1 + lk.bloom); s.halAmt = max(0, min(2, lk.halation + lk.glow + (PhoneFilms.ownGlow[fm.id] ?? 0)))
         s.grainAmt = max(0, 1 + lk.grain); s.vigAmt = max(0, 1 + lk.corners); s.breathAmt = max(0, 1 + lk.flicker)
@@ -293,7 +293,7 @@ final class FilmRenderer {
     /// the Lab's film border (3 Dec), the web's pictureGeom for Super 8: a sprocket strip down one side, a thin edge round the rest
     private func geo(_ s: S) -> (a: Float, t: Float, e: Float) {
         let w = Float(W), h = Float(H), m = min(w, h)
-        guard s.lab.border else { return (w / h, 0, 0) }
+        guard false else { return (w / h, 0, 0) }      // (3 Dec) the sprocket border is out (Pulkit disliked it); lab.border now means the film gate
         let t = WebData.s8Strip * m, e = WebData.s8Edge * m
         return ((w - t - e * 0.7) / (h - 2 * e), t, e)
     }
@@ -514,7 +514,7 @@ final class FilmRenderer {
         let lb = s.lab, stops = lb.push * 2
         U["uGrain"] = .f(stG * s.grainAmt * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
-        U["uLab2"] = .v([lb.punch, lb.rolloff, 0, 0])
+        U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border ? 1 : 0, seed])
         U["uGs"] = .f(GM.gs * gpx)
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
@@ -522,7 +522,7 @@ final class FilmRenderer {
         U["uBw"] = .f(st.bw)
         U["uFlicker"] = .f(1 + ((R() - 0.5) * 0.03 + dyn.breath) * s.breathAmt)
         let gm = geo(s)
-        U["uOver"] = .f(s.lab.border ? 1 : 0)
+        U["uOver"] = .f(0)
         U["uSide"] = .f(0)
         U["uFmt"] = .f(0)
         U["uVig"] = .f(min(0.98, WebData.s8Vig * s.vigAmt))
