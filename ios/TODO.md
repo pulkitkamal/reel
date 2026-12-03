@@ -6,3 +6,6 @@
   No black dirt specks and no long scratch: he did not want them.
 - Smudge "clips/crops": waiting for a screenshot from Pulkit.
 - App icon: waiting for a reference.
+- **Too many films** (3 Dec, for tomorrow). Pulkit agrees there are too many but doesn't want to lose good ones.
+  Ideas: he stars favourites while shooting for a few days; before launch the strip shows ~10 main films with
+  "More films" opening the rest. Nothing deleted. Draft keep/cut sheet: /home/claude/film_cut.jpg.
