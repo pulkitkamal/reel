@@ -171,7 +171,7 @@ extension View {
     func containerGlass<S: InsettableShape>(_ shape: S) -> some View {
         // Apple's plain Liquid Glass, as the Camera app's buttons (no tint, no drawn light); the drawn Figma pill before iOS 26
         Group {
-            if R8.realGlass { self.background { Color.clear.glass(shape) } } else { self.background(BackPill(shape: shape)) }   // glass behind, so a selected pill on it can swell past its edge without being cut
+            if R8.realGlass { self.background { Color.clear.glass(shape, tint: R8.backPillColour) } } else { self.background(BackPill(shape: shape)) }   // glass behind, so a selected pill on it can swell past its edge without being cut
         }
     }
 }
@@ -232,7 +232,7 @@ struct LensOnly: View {
     var body: some View {
         #if compiler(>=6.2)
         // frosted and lightly darkened, so an orange name on it reads over any picture (clear glass took on the picture's colour)
-        if #available(iOS 26.0, *) { Color.clear.glassEffect(.regular.tint(Color.black.opacity(0.35)).interactive(), in: Capsule()).allowsHitTesting(false) }
+        if #available(iOS 26.0, *) { Color.clear.glassEffect(.regular.tint(R8.selectedPillColour).interactive(), in: Capsule()).allowsHitTesting(false) }
         else { SelectedPill() }
         #else
         SelectedPill()
@@ -258,4 +258,11 @@ struct LensBody: View {
     var body: some View {
         LensOnly().scaleEffect(x: 1 + 0.12 * press, y: 1 + 0.32 * press)
     }
+}
+
+
+extension R8 {
+    /// Pulkit's colours from the UI editor (3 Dec 14:21): back pills #121212, selected pill #3F2608 — laid on Apple's glass.
+    static let backPillColour = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0).opacity(0.85)
+    static let selectedPillColour = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0).opacity(0.85)
 }
