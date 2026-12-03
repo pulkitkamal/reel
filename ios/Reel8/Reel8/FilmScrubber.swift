@@ -121,6 +121,7 @@ struct FilmScrubber: View {
             .font(Font(Self.font)).kerning(Self.kern)
             .foregroundStyle(color)
             .lineLimit(1).fixedSize()
+            .shadow(color: .black.opacity(0.55), radius: 3, y: 1)       // readable over a bright picture, as the Camera app's text
             .frame(height: 20)
     }
 }

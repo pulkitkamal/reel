@@ -231,7 +231,8 @@ extension View {
 struct LensOnly: View {
     var body: some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) { Color.clear.glassEffect(.clear.interactive(), in: Capsule()).allowsHitTesting(false) }
+        // frosted and lightly darkened, so an orange name on it reads over any picture (clear glass took on the picture's colour)
+        if #available(iOS 26.0, *) { Color.clear.glassEffect(.regular.tint(Color.black.opacity(0.35)).interactive(), in: Capsule()).allowsHitTesting(false) }
         else { SelectedPill() }
         #else
         SelectedPill()
