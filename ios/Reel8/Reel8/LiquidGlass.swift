@@ -169,7 +169,10 @@ struct GlassRim<S: InsettableShape>: View {
 extension View {
     /// A back pill or button in the Figma's glass: Apple's glass tinted #181818 at 50%, with the light on its rim.
     func containerGlass<S: InsettableShape>(_ shape: S) -> some View {
-        self.background(BackPill(shape: shape))          // drawn to the Figma frame (3 Dec)
+        // Apple's plain Liquid Glass, as the Camera app's buttons (no tint, no drawn light); the drawn Figma pill before iOS 26
+        Group {
+            if R8.realGlass { self.glass(shape) } else { self.background(BackPill(shape: shape)) }
+        }
     }
 }
 
@@ -208,5 +211,30 @@ struct SelectedPill: View {
         .compositingGroup()
         .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 1)
         .allowsHitTesting(false)
+    }
+}
+
+/// The Camera app's lens: Apple's clear Liquid Glass laid OVER the selected item, so the text under it shows through
+/// and bends at the lens's rim. Before iOS 26 (or an older Xcode), the drawn Figma pill sits behind instead.
+extension View {
+    @ViewBuilder func selectedLens() -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            self.overlay { Color.clear.glassEffect(.clear.interactive(), in: Capsule()).allowsHitTesting(false) }
+        } else { self.background(SelectedPill()) }
+        #else
+        self.background(SelectedPill())
+        #endif
+    }
+}
+
+struct LensOnly: View {
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { Color.clear.glassEffect(.clear.interactive(), in: Capsule()).allowsHitTesting(false) }
+        else { SelectedPill() }
+        #else
+        SelectedPill()
+        #endif
     }
 }

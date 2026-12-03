@@ -143,12 +143,12 @@ private struct StripDrawing: View, Animatable {
         // with Apple's glass, cream names show only near the lens's rim, where the glass bends them; inside it they are orange
         let iw = pw
         let inner = Capsule().size(width: iw, height: h).offset(x: mid - iw / 2, y: (size.height - h) / 2)
-        let lens = SelectedGlass()
+        let lens = LensOnly()
             .frame(width: pw, height: h)
             .scaleEffect(x: pressing ? 1.05 : 1, y: pressing ? 1.08 : 1)
             .position(x: mid, y: size.height / 2)
         ZStack {
-            lens
+            if !R8.realGlass { lens }            // drawn pill: behind the names
             // names outside the pill, cream, fading with distance. With Apple's glass they run on under the lens,
             // which sits on top of them and bends them as they pass, as in the Camera app.
             ZStack {
@@ -167,6 +167,7 @@ private struct StripDrawing: View, Animatable {
             }
             .frame(width: size.width, height: size.height)
             .mask(pill.fill(.black))
+            if R8.realGlass { lens }             // Apple's clear glass: over the names, bending them at its rim
             // with Apple's glass, the lens is the glass behind these orange names: they sit on it, and it bends the cream names around it
         }
     }

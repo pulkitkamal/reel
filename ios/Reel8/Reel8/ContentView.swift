@@ -46,12 +46,10 @@ struct ContentView: View {
             // Pulkit's Figma (3 Dec): 8 around and between; top 54, the picture, then the footer (strip 44, row 44, shutter row 76, 8 apart)
             VStack(spacing: 8) {
                 viewfinder
-                GlassGroup(spacing: 8) {
-                    VStack(spacing: 8) {
-                        filmStrip
-                        controlRow
-                        bottomRow
-                    }
+                VStack(spacing: 8) {
+                    filmStrip
+                    controlRow
+                    bottomRow
                 }
             }
             .padding(.top, 8)
@@ -243,7 +241,7 @@ struct ContentView: View {
                 }
                 Text(label).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.accent)
                     .padding(.horizontal, 12).frame(minWidth: 46).frame(height: 36)
-                    .background(SelectedPill())
+                    .selectedLens()
                     .position(x: cx(zoom), y: g.size.height / 2)
                     .allowsHitTesting(false)
             }
@@ -378,7 +376,8 @@ struct ContentView: View {
             Image(systemName: video ? "play.rectangle.fill" : "camera.fill").font(.system(size: 13))
                 .foregroundStyle(on ? R8.accent : R8.text)
                 .frame(width: 38, height: 36)
-                .background { if on { SelectedGlass().matchedGeometryEffect(id: "modeLens", in: zoomNS) } }
+                .overlay { if on && R8.realGlass { LensOnly().matchedGeometryEffect(id: "modeLens", in: zoomNS) } }
+                .background { if on && !R8.realGlass { SelectedPill().matchedGeometryEffect(id: "modeLens", in: zoomNS) } }
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel(video ? "Video" : "Photo")
