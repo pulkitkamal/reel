@@ -17,7 +17,35 @@ struct MoreSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
-    static let inlineBodyH: CGFloat = 4 * settingH + 8
+    static let inlineBodyH: CGFloat = 4.5 * settingH
+    static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .wear: "film",
+                                          .camera: "camera", .more: "ellipsis.circle", .lab: "flask"]
+    static let icons: [String: String] = [
+        "Grain": "circle.dotted", "Glow": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
+        "Warmth": "thermometer.medium", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
+        "Dark corners": "camera.aperture", "Flicker": "lightbulb", "Wobble": "water.waves", "Dust and hairs": "allergens", "Lens smudge": "hand.point.up",
+        "Push / pull": "plusminus", "Colour punch": "paintpalette", "Expired film": "hourglass",
+        "Bleach bypass": "drop.triangle", "Cross process": "arrow.triangle.swap", "Highlight roll-off": "sun.max.trianglebadge.exclamationmark",
+        "Edge outline": "square.dashed", "Colour smear": "paintbrush.pointed", "Print": "photo",
+        "Frame rate": "speedometer", "Shape": "rectangle", "White balance": "sun.min", "Auto exposure": "plusminus.circle",
+        "Light leak when a clip starts": "bolt", "Film sound": "speaker.wave.2", "Camera whirr": "gearshape.2",
+        "Roll countdown (3:20 a cartridge)": "timer", "Photo frame": "photo.on.rectangle", "Films in the strip": "square.stack",
+    ]
+    private func icon(_ name: String) -> some View {
+        Image(systemName: Self.icons[name] ?? "slider.horizontal.3").font(.system(size: 15))
+            .foregroundStyle(R8.text.opacity(0.7)).frame(width: 22)
+    }
+    private func named(_ name: String) -> some View {
+        HStack(spacing: 10) { icon(name); Text(name).font(.subheadline).lineLimit(1) }
+    }
+    private func switchRow(_ name: String, _ on: Binding<Bool>) -> some View {
+        HStack(spacing: 8) {
+            named(name)
+            Spacer(minLength: 8)
+            Toggle(name, isOn: on).labelsHidden().fixedSize()
+        }
+        .frame(height: Self.rowH)
+    }
     private var bodyH: CGFloat { inline ? Self.inlineBodyH : Self.labH }
 
     struct Effect: Identifiable {
@@ -65,7 +93,7 @@ struct MoreSheet: View {
 
     static let back = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)     // the back pills' colour
     static let chosen = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour
-    static let rowH: CGFloat = 48
+    static let rowH: CGFloat = 52
     // The redo (3 Dec, mockup v2): on black, no cards; light text tabs with an orange dot; ruler sliders.
     // Room to breathe: 20 at the sides, 28 under the sheet's top, 28 to the tabs, 18 between settings.
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
@@ -85,9 +113,11 @@ struct MoreSheet: View {
             Spacer().frame(height: 8)
             if tab == .lab { labCard }
             else if inline {
-                ScrollView(.vertical, showsIndicators: false) { tabContent }
+                ScrollView(.vertical) { tabContent.padding(.trailing, 4) }
                     .frame(height: bodyH)
                     .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicatorsFlash(trigger: tab)            // a thin bar shows for a moment when a tab opens, if there is more below
+                    .scrollIndicatorsFlash(onAppear: true)
                     .mask(fade)
             } else { tabContent }
             Spacer(minLength: 0)
@@ -114,7 +144,8 @@ struct MoreSheet: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(film.name.capitalized).font(.title3.weight(.semibold))
-                Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.5)).lineLimit(1)
+                Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.5))
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button {
@@ -124,7 +155,7 @@ struct MoreSheet: View {
                 Haptics.tick()
             } label: {
                 Image(systemName: starred ? "star.fill" : "star").font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(starred ? R8.accent : R8.text).frame(width: 36, height: 36)
+                    .foregroundStyle(starred ? R8.accent : R8.text).frame(width: 32, height: 32)
                     .background(Circle().fill(Self.back))
                     .contentTransition(.symbolEffect(.replace))
                     .symbolEffect(.bounce, value: starred)
@@ -133,52 +164,53 @@ struct MoreSheet: View {
             .accessibilityLabel(starred ? "Remove from favourites" : "Add to favourites")
             Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {   // the sliders sweep back
                 Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(R8.text).frame(width: 36, height: 36)
+                    .foregroundStyle(R8.text).frame(width: 32, height: 32)
                     .background(Circle().fill(Self.back))
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Put every effect back")
             Button { if let onDone { onDone() } else { dismiss() } } label: {
                 Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(R8.accent).frame(width: 36, height: 36)
+                    .foregroundStyle(R8.accent).frame(width: 32, height: 32)
                     .background(Circle().fill(Self.chosen))
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Done")
         }
-        .frame(height: Self.headH)
+        .frame(minHeight: Self.headH, alignment: .top)
     }
 
     // MARK: - the four tabs: words, the open one bright with an orange dot under it
     private var tabs: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 0) {
             ForEach(Tab.allCases, id: \.self) { t in
+                let on = tab == t
                 Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { tab = t }; tick() } label: {
-                    VStack(spacing: 6) {
-                        Text(t.rawValue).font(.subheadline.weight(tab == t ? .semibold : .regular))
-                            .foregroundStyle(tab == t ? R8.text : R8.text.opacity(0.45))
-                        ZStack {                                                    // the orange dot slides to the open tab
-                            if tab == t { Circle().fill(R8.accent).matchedGeometryEffect(id: "dot", in: tabNS) }
-                        }
-                        .frame(width: 5, height: 5)
+                    VStack(spacing: 5) {
+                        Image(systemName: Self.tabIcons[t] ?? "circle").font(.system(size: 18))
+                            .symbolEffect(.bounce, value: on)
+                            .frame(height: 22)
+                        Text(t.rawValue).font(.caption.weight(on ? .semibold : .regular))
                     }
-                    .contentShape(Rectangle())
+                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.45))
+                    .frame(maxWidth: .infinity).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(t.rawValue)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
-            Spacer(minLength: 0)
         }
-        .frame(height: Self.tabsH, alignment: .bottom)
-        .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.1)).frame(height: 0.5).offset(y: 3) }
+        .padding(.bottom, 10)
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.1)).frame(height: 0.5) }
     }
 
     // MARK: - the sliders, straight on black
     private func sliders(_ list: [Effect]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(list) { e in sliderRow(e) }
-            Text("Hold the picture to see it without the effects")
+            if !inline { Text("Hold the picture to see it without the effects")
                 .font(.caption).foregroundStyle(R8.text.opacity(0.35))
-                .frame(maxWidth: .infinity).frame(height: Self.hintH)
+                .frame(maxWidth: .infinity).frame(height: Self.hintH) }
         }
     }
 
@@ -186,7 +218,7 @@ struct MoreSheet: View {
         let v = look[keyPath: e.key]
         return VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(e.name).font(.subheadline)
+                named(e.name)
                 Spacer()
                 Text(label(e, v)).font(.footnote.monospaced())
                     .contentTransition(.numericText(value: Double(v)))                 // the number rolls
@@ -227,30 +259,28 @@ struct MoreSheet: View {
                 divider
                 pillRow("White balance", ["Auto", "Sun", "Cloud", "Lamp"], selected: whiteBalance) { i in whiteBalance = i; cam.setWhiteBalance(i) }
                 divider
-                Toggle("Auto exposure", isOn: $look.autoExposure).font(.subheadline).frame(height: Self.rowH)
+                switchRow("Auto exposure", $look.autoExposure)
                 divider
-                Toggle("Light leak when a clip starts", isOn: $look.leak).font(.subheadline).frame(height: Self.rowH)
+                switchRow("Light leak when a clip starts", $look.leak)
             }
             .tint(R8.accent)
             .padding(.top, 8)
-            Text("Film colours use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
-                .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).multilineTextAlignment(.center)
         }
     }
 
     // MARK: - more: sound, the roll, photo frames, which films the strip shows
     private var moreCard: some View {
         VStack(spacing: 0) {
-            Toggle("Film sound", isOn: $filmSound).font(.subheadline).frame(height: Self.rowH)
+            switchRow("Film sound", $filmSound)
             divider
-            Toggle("Camera whirr", isOn: $whirr).font(.subheadline).frame(height: Self.rowH)
+            switchRow("Camera whirr", $whirr)
             divider
-            Toggle("Roll countdown (3:20 a cartridge)", isOn: $cartridge).font(.subheadline).frame(height: Self.rowH)
+            switchRow("Roll countdown (3:20 a cartridge)", $cartridge)
             divider
             pillRow("Photo frame", ["None", "Film", "Date"], selected: photoFrame) { i in photoFrame = i }
             divider
             HStack {
-                Text("Films in the strip").font(.subheadline)
+                named("Films in the strip")
                 Spacer()
                 Picker("Films in the strip", selection: $filmShow) {
                     Text("All").tag("all"); Text("Favourites").tag("favs")
@@ -259,6 +289,10 @@ struct MoreSheet: View {
                 .pickerStyle(.menu).tint(R8.accent)
             }
             .frame(height: Self.rowH)
+            Text("Film colours use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
+                .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity).padding(.vertical, 16)
         }
         .tint(R8.accent)
         .padding(.top, 8)
@@ -267,11 +301,11 @@ struct MoreSheet: View {
     // MARK: - the Lab (3 Dec): darkroom choices for people who want them. All off to start; the camera stays point and shoot
     private var labCard: some View {
         let can = Lab.negative[film.id] != nil, pr = look.lab.print
-        return ScrollView(.vertical, showsIndicators: false) {
+        return ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Print").font(.subheadline)
+                        named("Print")
                         Spacer()
                         Text(can ? Lab.prints[min(pr, Lab.prints.count - 1)].about : "This film has no print choice")
                             .font(.caption).foregroundStyle(R8.text.opacity(0.45)).lineLimit(1)
@@ -300,6 +334,7 @@ struct MoreSheet: View {
             }
         }
         .frame(height: bodyH)
+        .scrollIndicatorsFlash(onAppear: true)
         .mask(fade)
         .padding(.top, 8)
     }
@@ -307,15 +342,15 @@ struct MoreSheet: View {
     private var divider: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
 
     private func pillRow(_ name: String, _ items: [String], selected: Int, pick: @escaping (Int) -> Void) -> some View {
-        HStack(spacing: 12) {
-            Text(name).font(.subheadline)
+        HStack(spacing: 8) {
+            named(name)
             Spacer(minLength: 8)
             HStack(spacing: 0) {
                 ForEach(items.indices, id: \.self) { i in
                     Button { pick(i); tick() } label: {
                         Text(items[i]).font(.footnote).monospacedDigit()
                             .foregroundStyle(i == selected ? R8.accent : R8.text)
-                            .frame(width: 60, height: 28)
+                            .frame(maxWidth: .infinity).frame(height: 28)
                             .background { if i == selected { Capsule().fill(Self.chosen) } }
                             .contentShape(Capsule())
                     }
@@ -323,6 +358,7 @@ struct MoreSheet: View {
                 }
             }
             .padding(2)
+            .frame(width: 204)
             .background(Capsule().fill(Self.back))
             .opacity(recording ? 0.5 : 1)
         }
