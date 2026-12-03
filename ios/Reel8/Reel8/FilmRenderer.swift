@@ -518,7 +518,7 @@ final class FilmRenderer {
         U["uGrain"] = .f(stG * s.grainAmt * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, 0, seed])        // the film gate is parked (3 Dec)
-        U["uLab4"] = .v([max(0, min(1, lb.edge)) * 3.5, 2.5, 0, 0])   // VHS edge outline
+        U["uLab4"] = .v([max(0, min(1, lb.edge)) * 3.5, 2.5, max(0, min(1, lb.smear)), 0])   // VHS edge outline and colour smear
         U["uGs"] = .f(GM.gs * gpx)
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
