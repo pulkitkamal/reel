@@ -51,8 +51,10 @@ final class FilmRenderer {
 
     private struct ScreenP { var shot: SIMD4<Float>; var fill: SIMD4<Float> }
     /// Where the shot sits on the screen, as parts of the screen (x, y from the top-left, width, height). Nil: the shot fills the view.
-    var shotRect: CGRect? { get { lock.lock(); defer { lock.unlock() }; return _shotRect } set { lock.lock(); _shotRect = newValue; lock.unlock() } }
+    /// (Its own lock: the frame code already holds `lock` when it draws, and NSLock cannot be taken twice.)
+    var shotRect: CGRect? { get { rectLock.lock(); defer { rectLock.unlock() }; return _shotRect } set { rectLock.lock(); _shotRect = newValue; rectLock.unlock() } }
     private var _shotRect: CGRect?
+    private let rectLock = NSLock()
 
     init?() {
         guard let dev = MTLCreateSystemDefaultDevice(), let q = dev.makeCommandQueue(), let lib = dev.makeDefaultLibrary(),
