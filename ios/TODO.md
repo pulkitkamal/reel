@@ -9,3 +9,7 @@
 - **Too many films** (3 Dec, for tomorrow). Pulkit agrees there are too many but doesn't want to lose good ones.
   Ideas: he stars favourites while shooting for a few days; before launch the strip shows ~10 main films with
   "More films" opening the rest. Nothing deleted. Draft keep/cut sheet: /home/claude/film_cut.jpg.
+- **Halation, spektrafilm's way** (3 Dec, for tomorrow; Pulkit said yes). Write our own version of spektrafilm's
+  model (do not copy its GPL code): rebuild light above clipping from the camera's real exposure, light scatter in
+  the emulsion, then 3 back-bounces (strength R 5%, G 1.5%, B 0; first spread 65 µm on a Super 8 frame, each
+  bounce sqrt(k) wider, half as strong). Show before/after on a night street with lamps first.
