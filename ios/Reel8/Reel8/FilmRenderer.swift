@@ -192,7 +192,7 @@ final class FilmRenderer {
     private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0, perfIn = 0.0, perfInN = 0, perfCam = 0, perfCpu = 0.0
     private var camGain = 0.0, filmLog = 0.0, filmT = 0.0, realLogT = 0.0
     // the web's SMUDGE and SMUDGE_THR
-    static let smAng: Float = -0.42, smSteps: [Float] = [0.008, 0.016, 0.032, 0.064, 0.12], smHaze: Float = 4.0, smStreak: Float = 1.6, smThr: Float = 0.55   // stronger than the web (3 Dec): there it was too faint to see
+    static let smAng: Float = -0.42, smSteps: [Float] = [0.008, 0.016, 0.032, 0.064, 0.12], smHaze: Float = 0.5, smStreak: Float = 2.6, smThr: Float = 0.84   // the live web app's values (3 Dec)
     static let realLight = false                    // off: tried 3 Dec, the glow came out far too strong when the camera darkened. Same halation as the web app.
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil) {
         let now = CACurrentMediaTime() * 1000
@@ -322,24 +322,17 @@ final class FilmRenderer {
         if (s.diffAmt > 0 || smOn), gpu.has("fx") {
             let PX = gpu.target("PX", pw, ph), dw = max(16, pw >> 2), dh = max(16, ph >> 2)
             let DA = gpu.target("DA", dw, dh), DB = gpu.target("DB", dw, dh), MA = gpu.target("MA", dw, dh), MB = gpu.target("MB", dw, dh)
-            var SMS = MB
             if smOn {                                   // light that reaches the dust: only what is burnt out (a lamp, the sun, a white sky), spread wide
                 blur(Ps, MA, [0.007, 0], Self.smThr); blur(MA, MB, [0, 0.007 * fpw / fph])
-                // a smear of grease on the glass, wiped one way, draws each light out into a soft streak across the wipe
-                let MC = gpu.target("MC", dw, dh), MD = gpu.target("MD", dw, dh)
-                let ca = cos(Self.smAng), sa = sin(Self.smAng) * fpw / fph
-                var src = MB, dst = MC
-                for st in Self.smSteps { blur(src, dst, [ca * st, sa * st]); src = dst; dst = dst === MC ? MD : MC }
-                SMS = src
                 blur(MB, MA, [0.022, 0]); blur(MA, MB, [0, 0.022 * fpw / fph])
                 blur(MB, MA, [0.045, 0]); blur(MA, MB, [0, 0.045 * fpw / fph])
             }
-            if s.diffAmt > 0 || smOn {                  // a wide, soft copy of the picture (the smear uses it too)
+            if s.diffAmt > 0 {                          // a wide, soft copy of the picture
                 blur(Ps, DA, [0.0055, 0]); blur(DA, DB, [0, 0.0055 * fpw / fph])
                 blur(DB, DA, [0.016, 0]); blur(DA, DB, [0, 0.016 * fpw / fph])
             }
-            gpu.bind(1, (s.diffAmt > 0 || smOn) ? DB.tex : noiseTex); gpu.bind(4, smOn ? MB.tex : noiseTex)
-            gpu.bind(6, smOn ? smudgeTex : noiseTex); gpu.bind(5, smOn ? SMS.tex : noiseTex)
+            gpu.bind(1, s.diffAmt > 0 ? DB.tex : noiseTex); gpu.bind(4, smOn ? MB.tex : noiseTex)
+            gpu.bind(6, smOn ? smudgeTex : noiseTex); gpu.bind(5, noiseTex)
             gpu.bind(0, Ps.tex)
             _ = gpu.use("fx", ["uTex": .tex(0), "uDiff": .tex(1), "uSmH": .tex(4), "uDirt": .tex(6), "uStk": .tex(5), "uAsp": .f(fpw / fph),
                                "uDf": .f(s.diffAmt), "uSm": .f(s.smAmt), "uSmK": .v([Self.smHaze, Self.smStreak])])
