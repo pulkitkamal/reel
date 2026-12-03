@@ -476,7 +476,7 @@ struct FilmHeader: View {
         }
         .foregroundStyle(R8.text)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 18).padding(.trailing, 72).padding(.bottom, 16)   // room on the right for the three buttons
+        .padding(.leading, 18).padding(.trailing, 122).padding(.bottom, 16)   // room on the right for reset and done
         .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -490,7 +490,7 @@ struct FinderActions: View {
     private var starred: Bool { MoreSheet.favList(favs).contains(film.id) }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .trailing, spacing: 12) {          // (4 Dec, Pulkit) the star on top; reset and done side by side under it
             Button {
                 var l = MoreSheet.favList(favs)
                 if let i = l.firstIndex(of: film.id) { l.remove(at: i) } else { l.append(film.id) }
@@ -504,18 +504,20 @@ struct FinderActions: View {
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel(starred ? "Remove from favourites" : "Add to favourites")
-            Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {
-                Image(systemName: "arrow.counterclockwise").foregroundStyle(R8.text)
-                    .modifier(RoundAction(fill: Color.black.opacity(0.45)))
+            HStack(spacing: 10) {
+                Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {
+                    Image(systemName: "arrow.counterclockwise").foregroundStyle(R8.text)
+                        .modifier(RoundAction(fill: Color.black.opacity(0.45)))
+                }
+                .buttonStyle(GlassPress())
+                .accessibilityLabel("Reset every effect")
+                Button(action: onDone) {
+                    Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                        .modifier(RoundAction(fill: R8.accent))
+                }
+                .buttonStyle(GlassPress())
+                .accessibilityLabel("Done")
             }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel("Reset every effect")
-            Button(action: onDone) {
-                Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
-                    .modifier(RoundAction(fill: R8.accent))
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel("Done")
         }
     }
 }
