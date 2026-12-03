@@ -44,6 +44,11 @@ struct ContentView: View {
     @State private var slideBase: Float = 0
     @State private var toast: String?
     @State private var flash = false
+    // micro-interactions (3 Dec)
+    @State private var shutterDip = false          // the shutter dips under the thumb for a photo
+    @State private var filmFade: Double = 0        // a soft dip as the picture changes to a new film
+    @State private var launched = false            // the picture fades up and the controls rise in when the app opens
+    @State private var flipTurns: Double = 0       // the flip icon turns round
     @State private var showShots = false
     @State private var showMore = false
     @State private var saveTask: Task<Void, Never>?
@@ -69,6 +74,8 @@ struct ContentView: View {
                     controlRow
                     bottomRow
                 }
+                .opacity(launched ? 1 : 0)
+                .offset(y: launched ? 0 : 24)
             }
             .padding(.horizontal, 12)
             if let toast {
@@ -90,7 +97,9 @@ struct ContentView: View {
                 .presentationBackground(Color.black)
         }
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
-        .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start(); push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
+        .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
+            withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
+            push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
         .onChange(of: look) { _, l in
             push()
             // saved once the change settles, not on every slider step (that was making the app stutter)
@@ -103,7 +112,10 @@ struct ContentView: View {
             }
         }
         .onChange(of: look.autoExposure) { _, on in cam.setAutoExposure(on) }
-        .onChange(of: filmIndex) { _, i in push(); UserDefaults.standard.set(i, forKey: "film") }
+        .onChange(of: filmIndex) { _, i in
+            push(); UserDefaults.standard.set(i, forKey: "film")
+            filmFade = 0.4; withAnimation(.easeOut(duration: 0.35)) { filmFade = 0 }     // the new film's look fades in
+        }
         .onChange(of: shape) { _, s in cam.setShape(s); UserDefaults.standard.set(s, forKey: "shape") }
         .onChange(of: zoomGoal) { _, g in
             if g != nil { glideClock.tick = { now in glide(now) }; glideClock.start() } else { glideClock.stop() }
@@ -122,9 +134,9 @@ struct ContentView: View {
     private var finderControls: some View {
         Group {                       // no glass group: inside one, Apple draws the glass over the buttons' text
             HStack(alignment: .top) {
-                Button { guard !recording else { return }; fps = fps == 18 ? 24 : 18; cam.setFPS(fps); tick() } label: {
+                Button { guard !recording else { return }; withAnimation(.snappy) { fps = fps == 18 ? 24 : 18 }; cam.setFPS(fps); tick() } label: {
                     VStack(spacing: -1) {
-                        Text("\(fps)").font(R8.speed).kerning(0.11).monospacedDigit()
+                        Text("\(fps)").font(R8.speed).kerning(0.11).monospacedDigit().contentTransition(.numericText(value: Double(fps)))
                         Text("fps").font(R8.b1)
                     }
                     .foregroundStyle(R8.text)
@@ -134,7 +146,7 @@ struct ContentView: View {
                 .buttonStyle(GlassPress())
                 .accessibilityLabel("Film speed \(fps). Press to change")
                 Spacer()
-                if recording { recBadge.padding(.top, 12) }
+                if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
                 Color.clear.frame(width: 44, height: 44)      // keeps the timer centred now the torch has moved to the row below
             }
@@ -177,6 +189,7 @@ struct ContentView: View {
                         .allowsHitTesting(false)
                     }
                     .overlay(alignment: .bottom) { filmStrip.padding(.horizontal, 12).padding(.bottom, 12) }   // the films at the foot, no bar
+                    .overlay(Color.black.opacity(launched ? filmFade : 1).allowsHitTesting(false))   // fades up on opening, dips on a film change
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
                 if let r = readout {
@@ -238,6 +251,9 @@ struct ContentView: View {
         Button { cam.setTorch(!cam.torch); tick() } label: {
             Image(systemName: cam.torch ? "bolt.fill" : "bolt").font(.system(size: 16, weight: .regular))
                 .foregroundStyle(cam.torch ? R8.accent : R8.text)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: cam.torch)
+                .shadow(color: R8.accent.opacity(cam.torch ? 0.8 : 0), radius: 6)        // the bolt lights up
                 .frame(width: 44, height: 44)
                 .containerGlass(Circle())
         }
@@ -306,6 +322,8 @@ struct ContentView: View {
                 ForEach([1, 2, 3, 4], id: \.self) { n in
                     Text("\(n)×").font(R8.body).kerning(R8.bodyKern).monospacedDigit()
                         .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(n - 1) - at) - 0.4) / 0.4)))))   // fully hidden under the pill, so no ghost number
+                        .scaleEffect(1 + 0.12 * max(0, 1 - abs(abs(CGFloat(n - 1) - at) - 0.8) / 0.6))       // lifts a little as the lens comes near
+                        .offset(y: -2 * max(0, 1 - abs(abs(CGFloat(n - 1) - at) - 0.8) / 0.6))
                         .position(x: cx(CGFloat(n)), y: g.size.height / 2)
                         .accessibilityElement().accessibilityLabel("Zoom \(n) times").accessibilityAddTraits(.isButton)
                         .accessibilityAction { zoomGoal = CGFloat(n) }
@@ -367,16 +385,25 @@ struct ContentView: View {
         HStack(spacing: 40) {
             Button { showShots = true } label: {
                 Group {
-                    if let t = shots.list.first?.thumb { Image(uiImage: t).resizable().scaledToFill() }
+                    if let first = shots.list.first, let t = first.thumb {
+                        Image(uiImage: t).resizable().scaledToFill()
+                            .id(first.id)                                                    // a new shot pops in
+                            .transition(.scale(scale: 0.3).combined(with: .opacity))
+                    }
                     else { Circle().strokeBorder(R8.text, lineWidth: 1.5).frame(width: 20, height: 20) }
                 }
+                .animation(.spring(response: 0.4, dampingFraction: 0.55), value: shots.list.first?.id)
                 .frame(width: 48, height: 48).clipShape(Circle()).containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Open clips and photos")
             shutter
-            Button { guard !recording else { return }; cam.flip(); tick() } label: {
+            Button {
+                guard !recording else { return }; cam.flip(); tick()
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { flipTurns += 1 }
+            } label: {
                 Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 17, weight: .regular)).foregroundStyle(R8.text)
+                    .rotationEffect(.degrees(flipTurns * 180))
                     .frame(width: 48, height: 48).containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
@@ -395,7 +422,9 @@ struct ContentView: View {
                     .fill(R8.accent)
                     .frame(width: recording ? 30 : 66, height: recording ? 30 : 66)
                     .shadow(color: .black.opacity(0.53), radius: 2.6, x: 4, y: 4)
-                    .animation(.snappy(duration: 0.22), value: recording)
+                    .scaleEffect(shutterDip ? 0.84 : 1)
+                    .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
+                    .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)
                     .frame(width: 80, height: 80)
                     .containerGlass(Circle())
             }
@@ -408,9 +437,14 @@ struct ContentView: View {
     private var recBadge: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let s = Int(ctx.date.timeIntervalSince(recStart))
-            Text(String(format: "%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60))
-                .font(.system(size: 13, weight: .semibold).monospacedDigit()).foregroundStyle(.white)
-                .padding(.horizontal, 10).padding(.vertical, 5).background(Color.red, in: Capsule())
+            HStack(spacing: 6) {
+                Circle().fill(.white).frame(width: 6, height: 6)
+                    .phaseAnimator([1.0, 0.25]) { dot, a in dot.opacity(a) } animation: { _ in .easeInOut(duration: 0.6) }
+                Text(String(format: "%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60))
+                    .font(.system(size: 13, weight: .semibold).monospacedDigit()).foregroundStyle(.white)
+                    .contentTransition(.numericText())
+            }
+            .padding(.horizontal, 10).padding(.vertical, 5).background(Color.red, in: Capsule())
         }
         .allowsHitTesting(false)
     }
@@ -418,6 +452,8 @@ struct ContentView: View {
     private func shutterTap() {
         if photoMode {
             Haptics.shutter()
+            shutterDip = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { shutterDip = false }
             withAnimation(.easeOut(duration: 0.05)) { flash = true }
             withAnimation(.easeIn(duration: 0.25).delay(0.05)) { flash = false }
             let name = film.name
@@ -430,12 +466,13 @@ struct ContentView: View {
             return
         }
         if recording {
-            recording = false
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = false }
             Haptics.recStop()
             let name = film.name, f = fps
             cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) } else { say("Could not keep the clip.") } } }
         } else if cam.startRecording(fps: fps) {
-            recStart = Date(); recording = true
+            recStart = Date()
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = true }
             Haptics.recStart()
             cam.renderer?.flashLeak()
         } else { say("Could not start recording.") }

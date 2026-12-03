@@ -58,9 +58,9 @@ extension View {
 struct GlassPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 1.08 : 1)
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)                    // squashes under the thumb (3 Dec)
             .brightness(configuration.isPressed ? 0.06 : 0)
-            .animation(.spring(response: 0.28, dampingFraction: 0.6), value: configuration.isPressed)
+            .animation(.spring(response: 0.3, dampingFraction: 0.5), value: configuration.isPressed)   // and springs back past full size
     }
 }
 

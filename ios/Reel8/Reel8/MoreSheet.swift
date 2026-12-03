@@ -32,6 +32,7 @@ struct MoreSheet: View {
     ]
 
     @State private var tab: Tab = .look
+    @Namespace private var tabNS
 
     static let back = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)     // the back pills' colour
     static let chosen = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour
@@ -71,7 +72,7 @@ struct MoreSheet: View {
                 Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.5)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { look = look.resetEffects(); Haptics.reset() } label: {
+            Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {   // the sliders sweep back
                 Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(R8.text).frame(width: 36, height: 36)
                     .background(Circle().fill(Self.back))
@@ -93,11 +94,14 @@ struct MoreSheet: View {
     private var tabs: some View {
         HStack(spacing: 24) {
             ForEach(Tab.allCases, id: \.self) { t in
-                Button { tab = t; tick() } label: {
+                Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { tab = t }; tick() } label: {
                     VStack(spacing: 6) {
                         Text(t.rawValue).font(.subheadline.weight(tab == t ? .semibold : .regular))
                             .foregroundStyle(tab == t ? R8.text : R8.text.opacity(0.45))
-                        Circle().fill(tab == t ? R8.accent : .clear).frame(width: 5, height: 5)
+                        ZStack {                                                    // the orange dot slides to the open tab
+                            if tab == t { Circle().fill(R8.accent).matchedGeometryEffect(id: "dot", in: tabNS) }
+                        }
+                        .frame(width: 5, height: 5)
                     }
                     .contentShape(Rectangle())
                 }
@@ -126,10 +130,12 @@ struct MoreSheet: View {
                 Text(e.name).font(.subheadline)
                 Spacer()
                 Text(label(e, v)).font(.footnote.monospaced())
+                    .contentTransition(.numericText(value: Double(v)))                 // the number rolls
+                    .animation(.snappy(duration: 0.2), value: v)
                     .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
             }
             .contentShape(Rectangle())
-            .onTapGesture(count: 2) { look[keyPath: e.key] = 0; tick() }       // double-tap the name to put it back
+            .onTapGesture(count: 2) { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look[keyPath: e.key] = 0 }; tick() }   // double-tap the name to put it back
             RulerSlider(value: Binding(get: { look[keyPath: e.key] }, set: { look[keyPath: e.key] = $0 }), lo: e.lo)
                 .frame(height: 22)
                 .accessibilityElement()
@@ -207,38 +213,50 @@ struct RulerSlider: View {
     var body: some View {
         GeometryReader { g in
             let w = g.size.width - 4, x0: CGFloat = 2
-            Canvas { ctx, size in
-                let n = Int(((1 - lo) * 50).rounded())                   // a tick every 0.02
-                let a = min(value, max(lo, 0)), b = max(value, max(lo, 0))
-                for i in 0...n {
-                    let t = lo + Float(i) / 50
-                    let x = x0 + CGFloat(Float(i) / Float(n)) * w
-                    let lit = t >= a - 0.001 && t <= b + 0.001 && abs(value) > 0.005
-                    let tall = Int((t * 100).rounded()) % 10 == 0
-                    let h: CGFloat = tall ? 10 : 6
-                    ctx.fill(Path(CGRect(x: x - 0.5, y: (size.height - h) / 2, width: 1, height: h)),
-                             with: .color(lit ? R8.accent : Color.white.opacity(0.22)))
-                }
-                if lo < 0 {
-                    let xz = x0 + CGFloat((0 - lo) / (1 - lo)) * w
-                    ctx.fill(Path(roundedRect: CGRect(x: xz - 1, y: (size.height - 16) / 2, width: 2, height: 16), cornerRadius: 1), with: .color(Color.white.opacity(0.4)))
-                }
-                let xv = x0 + CGFloat((value - lo) / (1 - lo)) * w
-                ctx.fill(Path(roundedRect: CGRect(x: xv - 2, y: 0, width: 4, height: size.height), cornerRadius: 2), with: .color(R8.text))
+            RulerDrawing(value: CGFloat(value), lo: lo)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { d in
+                    let t = Float(max(0, min(1, (d.location.x - x0) / max(w, 1))))
+                    var v = ((lo + t * (1 - lo)) * 100).rounded() / 100
+                    if abs(v) < 0.03 { v = 0 }                     // a little catch at zero
+                    if v != value {
+                        let ta = Int((value * 10).rounded(.down)), tb = Int((v * 10).rounded(.down))
+                        if v == 0 { Haptics.notch() }                       // back through zero
+                        else if v == lo || v == 1 { Haptics.edge() }        // the end
+                        else if ta != tb { Haptics.tick() }                 // every 10
+                        value = v
+                    }
+                })
+        }
+    }
+}
+
+/// The ruler itself, drawn for a value that can glide (so "put back" sweeps the marker home instead of jumping).
+private struct RulerDrawing: View, Animatable {
+    var value: CGFloat
+    let lo: Float
+    var animatableData: CGFloat { get { value } set { value = newValue } }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width - 4, x0: CGFloat = 2, v = Float(value)
+            let n = Int(((1 - lo) * 50).rounded())                   // a tick every 0.02
+            let a = min(v, max(lo, 0)), b = max(v, max(lo, 0))
+            for i in 0...n {
+                let t = lo + Float(i) / 50
+                let x = x0 + CGFloat(Float(i) / Float(n)) * w
+                let lit = t >= a - 0.001 && t <= b + 0.001 && abs(v) > 0.005
+                let tall = Int((t * 100).rounded()) % 10 == 0
+                let h: CGFloat = tall ? 10 : 6
+                ctx.fill(Path(CGRect(x: x - 0.5, y: (size.height - h) / 2, width: 1, height: h)),
+                         with: .color(lit ? R8.accent : Color.white.opacity(0.22)))
             }
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { d in
-                let t = Float(max(0, min(1, (d.location.x - x0) / max(w, 1))))
-                var v = ((lo + t * (1 - lo)) * 100).rounded() / 100
-                if abs(v) < 0.03 { v = 0 }                     // a little catch at zero
-                if v != value {
-                    let ta = Int((value * 10).rounded(.down)), tb = Int((v * 10).rounded(.down))
-                    if v == 0 { Haptics.notch() }                       // back through zero
-                    else if v == lo || v == 1 { Haptics.edge() }        // the end
-                    else if ta != tb { Haptics.tick() }                 // every 10
-                    value = v
-                }
-            })
+            if lo < 0 {
+                let xz = x0 + CGFloat((0 - lo) / (1 - lo)) * w
+                ctx.fill(Path(roundedRect: CGRect(x: xz - 1, y: (size.height - 16) / 2, width: 2, height: 16), cornerRadius: 1), with: .color(Color.white.opacity(0.4)))
+            }
+            let xv = x0 + CGFloat((v - lo) / (1 - lo)) * w
+            ctx.fill(Path(roundedRect: CGRect(x: xv - 2, y: 0, width: 4, height: size.height), cornerRadius: 2), with: .color(R8.text))
         }
     }
 }
