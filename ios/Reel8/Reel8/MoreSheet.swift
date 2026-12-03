@@ -464,8 +464,6 @@ struct FilmHeader: View {
     var body: some View {
         let (words, stock) = Self.split(film.about)
         VStack(alignment: .leading, spacing: 3) {
-            Image(systemName: film.icon).font(.system(size: 20, weight: .regular))      // the film's own symbol, as on the film strip (4 Dec)
-                .foregroundStyle(R8.accent).frame(height: 24).padding(.bottom, 4)
             Text(film.name.capitalized).font(.title2.weight(.semibold))
             Text(words).font(.subheadline).foregroundStyle(R8.text.opacity(0.8))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
