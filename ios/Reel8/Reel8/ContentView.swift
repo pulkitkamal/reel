@@ -142,7 +142,7 @@ struct ContentView: View {
                     .animation(.easeOut(duration: 0.2), value: dialShown)
                     .overlay(alignment: .top) { finderControls.padding(10) }         // 18 fps and the torch in the top corners
                     .overlay(alignment: .bottom) { filmStrip.padding(.horizontal, 10).padding(.bottom, 10) }   // the films at the foot, no bar
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
                 if let r = readout {
                     VStack(spacing: 1) {
