@@ -68,6 +68,8 @@ final class PreviewUIView: UIView {
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard fingers == 1, let t = touches.first else { return }
         let p = t.location(in: self), dx = p.x - start.x, dy = p.y - start.y
+        // a busy phone can fire the hold late, after the finger has started to move: then it was a swipe, not a hold
+        if mode == 3 && t.timestamp - t0 < 0.48 && hypot(dx, dy) > 10 { onHold?(false); mode = 0 }
         if mode == 0 {
             if hypot(dx, dy) > 10 { cancelHold() }
             if abs(dy) > 14 && abs(dy) > abs(dx) * 1.5 {
