@@ -123,6 +123,7 @@ final class CameraModel: NSObject, ObservableObject,
             if pick.hlg { dev.activeColorSpace = .HLG_BT2020 }
             dev.unlockForConfiguration()
         }
+        applyWhiteBalance()
         let ten = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, eight = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange   // as Safari on iPhone
         let canTen = videoOut.availableVideoPixelFormatTypes.contains(ten)
         hlg = (pick?.hlg ?? false) && canTen
@@ -188,6 +189,24 @@ final class CameraModel: NSObject, ObservableObject,
         dev.torchMode = on ? .on : .off
         dev.unlockForConfiguration()
         DispatchQueue.main.async { self.torch = on }
+    }
+
+    /// White balance (3 Dec): 0 the phone decides (as before); 1 sun, 2 cloud, 3 lamp lock the camera to that light,
+    /// like loading daylight or tungsten film, so warm lamplight stays warm instead of being "fixed".
+    private var wbMode = 0
+    func setWhiteBalance(_ m: Int) { wbMode = m; applyWhiteBalance() }
+    private func applyWhiteBalance() {
+        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+        defer { dev.unlockForConfiguration() }
+        if wbMode == 0 || !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported {
+            if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
+            return
+        }
+        let kelvin: Float = wbMode == 1 ? 5500 : wbMode == 2 ? 6500 : 3200
+        var g = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: kelvin, tint: 0))
+        let top = dev.maxWhiteBalanceGain
+        g.redGain = min(max(1, g.redGain), top); g.greenGain = min(max(1, g.greenGain), top); g.blueGain = min(max(1, g.blueGain), top)
+        dev.setWhiteBalanceModeLocked(with: g, completionHandler: nil)
     }
 
     /// Auto exposure on: the phone keeps adjusting. Off: the exposure stays where it is now.

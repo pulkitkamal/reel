@@ -110,15 +110,6 @@ struct ContentView: View {
         }
         .preferredColorScheme(.dark)
         .modifier(CaptureButton { shutterTap() })            // the volume buttons and Camera Control's press take the shot
-        .sheet(isPresented: $showMore) {
-            // half height (3 Dec), so the live picture stays in sight above and every change shows as it is made
-            MoreSheet(look: $look, cam: cam, film: film,
-                      fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
-                      shape: $shape, recording: recording)
-                .presentationDragIndicator(.hidden)              // no grab line (Pulkit, 3 Dec)
-                .presentationBackgroundInteraction(.enabled)
-                .presentationBackground(Color.black)
-        }
         .sheet(isPresented: $showAdv) {
             AdvancedSheet(look: $look, film: film,
                           fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
@@ -135,6 +126,7 @@ struct ContentView: View {
                 withAnimation(.snappy) { filmIndex = i }; tick()
             }
             cam.showFilm(filmIndex)
+            cam.setWhiteBalance(UserDefaults.standard.integer(forKey: "whiteBalance"))
             push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
         .onChange(of: look) { _, l in
             push()
@@ -230,11 +222,21 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {
                         if newUI { newZoom.padding(.bottom, 12) }
-                        else { filmStrip.padding(.horizontal, 12).padding(.bottom, 12) }   // the films at the foot, no bar
+                        else { filmStrip.padding(.horizontal, 12).padding(.bottom, 12).opacity(showMore ? 0 : 1) }   // the films at the foot, no bar
                     }
                     .overlay(alignment: .bottom) {                       // first-time tips, once
-                        if launched && tipStep < 3 && !recording && !newUI {
+                        if launched && tipStep < 3 && !recording && !newUI && !showMore {
                             tipCard.padding(.horizontal, 12).padding(.bottom, 72)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
+                    }
+                    .overlay(alignment: .bottom) {                       // settings: a card rising from the foot of the picture (3 Dec)
+                        if showMore {
+                            SettingsCard(look: $look, cam: cam, film: film,
+                                         fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
+                                         recording: recording,
+                                         close: { withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) { showMore = false } })
+                                .padding(8)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
                     }
@@ -307,7 +309,7 @@ struct ContentView: View {
         return FilmScrubber(names: vis.map { Films.all[$0].name }, icons: vis.map { Films.all[$0].icon },
                      index: Binding(get: { vis.firstIndex(of: filmIndex) ?? 0 }, set: { i in if vis.indices.contains(i) { filmIndex = vis[i] } }),
                      locked: recording,
-                     onLocked: { say("Stop recording to change film.") }, onTapCurrent: { showMore = true })
+                     onLocked: { say("Stop recording to change film.") }, onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true } })
     }
 
     // MARK: - zoom, video or photo, shape
