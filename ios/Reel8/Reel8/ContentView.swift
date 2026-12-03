@@ -45,14 +45,16 @@ struct ContentView: View {
             Color.black.ignoresSafeArea()
             // Pulkit's Figma (3 Dec): 8 around and between; top 54, the picture, then the footer (strip 44, row 44, shutter row 76, 8 apart)
             VStack(spacing: 8) {
-                topBar
                 viewfinder
-                VStack(spacing: 8) {
-                    filmStrip
-                    controlRow
-                    bottomRow
+                GlassGroup(spacing: 8) {
+                    VStack(spacing: 8) {
+                        filmStrip
+                        controlRow
+                        bottomRow
+                    }
                 }
             }
+            .padding(.top, 8)
             .padding(.horizontal, 8)
             if let toast {
                 Text(toast).font(.subheadline.weight(.medium)).foregroundStyle(.white)
@@ -65,7 +67,7 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showMore) { MoreSheet(look: $look, cam: cam).presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
-        .onAppear { cam.start(); push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
+        .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); cam.start(); push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
         .onChange(of: look) { _, l in
             push()
             var keep = l; keep.compare = false
@@ -85,51 +87,42 @@ struct ContentView: View {
         cam.renderer?.look = l; cam.renderer?.film = film
     }
 
-    // MARK: - top: film speed, (recording time), torch
-    private var topBar: some View {
-        HStack {
-            Button { guard !recording else { return }; fps = fps == 18 ? 24 : 18; cam.setFPS(fps); tick() } label: {
-                VStack(spacing: 0) {
-                    Text("\(fps)").font(R8.speed).kerning(0.11).monospacedDigit().frame(height: 21)
-                    Text("fps").font(R8.b1).frame(height: 13)
+    // MARK: - on the picture: film speed, (recording time), torch, as glass buttons floating over it
+    private var finderControls: some View {
+        GlassGroup(spacing: 8) {
+            HStack(alignment: .top) {
+                Button { guard !recording else { return }; fps = fps == 18 ? 24 : 18; cam.setFPS(fps); tick() } label: {
+                    VStack(spacing: -1) {
+                        Text("\(fps)").font(R8.speed).kerning(0.11).monospacedDigit()
+                        Text("fps").font(R8.b1)
+                    }
+                    .foregroundStyle(R8.text)
+                    .frame(width: 44, height: 44)
+                    .glass(Circle())
                 }
-                .foregroundStyle(R8.text)
-                .frame(width: 40, height: 40)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel("Film speed \(fps). Press to change")
-            Spacer()
-            if recording { recBadge }
-            Spacer()
-            Button { cam.setTorch(!cam.torch); tick() } label: {
-                VStack(spacing: 2) {
-                    Image(systemName: cam.torch ? "bolt.fill" : "bolt").font(.system(size: 14, weight: .regular)).frame(width: 24, height: 24)
-                    Text("torch").font(R8.b1).frame(height: 13)
+                .buttonStyle(GlassPress())
+                .accessibilityLabel("Film speed \(fps). Press to change")
+                Spacer()
+                if recording { recBadge.padding(.top, 10) }
+                Spacer()
+                Button { cam.setTorch(!cam.torch); tick() } label: {
+                    Image(systemName: cam.torch ? "bolt.fill" : "bolt").font(.system(size: 16, weight: .regular))
+                        .foregroundStyle(cam.torch ? R8.accent : R8.text)
+                        .frame(width: 44, height: 44)
+                        .glass(Circle())
                 }
-                .foregroundStyle(cam.torch ? R8.accent : R8.text)
-                .frame(width: 40, height: 40)
-                .contentShape(Rectangle())
+                .buttonStyle(GlassPress())
+                .accessibilityLabel(cam.torch ? "Switch the light off" : "Switch the light on")
             }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel(cam.torch ? "Switch the light off" : "Switch the light on")
         }
-        .frame(height: 54)
     }
 
     // MARK: - the picture
     private var viewfinder: some View {
         GeometryReader { g in
             let r = ratio(shape)
-            let ow = g.size.width          // as the Figma: every shape outline is the full width; a shape taller than the room is cut to the room
-            let w = min(ow, g.size.height / r), h = w * r
+            let w = min(g.size.width, g.size.height / r), h = w * r
             ZStack {
-                // the three shapes, drawn as outlines behind the picture, each named in its lower-left corner
-                ForEach(Self.shapes.reversed(), id: \.0) { s in
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(R8.outline)
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(R8.track, lineWidth: 1))
-                        .frame(width: ow, height: min(ow * s.1, g.size.height))
-                }
                 PreviewView(renderer: cam.renderer,
                             onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
                             onSlide: slid,
@@ -147,14 +140,9 @@ struct ContentView: View {
                         if dialShown { ZoomDial(zoom: zoom).frame(width: w, height: min(h * 0.4, 150)).transition(.opacity) }
                     }
                     .animation(.easeOut(duration: 0.2), value: dialShown)
+                    .overlay(alignment: .top) { finderControls.padding(10) }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
-                ForEach(Self.shapes, id: \.0) { s in
-                    Text(s.0).font(R8.small).foregroundStyle(R8.text.opacity(0.58))
-                        .padding(.leading, 15).padding(.bottom, 11)
-                        .frame(width: ow, height: min(ow * s.1, g.size.height), alignment: .bottomLeading)
-                        .allowsHitTesting(false)
-                }
                 if let r = readout {
                     VStack(spacing: 1) {
                         Text(r.label).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.7))
@@ -207,7 +195,7 @@ struct ContentView: View {
                 modeButton(video: true)
                 modeButton(video: false)
             }
-            .padding(4).frame(width: 84, height: 44).background(R8.group, in: Capsule())
+            .padding(4).frame(width: 84, height: 44).glass(Capsule())
 
             Button(action: nextShape) {
                 HStack(spacing: 8) {
@@ -216,7 +204,7 @@ struct ContentView: View {
                     Text(shape).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.text)
                         .contentTransition(.numericText())
                 }
-                .padding(.horizontal, 24).frame(height: 44).background(R8.group, in: Capsule())
+                .padding(.horizontal, 24).frame(height: 44).glass(Capsule())
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Picture shape \(shape). Next shape")
@@ -277,7 +265,7 @@ struct ContentView: View {
                 })
         }
         .frame(height: 44)
-        .background(R8.group, in: Capsule())
+        .glass(Capsule())
     }
 
     /// The web app's zoom: each frame it moves part of the way to where it is going, so it eases in and settles.
@@ -297,14 +285,14 @@ struct ContentView: View {
                     if let t = shots.list.first?.thumb { Image(uiImage: t).resizable().scaledToFill() }
                     else { Circle().strokeBorder(R8.text, lineWidth: 1).frame(width: 16.73, height: 16.73) }
                 }
-                .frame(width: 40, height: 40).background(R8.group).clipShape(Circle())
+                .frame(width: 40, height: 40).clipShape(Circle()).glass(Circle())
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Open clips and photos")
             shutter
             Button { guard !recording else { return }; cam.flip(); tick() } label: {
                 Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 14, weight: .light)).foregroundStyle(R8.text)
-                    .frame(width: 40, height: 40).background(R8.group, in: Circle())
+                    .frame(width: 40, height: 40).glass(Circle())
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Turn to the other camera")
@@ -317,7 +305,7 @@ struct ContentView: View {
     private var shutter: some View {
         Button(action: shutterTap) {
             ZStack {
-                Circle().fill(R8.shutterRing).frame(width: 76, height: 76)
+                Color.clear.frame(width: 76, height: 76).glass(Circle())
                 RoundedRectangle(cornerRadius: recording ? 7 : 30, style: .continuous)
                     .fill(R8.accent)
                     .frame(width: recording ? 28 : 60, height: recording ? 28 : 60)

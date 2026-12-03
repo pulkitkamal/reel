@@ -80,8 +80,39 @@ enum R8 {
     static let speed = Font.system(size: 14, weight: .bold).width(.condensed)                    // "18", in place of Fjalla One
 }
 
-/// The selected button: Figma's rgba(178,178,178,0.2) pill, with Liquid Glass light on its rim.
+/// The selected button. On iOS 26: Apple's own Liquid Glass, lightly tinted and alive under the finger, bending whatever is
+/// behind it. Before iOS 26: Figma's rgba(178,178,178,0.2) pill with light on its rim.
 struct SelectedGlass: View {
+    var body: some View {
+        if R8.realGlass { Color.clear.glass(Capsule(), tint: .white.opacity(0.14)) }
+        else { DrawnSelectedGlass() }
+    }
+}
+
+/// Glass pieces that sit near each other, grouped as Apple asks, so their glass reads as one material and can melt together.
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 8
+    @ViewBuilder var content: Content
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { GlassEffectContainer(spacing: spacing) { content } } else { content }
+        #else
+        content
+        #endif
+    }
+}
+
+extension R8 {
+    /// True when this build has Apple's Liquid Glass (built with Xcode 26 and running on iOS 26).
+    static var realGlass: Bool {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { return true }
+        #endif
+        return false
+    }
+}
+
+struct DrawnSelectedGlass: View {
     var body: some View {
         ZStack {
             Capsule().fill(Color(white: 178 / 255.0).opacity(0.2))
