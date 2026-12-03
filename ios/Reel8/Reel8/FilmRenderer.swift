@@ -184,7 +184,7 @@ final class FilmRenderer {
     private var hqFlip = false, hqN = 0, hqSize = 0
     private var aeReady = false
     private var lastCheck = 0.0
-    static let speedLog = true       // speed lines in Xcode's console (3 Dec lag hunt)
+    static let speedLog = false      // speed lines in Xcode's console (3 Dec lag hunt)
     static let mathsCheck = false    // quick vs full-precision maths, pass by pass (3 Dec: final picture at most 1/255 apart in 0.04% of values)
     // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
     private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0, perfIn = 0.0, perfInN = 0, perfCam = 0, perfCpu = 0.0
