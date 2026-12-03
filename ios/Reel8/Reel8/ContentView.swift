@@ -227,7 +227,7 @@ struct ContentView: View {
                         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: 0.5),
                                                .init(color: .black.opacity(0.7), location: 1)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 120)
-                        .opacity(newUI ? 0 : 1)
+                        .opacity(newUI || showMore ? 0 : 1)                 // (4 Dec) not under the film's name: two fades stacked looked muddy
                         .allowsHitTesting(false)
                     }
                     .overlay(alignment: .bottom) {
@@ -243,9 +243,14 @@ struct ContentView: View {
                     .overlay(alignment: .bottom) {                       // (4 Dec, Pulkit) the film's name sits on the foot of the picture while settings are open
                         if showMore {
                             FilmHeader(film: film)
-                                .padding(.top, 56)
-                                .background(LinearGradient(colors: [.clear, .black.opacity(0.5), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
-                                                .allowsHitTesting(false))
+                                .shadow(color: .black.opacity(0.35), radius: 6)
+                                .padding(.top, 72)
+                                .background(                                // (4 Dec) one gentle, eased fade: no visible band where it starts
+                                    LinearGradient(stops: [.init(color: .black.opacity(0), location: 0), .init(color: .black.opacity(0.04), location: 0.2),
+                                                           .init(color: .black.opacity(0.14), location: 0.45), .init(color: .black.opacity(0.3), location: 0.7),
+                                                           .init(color: .black.opacity(0.48), location: 1)],
+                                                   startPoint: .top, endPoint: .bottom)
+                                        .allowsHitTesting(false))
                                 .transition(.opacity)
                         }
                     }
