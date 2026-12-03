@@ -84,8 +84,7 @@ enum R8 {
 /// behind it. Before iOS 26: Figma's rgba(178,178,178,0.2) pill with light on its rim.
 struct SelectedGlass: View {
     var body: some View {
-        if R8.realGlass { Color.clear.glass(Capsule(), tint: R8.selectedFill).overlay(GlassRim(shape: Capsule())) }
-        else { DrawnSelectedGlass() }
+        SelectedPill()          // drawn to the Figma frame (3 Dec)
     }
 }
 
@@ -170,6 +169,44 @@ struct GlassRim<S: InsettableShape>: View {
 extension View {
     /// A back pill or button in the Figma's glass: Apple's glass tinted #181818 at 50%, with the light on its rim.
     func containerGlass<S: InsettableShape>(_ shape: S) -> some View {
-        self.glass(shape, tint: R8.glassFill).overlay(GlassRim(shape: shape))
+        self.background(BackPill(shape: shape))          // drawn to the Figma frame (3 Dec)
+    }
+}
+
+/// The Figma's back pill, drawn to its pixels: #181818 at 80% (so #131313 over black), a faint light on the top-left edge,
+/// a brighter catch on the bottom-right edge, and a soft lighter band just inside the edge (the glass's depth).
+struct BackPill<S: InsettableShape>: View {
+    var shape: S
+    var body: some View {
+        ZStack {
+            shape.fill(Color(red: 0x18 / 255.0, green: 0x18 / 255.0, blue: 0x18 / 255.0).opacity(0.8))
+            shape.strokeBorder(Color.white.opacity(0.05), lineWidth: 5).blur(radius: 3).clipShape(shape)
+            shape.strokeBorder(LinearGradient(stops: [
+                .init(color: .white.opacity(0.12), location: 0.0),
+                .init(color: .white.opacity(0.04), location: 0.3),
+                .init(color: .clear, location: 0.5),
+                .init(color: .white.opacity(0.06), location: 0.75),
+                .init(color: .white.opacity(0.30), location: 1.0)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The Figma's selected pill: grey that lightens from top-left (#242424) to bottom-right (#313131), a bright light curving
+/// along the top-left edge, a softer one at the bottom-right, and a dark shadow lifting it off the back pill.
+struct SelectedPill: View {
+    var body: some View {
+        ZStack {
+            Capsule().fill(LinearGradient(colors: [Color(white: 36 / 255.0), Color(white: 50 / 255.0)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Capsule().strokeBorder(LinearGradient(stops: [
+                .init(color: .white.opacity(0.48), location: 0.0),
+                .init(color: .white.opacity(0.16), location: 0.28),
+                .init(color: .clear, location: 0.5),
+                .init(color: .white.opacity(0.10), location: 0.78),
+                .init(color: .white.opacity(0.34), location: 1.0)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2)
+        }
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.55), radius: 4, x: 0, y: 1)
+        .allowsHitTesting(false)
     }
 }

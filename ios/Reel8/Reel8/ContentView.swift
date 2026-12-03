@@ -224,46 +224,45 @@ struct ContentView: View {
         tick()
     }
 
-    /// As the web app: tap a number to glide there; drag along the numbers to zoom smoothly (the whole row is 1× to 4×),
-    /// stopping on whole numbers when close. The number nearest the zoom lights up and shows the exact zoom.
+    /// Zoom, free flowing: the grey pill sits wherever the zoom is (anywhere from 1× to 4×, no stopping on whole numbers)
+    /// and slides under the finger as you drag along the row; it shows the exact zoom. Tap a number to glide there.
+    /// The numbers stay put; the one the pill covers fades away under it.
     private var zoomPills: some View {
         GeometryReader { g in
-            let near = Int(max(1, min(4, (zoomGoal ?? zoom).rounded())))
-            HStack(spacing: 0) {
+            let inner = g.size.width - 8, slot = inner / 4
+            let cx = { (z: CGFloat) in 4 + slot * (z - 1 + 0.5) }          // centre of the pill for a zoom
+            let at = (zoom - 1)
+            let label = abs(zoom - zoom.rounded()) < 0.05 ? "\(Int(zoom.rounded()))×" : String(format: "%.1f×", zoom)
+            ZStack(alignment: .topLeading) {
                 ForEach([1, 2, 3, 4], id: \.self) { n in
-                    let on = n == near
-                    // the Figma: "1×" … "4×" in Body; the one in use in the grey pill (46 wide), in orange, with the exact zoom
-                    Text(on && abs(zoom - CGFloat(n)) >= 0.05 ? String(format: "%.1f×", zoom) : "\(n)×")
-                        .font(R8.body).kerning(R8.bodyKern).monospacedDigit()
-                        .foregroundStyle(on ? R8.accent : R8.text)
-                        .padding(.horizontal, on ? 10 : 6)
-                        .frame(minWidth: on ? 46 : 38).frame(height: 36)
-                        .background {
-                            if on { SelectedGlass().matchedGeometryEffect(id: "zoomLens", in: zoomNS) }
-                        }
+                    Text("\(n)×").font(R8.body).kerning(R8.bodyKern).monospacedDigit()
+                        .foregroundStyle(R8.text.opacity(Double(min(1, abs(CGFloat(n - 1) - at) * 1.6))))
+                        .position(x: cx(CGFloat(n)), y: g.size.height / 2)
                         .accessibilityElement().accessibilityLabel("Zoom \(n) times").accessibilityAddTraits(.isButton)
-                        .accessibilityAction { zoomGoal = CGFloat(n); tick() }
-                    if n < 4 { Spacer(minLength: 0) }
+                        .accessibilityAction { zoomGoal = CGFloat(n) }
                 }
+                Text(label).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.accent)
+                    .padding(.horizontal, 12).frame(minWidth: 46).frame(height: 36)
+                    .background(SelectedPill())
+                    .position(x: cx(zoom), y: g.size.height / 2)
+                    .allowsHitTesting(false)
             }
-            .padding(4)
-            .animation(.spring(response: 0.35, dampingFraction: 0.75), value: near)
+            .frame(width: g.size.width, height: g.size.height)
             .contentShape(Capsule())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { v in
                     if zoomDrag == nil { zoomDrag = (v.startLocation.x, zoomGoal ?? zoom, false) }
                     guard var d = zoomDrag else { return }
                     let dx = v.location.x - d.x
-                    if !d.moved && abs(dx) < 8 { return }
+                    if !d.moved && abs(dx) < 6 { return }
                     d.moved = true; zoomDrag = d
-                    var z = max(1, min(4, d.z + dx / g.size.width * 3))
-                    let r = z.rounded(); if abs(z - r) < 0.07 { z = r }
-                    if z == r && z != (zoomGoal ?? zoom) { tick() }
-                    zoomGoal = z
+                    zoomGoal = nil
+                    zoom = max(1, min(4, d.z + dx / slot))           // follows the finger: one number's width is 1×
+                    cam.setZoom(zoom)
                 }
                 .onEnded { v in
                     if let d = zoomDrag, !d.moved {
-                        zoomGoal = CGFloat(max(1, min(4, Int(v.location.x / (g.size.width / 4)) + 1))); tick()
+                        zoomGoal = CGFloat(max(1, min(4, Int((v.location.x - 4) / slot) + 1))); tick()
                     }
                     zoomDrag = nil
                 })
