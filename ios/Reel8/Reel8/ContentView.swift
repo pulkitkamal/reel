@@ -71,7 +71,7 @@ struct ContentView: View {
                       fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
                       shape: $shape, recording: recording)
                 .presentationDetents([.height(MoreSheet.height)])               // the dial sheet (3 Dec): short, so most of the picture shows
-                .presentationDragIndicator(.visible)
+                .presentationDragIndicator(.hidden)              // no grab line (Pulkit, 3 Dec)
                 .presentationBackgroundInteraction(.enabled(upThrough: .height(MoreSheet.height)))
                 .presentationBackground(Color.black)
         }
