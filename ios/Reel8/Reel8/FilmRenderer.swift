@@ -112,7 +112,7 @@ final class FilmRenderer {
         s.con = lk.contrast; s.ev = lk.ev; s.ae = lk.autoExposure; s.burn = lk.leak
         s.cmy = [exp2(-0.5 * lk.cyan), exp2(-0.5 * lk.magenta), exp2(-0.5 * lk.yellow)]   // the colour head, as light filtered before the film
         if lk.compare { return s.withoutEffects() }                                       // holding the picture: the web's "Before"
-        s.diffAmt = clamp01(lk.diffusion); s.smAmt = clamp01(lk.smudge); s.bloomAmt = max(0, 1 + lk.bloom); s.halAmt = max(0, min(2, lk.halation + lk.glow))
+        s.diffAmt = clamp01(lk.diffusion); s.smAmt = clamp01(lk.smudge); s.bloomAmt = max(0, 1 + lk.bloom); s.halAmt = max(0, min(2, lk.halation + lk.glow + (PhoneFilms.ownGlow[fm.id] ?? 0)))
         s.grainAmt = max(0, 1 + lk.grain); s.vigAmt = max(0, 1 + lk.corners); s.breathAmt = max(0, 1 + lk.flicker)
         s.weaveAmt = max(0, 1 + lk.wobble); s.dmgAmt = max(0, 1 + lk.dust)
         s.filter = max(0, min(8, 4 - Int((lk.filter * 4).rounded())))                      // warm ... cool, the web's nine filters
@@ -309,7 +309,7 @@ final class FilmRenderer {
         let pw = fg.pw, ph = fg.ph, Pt = fg.Pt
         let f0 = WebData.filters[s.filter], f = [f0[0] * s.cmy[0], f0[1] * s.cmy[1], f0[2] * s.cmy[2]]
         let off1 = [R(), R()], off2 = [R(), R()], seed = R() * 10
-        guard let st = WebData.stocks[s.stock], let ch = WebData.char[s.stock] else { firstCB.commit(); return }
+        guard let st = WebData.stocks[s.stock] ?? PhoneFilms.stocks[s.stock], let ch = WebData.char[s.stock] ?? PhoneFilms.char[s.stock] else { firstCB.commit(); return }
         let lutKey = st.lut ?? s.stock
         let lt: MTLTexture? = st.sf ? sfLut[lutKey] : nil      // S.colour is 0: only the films that are made with a table use one
         let fpw = Float(pw), fph = Float(ph)
@@ -492,7 +492,7 @@ final class FilmRenderer {
         U["uVexp"] = .f(WebData.s8Vexp)
         U["uGrain"] = .f(stG * s.grainAmt)
         U["uGs"] = .f(GM.gs * gpx)
-        U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? 1))
+        U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
         U["uLift"] = .f(st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
         U["uBw"] = .f(st.bw)

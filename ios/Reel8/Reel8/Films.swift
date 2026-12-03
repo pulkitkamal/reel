@@ -23,8 +23,10 @@ enum Films {
         "EKTAR": "cup.and.saucer", "MOCHA": "mug", "CHAI": "cup.and.heat.waves", "MATCHA": "leaf", "ESPRESSO": "bolt",
         "CORTADO": "drop.halffull", "BW": "circle.lefthalf.filled", "CINDRA": "diamond", "SOLANE": "sun.horizon",
         "LAGRA": "flask", "ROSEL": "camera.macro", "NOCTAR": "moon", "UMBRIN": "photo", "RUBRA": "flame", "NOIRA": "moon.stars",
+        "PEACH": "sun.haze", "NEON": "lightbulb.max", "SAGE": "laurel.leading", "ZEST": "party.popper", "ASH": "smoke", "INK": "pencil.tip",
     ]
-    static let all: [Film] = [
+    static let all: [Film] = web + PhoneFilms.films     // the web's films, then the iPhone's own six (3 Dec)
+    static let web: [Film] = [
         Film(id: "200T", name: "islands", about: "Teal shadows, warm light", family: "classic"),
         Film(id: "50D", name: "clario50", about: "Airy, pale and soft", family: "classic"),
         Film(id: "100D", name: "silvia200", about: "Cold silver-blue morning", family: "classic"),
@@ -53,7 +55,8 @@ enum Films {
     ]
     static let grain: [String: Float] = ["50D": 0.32, "100D": 0.37, "200T": 0.48, "250D": 0.52, "500T": 0.56, "K64": 0.4, "VELVIA": 0.38, "400H": 0.58,
         "P400": 0.58, "GOLD": 0.5, "EKTAR": 0.4, "MOCHA": 0.4, "CHAI": 0.4, "MATCHA": 0.4, "ESPRESSO": 0.4, "CORTADO": 0.4, "BW": 0.53,
-        "CINDRA": 0.6, "SOLANE": 0.5, "LAGRA": 0.46, "ROSEL": 0.55, "NOCTAR": 0.6, "UMBRIN": 0.55, "RUBRA": 0.4, "NOIRA": 1.05]
+        "CINDRA": 0.6, "SOLANE": 0.5, "LAGRA": 0.46, "ROSEL": 0.55, "NOCTAR": 0.6, "UMBRIN": 0.55, "RUBRA": 0.4, "NOIRA": 1.05,
+        "PEACH": 0.55, "NEON": 0.62, "SAGE": 0.58, "ZEST": 0.62, "ASH": 0.9, "INK": 0.72]
     static let families: [(String, String)] = [("all", "All"), ("classic", "Classic"), ("latte", "Latte"), ("odd", "Odd"), ("bw", "B&W")]
 }
 
