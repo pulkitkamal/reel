@@ -56,6 +56,8 @@ final class FilmRenderer {
     /// a clip starts: the web's film flare at the start of a roll (when "light leak" is on)
     func flashLeak() { lock.lock(); flareWanted = true; lock.unlock() }
     private var flareWanted = false
+    /// the film gate's long scratch and shake (3 Dec, after Pulkit's 8mm overlay): where the scratch is, how long it stays
+    private var scratchX: Float = 0.5, scratchLife = 0, scratchK: Float = 0
     var fps = 18                                      // the film's speed (S.fps)
     var scaleTo: (Int, Int)?                          // Safari scales a bigger camera mode down to this size
 
@@ -520,7 +522,16 @@ final class FilmRenderer {
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
         U["uLift"] = .f(st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
         U["uBw"] = .f(st.bw)
-        U["uFlicker"] = .f(1 + ((R() - 0.5) * 0.03 + dyn.breath) * s.breathAmt)
+        let gateOn = s.lab.border
+        U["uFlicker"] = .f(1 + ((R() - 0.5) * (gateOn ? 0.07 : 0.03) + dyn.breath * (gateOn ? 1.6 : 1)) * s.breathAmt)   // through the gate the light flickers more, like a projector
+        if gateOn {
+            if scratchLife > 0 { scratchLife -= 1; scratchX = min(0.9, max(0.1, scratchX + (R() - 0.5) * 0.0015)) }
+            else if R() < 0.012 { scratchLife = 40 + Int(R() * 160); scratchX = 0.12 + R() * 0.76; scratchK = 0.45 + R() * 0.45 }
+            let jump: Float = R() < 0.04 ? 0.006 : 0.0018
+            U["uLab3"] = .v([scratchX, scratchLife > 0 ? scratchK : 0, (R() - 0.5) * jump, (R() - 0.5) * jump])
+        } else {
+            U["uLab3"] = .v([0, 0, 0, 0])
+        }
         let gm = geo(s)
         U["uOver"] = .f(0)
         U["uSide"] = .f(0)
