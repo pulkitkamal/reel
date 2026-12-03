@@ -163,7 +163,7 @@ private struct StripDrawing: View, Animatable {
                     ForEach(0..<n, id: \.self) { i in
                         let w = wheel(c[i] + shift - mid, mid)
                         s.name(i, color: R8.text.opacity(Double(max(0, cos(w.a)) * max(0, cos(w.a))) * (abs(CGFloat(i) - f) < 0.5 ? 1 : 0.85)))
-                            .rotation3DEffect(.radians(Double(w.a)), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                            .scaleEffect(x: max(0.2, cos(w.a)), y: 0.86 + 0.14 * cos(w.a))     // as the clock wheel: narrower and a little shorter round the drum
                             .position(x: w.x, y: size.height / 2)
                             .opacity(abs(w.a) < 1.45 ? 1 : 0)
                     }
@@ -174,7 +174,7 @@ private struct StripDrawing: View, Animatable {
                     ForEach(0..<n, id: \.self) { i in
                         let w = wheel(c[i] + shift - mid, mid)
                         s.name(i, color: R8.accent)
-                            .rotation3DEffect(.radians(Double(w.a)), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                            .scaleEffect(x: max(0.2, cos(w.a)), y: 0.86 + 0.14 * cos(w.a))     // as the clock wheel: narrower and a little shorter round the drum
                             .position(x: w.x, y: size.height / 2)
                             .opacity(abs(w.a) < 1.45 ? 1 : 0)
                     }
