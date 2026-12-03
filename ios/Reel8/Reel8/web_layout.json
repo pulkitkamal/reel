@@ -210,6 +210,23 @@
    "uD"
   ]
  },
+ "lerp": {
+  "fn": "fs_lerp",
+  "size": 4,
+  "uniforms": [
+   {
+    "name": "uK",
+    "type": "float",
+    "offset": 0,
+    "array": 0,
+    "stride": 0
+   }
+  ],
+  "samplers": [
+   "uA",
+   "uB"
+  ]
+ },
  "film": {
   "fn": "fs_film",
   "size": 936,

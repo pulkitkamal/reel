@@ -1,0 +1,27 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct UB
+{
+    float uK;
+};
+
+struct fs_lerp_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_lerp_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_lerp_out fs_lerp(fs_lerp_in in [[stage_in]], constant UB& _26 [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uB [[texture(2)]], sampler uASmplr [[sampler(1)]], sampler uBSmplr [[sampler(2)]])
+{
+    fs_lerp_out out = {};
+    out.oColor = mix(uA.sample(uASmplr, in.vUv), uB.sample(uBSmplr, in.vUv), float4(_26.uK));
+    return out;
+}
+

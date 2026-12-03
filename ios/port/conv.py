@@ -1,7 +1,7 @@
 # Web shader (GLSL ES 1.0, as the page compiles it) -> GLSL 4.50 with the same code -> SPIR-V -> Metal.
 # Only the wrapping changes: uniforms go in one block, samplers get numbered bindings, texture2D -> texture, gl_FragColor -> an output.
 import re,json,subprocess,sys,os
-names=['prep','mix','blur','hsrc','mix2','hotw','hmix','film','hot','flare','lum','fx']
+names=['prep','mix','blur','hsrc','mix2','hotw','hmix','lerp','film','hot','flare','lum','fx']
 layout={}
 decl=re.compile(r'\buniform\s+(\w+)\s+([^;]+);')
 for n in names:
