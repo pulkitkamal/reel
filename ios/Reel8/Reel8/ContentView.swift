@@ -44,15 +44,17 @@ struct ContentView: View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             // Pulkit's Figma (3 Dec): 8 around and between; top 54, the picture, then the footer (strip 44, row 44, shutter row 76, 8 apart)
-            VStack(spacing: 8) {
+            // Spacing with more air (3 Dec): 16 at the sides, 16 between the picture and the controls, 20 down to the shutter row
+            VStack(spacing: 16) {
                 viewfinder
-                VStack(spacing: 8) {
+                VStack(spacing: 20) {
                     controlRow
                     bottomRow
                 }
+                .padding(.bottom, 4)
             }
             .padding(.top, 8)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 16)
             if let toast {
                 Text(toast).font(.subheadline.weight(.medium)).foregroundStyle(.white)
                     .padding(.horizontal, 16).padding(.vertical, 10)
@@ -140,8 +142,8 @@ struct ContentView: View {
                         if dialShown { ZoomDial(zoom: zoom).frame(width: w, height: min(h * 0.4, 150)).padding(.bottom, 64).transition(.opacity) }
                     }
                     .animation(.easeOut(duration: 0.2), value: dialShown)
-                    .overlay(alignment: .top) { finderControls.padding(10) }         // 18 fps and the torch in the top corners
-                    .overlay(alignment: .bottom) { filmStrip.padding(.horizontal, 10).padding(.bottom, 10) }   // the films at the foot, no bar
+                    .overlay(alignment: .top) { finderControls.padding(14) }         // 18 fps and the torch in the top corners
+                    .overlay(alignment: .bottom) { filmStrip.padding(.horizontal, 14).padding(.bottom, 14) }   // the films at the foot, no bar
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
                 if let r = readout {
