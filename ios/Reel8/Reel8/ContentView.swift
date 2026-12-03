@@ -197,6 +197,7 @@ struct ContentView: View {
 
     private var controlRow: some View {
         HStack(spacing: 8) {
+            torchButton                     // the torch, far left, next to video or photo (3 Dec)
             ZStack(alignment: .leading) {
                 LensBody(press: 0).frame(width: 44, height: 36).offset(x: photoMode ? 44 : 0)    // the glass under the chosen one
                 HStack(spacing: 0) {
@@ -206,7 +207,6 @@ struct ContentView: View {
                 .r8Lens(centre: CGPoint(x: photoMode ? 66 : 22, y: 18), half: CGSize(width: 22, height: 18), press: 0)
             }
             .padding(4).frame(width: 96, height: 44).containerGlass(Capsule())
-            torchButton                     // the torch, next to video or photo (3 Dec)
             // shapeButton        // taken off the screen for now (3 Dec); kept in the code, just in case
             zoomPills                       // on the right, taking the rest of the row
         }
