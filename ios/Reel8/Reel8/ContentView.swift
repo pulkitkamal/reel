@@ -87,7 +87,7 @@ struct ContentView: View {
     // MARK: - on the picture: film speed, (recording time), torch, as glass buttons floating over it
     private var finderControls: some View {
         Group {                       // no glass group: inside one, Apple draws the glass over the buttons' text
-            HStack(alignment: .center, spacing: 6) {
+            HStack(alignment: .top) {
                 Button { guard !recording else { return }; fps = fps == 18 ? 24 : 18; cam.setFPS(fps); tick() } label: {
                     VStack(spacing: -1) {
                         Text("\(fps)").font(R8.speed).kerning(0.11).monospacedDigit()
@@ -99,7 +99,9 @@ struct ContentView: View {
                 }
                 .buttonStyle(GlassPress())
                 .accessibilityLabel("Film speed \(fps). Press to change")
-                filmStrip.frame(maxWidth: .infinity)       // the films between 18 fps and the torch, no bar behind them
+                Spacer()
+                if recording { recBadge.padding(.top, 12) }
+                Spacer()
                 Button { cam.setTorch(!cam.torch); tick() } label: {
                     Image(systemName: cam.torch ? "bolt.fill" : "bolt").font(.system(size: 16, weight: .regular))
                         .foregroundStyle(cam.torch ? R8.accent : R8.text)
@@ -138,8 +140,8 @@ struct ContentView: View {
                         if dialShown { ZoomDial(zoom: zoom).frame(width: w, height: min(h * 0.4, 150)).padding(.bottom, 64).transition(.opacity) }
                     }
                     .animation(.easeOut(duration: 0.2), value: dialShown)
-                    .overlay(alignment: .bottom) { finderControls.padding(10) }      // 18 fps, the films, the torch: one row at the foot of the picture
-                    .overlay(alignment: .top) { if recording { recBadge.padding(.top, 12) } }
+                    .overlay(alignment: .top) { finderControls.padding(10) }         // 18 fps and the torch in the top corners
+                    .overlay(alignment: .bottom) { filmStrip.padding(.horizontal, 10).padding(.bottom, 10) }   // the films at the foot, no bar
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
                 if let r = readout {
