@@ -130,11 +130,12 @@ struct MoreSheet: View {
                 Spacer()
                 Text(text).foregroundStyle(R8.text.opacity(0.55)).monospacedDigit()
             }
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) { look[keyPath: key] = 0 }   // double-tap the name to reset; not on the slider, where it made every drag wait
             Slider(value: Binding(get: { look[keyPath: key] }, set: { look[keyPath: key] = ($0 * 100).rounded() / 100 }), in: lo...1)
                 .tint(R8.accent)
         }
         .padding(.vertical, 2)
-        .onTapGesture(count: 2) { look[keyPath: key] = 0 }
         .listRowBackground(Self.card)
     }
 }
