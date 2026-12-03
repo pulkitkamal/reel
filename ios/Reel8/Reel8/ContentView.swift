@@ -240,6 +240,16 @@ struct ContentView: View {
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
                     }
+                    .overlay(alignment: .bottom) {                       // (4 Dec, Pulkit) the film's name sits on the foot of the picture while settings are open
+                        if showMore {
+                            FilmHeader(look: $look, film: film,
+                                       onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
+                                .padding(.horizontal, 16).padding(.bottom, 14).padding(.top, 44)
+                                .background(LinearGradient(colors: [.clear, .black.opacity(0.55), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+                                                .allowsHitTesting(false))
+                                .transition(.opacity)
+                        }
+                    }
                     .overlay(Color.black.opacity(launched ? filmFade : 1).allowsHitTesting(false))   // fades up on opening, dips on a film change
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))

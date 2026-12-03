@@ -107,8 +107,10 @@ struct MoreSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
-            Spacer().frame(height: inline ? 20 : 28)
+            if !inline {
+                header
+                Spacer().frame(height: 28)
+            }
             tabs
             Spacer().frame(height: inline ? 4 : 8)
             if tab == .lab { labCard }
@@ -141,44 +143,7 @@ struct MoreSheet: View {
 
     // MARK: - the film's name on the left; put back and done on the right
     private var header: some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(film.name.capitalized).font(.title3.weight(.semibold))
-                Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.5))
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                var l = Self.favList(favs)
-                if let i = l.firstIndex(of: film.id) { l.remove(at: i) } else { l.append(film.id) }
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { favs = l.joined(separator: ",") }
-                Haptics.tick()
-            } label: {
-                Image(systemName: starred ? "star.fill" : "star").font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(starred ? R8.accent : R8.text).frame(width: 32, height: 32)
-                    .background(Circle().fill(Self.back))
-                    .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.bounce, value: starred)
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel(starred ? "Remove from favourites" : "Add to favourites")
-            Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {   // the sliders sweep back
-                Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(R8.text).frame(width: 32, height: 32)
-                    .background(Circle().fill(Self.back))
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel("Put every effect back")
-            Button { if let onDone { onDone() } else { dismiss() } } label: {
-                Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(R8.accent).frame(width: 32, height: 32)
-                    .background(Circle().fill(Self.chosen))
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel("Done")
-        }
-        .frame(minHeight: Self.headH, alignment: .top)
-        .fixedSize(horizontal: false, vertical: true)           // never squeezed: the words always show whole
+        FilmHeader(look: $look, film: film, onDone: { if let onDone { onDone() } else { dismiss() } })
     }
 
     // MARK: - the four tabs: words, the open one bright with an orange dot under it
@@ -450,5 +415,56 @@ struct SidewaysDrag: UIViewRepresentable {
             let v = pan.velocity(in: pan.view)
             return abs(v.x) > abs(v.y)
         }
+    }
+}
+
+
+/// The film's name, its words, and star / put back / done (4 Dec: shown at the foot of the picture while settings are open).
+struct FilmHeader: View {
+    @Binding var look: Look
+    let film: Film
+    var onDone: () -> Void
+    @AppStorage("favs") private var favs = ""
+    private var starred: Bool { MoreSheet.favList(favs).contains(film.id) }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(film.name.capitalized).font(.title3.weight(.semibold))
+                Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.7))
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                var l = MoreSheet.favList(favs)
+                if let i = l.firstIndex(of: film.id) { l.remove(at: i) } else { l.append(film.id) }
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { favs = l.joined(separator: ",") }
+                Haptics.tick()
+            } label: {
+                Image(systemName: starred ? "star.fill" : "star").font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(starred ? R8.accent : R8.text).frame(width: 32, height: 32)
+                    .background(Circle().fill(MoreSheet.back))
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce, value: starred)
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel(starred ? "Remove from favourites" : "Add to favourites")
+            Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {   // the sliders sweep back
+                Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(R8.text).frame(width: 32, height: 32)
+                    .background(Circle().fill(MoreSheet.back))
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel("Put every effect back")
+            Button { onDone() } label: {
+                Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(R8.accent).frame(width: 32, height: 32)
+                    .background(Circle().fill(MoreSheet.chosen))
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel("Done")
+        }
+        .frame(minHeight: 40, alignment: .top)
+        .fixedSize(horizontal: false, vertical: true)           // never squeezed: the words always show whole
     }
 }
