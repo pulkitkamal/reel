@@ -134,6 +134,14 @@ private struct StripDrawing: View, Animatable {
     let size: CGSize
     var animatableData: AnimatablePair<CGFloat, CGFloat> { get { .init(f, press) } set { f = newValue.first; press = newValue.second } }
 
+    /// The clock's wheel, turned on its side (3 Dec): the names sit round a drum. One that would lie x from the middle
+    /// is carried round by the angle a = x / radius, so it shows at radius·sin(a) and turns away, shrinking and fading.
+    private func wheel(_ x: CGFloat, _ mid: CGFloat) -> (x: CGFloat, a: CGFloat) {
+        let r = max(mid * 1.15, 1)
+        let a = max(-1.5, min(1.5, x / r))
+        return (mid + r * sin(a), a)
+    }
+
     var body: some View {
         let s = scrubber, t = s.textW, n = s.names.count
         let c = s.centres(t, f), mid = size.width / 2, shift = mid - s.centreAt(c, f)
@@ -153,15 +161,22 @@ private struct StripDrawing: View, Animatable {
             ZStack {
                 ZStack {
                     ForEach(0..<n, id: \.self) { i in
-                        s.name(i, color: R8.text.opacity(s.alpha(abs(CGFloat(i) - f))))
-                            .position(x: c[i] + shift, y: size.height / 2)
+                        let w = wheel(c[i] + shift - mid, mid)
+                        s.name(i, color: R8.text.opacity(Double(max(0, cos(w.a)) * max(0, cos(w.a))) * (abs(CGFloat(i) - f) < 0.5 ? 1 : 0.85)))
+                            .rotation3DEffect(.radians(Double(w.a)), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                            .position(x: w.x, y: size.height / 2)
+                            .opacity(abs(w.a) < 1.45 ? 1 : 0)
                     }
                 }
                 .frame(width: size.width, height: size.height)
                 .mask(Rectangle().overlay(inner.fill(.black).blendMode(.destinationOut)).compositingGroup())
                 ZStack {
                     ForEach(0..<n, id: \.self) { i in
-                        s.name(i, color: R8.accent).position(x: c[i] + shift, y: size.height / 2)
+                        let w = wheel(c[i] + shift - mid, mid)
+                        s.name(i, color: R8.accent)
+                            .rotation3DEffect(.radians(Double(w.a)), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+                            .position(x: w.x, y: size.height / 2)
+                            .opacity(abs(w.a) < 1.45 ? 1 : 0)
                     }
                 }
                 .frame(width: size.width, height: size.height)
