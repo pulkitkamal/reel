@@ -36,30 +36,39 @@ struct MoreSheet: View {
     static let back = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)     // the back pills' colour
     static let chosen = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour
     static let rowH: CGFloat = 48
-    /// the sheet's height: room for the longest tab (Wear, five rows), nothing more
-    static let height: CGFloat = 32 + 36 + 24 + 40 + 16 + (5 * rowH + 8) + 16
+    // The redo (3 Dec, mockup v2): on black, no cards; light text tabs with an orange dot; ruler sliders.
+    // Room to breathe: 20 at the sides, 28 under the sheet's top, 28 to the tabs, 18 between settings.
+    private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
+    /// the sheet fits the tab that is open, so there is never empty space at the bottom
+    static func height(_ t: Tab) -> CGFloat {
+        let body: CGFloat = t == .camera ? 4 * rowH + 8 + 36 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
+        return top + headH + 28 + tabsH + 8 + body + 12
+    }
+    static let height: CGFloat = height(.look)
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             header
-            Spacer().frame(height: 24)
+            Spacer().frame(height: 28)
             tabs
-            Spacer().frame(height: 16)
-            if tab == .camera { cameraCard } else { sliderCard(Self.effects[tab] ?? []) }
+            Spacer().frame(height: 8)
+            if tab == .camera { cameraCard } else { sliders(Self.effects[tab] ?? []) }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16).padding(.top, 32)     // room to breathe (3 Dec): 32 under the sheet's top, 16 at the sides
+        .padding(.horizontal, Self.side).padding(.top, Self.top)
         .foregroundStyle(R8.text)
         .background(Color.black)
         .preferredColorScheme(.dark)
+        .presentationDetents([.height(Self.height(tab))])
+        .animation(.spring(response: 0.35, dampingFraction: 0.9), value: tab)
     }
 
     // MARK: - the film's name on the left; put back and done on the right
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(film.name.capitalized).font(.title3.weight(.semibold))
-                Text(film.about).font(.caption).foregroundStyle(R8.text.opacity(0.5)).lineLimit(1)
+                Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.5)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button { look = look.resetEffects(); UIImpactFeedbackGenerator(style: .light).impactOccurred() } label: {
@@ -77,49 +86,52 @@ struct MoreSheet: View {
             .buttonStyle(GlassPress())
             .accessibilityLabel("Done")
         }
-        .frame(height: 36)
+        .frame(height: Self.headH)
     }
 
-    // MARK: - the four tabs
+    // MARK: - the four tabs: words, the open one bright with an orange dot under it
     private var tabs: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 24) {
             ForEach(Tab.allCases, id: \.self) { t in
                 Button { tab = t; tick() } label: {
-                    Text(t.rawValue).font(.footnote)
-                        .foregroundStyle(tab == t ? R8.accent : R8.text.opacity(0.6))
-                        .frame(maxWidth: .infinity).frame(height: 32)
-                        .background { if tab == t { Capsule().fill(Self.chosen) } }
-                        .contentShape(Capsule())
+                    VStack(spacing: 6) {
+                        Text(t.rawValue).font(.subheadline.weight(tab == t ? .semibold : .regular))
+                            .foregroundStyle(tab == t ? R8.text : R8.text.opacity(0.45))
+                        Circle().fill(tab == t ? R8.accent : .clear).frame(width: 5, height: 5)
+                    }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
+            Spacer(minLength: 0)
         }
-        .padding(4)
-        .background(Capsule().fill(Self.back))
+        .frame(height: Self.tabsH, alignment: .bottom)
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.1)).frame(height: 0.5).offset(y: 3) }
     }
 
-    // MARK: - a card of sliders, all showing
-    private func sliderCard(_ list: [Effect]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array(list.enumerated()), id: \.1.id) { i, e in
-                if i > 0 { divider }
-                sliderRow(e)
-            }
+    // MARK: - the sliders, straight on black
+    private func sliders(_ list: [Effect]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(list) { e in sliderRow(e) }
+            Text("Hold the picture to see it without the effects")
+                .font(.caption).foregroundStyle(R8.text.opacity(0.35))
+                .frame(maxWidth: .infinity).frame(height: Self.hintH)
         }
-        .padding(.horizontal, 16).padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Self.back))
     }
 
-    /// one line, as the Photos app's edit sliders: name, slider, value
     private func sliderRow(_ e: Effect) -> some View {
         let v = look[keyPath: e.key]
-        return HStack(spacing: 12) {
-            Text(e.name).font(.subheadline).lineLimit(1).minimumScaleFactor(0.8)
-                .frame(width: 92, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) { look[keyPath: e.key] = 0; tick() }       // double-tap the name to put it back
-            FilmSlider(value: Binding(get: { look[keyPath: e.key] }, set: { look[keyPath: e.key] = $0 }), lo: e.lo)
-                .frame(height: 32)
+        return VStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(e.name).font(.subheadline)
+                Spacer()
+                Text(label(e, v)).font(.footnote.monospaced())
+                    .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) { look[keyPath: e.key] = 0; tick() }       // double-tap the name to put it back
+            RulerSlider(value: Binding(get: { look[keyPath: e.key] }, set: { look[keyPath: e.key] = $0 }), lo: e.lo)
+                .frame(height: 22)
                 .accessibilityElement()
                 .accessibilityLabel(e.name)
                 .accessibilityValue(label(e, v))
@@ -127,15 +139,8 @@ struct MoreSheet: View {
                     let step: Float = d == .increment ? 0.05 : -0.05
                     look[keyPath: e.key] = min(1, max(e.lo, ((v + step) * 100).rounded() / 100))
                 }
-            Text(short(v, e.lo)).font(.subheadline).monospacedDigit()
-                .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.4) : R8.accent)
-                .frame(width: 38, alignment: .trailing)
         }
-        .frame(height: Self.rowH)
-    }
-
-    private func short(_ v: Float, _ lo: Float) -> String {
-        let n = Int((v * 100).rounded()); return lo < 0 && n > 0 ? "+\(n)" : "\(n)"
+        .frame(height: Self.settingH, alignment: .bottom)
     }
 
     private func label(_ e: Effect, _ v: Float) -> String {
@@ -148,7 +153,7 @@ struct MoreSheet: View {
     private var cameraCard: some View {
         VStack(spacing: 12) {
             VStack(spacing: 0) {
-                pillRow("Frame rate", ["18", "24"], selected: fps == 18 ? 0 : 1) { i in guard !recording else { return }; fps = i == 0 ? 18 : 24 }
+                pillRow("Frame rate", ["18 fps", "24 fps"], selected: fps == 18 ? 0 : 1) { i in guard !recording else { return }; fps = i == 0 ? 18 : 24 }
                 divider
                 pillRow("Shape", ["1:1", "4:3", "16:9"], selected: ["1:1", "4:3", "16:9"].firstIndex(of: shape) ?? 1) { i in
                     guard !recording else { return }; shape = ["1:1", "4:3", "16:9"][i]
@@ -159,8 +164,7 @@ struct MoreSheet: View {
                 Toggle("Light leak when a clip starts", isOn: $look.leak).font(.subheadline).frame(height: Self.rowH)
             }
             .tint(R8.accent)
-            .padding(.horizontal, 16).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Self.back))
+            .padding(.top, 8)
             Text("Film colours use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).multilineTextAlignment(.center)
         }
@@ -177,7 +181,7 @@ struct MoreSheet: View {
                     Button { pick(i); tick() } label: {
                         Text(items[i]).font(.footnote).monospacedDigit()
                             .foregroundStyle(i == selected ? R8.accent : R8.text)
-                            .frame(width: 52, height: 28)
+                            .frame(width: 60, height: 28)
                             .background { if i == selected { Capsule().fill(Self.chosen) } }
                             .contentShape(Capsule())
                     }
@@ -185,7 +189,7 @@ struct MoreSheet: View {
                 }
             }
             .padding(2)
-            .background(Capsule().fill(Color.black))
+            .background(Capsule().fill(Self.back))
             .opacity(recording ? 0.5 : 1)
         }
         .frame(height: Self.rowH)
@@ -194,34 +198,42 @@ struct MoreSheet: View {
     private func tick() { UISelectionFeedbackGenerator().selectionChanged() }
 }
 
-/// The settings slider: a thin track, orange from the zero point to the value (sliders that go both ways start
-/// from a small mark in the middle), and a cream knob. Drag anywhere along it; a tick in the hand at zero and the ends.
-struct FilmSlider: View {
+/// The ruler slider (3 Dec, mockup v2): fine tick marks like a lens ring, lit orange from zero to the value,
+/// a taller mark at zero for settings that go both ways, and a thin cream marker. Drag anywhere along it.
+struct RulerSlider: View {
     @Binding var value: Float
     let lo: Float
-    private let knob: CGFloat = 18
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width - knob, x0 = knob / 2
-            let px = x0 + CGFloat((value - lo) / (1 - lo)) * w
-            let pz = x0 + CGFloat((max(lo, 0) - lo) / (1 - lo)) * w
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.12)).frame(height: 4)
-                if lo < 0 { Rectangle().fill(Color.white.opacity(0.3)).frame(width: 2, height: 10).offset(x: pz - 1) }
-                Capsule().fill(R8.accent).frame(width: abs(px - pz), height: 4).offset(x: min(px, pz))
-                Circle().fill(R8.text).frame(width: knob, height: knob)
-                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
-                    .offset(x: px - knob / 2)
+            let w = g.size.width - 4, x0: CGFloat = 2
+            Canvas { ctx, size in
+                let n = Int(((1 - lo) * 50).rounded())                   // a tick every 0.02
+                let a = min(value, max(lo, 0)), b = max(value, max(lo, 0))
+                for i in 0...n {
+                    let t = lo + Float(i) / 50
+                    let x = x0 + CGFloat(Float(i) / Float(n)) * w
+                    let lit = t >= a - 0.001 && t <= b + 0.001 && abs(value) > 0.005
+                    let tall = Int((t * 100).rounded()) % 10 == 0
+                    let h: CGFloat = tall ? 10 : 6
+                    ctx.fill(Path(CGRect(x: x - 0.5, y: (size.height - h) / 2, width: 1, height: h)),
+                             with: .color(lit ? R8.accent : Color.white.opacity(0.22)))
+                }
+                if lo < 0 {
+                    let xz = x0 + CGFloat((0 - lo) / (1 - lo)) * w
+                    ctx.fill(Path(roundedRect: CGRect(x: xz - 1, y: (size.height - 16) / 2, width: 2, height: 16), cornerRadius: 1), with: .color(Color.white.opacity(0.4)))
+                }
+                let xv = x0 + CGFloat((value - lo) / (1 - lo)) * w
+                ctx.fill(Path(roundedRect: CGRect(x: xv - 2, y: 0, width: 4, height: size.height), cornerRadius: 2), with: .color(R8.text))
             }
-            .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { d in
                 let t = Float(max(0, min(1, (d.location.x - x0) / max(w, 1))))
                 var v = ((lo + t * (1 - lo)) * 100).rounded() / 100
                 if abs(v) < 0.03 { v = 0 }                     // a little catch at zero
                 if v != value {
-                    if v == 0 || v == lo || v == 1 { UISelectionFeedbackGenerator().selectionChanged() }
+                    let ta = Int((value * 10).rounded(.down)), tb = Int((v * 10).rounded(.down))
+                    if ta != tb || v == 0 { UISelectionFeedbackGenerator().selectionChanged() }
                     value = v
                 }
             })
