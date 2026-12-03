@@ -525,8 +525,7 @@ final class FilmRenderer {
         let gateOn = s.lab.border
         U["uFlicker"] = .f(1 + ((R() - 0.5) * (gateOn ? 0.07 : 0.03) + dyn.breath * (gateOn ? 1.6 : 1)) * s.breathAmt)   // through the gate the light flickers more, like a projector
         if gateOn {
-            if scratchLife > 0 { scratchLife -= 1; scratchX = min(0.9, max(0.1, scratchX + (R() - 0.5) * 0.0015)) }
-            else if R() < 0.012 { scratchLife = 40 + Int(R() * 160); scratchX = 0.12 + R() * 0.76; scratchK = 0.45 + R() * 0.45 }
+            scratchLife = 0                             // (3 Dec) Pulkit: no long scratch
             let jump: Float = R() < 0.04 ? 0.006 : 0.0018
             U["uLab3"] = .v([scratchX, scratchLife > 0 ? scratchK : 0, (R() - 0.5) * jump, (R() - 0.5) * jump])
         } else {
