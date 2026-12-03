@@ -10,7 +10,7 @@ struct ContentView: View {
     @StateObject private var shots = Shots()
     @Environment(\.scenePhase) private var phase
 
-    @State private var filmIndex = UserDefaults.standard.integer(forKey: "film")
+    @State private var filmIndex = min(max(0, UserDefaults.standard.integer(forKey: "film")), Films.all.count - 1)   // kept in range if films are removed
     @State private var look: Look = {
         if let d = UserDefaults.standard.data(forKey: "look2"), var l = try? JSONDecoder().decode(Look.self, from: d) { l.compare = false; return l }
         return Look()
