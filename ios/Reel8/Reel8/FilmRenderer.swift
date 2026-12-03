@@ -182,6 +182,9 @@ final class FilmRenderer {
     // Halation from the camera's real exposure (this app knows it; the web app has to guess from the picture).
     // camGain: shutter time x boost for the newest picture. filmLog: the same, eased over 1.5 s, as the film's own exposure.
     private var hqFlip = false, hqN = 0, hqSize = 0
+    private var aeReady = false
+    // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
+    private var perfGpu = 0.0, perfN = 0, perfT = 0.0
     private var camGain = 0.0, filmLog = 0.0, filmT = 0.0, realLogT = 0.0
     static let realLight = false                    // off: tried 3 Dec, the glow came out far too strong when the camera darkened. Same halation as the web app.
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil) {
@@ -372,9 +375,10 @@ final class FilmRenderer {
         // aeStep: how bright the camera's picture is against what it has been lately (read back every third frame)
         if !s.ae { dyn.ae = 0; dyn.aeY = 0; dyn.aeX = 0; dyn.aeRef = 0 } else {
             if dyn.aeN % 3 == 0 {
-                gpu.bind(0, PB.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v([0, 0]), "uThr": .f(0)])
-                gpu.draw(WebGPU.Target(tex: aeTex, w: 16, h: 16, half: false))
-                cb.commit(); cb.waitUntilCompleted()                         // the web reads it back at once (readPixels)
+                // Read what the chip measured three frames ago, then measure this frame for next time. The web reads it back at
+                // once, but here waiting for the chip stalled every third frame (3 Dec lag); a sixth of a second later changes nothing
+                // you can see, as the exposure eases over more than a second anyway.
+                if aeReady {
                 var px = [UInt8](repeating: 0, count: 16 * 16 * 4)
                 aeTex.getBytes(&px, bytesPerRow: 64, from: MTLRegionMake2D(0, 0, 16, 16), mipmapLevel: 0)
                 var sum: Double = 0
@@ -384,8 +388,10 @@ final class FilmRenderer {
                 let x = max(-2, min(2, log2(L / Double(dyn.aeRef))))
                 dyn.aeRef *= Float(pow(L / Double(dyn.aeRef), 1 - exp(-dt / 4)))
                 dyn.aeX = abs(x) < 0.15 ? 0 : Float(x)
-                guard let nb = queue.makeCommandBuffer() else { return }
-                cb = nb; gpu.cb = nb
+                }
+                gpu.bind(0, PB.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v([0, 0]), "uThr": .f(0)])
+                gpu.draw(WebGPU.Target(tex: aeTex, w: 16, h: 16, half: false))
+                aeReady = true
             }
             dyn.aeN += 1
             let dt = Float(min(0.25, max(0.005, (now - dyn.aeF) / 1000))); dyn.aeF = now
@@ -514,7 +520,15 @@ final class FilmRenderer {
             if let t = device.makeTexture(descriptor: d), let blit = cb.makeBlitCommandEncoder() { blit.copy(from: screen, to: t); blit.endEncoding(); snap = t }
         }
         let w = W, h = H, recTarget = target0
-        cb.addCompletedHandler { [weak self] _ in
+        let t0 = CACurrentMediaTime()
+        cb.addCompletedHandler { [weak self] c in
+            if let self {
+                self.perfGpu += (c.gpuEndTime - c.gpuStartTime) * 1000; self.perfN += 1
+                if t0 - self.perfT > 2 {
+                    if self.perfT > 0 { print(String(format: "Reel8 speed: %.1f film frames/s, chip %.1f ms each, %dx%d", Double(self.perfN) / (t0 - self.perfT), self.perfGpu / Double(max(1, self.perfN)), w, h)) }
+                    self.perfT = t0; self.perfGpu = 0; self.perfN = 0
+                }
+            }
             _ = keep                                            // keep the camera picture until the chip is done with it
             if let rt = recTarget { self?.recorder?.appendVideo(rt.0, time: time) }
             if let photo { photo(snap.flatMap { Self.image(from: $0, w, h) }) }
