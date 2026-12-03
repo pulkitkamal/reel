@@ -44,7 +44,7 @@ struct ContentView: View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             // Pulkit's Figma (3 Dec): 8 around and between; top 54, the picture, then the footer (strip 44, row 44, shutter row 76, 8 apart)
-            // Spacing with more air (3 Dec): 16 at the sides, 16 between the picture and the controls, 20 down to the shutter row
+            // Spacing (3 Dec): 8 at the sides, 16 between the picture and the controls, 20 down to the shutter row
             VStack(spacing: 16) {
                 viewfinder
                 VStack(spacing: 20) {
@@ -54,7 +54,7 @@ struct ContentView: View {
                 .padding(.bottom, 4)
             }
             .padding(.top, 8)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 8)
             if let toast {
                 Text(toast).font(.subheadline.weight(.medium)).foregroundStyle(.white)
                     .padding(.horizontal, 16).padding(.vertical, 10)
