@@ -192,7 +192,7 @@ final class FilmRenderer {
     private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0, perfIn = 0.0, perfInN = 0, perfCam = 0, perfCpu = 0.0
     private var camGain = 0.0, filmLog = 0.0, filmT = 0.0, realLogT = 0.0
     // the web's SMUDGE and SMUDGE_THR
-    static let smAng: Float = -0.42, smSteps: [Float] = [0.008, 0.016, 0.032, 0.064, 0.12], smHaze: Float = 1.6, smStreak: Float = 5.0, smThr: Float = 0.55   // stronger than the web (3 Dec): there it was too faint to see
+    static let smAng: Float = -0.42, smSteps: [Float] = [0.008, 0.016, 0.032, 0.064, 0.12], smHaze: Float = 4.0, smStreak: Float = 1.6, smThr: Float = 0.55   // stronger than the web (3 Dec): there it was too faint to see
     static let realLight = false                    // off: tried 3 Dec, the glow came out far too strong when the camera darkened. Same halation as the web app.
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil) {
         let now = CACurrentMediaTime() * 1000

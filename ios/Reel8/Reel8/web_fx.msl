@@ -56,19 +56,29 @@ fragment fs_fx_out fs_fx(fs_fx_in in [[stage_in]], constant UB& _24 [[buffer(0)]
         float l = dot(L, float3(0.33329999446868896484375));
         float3 x = fast::min((mix(float3(l), L, float3(0.3499999940395355224609375)) * (0.699999988079071044921875 + (0.60000002384185791015625 * dt))) * _24.uSm, float3(0.85000002384185791015625));
         c = float3(1.0) - ((float3(1.0) - c) * (float3(1.0) - x));
-        // a fingerprint smear on the glass (3 Dec, iPhone only): a soft patch off centre, wiped one way, where the picture
-        // goes dreamy and milky; the lights still streak through it (above)
-        float2 p = in.vUv - float2(0.6, 0.42);
-        float ca = cos(-0.42), sa = sin(-0.42);
-        p = float2(ca * p.x - sa * p.y, sa * p.x + ca * p.y);
-        p.x *= 0.6;
-        float r = length(p);
-        float pt = 1.0 - smoothstep(0.06, 0.40, r);
-        float ridge = 0.88 + 0.12 * sin(p.y * 140.0 + sin(p.x * 17.0 + p.y * 9.0) * 4.0);
-        pt = clamp(pt * ridge * _24.uSm, 0.0, 1.0);
-        float3 bsoft = uDiff.sample(uDiffSmplr, in.vUv).xyz;
-        float3 soft = mix(c, bsoft, float3(0.85)) * 0.8 + float3(0.11);
-        c = mix(c, soft, float3(pt));
+        // a greasy lens (3 Dec, iPhone only, from Pulkit's reference photos): irregular smears hugging the left and bottom
+        // edges where the picture is dragged and ghosted, and a fog over the whole frame
+        {
+            float2 u = in.vUv;
+            float n = 0.0; float2 qq = u * 3.0; float amp = 0.5;
+            for (int i = 0; i < 4; i++) {
+                float2 ip = floor(qq), fp = fract(qq); fp = fp * fp * (3.0 - 2.0 * fp);
+                float h00 = fract(sin(dot(ip, float2(127.1, 311.7))) * 43758.5);
+                float h10 = fract(sin(dot(ip + float2(1, 0), float2(127.1, 311.7))) * 43758.5);
+                float h01 = fract(sin(dot(ip + float2(0, 1), float2(127.1, 311.7))) * 43758.5);
+                float h11 = fract(sin(dot(ip + float2(1, 1), float2(127.1, 311.7))) * 43758.5);
+                n += amp * mix(mix(h00, h10, fp.x), mix(h01, h11, fp.x), fp.y); qq *= 2.03; amp *= 0.5;
+            }
+            float edge = max(1.0 - smoothstep(0.0, 0.42, u.x), 1.0 - smoothstep(0.0, 0.30, 1.0 - u.y)) + (1.0 - smoothstep(0.0, 0.25, u.y)) * 0.6;
+            float m = smoothstep(0.35, 0.75, edge * 0.75 + n * 0.55) * _24.uSm;          // where the grease is
+            float2 dir = normalize(float2(0.55, -0.85)) * 0.018;                           // wiped one way: dragged along it
+            float3 drag = float3(0.0);
+            for (int i = 0; i < 12; i++) { drag += uDiff.sample(uDiffSmplr, in.vUv + dir * (float(i) - 5.5) * 0.8).xyz; }
+            drag /= 12.0;
+            float3 smear = mix(drag, uTex.sample(uTexSmplr, in.vUv + dir * 1.5).xyz, float3(0.25)) * 0.84 + float3(0.11);
+            c = mix(c, smear, float3(clamp(m, 0.0, 1.0)));
+            c = mix(c, c * 0.86 + float3(0.09), float3(0.6 * _24.uSm));                      // the fog over everything
+        }
     }
     out.oColor = float4(c, 1.0);
     return out;
