@@ -171,6 +171,7 @@ final class FilmRenderer {
     // Halation from the camera's real exposure (this app knows it; the web app has to guess from the picture).
     // camGain: shutter time x boost for the newest picture. filmLog: the same, eased over 1.5 s, as the film's own exposure.
     private var camGain = 0.0, filmLog = 0.0, filmT = 0.0, realLogT = 0.0
+    static let realLight = false                    // off: tried 3 Dec, the glow came out far too strong when the camera darkened. Same halation as the web app.
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil) {
         let now = CACurrentMediaTime() * 1000
         if let g = gain, g > 0 { camGain = g }
@@ -324,7 +325,7 @@ final class FilmRenderer {
         blur2(HS, HA, HD, stp(sig * 2.5))
         gpu.bind(0, HS.tex); gpu.bind(1, HB.tex); gpu.bind(2, Ps.tex); gpu.bind(3, HD.tex)
         var real: [String: WebGPU.V] = ["uReal": .f(0)]
-        if camGain > 0 {
+        if camGain > 0 && Self.realLight {
             let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
             filmLog = filmLog == 0 ? lc : filmLog + (lc - filmLog) * (1 - exp(-dtf / 1.5))
             // day or night: bright daylight (0.4 or less, e.g. ISO 50 at 1/125 s) ... a dim room at night (6 or more, e.g. ISO 400 at 1/60 s)
