@@ -381,7 +381,8 @@ final class FilmRenderer {
         let HD = gpu.target("HD", gw, gh, true), HF2 = gpu.target("HF", gw, gh, true)
         let halReach: Float = s.halAmt <= 1 ? 1 : 1 + (s.halAmt - 1) * 0.7
         let halAmt: Float = s.halAmt <= 1 ? s.halAmt : 1 + (s.halAmt - 1) * 0.55
-        let sig = H0["sig"]! * fgw * halReach
+        // (3 Dec, Pulkit picked E) a tight red edge on every film; neon (CineStill, no anti-halation layer) keeps the wide red glow
+        let sig = H0["sig"]! * fgw * halReach * (s.stock == "NEON" ? 1.6 : 0.7)
         func stp(_ v: Float) -> Float { v / 1.45 }
         func blur1(_ src: WebGPU.Target, _ a: WebGPU.Target, _ b: WebGPU.Target, _ s1: Float) { blur(src, a, [s1 / fgw, 0]); blur(a, b, [0, s1 / fgh]) }
         func blur2(_ src: WebGPU.Target, _ a: WebGPU.Target, _ b: WebGPU.Target, _ s1: Float) {
