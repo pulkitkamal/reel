@@ -18,6 +18,8 @@ final class WebGPU {
         var units: [String: Int] = [:]        // which texture unit each sampler reads (WebGL's sampler uniform value; 0 if never set)
         var bytes: [UInt8]                     // the program's uniform values: kept from one use to the next, as WebGL keeps them
         var pso: [MTLPixelFormat: MTLRenderPipelineState] = [:]
+        var safeFn: MTLFunction?                               // the same shader with full-precision maths (for the check)
+        var safePso: [MTLPixelFormat: MTLRenderPipelineState] = [:]
         init(name: String, fn: MTLFunction, size: Int) { self.name = name; self.fn = fn; bytes = [UInt8](repeating: 0, count: (size + 15) / 16 * 16 + 16) }   // Metal rounds a block up to 16 bytes
     }
     final class Target {
@@ -51,6 +53,8 @@ final class WebGPU {
         // the web's layout of each program's uniforms (port/layout.json, made with the shaders)
         guard let u = Bundle.main.url(forResource: "web_layout", withExtension: "json"), let data = try? Data(contentsOf: u),
               let lay = try? JSONSerialization.jsonObject(with: data) as? [String: [String: Any]] else { return nil }
+        let safeOpts = MTLCompileOptions()
+        if #available(iOS 18.0, *) { safeOpts.mathMode = .safe } else { safeOpts.fastMathEnabled = false }
         let opts = MTLCompileOptions()
         // speed test (3 Dec): the chip's quick maths instead of full precision
         if WebGPU.quickMaths { if #available(iOS 18.0, *) { opts.mathMode = .fast } else { opts.fastMathEnabled = true } }
@@ -62,6 +66,7 @@ final class WebGPU {
                 print("Reel8: web shader \(name) did not load"); continue
             }
             let p = Prog(name: name, fn: fn, size: size)
+            if let sl = try? device.makeLibrary(source: src, options: safeOpts) { p.safeFn = sl.makeFunction(name: fnName) }
             for m in (L["uniforms"] as? [[String: Any]]) ?? [] {
                 let n = m["name"] as! String
                 p.uniforms[n] = Uniform(offset: m["offset"] as! Int, count: m["array"] as? Int ?? 0, stride: m["stride"] as? Int ?? 0, type: m["type"] as! String)
@@ -120,14 +125,49 @@ final class WebGPU {
     /// draw(t): the last used program, over the whole of t (nil: the screen picture)
     func draw(_ t: Target?) {
         guard let p = current, let cb, let dst = t?.tex ?? screen else { return }
+        encode(p, cb, dst, t == nil, safe: false)
+        // the check (3 Dec): the same pass again with full-precision maths into a spare picture; both copied out to compare
+        if checking, p.safeFn != nil {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: dst.pixelFormat, width: dst.width, height: dst.height, mipmapped: false)
+            d.usage = [.renderTarget, .shaderRead]; d.storageMode = .private
+            let sd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: dst.pixelFormat, width: dst.width, height: dst.height, mipmapped: false)
+            sd.storageMode = .shared
+            if let alt = device.makeTexture(descriptor: d), let a = device.makeTexture(descriptor: sd), let b = device.makeTexture(descriptor: sd) {
+                encode(p, cb, alt, t == nil, safe: true)
+                if let bl = cb.makeBlitCommandEncoder() { bl.copy(from: dst, to: a); bl.copy(from: alt, to: b); bl.endEncoding() }
+                checks.append((p.name + (t == nil ? " (final picture)" : ""), a, b))
+            }
+        }
+    }
+    var checking = false
+    var checks: [(String, MTLTexture, MTLTexture)] = []
+
+    /// After the chip is done: the biggest difference between quick and full-precision maths, in steps of 1/255 of full brightness.
+    static func compare(_ a: MTLTexture, _ b: MTLTexture) -> (maxSteps: Double, share: Double) {
+        let w = a.width, h = a.height, r = MTLRegionMake2D(0, 0, w, h)
+        var worst = 0.0, differ = 0
+        if a.pixelFormat == .rgba16Float {
+            var x = [Float16](repeating: 0, count: w * h * 4), y = x
+            a.getBytes(&x, bytesPerRow: w * 8, from: r, mipmapLevel: 0); b.getBytes(&y, bytesPerRow: w * 8, from: r, mipmapLevel: 0)
+            for i in 0..<x.count where i % 4 != 3 { let d = abs(Double(x[i]) - Double(y[i])) * 255; if d > worst { worst = d }; if d >= 1 { differ += 1 } }
+        } else {
+            var x = [UInt8](repeating: 0, count: w * h * 4), y = x
+            a.getBytes(&x, bytesPerRow: w * 4, from: r, mipmapLevel: 0); b.getBytes(&y, bytesPerRow: w * 4, from: r, mipmapLevel: 0)
+            for i in 0..<x.count where i % 4 != 3 { let d = Double(abs(Int(x[i]) - Int(y[i]))); if d > worst { worst = d }; if d >= 1 { differ += 1 } }
+        }
+        return (worst, Double(differ) / Double(w * h * 3))
+    }
+
+    private func encode(_ p: Prog, _ cb: MTLCommandBuffer, _ dst: MTLTexture, _ toScreen: Bool, safe: Bool) {
         let fmt = dst.pixelFormat
         let pso: MTLRenderPipelineState
-        if let s = p.pso[fmt] { pso = s } else {
+        if let s = safe ? p.safePso[fmt] : p.pso[fmt] { pso = s } else {
             let d = MTLRenderPipelineDescriptor()
-            d.vertexFunction = vs; d.fragmentFunction = p.fn
+            d.vertexFunction = vs; d.fragmentFunction = safe ? p.safeFn : p.fn
             d.colorAttachments[0].pixelFormat = fmt
             guard let s = try? device.makeRenderPipelineState(descriptor: d) else { return }
-            p.pso[fmt] = s; pso = s
+            if safe { p.safePso[fmt] = s } else { p.pso[fmt] = s }
+            pso = s
         }
         let rp = MTLRenderPassDescriptor()
         rp.colorAttachments[0].texture = dst
@@ -135,7 +175,7 @@ final class WebGPU {
         rp.colorAttachments[0].storeAction = .store
         guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return }
         enc.setRenderPipelineState(pso)
-        var flip: Float = t == nil ? 1 : -1
+        var flip: Float = toScreen ? 1 : -1
         enc.setVertexBytes(&flip, length: 4, index: 0)
         p.bytes.withUnsafeBytes { enc.setFragmentBytes($0.baseAddress!, length: $0.count, index: 0) }
         for (i, s) in p.samplers.enumerated() {
