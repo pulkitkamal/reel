@@ -71,7 +71,7 @@ struct MoreSheet: View {
                 Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.5)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { look = look.resetEffects(); UIImpactFeedbackGenerator(style: .light).impactOccurred() } label: {
+            Button { look = look.resetEffects(); Haptics.reset() } label: {
                 Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(R8.text).frame(width: 36, height: 36)
                     .background(Circle().fill(Self.back))
@@ -195,7 +195,7 @@ struct MoreSheet: View {
         .frame(height: Self.rowH)
     }
 
-    private func tick() { UISelectionFeedbackGenerator().selectionChanged() }
+    private func tick() { Haptics.tick() }
 }
 
 /// The ruler slider (3 Dec, mockup v2): fine tick marks like a lens ring, lit orange from zero to the value,
@@ -233,7 +233,9 @@ struct RulerSlider: View {
                 if abs(v) < 0.03 { v = 0 }                     // a little catch at zero
                 if v != value {
                     let ta = Int((value * 10).rounded(.down)), tb = Int((v * 10).rounded(.down))
-                    if ta != tb || v == 0 { UISelectionFeedbackGenerator().selectionChanged() }
+                    if v == 0 { Haptics.notch() }                       // back through zero
+                    else if v == lo || v == 1 { Haptics.edge() }        // the end
+                    else if ta != tb { Haptics.tick() }                 // every 10
                     value = v
                 }
             })

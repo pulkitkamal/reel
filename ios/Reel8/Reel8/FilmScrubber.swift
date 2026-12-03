@@ -17,6 +17,7 @@ struct FilmScrubber: View {
     @State private var f: CGFloat = -1            // which name is in the middle, with fractions while moving
     @State private var dragFrom: CGFloat?
     @State private var lastTick = -1
+    @State private var atEdge = false
 
     static let accent = R8.accent
     private static let font = UIFont.preferredFont(forTextStyle: .footnote)        // Apple's footnote style, San Francisco
@@ -74,24 +75,28 @@ struct FilmScrubber: View {
                 let i = c.indices.min { abs(c[$0] - x) < abs(c[$1] - x) } ?? index
                 if i == index { onTapCurrent(); return }
                 guard !locked else { onLocked(); return }
-                UISelectionFeedbackGenerator().selectionChanged()
+                Haptics.tick()
                 index = i
             }
             .gesture(DragGesture(minimumDistance: 4)
                 .onChanged { v in
                     guard !locked, n > 0 else { return }
-                    if dragFrom == nil { dragFrom = fp; lastTick = Int(fp.rounded()) }
+                    if dragFrom == nil { dragFrom = fp; lastTick = Int(fp.rounded()); Haptics.prepare() }
                     var q = (dragFrom ?? fp) - v.translation.width / spacing
+                    let past = q < 0 || q > CGFloat(n - 1)
                     if q < 0 { q *= 0.3 }                                              // stretch at the ends
                     if q > CGFloat(n - 1) { q = CGFloat(n - 1) + (q - CGFloat(n - 1)) * 0.3 }
+                    if past && !atEdge { Haptics.edge() }                              // a soft bump: no more films that way
+                    atEdge = past
                     f = q
                     let u = Int(max(0, min(CGFloat(n - 1), q)).rounded())
-                    if u != lastTick { UISelectionFeedbackGenerator().selectionChanged(); lastTick = u }
+                    if u != lastTick { Haptics.tick(); lastTick = u }
                 }
                 .onEnded { v in
                     guard !locked, let from = dragFrom, n > 0 else { if abs(v.translation.width) > 20 { onLocked() }; return }
                     let target = Int(max(0, min(CGFloat(n - 1), from - v.predictedEndTranslation.width / spacing)).rounded())
-                    if target != lastTick { UISelectionFeedbackGenerator().selectionChanged() }
+                    if target != lastTick { Haptics.tick() }
+                    atEdge = false
                     dragFrom = nil
                     withAnimation(Self.snap) { f = CGFloat(target) }
                     index = target

@@ -75,7 +75,7 @@ struct ContentView: View {
                 .presentationBackground(Color.black)
         }
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
-        .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); cam.start(); push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
+        .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start(); push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
         .onChange(of: look) { _, l in
             push()
             // saved once the change settles, not on every slider step (that was making the app stutter)
@@ -138,10 +138,11 @@ struct ContentView: View {
                             onSlide: slid,
                             onSlideEnd: hideReadout,
                             onSwipe: { d in step(d) },
-                            onHold: { on in look.compare = on; readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
+                            onHold: { on in look.compare = on; Haptics.compare(); readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
                             onZoom: { s, end in
                                 if zoomStart == nil { zoomStart = zoom; zoomGoal = nil }
-                                zoom = min(4, max(1, (zoomStart ?? 1) * s)); cam.setZoom(zoom)
+                                let was = zoom
+                                zoom = min(4, max(1, (zoomStart ?? 1) * s)); zoomHaptic(was, zoom); cam.setZoom(zoom)
                                 if end { withAnimation(.easeOut(duration: 0.25).delay(0.5)) { zoomStart = nil } }
                             },
                             onTap: { })
@@ -177,6 +178,8 @@ struct ContentView: View {
     }
 
     private func slid(_ s: PreviewUIView.Slide, _ d: Float) {
+        let before = s == .contrast ? look.contrast : look.ev
+        defer { slideHaptic(s, before, s == .contrast ? look.contrast : look.ev) }
         if s == .contrast {
             look.contrast = (max(-1, min(1, slideBase + d * 2)) * 20).rounded() / 20
             let n = Int((look.contrast * 100).rounded())
@@ -185,6 +188,14 @@ struct ContentView: View {
             look.ev = (max(-2, min(2, slideBase + d * 4)) * 10).rounded() / 10
             readout = Readout(label: "Light", value: look.ev > 0 ? String(format: "+%.1f", look.ev) : look.ev < 0 ? String(format: "−%.1f", -look.ev) : "0.0")
         }
+    }
+    /// light: a tick every half stop; contrast: every 0.1; a firmer notch through zero; a soft bump at the ends
+    private func slideHaptic(_ s: PreviewUIView.Slide, _ a: Float, _ b: Float) {
+        guard a != b else { return }
+        let lim: Float = s == .contrast ? 1 : 2, step: Float = s == .contrast ? 0.1 : 0.5
+        if (b == 0 && a != 0) || a * b < 0 { Haptics.notch() }                    // back through zero
+        else if abs(b) >= lim && abs(a) < lim { Haptics.edge() }                  // the end
+        else if Int(floor(a / step + 0.001)) != Int(floor(b / step + 0.001)) { Haptics.tick() }   // every half stop
     }
     private func show(_ a: String, _ b: String) { readout = Readout(label: a, value: b); hideReadout() }
     private func hideReadout() {
@@ -301,7 +312,9 @@ struct ContentView: View {
                     if !d.moved && abs(dx) < 6 { return }
                     d.moved = true; zoomDrag = d
                     zoomGoal = nil
+                    let was = zoom
                     zoom = max(1, min(4, d.z + dx / slot))           // follows the finger: one number's width is 1×
+                    zoomHaptic(was, zoom)
                     cam.setZoom(zoom)
                 }
                 .onEnded { v in
@@ -313,6 +326,14 @@ struct ContentView: View {
         }
         .frame(height: 44)
         .containerGlass(Capsule())
+    }
+
+    /// a notch each time the zoom passes 1×, 2×, 3× or 4×
+    private func zoomHaptic(_ a: CGFloat, _ b: CGFloat) {
+        for n in 1...4 {
+            let x = CGFloat(n)
+            if (a < x && b >= x) || (a > x && b <= x) { Haptics.notch(); return }
+        }
     }
 
     /// The web app's zoom: each frame it moves part of the way to where it is going, so it eases in and settles.
@@ -378,8 +399,8 @@ struct ContentView: View {
     }
 
     private func shutterTap() {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         if photoMode {
+            Haptics.shutter()
             withAnimation(.easeOut(duration: 0.05)) { flash = true }
             withAnimation(.easeIn(duration: 0.25).delay(0.05)) { flash = false }
             let name = film.name
@@ -393,10 +414,12 @@ struct ContentView: View {
         }
         if recording {
             recording = false
+            Haptics.recStop()
             let name = film.name, f = fps
             cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) } else { say("Could not keep the clip.") } } }
         } else if cam.startRecording(fps: fps) {
             recStart = Date(); recording = true
+            Haptics.recStart()
             cam.renderer?.flashLeak()
         } else { say("Could not start recording.") }
     }
@@ -428,7 +451,7 @@ struct ContentView: View {
     }
 
 
-    private func tick() { UISelectionFeedbackGenerator().selectionChanged() }
+    private func tick() { Haptics.tick() }
     private func say(_ s: String) {
         withAnimation { toast = s }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { withAnimation { if toast == s { toast = nil } } }
