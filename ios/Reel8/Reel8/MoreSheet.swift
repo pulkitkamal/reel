@@ -36,7 +36,7 @@ struct MoreSheet: View {
             .foregroundStyle(R8.text.opacity(0.7)).frame(width: 22)
     }
     private func named(_ name: String) -> some View {
-        HStack(spacing: 10) { icon(name); Text(name).font(.subheadline).lineLimit(1) }
+        Text(name).font(.subheadline).lineLimit(1)
     }
     private func switchRow(_ name: String, _ on: Binding<Bool>) -> some View {
         HStack(spacing: 8) {
@@ -374,18 +374,13 @@ struct MoreSheet: View {
 struct RulerSlider: View {
     @Binding var value: Float
     let lo: Float
-    /// (3 Dec) a drag only moves the slider if it starts sideways; an up-or-down drag is left to the list, so scrolling never nudges a slider
-    @State private var axis = 0          // 0 not decided yet, 1 sideways (ours), 2 up or down (the list's)
 
     var body: some View {
         GeometryReader { g in
             let w = g.size.width - 4, x0: CGFloat = 2
             RulerDrawing(value: CGFloat(value), lo: lo)
-                .contentShape(Rectangle())
-                .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { d in
-                    if axis == 0 { axis = abs(d.translation.width) > abs(d.translation.height) ? 1 : 2 }
-                    guard axis == 1 else { return }
-                    let t = Float(max(0, min(1, (d.location.x - x0) / max(w, 1))))
+                .overlay(SidewaysDrag { x in
+                    let t = Float(max(0, min(1, (x - x0) / max(w, 1))))
                     var v = ((lo + t * (1 - lo)) * 100).rounded() / 100
                     if abs(v) < 0.03 { v = 0 }                     // a little catch at zero
                     if v != value {
@@ -395,7 +390,7 @@ struct RulerSlider: View {
                         else if ta != tb { Haptics.tick() }                 // every 10
                         value = v
                     }
-                }.onEnded { _ in axis = 0 })
+                })
         }
     }
 }
@@ -426,6 +421,34 @@ private struct RulerDrawing: View, Animatable {
             }
             let xv = x0 + CGFloat((v - lo) / (1 - lo)) * w
             ctx.fill(Path(roundedRect: CGRect(x: xv - 2, y: 0, width: 4, height: size.height), cornerRadius: 2), with: .color(R8.text))
+        }
+    }
+}
+
+
+/// (4 Dec) A drag that only starts when the finger moves sideways. Up-or-down never starts it, so the list underneath
+/// scrolls as if the slider were not there (SwiftUI's own drag, even "simultaneous", made the list stick).
+struct SidewaysDrag: UIViewRepresentable {
+    var changed: (CGFloat) -> Void
+    func makeCoordinator() -> C { C(self) }
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView(); v.backgroundColor = .clear
+        let p = UIPanGestureRecognizer(target: context.coordinator, action: #selector(C.pan(_:)))
+        p.delegate = context.coordinator
+        v.addGestureRecognizer(p)
+        return v
+    }
+    func updateUIView(_ v: UIView, context: Context) { context.coordinator.p = self }
+    final class C: NSObject, UIGestureRecognizerDelegate {
+        var p: SidewaysDrag
+        init(_ p: SidewaysDrag) { self.p = p }
+        @objc func pan(_ g: UIPanGestureRecognizer) {
+            if g.state == .began || g.state == .changed { p.changed(g.location(in: g.view).x) }
+        }
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer else { return true }
+            let v = pan.velocity(in: pan.view)
+            return abs(v.x) > abs(v.y)
         }
     }
 }
