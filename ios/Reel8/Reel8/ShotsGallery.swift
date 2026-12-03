@@ -8,7 +8,34 @@ struct ShotsGallery: View {
     @Environment(\.dismiss) private var dismiss
     @State private var open: UUID?
 
-    private let cols = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
+    /// Shots shared out over two columns: each goes to the column that is shorter so far (heights as width-to-height).
+    private func masonry(_ list: [Shot]) -> [[Shot]] {
+        var cols: [[Shot]] = [[], []], h: [CGFloat] = [0, 0]
+        for s in list {
+            let i = h[0] <= h[1] ? 0 : 1
+            cols[i].append(s); h[i] += 1 / max(s.aspect, 0.1)
+        }
+        return cols
+    }
+
+    private func tile(_ s: Shot) -> some View {
+        Button { open = s.id } label: {
+            Color(white: 0.1).aspectRatio(max(s.aspect, 0.1), contentMode: .fit)
+                .overlay { if let t = s.thumb { Image(uiImage: t).resizable().scaledToFill() } }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    if !s.isPhoto {
+                        Text(String(format: "%d:%02d", Int(s.secs) / 60, Int(s.secs) % 60))
+                            .font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
+                            .shadow(radius: 2).padding(8)
+                    }
+                }
+                .overlay(alignment: .bottomLeading) {
+                    if s.saved { Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2).padding(8) }
+                }
+        }
+        .buttonStyle(.plain)
+    }
 
     var body: some View {
         NavigationStack {
@@ -17,26 +44,17 @@ struct ShotsGallery: View {
                     ContentUnavailableView("No shots yet", systemImage: "film", description: Text("Press the shutter to film a clip or take a photo."))
                         .padding(.top, 120)
                 } else {
-                    LazyVGrid(columns: cols, spacing: 2) {
-                        ForEach(shots.list) { s in
-                            Button { open = s.id } label: {
-                                Color(white: 0.1).aspectRatio(1, contentMode: .fit)
-                                    .overlay { if let t = s.thumb { Image(uiImage: t).resizable().scaledToFill() } }
-                                    .clipped()
-                                    .overlay(alignment: .bottomTrailing) {
-                                        if !s.isPhoto {
-                                            Text(String(format: "%d:%02d", Int(s.secs) / 60, Int(s.secs) % 60))
-                                                .font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
-                                                .shadow(radius: 2).padding(5)
-                                        }
-                                    }
-                                    .overlay(alignment: .bottomLeading) {
-                                        if s.saved { Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2).padding(5) }
-                                    }
+                    // Masonry, like Pinterest (3 Dec): two columns, each shot at its own shape (1:1, 4:3, 16:9),
+                    // each placed in whichever column is shorter; 8 between and around, rounded corners.
+                    let cols = masonry(shots.list)
+                    HStack(alignment: .top, spacing: 8) {
+                        ForEach(0..<2, id: \.self) { c in
+                            LazyVStack(spacing: 8) {
+                                ForEach(cols[c]) { s in tile(s) }
                             }
-                            .buttonStyle(.plain)
                         }
                     }
+                    .padding(8)
                 }
             }
             .navigationTitle("Shots")
