@@ -52,8 +52,12 @@ struct ContentView: View {
                 shotOverlays(shot.size)
                     .frame(width: shot.width, height: shot.height)
                     .offset(x: shot.minX, y: shot.minY)
+                // 18 fps and the torch: along the bottom of the shot
+                finderControls
+                    .padding(.horizontal, 12)
+                    .frame(width: shot.width)
+                    .offset(x: shot.minX, y: min(shot.maxY, size.height - max(bottom, 8) - 4 - Self.footerHeight - 8) - 44 - 12)
                 VStack(spacing: 8) {
-                    finderControls
                     Spacer(minLength: 0)
                     filmStrip
                     controlRow
@@ -136,7 +140,7 @@ struct ContentView: View {
         let r = ratio(shape)
         var w = size.width, h = w * r
         if h > size.height { h = size.height; w = h / r }
-        let from = top + 4 + 44 + 8, to = size.height - max(bottom, 8) - 4 - Self.footerHeight - 8
+        let from = top + 8, to = size.height - max(bottom, 8) - 4 - Self.footerHeight - 8
         let y = h <= to - from ? from + (to - from - h) / 2 : max(0, (size.height - h) / 2)
         return CGRect(x: (size.width - w) / 2, y: y, width: w, height: h)
     }
