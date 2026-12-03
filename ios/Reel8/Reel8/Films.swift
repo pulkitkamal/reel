@@ -109,7 +109,22 @@ struct Lab: Equatable, Codable {
     var cross: Float = 0        // 0...1 cross process
     var rolloff: Float = 0      // 0...1 extra highlight roll-off
     var border = false          // the film gate: a rough black edge with round corners (the name stays so saved looks load)
+    var edge: Float = 0         // 0...1 VHS edge outline (3 Dec)
     var isOff: Bool { self == Lab() }
+    init() {}
+    /// reads older saved looks too: anything missing keeps its starting value
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        print = try c.decodeIfPresent(Int.self, forKey: .print) ?? 0
+        push = try c.decodeIfPresent(Float.self, forKey: .push) ?? 0
+        punch = try c.decodeIfPresent(Float.self, forKey: .punch) ?? 0
+        age = try c.decodeIfPresent(Float.self, forKey: .age) ?? 0
+        bypass = try c.decodeIfPresent(Float.self, forKey: .bypass) ?? 0
+        cross = try c.decodeIfPresent(Float.self, forKey: .cross) ?? 0
+        rolloff = try c.decodeIfPresent(Float.self, forKey: .rolloff) ?? 0
+        border = try c.decodeIfPresent(Bool.self, forKey: .border) ?? false
+        edge = try c.decodeIfPresent(Float.self, forKey: .edge) ?? 0
+    }
     /// print films and papers from spektrafilm (tables CC BY-SA 4.0, Andrea Volpato)
     static let prints: [(short: String, about: String, tag: String)] = [
         ("Own", "The print this film is made with", ""),

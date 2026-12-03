@@ -38,7 +38,8 @@ struct MoreSheet: View {
                Effect(name: "Expired film", key: \.lab.age, lo: 0),
                Effect(name: "Bleach bypass", key: \.lab.bypass, lo: 0),
                Effect(name: "Cross process", key: \.lab.cross, lo: 0),
-               Effect(name: "Highlight roll-off", key: \.lab.rolloff, lo: 0)],
+               Effect(name: "Highlight roll-off", key: \.lab.rolloff, lo: 0),
+               Effect(name: "Edge outline", key: \.lab.edge, lo: 0)],
     ]
 
     @State private var tab: Tab = .look

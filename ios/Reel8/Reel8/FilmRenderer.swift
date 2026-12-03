@@ -114,7 +114,7 @@ final class FilmRenderer {
         func withoutEffects() -> S {                    // the web's hold: every effect at 0, the plain filter; the film's colour stays
             var s = self
             s.grainAmt = 0; s.halAmt = 0; s.bloomAmt = 0; s.vigAmt = 0; s.breathAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.diffAmt = 0; s.smAmt = 0; s.filter = 4
-            s.lab = Lab(border: lab.border)             // the film's edge stays, so the picture does not jump
+            var keep = Lab(); keep.border = lab.border; s.lab = keep   // the film's edge stays, so the picture does not jump
             return s
         }
     }
@@ -518,6 +518,7 @@ final class FilmRenderer {
         U["uGrain"] = .f(stG * s.grainAmt * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, 0, seed])        // the film gate is parked (3 Dec)
+        U["uLab4"] = .v([max(0, min(1, lb.edge)) * 3.5, 2.5, 0, 0])   // VHS edge outline
         U["uGs"] = .f(GM.gs * gpx)
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
