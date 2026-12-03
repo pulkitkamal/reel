@@ -33,6 +33,27 @@ fragment fs_fx_out fs_fx(fs_fx_in in [[stage_in]], constant UB& _24 [[buffer(0)]
     }
     if (_24.uSm > 0.0)
     {
+        // the grease bends the picture behind it (3 Dec, Pulkit: "can it be distorted?"): a smooth wavy warp and a little softness,
+        // strongest where the dirt picture is broadly thick
+        float2 q0 = in.vUv - float2(0.5);
+        float a0 = _24.uAsp;
+        if (a0 < 1.0) { q0 = float2(q0.y, -q0.x); a0 = 1.0 / a0; }
+        if (a0 < 1.7778) { q0.x *= (a0 / 1.7778); } else { q0.y *= (1.7778 / a0); }
+        float d0 = 0.0;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++)
+            d0 += dot(uDirt.sample(uDirtSmplr, q0 + float2(0.5) + float2(float(i), float(j)) * 0.06).xyz, float3(0.3333));
+        d0 /= 9.0;
+        float sm = smoothstep(0.03, 0.22, d0) * _24.uSm;
+        float2 p = in.vUv * float2(3.0, 4.0);
+        float2 off = float2(sin(p.y * 2.1 + sin(p.x * 1.7) * 1.6) + 0.5 * sin(p.y * 4.3 + p.x * 2.9),
+                            cos(p.x * 2.3 + sin(p.y * 1.9) * 1.4) + 0.5 * cos(p.x * 4.1 - p.y * 3.1)) * 0.011 * sm;
+        float3 w = uTex.sample(uTexSmplr, in.vUv + off).xyz;
+        float3 wb = (uTex.sample(uTexSmplr, in.vUv + off + float2(0.004, 0.003)).xyz + uTex.sample(uTexSmplr, in.vUv + off - float2(0.003, 0.004)).xyz
+                     + uTex.sample(uTexSmplr, in.vUv + off + float2(-0.004, 0.002)).xyz) / 3.0;
+        c = mix(c, mix(w, wb, float3(0.5 * sm)), float3(clamp(sm * 1.2 + 0.3 * _24.uSm, 0.0, 1.0)));
+    }
+    if (_24.uSm > 0.0)
+    {
         // a dirty front glass, as the live web app (v65, 3 Dec): the dust and smears on it are far out of focus, so they show
         // as pale discs and haze, and only where bright light falls across the glass; in shade the dust cannot be seen
         float3 hz = uSmH.sample(uSmHSmplr, in.vUv).xyz;
