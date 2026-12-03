@@ -261,7 +261,7 @@ struct MoreSheet: View {
                 switchRow("Light leak when a clip starts", $look.leak)
             }
             .tint(R8.accent)
-            .padding(.top, 8)
+            .padding(.top, inline ? 0 : 8)       // under the picture the five rows fit exactly, so the Camera tab does not scroll by a hair
         }
     }
 

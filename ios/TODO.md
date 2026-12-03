@@ -9,11 +9,22 @@
 - **Too many films** (3 Dec, for tomorrow). Pulkit agrees there are too many but doesn't want to lose good ones.
   Ideas: he stars favourites while shooting for a few days; before launch the strip shows ~10 main films with
   "More films" opening the rest. Nothing deleted. Draft keep/cut sheet: /home/claude/film_cut.jpg.
-- **Halation, spektrafilm's way** (3 Dec, for tomorrow; Pulkit said yes). Write our own version of spektrafilm's
-  model (do not copy its GPL code): rebuild light above clipping from the camera's real exposure, light scatter in
-  the emulsion, then 3 back-bounces (strength R 5%, G 1.5%, B 0; first spread 65 µm on a Super 8 frame, each
-  bounce sqrt(k) wider, half as strong). Show before/after first, on Pulkit's corridor clip with a bright tube light
-  (/home/claude/halation_ref/corridor_tube_light.mov, plain iPhone 15 video, 15 s).
+  Two layouts drawn for him to pick from (4 Dec): /home/claude/cardmock/films_options.png (a short strip ending in
+  "More" that opens every film in groups with stars; or group names above the strip). Not built.
+- **Halation**: done 3 Dec (style E in the app; Glow starts at 0 except on Neon).
 - **New design trial** (3 Dec): built from the winning "simple first" mock-up (/home/claude/uiloop/C/v4/board.png),
   tried on the phone, and Pulkit turned the whole idea down ("doesn't look that good"). Parked: the code stays
   (NewUI.swift, the extension at the end of ContentView.swift) but the switch is gone and the current design stays.
+- **Settings, under the picture** (built 4 Dec, Pulkit's idea, many rounds). Tapping the middle film swaps the
+  buttons below the picture for the settings (MoreSheet with inline: true); the picture moves up and stays whole.
+  On the picture: film name, its words, "Based on <STOCK>" (stock in capitals, fixed-width); the star top-right;
+  reset and an orange tick bottom-right; "18 FPS" top-left as light fixed-width text. Tabs have icons, settings do
+  not (he found those forced). Sliders use a UIKit sideways-only drag (SidewaysDrag) so the list scrolls freely.
+  Still to hear from him: whether the three round buttons now look one size, and the gentler fade behind the name.
+  Tried and turned down: a card over the picture; a film-edge strip of orange print ("confusing"); the film's
+  symbol above its name.
+- **White balance** (4 Dec): Auto / Sun / Cloud / Lamp in the Camera tab. Not yet confirmed by Pulkit on the phone.
+- **Sound in clips**: the code records the microphone (CameraModel audio output -> Recorder.appendAudio, mono AAC).
+  Not yet checked on a clip from the phone app itself; the clips he has sent so far came from the web app.
+- Still unanswered: loosening the Super 8 ties (name, frame softness, 18 fps start, roll countdown); the list of
+  8 small animations.
