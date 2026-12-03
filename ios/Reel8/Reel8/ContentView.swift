@@ -172,13 +172,14 @@ struct ContentView: View {
             if newUI { newFinderTop } else {                       // no glass group: inside one, Apple draws the glass over the buttons' text
             HStack(alignment: .top) {
                 Button { guard !recording else { return }; withAnimation(.snappy) { fps = fps == 18 ? 24 : 18 }; cam.setFPS(fps); tick() } label: {
-                    VStack(spacing: -1) {
-                        Text("\(fps)").font(R8.speed).kerning(0.11).monospacedDigit().contentTransition(.numericText(value: Double(fps)))
-                        Text("fps").font(R8.b1)
-                    }
-                    .foregroundStyle(R8.text)
-                    .frame(width: 44, height: 44)
-                    .background(DrawnGlass(shape: Circle(), fill: R8.backPillColour))   // drawn, not live glass: over the moving picture live glass is costly
+                    // (4 Dec, Pulkit) just light words on the picture, no button: it says the speed and keeps out of the way
+                    Text("\(fps) fps").font(.caption.weight(.medium)).monospacedDigit()
+                        .contentTransition(.numericText(value: Double(fps)))
+                        .foregroundStyle(R8.text.opacity(0.75))
+                        .shadow(color: .black.opacity(0.6), radius: 3)
+                        .padding(.leading, 6).padding(.top, 4)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .topLeading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(GlassPress())
                 .accessibilityLabel("Film speed \(fps). Press to change")
