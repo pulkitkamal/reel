@@ -14,3 +14,6 @@
   the emulsion, then 3 back-bounces (strength R 5%, G 1.5%, B 0; first spread 65 µm on a Super 8 frame, each
   bounce sqrt(k) wider, half as strong). Show before/after first, on Pulkit's corridor clip with a bright tube light
   (/home/claude/halation_ref/corridor_tube_light.mov, plain iPhone 15 video, 15 s).
+- **New design trial** (3 Dec): built from the winning "simple first" mock-up (/home/claude/uiloop/C/v4/board.png),
+  tried on the phone, and Pulkit turned the whole idea down ("doesn't look that good"). Parked: the code stays
+  (NewUI.swift, the extension at the end of ContentView.swift) but the switch is gone and the current design stays.

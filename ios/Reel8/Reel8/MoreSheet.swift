@@ -62,7 +62,7 @@ struct MoreSheet: View {
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
     /// the sheet fits the tab that is open, so there is never empty space at the bottom
     static func height(_ t: Tab) -> CGFloat {
-        let body: CGFloat = t == .camera ? 4 * rowH + 8 + 36 : t == .more ? 6 * rowH + 8 : t == .lab ? labH : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
+        let body: CGFloat = t == .camera ? 4 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : t == .lab ? labH : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
         return top + headH + 28 + tabsH + 8 + body + 12
     }
     static let height: CGFloat = height(.look)
@@ -215,8 +215,6 @@ struct MoreSheet: View {
     // MARK: - more: sound, the roll, photo frames, which films the strip shows
     private var moreCard: some View {
         VStack(spacing: 0) {
-            Toggle("Try the new design", isOn: $newUI).font(.subheadline).frame(height: Self.rowH)   // the new design on trial (3 Dec)
-            divider
             Toggle("Film sound", isOn: $filmSound).font(.subheadline).frame(height: Self.rowH)
             divider
             Toggle("Camera whirr", isOn: $whirr).font(.subheadline).frame(height: Self.rowH)

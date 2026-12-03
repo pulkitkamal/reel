@@ -59,7 +59,8 @@ struct ContentView: View {
     @AppStorage("tipStep") private var tipStep = 0                    // first-time tips: 0, 1, 2 shown; 3 done
     @State private var rollTask: Task<Void, Never>?
     // the new design on trial (3 Dec): off by default, switched on in settings
-    @AppStorage("newUI") private var newUI = false
+    @AppStorage("newUI") private var newUIStored = false
+    private var newUI: Bool { false }        // (3 Dec) the trial design was turned down: parked, the current design stays
     enum Panel { case none, films, adjust }
     @State private var panel: Panel = .none
     @State private var adjSel = 0
@@ -121,11 +122,11 @@ struct ContentView: View {
         .sheet(isPresented: $showAdv) {
             AdvancedSheet(look: $look, film: film,
                           fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
-                          recording: recording, newUI: $newUI)
+                          recording: recording, newUI: $newUIStored)
                 .presentationDetents([.fraction(0.5), .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.5)))
         }
-        .onChange(of: newUI) { _, on in if !on { panel = .none; showAdv = false } }
+
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
         .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
