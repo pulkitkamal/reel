@@ -162,7 +162,7 @@ private struct StripDrawing: View, Animatable {
                 ZStack {
                     ForEach(0..<n, id: \.self) { i in
                         let w = wheel(c[i] + shift - mid, mid)
-                        s.name(i, color: R8.text.opacity(Double(pow(max(0, cos(w.a)), 2.5))))
+                        s.name(i, color: R8.text.opacity(Double(pow(max(0, cos(w.a)), 1.5))))
                             .scaleEffect(x: max(0.2, cos(w.a)), y: 0.86 + 0.14 * cos(w.a))     // as the clock wheel: narrower and a little shorter round the drum
                             .position(x: w.x, y: size.height / 2)
                             .opacity(abs(w.a) < 1.3 ? 1 : 0)
