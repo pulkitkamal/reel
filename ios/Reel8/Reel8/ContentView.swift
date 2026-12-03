@@ -65,16 +65,14 @@ struct ContentView: View {
             if cam.denied { deniedCard.frame(maxHeight: .infinity) }
         }
         .preferredColorScheme(.dark)
-        .onChange(of: showMore) { _, on in if on { sheetSize = .fraction(0.5) } }      // always opens at half height
         .sheet(isPresented: $showMore) {
             // half height (3 Dec), so the live picture stays in sight above and every change shows as it is made
             MoreSheet(look: $look, cam: cam, film: film,
                       fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
                       shape: $shape, recording: recording)
-                .presentationDetents([.fraction(0.5), .large], selection: $sheetSize)
-                .presentationContentInteraction(.scrolls)        // scrolling moves the list; only the handle resizes the sheet
+                .presentationDetents([.height(300)])               // the dial sheet (3 Dec): short, so most of the picture shows
                 .presentationDragIndicator(.visible)
-                .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.5)))
+                .presentationBackgroundInteraction(.enabled(upThrough: .height(300)))
                 .presentationBackground(Color.black)
         }
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
