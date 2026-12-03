@@ -516,13 +516,13 @@ final class FilmRenderer {
         let lb = s.lab, stops = lb.push * 2
         U["uGrain"] = .f(stG * s.grainAmt * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
-        U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border ? 1 : 0, seed])
+        U["uLab2"] = .v([lb.punch, lb.rolloff, 0, seed])        // the film gate is parked (3 Dec)
         U["uGs"] = .f(GM.gs * gpx)
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
         U["uLift"] = .f(st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
         U["uBw"] = .f(st.bw)
-        let gateOn = s.lab.border
+        let gateOn = false                              // (3 Dec) film gate parked: did not look real. To do: rebuild from a real scanned gate
         U["uFlicker"] = .f(1 + ((R() - 0.5) * (gateOn ? 0.07 : 0.03) + dyn.breath * (gateOn ? 1.6 : 1)) * s.breathAmt)   // through the gate the light flickers more, like a projector
         if gateOn {
             scratchLife = 0                             // (3 Dec) Pulkit: no long scratch
