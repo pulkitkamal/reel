@@ -28,6 +28,15 @@ final class FilmRenderer {
     private var screen: MTLTexture
     private let aeTex: MTLTexture                     // 16 x 16, read back by the CPU (the web's AE target + readPixels)
     private var sfLut: [String: MTLTexture] = [:]
+    private var texLoader: MTKTextureLoader?
+    /// a spektrafilm table by name, loaded the first time it is wanted (the Lab's prints and the newer films: 3 Dec)
+    private func table(_ k: String) -> MTLTexture? {
+        if let t = sfLut[k] { return t }
+        guard let l = texLoader, let u = Bundle.main.url(forResource: "sf_" + k, withExtension: "png"),
+              let t = try? l.newTexture(URL: u, options: [.SRGB: false, .generateMipmaps: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue]) else { return nil }
+        gpu.register(t, .clamp); sfLut[k] = t
+        return t
+    }
     private let noiseTex: MTLTexture, grainTex: MTLTexture, dustTex: MTLTexture
     private var smudgeTex: MTLTexture?                // the web's SMUDGE_IMG: how thick the grease is from place to place
 
@@ -77,6 +86,7 @@ final class FilmRenderer {
         ad.usage = [.renderTarget, .shaderRead]; ad.storageMode = .shared
         aeTex = dev.makeTexture(descriptor: ad)!
         let loader = MTKTextureLoader(device: dev)
+        texLoader = loader
         func pic(_ n: String, mips: Bool) -> MTLTexture? {
             guard let u = Bundle.main.url(forResource: n, withExtension: "png") else { return nil }
             return try? loader.newTexture(URL: u, options: [.SRGB: false, .generateMipmaps: mips, .textureUsage: MTLTextureUsage.shaderRead.rawValue])
@@ -98,9 +108,11 @@ final class FilmRenderer {
         var grainAmt: Float = 1, halAmt: Float = 0, bloomAmt: Float = 1, vigAmt: Float = 1, breathAmt: Float = 1
         var weaveAmt: Float = 1, dmgAmt: Float = 1, diffAmt: Float = 0, smAmt: Float = 0, filter = 4, con: Float = 0, ev: Float = 0
         var ae = true, burn = true, cmy: [Float] = [1, 1, 1]
+        var lab = Lab()                                 // the Lab tab (3 Dec)
         func withoutEffects() -> S {                    // the web's hold: every effect at 0, the plain filter; the film's colour stays
             var s = self
             s.grainAmt = 0; s.halAmt = 0; s.bloomAmt = 0; s.vigAmt = 0; s.breathAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.diffAmt = 0; s.smAmt = 0; s.filter = 4
+            s.lab = Lab(border: lab.border)             // the film's edge stays, so the picture does not jump
             return s
         }
     }
@@ -111,6 +123,7 @@ final class FilmRenderer {
         s.fps = fps
         s.con = lk.contrast; s.ev = lk.ev; s.ae = lk.autoExposure; s.burn = lk.leak
         s.cmy = [exp2(-0.5 * lk.cyan), exp2(-0.5 * lk.magenta), exp2(-0.5 * lk.yellow)]   // the colour head, as light filtered before the film
+        s.lab = lk.lab
         if lk.compare { return s.withoutEffects() }                                       // holding the picture: the web's "Before"
         s.diffAmt = clamp01(lk.diffusion); s.smAmt = clamp01(lk.smudge); s.bloomAmt = max(0, 1 + lk.bloom); s.halAmt = max(0, min(2, lk.halation + lk.glow + (PhoneFilms.ownGlow[fm.id] ?? 0)))
         s.grainAmt = max(0, 1 + lk.grain); s.vigAmt = max(0, 1 + lk.corners); s.breathAmt = max(0, 1 + lk.flicker)
@@ -119,6 +132,8 @@ final class FilmRenderer {
         return s
     }
     private func clamp01(_ x: Float) -> Float { max(0, min(1, x)) }
+    /// (3 Dec, Pulkit: "looks too over exposed") the films lifted middle grey about half a stop: start half a stop down
+    static let evBase: Float = -0.5
 
     // ---------------------------------------------------------------- the web's frame-to-frame state
     private struct Dyn { var breath: Float = 0, ae: Float = 0, aeRef: Float = 0, aeN = 0, aeT: Double = 0, aeF: Double = 0, aeX: Float = 0, aeY: Float = 0 }
@@ -259,7 +274,7 @@ final class FilmRenderer {
             var last = 0; var j = g - 1; while j > 0 { if shutterWeight(j, g) > 0 { last = j; break }; j -= 1 }
             let w = shutterWeight(k, g), wk = w > 0 ? w : (MV.parts == 0 ? 1 : 0)
             if wk > 0, upload() {
-                if MV.parts == 0 { beginFrame() }
+                if MV.parts == 0 { beginFrame(s) }
                 expose(share: wk / (MV.wsum + wk), s: s); MV.parts += 1; MV.wsum += wk
             }
             if k >= last && MV.parts > 0 { MV.done = true; MV.lastRender = now; developed = true; develop(now: now, s: s, cb: cb, keep: (yRef, cRef), time: time) }
@@ -270,13 +285,20 @@ final class FilmRenderer {
         if now - lastFrame < iv - 1 { return }
         lastFrame = (now - lastFrame > iv * 2) ? now : lastFrame + iv
         guard upload() else { return }
-        beginFrame(); expose(share: 1, s: s)
+        beginFrame(s); expose(share: 1, s: s)
         developed = true; develop(now: now, s: s, cb: cb, keep: (yRef, cRef), time: time)
     }
 
     // ---------------------------------------------------------------- beginFrame, expose: the camera picture into the small film frame
-    private func beginFrame() {
-        let pShort = Int(WebData.s8PShort), a = Float(W) / Float(H)
+    /// the Lab's film border (3 Dec), the web's pictureGeom for Super 8: a sprocket strip down one side, a thin edge round the rest
+    private func geo(_ s: S) -> (a: Float, t: Float, e: Float) {
+        let w = Float(W), h = Float(H), m = min(w, h)
+        guard s.lab.border else { return (w / h, 0, 0) }
+        let t = WebData.s8Strip * m, e = WebData.s8Edge * m
+        return ((w - t - e * 0.7) / (h - 2 * e), t, e)
+    }
+    private func beginFrame(_ s: S) {
+        let pShort = Int(WebData.s8PShort), a = geo(s).a
         let pw = a >= 1 ? Int((Float(pShort) * a).rounded()) : pShort, ph = a >= 1 ? pShort : Int((Float(pShort) / a).rounded())
         gpu.target("P2", pw, ph); gpu.target("PB", pw, ph)
         FG = (pw, ph, gpu.target("P", pw, ph))
@@ -291,7 +313,7 @@ final class FilmRenderer {
         let cz: Float = 1                                   // the phone's own zoom does all of it (as the web with the camera's zoom)
         let C = (from: Float(1.1), span: Float(0.7), px0: Float(1.45), pxk: Float(0.45), k: Float(140))   // CLEAN
         let sw = Float(src.w), sh = Float(src.h)
-        _ = gpu.use("prep", ["uTex": .tex(0), "uSrcA": .f(srcAspect), "uPicA": .f(Float(W) / Float(H)), "uZoom": .f(cz), "uMirror": .f(mirror ? 1 : 0),
+        _ = gpu.use("prep", ["uTex": .tex(0), "uSrcA": .f(srcAspect), "uPicA": .f(geo(s).a), "uZoom": .f(cz), "uMirror": .f(mirror ? 1 : 0),
                              "uClean": .f(min(1, max(0, (cz - C.from) / C.span))), "uCk": .f(C.k),
                              "uPx": .v([(C.px0 + C.pxk * (cz - 1)) / sw, (C.px0 + C.pxk * (cz - 1)) / sh])])
         gpu.draw(to)
@@ -309,9 +331,15 @@ final class FilmRenderer {
         let pw = fg.pw, ph = fg.ph, Pt = fg.Pt
         let f0 = WebData.filters[s.filter], f = [f0[0] * s.cmy[0], f0[1] * s.cmy[1], f0[2] * s.cmy[2]]
         let off1 = [R(), R()], off2 = [R(), R()], seed = R() * 10
-        guard let st = WebData.stocks[s.stock] ?? PhoneFilms.stocks[s.stock], let ch = WebData.char[s.stock] ?? PhoneFilms.char[s.stock] else { firstCB.commit(); return }
+        guard let st = WebData.stocks[s.stock] ?? PhoneFilms.stocks[s.stock], let ch0 = WebData.char[s.stock] ?? PhoneFilms.char[s.stock] else { firstCB.commit(); return }
         let lutKey = st.lut ?? s.stock
-        let lt: MTLTexture? = st.sf ? sfLut[lutKey] : nil      // S.colour is 0: only the films that are made with a table use one
+        var lt: MTLTexture? = st.sf ? (sfLut[lutKey] ?? table(lutKey)) : nil      // S.colour is 0: only the films that are made with a table use one
+        var ch = ch0
+        // the Lab's print (3 Dec): the same negative printed on another print film or paper, straight from spektrafilm
+        if s.lab.print > 0, s.lab.print < Lab.prints.count, let neg = Lab.negative[s.stock], let t = table("pr_\(neg)_\(Lab.prints[s.lab.print].tag)") {
+            if !st.sf { ch = PhoneFilms.plain }         // a film drawn without a table had its own colour tuning; the print replaces it
+            lt = t
+        }
         let fpw = Float(pw), fph = Float(ph)
         func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
             gpu.bind(0, src.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v(dir), "uThr": .f(thr)]); gpu.draw(dst)
@@ -472,7 +500,7 @@ final class FilmRenderer {
         U["uBlack"] = .v(st.black)
         U["uWhite"] = .v(st.white)
         U["uSeed"] = .f(seed)
-        U["uEv"] = .f(s.ev + dyn.ae)
+        U["uEv"] = .f(s.ev + dyn.ae + Self.evBase)
         U["uSat"] = .f(st.sat)
         U["uK"] = .f(st.k)
         U["uGain"] = .f(st.gain)
@@ -483,21 +511,25 @@ final class FilmRenderer {
         U["uHd"] = .f(st.hd)
         U["uTone"] = .v(st.tone)
         U["uVexp"] = .f(WebData.s8Vexp)
-        U["uGrain"] = .f(stG * s.grainAmt)
+        let lb = s.lab, stops = lb.push * 2
+        U["uGrain"] = .f(stG * s.grainAmt * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
+        U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
+        U["uLab2"] = .v([lb.punch, lb.rolloff, 0, 0])
         U["uGs"] = .f(GM.gs * gpx)
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
         U["uLift"] = .f(st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
         U["uBw"] = .f(st.bw)
         U["uFlicker"] = .f(1 + ((R() - 0.5) * 0.03 + dyn.breath) * s.breathAmt)
-        U["uOver"] = .f(0)
+        let gm = geo(s)
+        U["uOver"] = .f(s.lab.border ? 1 : 0)
         U["uSide"] = .f(0)
         U["uFmt"] = .f(0)
         U["uVig"] = .f(min(0.98, WebData.s8Vig * s.vigAmt))
         U["uCa"] = .f(WebData.s8Ca)
         U["uCorner"] = .f(WebData.s8Corner)
-        U["uT"] = .f(0)
-        U["uE"] = .f(0)
+        U["uT"] = .f(gm.t)
+        U["uE"] = .f(gm.e)
         U["uM0"] = .v(ch.m0)
         U["uM1"] = .v(ch.m1)
         U["uM2"] = .v(ch.m2)

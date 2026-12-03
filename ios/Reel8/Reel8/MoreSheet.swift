@@ -16,9 +16,10 @@ struct MoreSheet: View {
     struct Effect: Identifiable {
         let name: String; let key: WritableKeyPath<Look, Float>; let lo: Float
         var left: String? = nil; var right: String? = nil
+        var fmt: ((Float) -> String)? = nil
         var id: String { name }
     }
-    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", wear = "Wear", camera = "Camera", more = "More" }
+    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", wear = "Wear", camera = "Camera", more = "More", lab = "Lab" }
     static let effects: [Tab: [Effect]] = [
         .look: [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Glow", key: \.glow, lo: 0),
                 Effect(name: "Bloom", key: \.bloom, lo: -1), Effect(name: "Diffusion", key: \.diffusion, lo: 0)],
@@ -29,6 +30,15 @@ struct MoreSheet: View {
         .wear: [Effect(name: "Dark corners", key: \.corners, lo: -1), Effect(name: "Flicker", key: \.flicker, lo: -1),
                 Effect(name: "Wobble", key: \.wobble, lo: -1), Effect(name: "Dust and hairs", key: \.dust, lo: -1),
                 Effect(name: "Lens smudge", key: \.smudge, lo: 0)],
+        .lab: [Effect(name: "Push / pull", key: \.lab.push, lo: -1, fmt: { v in
+                    let st = Double(v) * 2
+                    return abs(st) < 0.05 ? "None" : String(format: st > 0 ? "Push %.1f stop" : "Pull %.1f stop", abs(st)) + (abs(st) > 1.05 ? "s" : "")
+               }),
+               Effect(name: "Colour punch", key: \.lab.punch, lo: -1, left: "Calmer", right: "Deeper"),
+               Effect(name: "Expired film", key: \.lab.age, lo: 0),
+               Effect(name: "Bleach bypass", key: \.lab.bypass, lo: 0),
+               Effect(name: "Cross process", key: \.lab.cross, lo: 0),
+               Effect(name: "Highlight roll-off", key: \.lab.rolloff, lo: 0)],
     ]
 
     @State private var tab: Tab = .look
@@ -51,10 +61,11 @@ struct MoreSheet: View {
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
     /// the sheet fits the tab that is open, so there is never empty space at the bottom
     static func height(_ t: Tab) -> CGFloat {
-        let body: CGFloat = t == .camera ? 4 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
+        let body: CGFloat = t == .camera ? 4 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : t == .lab ? labH : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
         return top + headH + 28 + tabsH + 8 + body + 12
     }
     static let height: CGFloat = height(.look)
+    private static let labH: CGFloat = 5 * settingH + 8          // the Lab scrolls: it has more than fits
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -62,7 +73,7 @@ struct MoreSheet: View {
             Spacer().frame(height: 28)
             tabs
             Spacer().frame(height: 8)
-            if tab == .camera { cameraCard } else if tab == .more { moreCard } else { sliders(Self.effects[tab] ?? []) }
+            if tab == .camera { cameraCard } else if tab == .more { moreCard } else if tab == .lab { labCard } else { sliders(Self.effects[tab] ?? []) }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Self.side).padding(.top, Self.top)
@@ -115,7 +126,7 @@ struct MoreSheet: View {
 
     // MARK: - the four tabs: words, the open one bright with an orange dot under it
     private var tabs: some View {
-        HStack(spacing: 24) {
+        HStack(spacing: 20) {
             ForEach(Tab.allCases, id: \.self) { t in
                 Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { tab = t }; tick() } label: {
                     VStack(spacing: 6) {
@@ -174,6 +185,7 @@ struct MoreSheet: View {
 
     private func label(_ e: Effect, _ v: Float) -> String {
         let n = Int((v * 100).rounded())
+        if let f = e.fmt { return f(v) }
         if let l = e.left, let r = e.right { return n == 0 ? "None" : n > 0 ? "\(r) \(n)" : "\(l) \(-n)" }
         return e.lo < 0 && n > 0 ? "+\(n)" : "\(n)"
     }
@@ -223,6 +235,46 @@ struct MoreSheet: View {
         }
         .tint(R8.accent)
         .padding(.top, 8)
+    }
+
+    // MARK: - the Lab (3 Dec): darkroom choices for people who want them. All off to start; the camera stays point and shoot
+    private var labCard: some View {
+        let can = Lab.negative[film.id] != nil, pr = look.lab.print
+        return ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Print").font(.subheadline)
+                        Spacer()
+                        Text(can ? Lab.prints[min(pr, Lab.prints.count - 1)].about : "This film has no print choice")
+                            .font(.caption).foregroundStyle(R8.text.opacity(0.45)).lineLimit(1)
+                    }
+                    HStack(spacing: 0) {
+                        ForEach(Lab.prints.indices, id: \.self) { i in
+                            Button { guard can else { return }; withAnimation(.snappy(duration: 0.25)) { look.lab.print = i }; tick() } label: {
+                                Text(Lab.prints[i].short).font(.footnote)
+                                    .foregroundStyle(can && i == pr ? R8.accent : R8.text)
+                                    .frame(maxWidth: .infinity).frame(height: 28)
+                                    .background { if can && i == pr { Capsule().fill(Self.chosen) } }
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(2)
+                    .background(Capsule().fill(Self.back))
+                    .opacity(can ? 1 : 0.4)
+                }
+                .padding(.top, 14)
+                ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
+                Toggle("Film border with sprocket hole", isOn: Binding(get: { look.lab.border }, set: { v in guard !recording else { return }; look.lab.border = v }))
+                    .font(.subheadline).frame(height: Self.rowH).padding(.top, 10).tint(R8.accent)
+                Text("Prints are spektrafilm's measured print films and papers (Andrea Volpato, CC BY-SA 4.0).")
+                    .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                    .padding(.vertical, 12)
+            }
+        }
+        .frame(height: Self.labH)
     }
 
     private var divider: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }

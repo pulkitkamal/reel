@@ -24,8 +24,9 @@ enum Films {
         "CORTADO": "drop.halffull", "BW": "circle.lefthalf.filled", "CINDRA": "diamond", "SOLANE": "sun.horizon",
         "LAGRA": "flask", "ROSEL": "camera.macro", "NOCTAR": "moon", "UMBRIN": "photo", "RUBRA": "flame", "NOIRA": "moon.stars",
         "PEACH": "sun.haze", "NEON": "lightbulb.max", "SAGE": "laurel.leading", "ZEST": "party.popper",
+        "P160": "person.crop.circle", "P800": "lamp.desk", "C200": "carrot", "VERITA": "film", "PROVIA": "sun.min",
     ]
-    static let all: [Film] = web + PhoneFilms.films     // the web's films, then the iPhone's own six (3 Dec)
+    static let all: [Film] = web + PhoneFilms.films     // the web's films, then the iPhone's own (3 Dec)
     static let web: [Film] = [
         Film(id: "200T", name: "islands", about: "Teal shadows, warm light", family: "classic"),
         Film(id: "50D", name: "clario50", about: "Airy, pale and soft", family: "classic"),
@@ -56,7 +57,8 @@ enum Films {
     static let grain: [String: Float] = ["50D": 0.32, "100D": 0.37, "200T": 0.48, "250D": 0.52, "500T": 0.56, "K64": 0.4, "VELVIA": 0.38, "400H": 0.58,
         "P400": 0.58, "GOLD": 0.5, "EKTAR": 0.4, "MOCHA": 0.4, "CHAI": 0.4, "MATCHA": 0.4, "ESPRESSO": 0.4, "CORTADO": 0.4, "BW": 0.53,
         "CINDRA": 0.6, "SOLANE": 0.5, "LAGRA": 0.46, "ROSEL": 0.55, "NOCTAR": 0.6, "UMBRIN": 0.55, "RUBRA": 0.4, "NOIRA": 1.05,
-        "PEACH": 0.55, "NEON": 0.62, "SAGE": 0.58, "ZEST": 0.62]
+        "PEACH": 0.55, "NEON": 0.62, "SAGE": 0.58, "ZEST": 0.62,
+        "P160": 0.42, "P800": 0.66, "C200": 0.55, "VERITA": 0.48, "PROVIA": 0.36]
     static let families: [(String, String)] = [("all", "All"), ("classic", "Classic"), ("latte", "Latte"), ("odd", "Odd"), ("bw", "B&W")]
 }
 
@@ -87,11 +89,41 @@ struct Look: Equatable, Codable {
     var autoExposure = true
 
     var compare = false         // holding the picture: show it without the film
+    /// the Lab tab (3 Dec): kept as an optional so looks saved before it still load
+    var labOpt: Lab? = nil
+    var lab: Lab { get { labOpt ?? Lab() } set { labOpt = newValue } }
     static let effectKeys: [WritableKeyPath<Look, Float>] = [\.cyan, \.magenta, \.yellow, \.diffusion, \.bloom, \.halation, \.grain, \.filter, \.corners, \.flicker, \.wobble, \.dust, \.smudge]
     /// The effects back to where they start (exposure and contrast stay).
     func resetEffects() -> Look { var l = Look(); l.ev = ev; l.contrast = contrast; l.leak = leak; l.autoExposure = autoExposure; return l }
     /// The pad moves five wear effects together.
     mutating func setWear(_ w: Float) { wear = w; let v = (w - 0.5) * 2; grain = v; dust = v; flicker = v; wobble = v; corners = v }
+}
+
+/// The Lab tab (3 Dec, Pulkit: "simple point and shoot, but it can do serious stuff too"). Everything here starts off.
+struct Lab: Equatable, Codable {
+    var print = 0               // 0 the film's own print; 1...4 Lab.prints
+    var push: Float = 0         // -1...1 = pull 2 stops ... push 2 stops
+    var punch: Float = 0        // -1...1 colour punch (how strongly the film's colour layers act on each other)
+    var age: Float = 0          // 0...1 expired film
+    var bypass: Float = 0       // 0...1 bleach bypass
+    var cross: Float = 0        // 0...1 cross process
+    var rolloff: Float = 0      // 0...1 extra highlight roll-off
+    var border = false          // show the film's edge and sprocket hole round the picture
+    var isOff: Bool { self == Lab() }
+    /// print films and papers from spektrafilm (tables CC BY-SA 4.0, Andrea Volpato)
+    static let prints: [(short: String, about: String, tag: String)] = [
+        ("Own", "The print this film is made with", ""),
+        ("Cinema", "Kodak 2383 cinema print film", "c"),
+        ("Premier", "Kodak 2393, richer cinema print", "cp"),
+        ("Soft", "Kodak Portra Endura paper, soft and kind to skin", "sp"),
+        ("Bright", "Fujifilm Crystal Archive paper, bright and clean", "bp"),
+    ]
+    /// which real negative each film is printed from (films not listed have no print choice)
+    static let negative: [String: String] = [
+        "50D": "50D", "200T": "200T", "250D": "250D", "500T": "500T", "400H": "400H", "P400": "P400", "GOLD": "GOLD", "EKTAR": "EKTAR",
+        "MOCHA": "EKTAR", "CHAI": "EKTAR", "MATCHA": "EKTAR", "ESPRESSO": "EKTAR", "CORTADO": "EKTAR",
+        "PEACH": "P400", "SAGE": "400H", "ZEST": "GOLD", "P160": "P160", "P800": "P800", "C200": "C200", "VERITA": "VERITA",
+    ]
 }
 
 /// A slider row, as on the web: its label, where it lives and what kind it is.

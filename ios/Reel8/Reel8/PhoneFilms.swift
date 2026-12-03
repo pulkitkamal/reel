@@ -10,6 +10,12 @@ enum PhoneFilms {
         Film(id: "NEON", name: "neon", about: "Cool night, red glow round every light. In the spirit of CineStill 800T", family: "classic"),
         Film(id: "SAGE", name: "sage", about: "Everyday snaps, green in the shadows. In the spirit of Superia 400", family: "classic"),
         Film(id: "ZEST", name: "zest", about: "Cheap, punchy and warm. In the spirit of Ultramax 400", family: "classic"),
+        // five more made straight from spektrafilm's measured films (3 Dec, Lab): each its own table, nothing added on top
+        Film(id: "P160", name: "linen", about: "Fine and gentle, true skin. In the spirit of Portra 160", family: "classic"),
+        Film(id: "P800", name: "ember", about: "Warm low light, at home at night. In the spirit of Portra 800", family: "classic"),
+        Film(id: "C200", name: "kiwi", about: "Everyday snaps, fresh greens. In the spirit of Fujicolor C200", family: "classic"),
+        Film(id: "VERITA", name: "dune", about: "Clean cinema daylight. In the spirit of Vision Verita 200D", family: "classic"),
+        Film(id: "PROVIA", name: "clara", about: "Clear slide film, true blue skies. In the spirit of Provia 100F", family: "classic"),
     ]
 
     private static func like(_ k: String, lut: String?, sf: Bool, grain: Float, hal: Float, bloom: Float,
@@ -24,6 +30,11 @@ enum PhoneFilms {
         "NEON": like("500T", lut: nil, sf: false, grain: 0.62, hal: 9.5, bloom: 0.2),
         "SAGE": like("400H", lut: "400H", sf: true, grain: 0.58, hal: 4.6, bloom: 0.13),
         "ZEST": like("GOLD", lut: "GOLD", sf: true, grain: 0.62, hal: 4.8, bloom: 0.13),
+        "P160": like("P400", lut: "pr_P160", sf: true, grain: 0.42, hal: 4.4, bloom: 0.12),
+        "P800": like("P400", lut: "pr_P800", sf: true, grain: 0.66, hal: 4.8, bloom: 0.14),
+        "C200": like("400H", lut: "pr_C200", sf: true, grain: 0.55, hal: 4.2, bloom: 0.12),
+        "VERITA": like("250D", lut: "pr_VERITA", sf: true, grain: 0.48, hal: 4.6, bloom: 0.12),
+        "PROVIA": like("VELVIA", lut: "pr_PROVIA", sf: true, grain: 0.36, hal: 2.6, bloom: 0.07),
     ]
     // ch is [contrast, saturation, pivot], as the web's charU
     static let char: [String: WebChar] = [
@@ -31,7 +42,10 @@ enum PhoneFilms {
         "NEON": WebChar(m0: [1.0, 0.02, 0.0], m1: [0.0, 1.0, 0.02], m2: [0.0, 0.04, 1.04], shT: [-0.03, 0.01, 0.04], hiT: [0.02, 0.01, -0.01], ch: [1.15, 0.9, 0.45]),
         "SAGE": WebChar(m0: [0.95, 0.05, 0.0], m1: [0.0, 1.08, 0.0], m2: [0.0, 0.07, 0.97], shT: [-0.03, 0.06, 0.015], hiT: [0.01, 0.022, 0.004], ch: [1.06, 1.06, 0.46]),
         "ZEST": WebChar(m0: [1.08, 0.04, -0.02], m1: [0.04, 1.0, -0.02], m2: [-0.02, 0.02, 0.84], shT: [0.02, 0.008, -0.02], hiT: [0.05, 0.04, -0.02], ch: [1.14, 1.25, 0.46]),
+        "P160": plain, "P800": plain, "C200": plain, "VERITA": plain, "PROVIA": plain,
     ]
+    /// no tuning on top of the table: the film's own colour as spektrafilm prints it
+    static let plain = WebChar(m0: [1, 0, 0], m1: [0, 1, 0], m2: [0, 0, 1], shT: [0, 0, 0], hiT: [0, 0, 0], ch: [1, 1, 0.5])
     static let halfit: [String: Float] = ["PEACH": 0.85, "NEON": 2.0, "SAGE": 1.11, "ZEST": 0.85]
     /// glow a film has of its own, added to the Glow slider: the red halos round lights are what CineStill is known for
     static let ownGlow: [String: Float] = ["NEON": 1.4]

@@ -80,6 +80,8 @@ struct UB
     float uSh;
     float uHd;
     float uVexp;
+    float4 uLab;     // the Lab (3 Dec): push/pull in stops, age, cross process, bleach bypass
+    float4 uLab2;    // colour punch, highlight roll-off
 };
 
 struct fs_film_out
@@ -136,6 +138,80 @@ float3 lut3(thread float3& c, texture2d<float> uLut, sampler uLutSmplr)
     float b1 = fast::min(b0 + 1.0, n - 1.0);
     float2 q = float2(((c.x * (n - 1.0)) + 0.5) / n, ((c.y * (n - 1.0)) + 0.5) / n);
     return mix(uLut.sample(uLutSmplr, float2((b0 + q.x) / n, q.y)).xyz, uLut.sample(uLutSmplr, float2((b1 + q.x) / n, q.y)).xyz, float3(b - b0));
+}
+
+
+// The Lab (3 Dec): darkroom choices, applied to the printed picture. All of them are off at 0.
+static inline __attribute__((always_inline))
+float3 sCurve(float3 x, float3 k, float pv)                 // contrast round a pivot that never leaves 0...1
+{
+    x = clamp(x, float3(0.0), float3(1.0));
+    float3 lo = pv * pow(max(x / pv, float3(1e-5)), k);
+    float3 hi = 1.0 - (1.0 - pv) * pow(max((1.0 - x) / (1.0 - pv), float3(1e-5)), k);
+    return select(hi, lo, x < float3(pv));
+}
+static inline __attribute__((always_inline))
+float3 labFx(float3 g, float4 A, float4 B)
+{
+    const float3 Y = float3(0.2990, 0.5870, 0.1140);
+    // push / pull: developing longer (push) steepens the film's curve, thickens the blacks and lifts colour; shorter (pull) flattens it
+    float st = A.x;
+    if (abs(st) > 0.001) {
+        g = sCurve(g, float3(1.0 + 0.17 * st), 0.42);
+        float y = dot(g, Y);
+        g = mix(float3(y), g, float3(1.0 + 0.06 * st));
+        g = max(g - 0.012 * max(st, 0.0) * (1.0 - smoothstep(0.0, 0.25, y)), float3(0.0));
+    }
+    // expired film: the base fogs (lifted, tinted blacks), contrast and colour fade, highlights drift warm
+    float a = A.y;
+    if (a > 0.001) {
+        float y = dot(g, Y);
+        g = mix(float3(y), g, float3(1.0 - 0.38 * a));
+        g = mix(float3(0.45), g, float3(1.0 - 0.22 * a));
+        float3 fog = float3(0.115, 0.085, 0.125) * a;
+        g = fog + g * (1.0 - fog);
+        g *= mix(float3(1.0), float3(1.03, 0.98, 0.9), float3(a * smoothstep(0.35, 1.0, y)));
+    }
+    // cross process: slide film developed as negative: hard red and green, flat blue (blue shadows, yellow highlights)
+    float c = A.z;
+    if (c > 0.001) {
+        float3 x = clamp(g, float3(0.0), float3(1.0));
+        float3 cp = float3(sCurve(x, float3(1.45), 0.48).x, sCurve(x, float3(1.3), 0.45).y, 0.07 + 0.76 * x.z);
+        float y = dot(cp, Y);
+        cp = mix(float3(y), cp, float3(1.18));
+        g = mix(g, cp, float3(c));
+    }
+    // bleach bypass: silver left in the print, a black-and-white layer on top of the colour
+    float b = A.w;
+    if (b > 0.001) {
+        float y = dot(clamp(g, float3(0.0), float3(1.0)), Y);
+        float3 bw = sCurve(float3(y), float3(1.55), 0.45);
+        float3 o = select(1.0 - 2.0 * (1.0 - g) * (1.0 - bw), 2.0 * g * bw, bw < float3(0.5));
+        o = mix(float3(dot(o, Y)), o, float3(0.55));
+        g = mix(g, o, float3(b));
+    }
+    // colour punch: how hard the film's colour layers hold each other back. More: purer, deeper colour; less: calmer
+    float u = B.x;
+    if (abs(u) > 0.001) {
+        float y0 = dot(g, Y);
+        float3 avg = float3(g.y + g.z, g.x + g.z, g.x + g.y) * 0.5;
+        float3 o = max(g + 0.42 * u * (g - avg), float3(0.0));
+        o *= y0 / max(dot(o, Y), 1e-4);
+        g = o;
+    }
+    // highlight roll-off: bright parts ease into white instead of stopping hard
+    float r = B.y;
+    if (r > 0.001) {
+        float kn = 0.78 - 0.3 * r;
+        float mx = max(g.x, max(g.y, g.z));
+        if (mx > kn) {
+            float top = 1.0 + 0.25 * r;
+            float m2 = kn + (1.0 - kn) * (1.0 - exp(-(mx - kn) / (1.0 - kn) * top));
+            g *= m2 / mx;
+            g = mix(g, float3(m2), float3(r * smoothstep(kn, 1.0, mx) * 0.35));
+        }
+    }
+    return g;
 }
 
 fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[buffer(0)]], texture2d<float> uP [[texture(1)]], texture2d<float> uGlow [[texture(2)]], texture2d<float> uHalo [[texture(3)]], texture2d<float> uNoise [[texture(4)]], texture2d<float> uDustTex [[texture(5)]], texture2d<float> uFlare [[texture(6)]], texture2d<float> uLut [[texture(7)]], texture2d<float> uGrainTex [[texture(8)]], sampler uPSmplr [[sampler(1)]], sampler uGlowSmplr [[sampler(2)]], sampler uHaloSmplr [[sampler(3)]], sampler uNoiseSmplr [[sampler(4)]], sampler uDustTexSmplr [[sampler(5)]], sampler uFlareSmplr [[sampler(6)]], sampler uLutSmplr [[sampler(7)]], sampler uGrainTexSmplr [[sampler(8)]])
@@ -326,7 +402,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     {
         float3 param_11 = pow(fast::clamp(cl, float3(0.0), float3(1.0)), float3(0.4545454680919647216796875));
         float3 _1131 = lut3(param_11, uLut, uLutSmplr);
-        g = _1131;
+        g = _1131 + 0.18 * _1131 * _1131 * _1131;   // (3 Dec) the tables stop near 80% grey: let the brightest parts reach close to white
         le = dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
     }
     if (v_179.uBw < 0.5)
@@ -354,6 +430,8 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         g = mix(g, fast::max(g, mix(float3(0.98500001430511474609375, 0.949999988079071044921875, 0.87999999523162841796875), float3(0.959999978542327880859375), float3(v_179.uBw))), float3(hk));
         le = dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
     }
+    g = labFx(g, v_179.uLab, v_179.uLab2);
+    le = dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
     float hp = (1.0 - exp(((((-hh.x) * v_179.uHalE) * v_179.uHal) * 0.0130000002682209014892578125) * hm)) * (1.0 - (0.85000002384185791015625 * smoothstep(0.550000011920928955078125, 0.949999988079071044921875, hh.y)));
     g = float3(1.0) - ((float3(1.0) - g) * (float3(1.0) - (mix(float3(1.0, 0.2700000107288360595703125, 0.070000000298023223876953125), float3(0.85000002384185791015625), float3(v_179.uBw)) * hp)));
     g = fast::clamp(mix(float3(0.4600000083446502685546875), g, float3(1.0 + (v_179.uCon * 0.550000011920928955078125))), float3(0.0), float3(1.0));
