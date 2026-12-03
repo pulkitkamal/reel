@@ -8,6 +8,9 @@ import MetalKit
 /// Pictures are kept the way WebGL keeps them: row 0 at the bottom. Every pass is drawn upside down (flip -1), so a point at vUv
 /// is written where vUv reads it back. Only the last pass (draw(nil)) is drawn the right way up, into the picture shown on screen.
 final class WebGPU {
+    /// The chip's normal quick maths (3 Dec). Full precision ("safe") made every film frame take ~70 ms of a 55 ms budget,
+    /// which starved the screen and made the whole app lag; quick maths takes ~16 ms. Checked on the phone: the finished
+    /// picture is at most 1/255 different in 0.04% of values, less than one step of brightness, far under the grain.
     static let quickMaths = true
     struct Uniform { let offset: Int; let count: Int; let stride: Int; let type: String }
     final class Prog {

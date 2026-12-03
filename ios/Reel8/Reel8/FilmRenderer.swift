@@ -184,7 +184,8 @@ final class FilmRenderer {
     private var hqFlip = false, hqN = 0, hqSize = 0
     private var aeReady = false
     private var lastCheck = 0.0
-    static let speedLog = false
+    static let speedLog = false      // speed lines in Xcode's console (3 Dec lag hunt)
+    static let mathsCheck = false    // quick vs full-precision maths, pass by pass (3 Dec: final picture at most 1/255 apart in 0.04% of values)
     // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
     private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0, perfIn = 0.0, perfInN = 0, perfCam = 0
     private var camGain = 0.0, filmLog = 0.0, filmT = 0.0, realLogT = 0.0
@@ -202,7 +203,7 @@ final class FilmRenderer {
         if fw && s.burn { let u = R(); startFilmFlare(u < 0.2 ? 1 : u < 0.65 ? 0.55 : 0.22) }
         guard let cb = queue.makeCommandBuffer() else { return }
         gpu.cb = cb
-        if now - lastCheck > 12000, !gpu.checking { lastCheck = now; gpu.checking = true; gpu.checks = [] }
+        if FilmRenderer.mathsCheck, now - lastCheck > 12000, !gpu.checking { lastCheck = now; gpu.checking = true; gpu.checks = [] }
         var yRef: CVMetalTexture?, cRef: CVMetalTexture?
         var developed = false
         defer {
