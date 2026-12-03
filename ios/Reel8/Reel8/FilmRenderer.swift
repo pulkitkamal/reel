@@ -185,7 +185,7 @@ final class FilmRenderer {
             guard yRef == nil else { return true }
             guard let cache else { return false }
             CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, .r8Unorm, CVPixelBufferGetWidthOfPlane(pb, 0), CVPixelBufferGetHeightOfPlane(pb, 0), 0, &yRef)
-            CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, .rg8Unorm, CVPixelBufferGetWidthOfPlane(pb, 1), CVPixelBufferGetHeightOfPlane(pb, 1), 0, &cRef)
+            CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, .rg8Unorm, CVPixelBufferGetWidthOfPlane(pb, 1), CVPixelBufferGetHeightOfPlane(pb, 1), 1, &cRef)   // plane 1: the colour
             guard let yR = yRef, let cR = cRef, let yT = CVMetalTextureGetTexture(yR), let cT = CVMetalTextureGetTexture(cR) else { return false }
             let src = gpu.target("SRC", srcW, srcH)
             let rp = MTLRenderPassDescriptor()
