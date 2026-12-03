@@ -11,7 +11,14 @@ struct MoreSheet: View {
     @Binding var fps: Int
     @Binding var shape: String
     var recording: Bool
+    /// (3 Dec, Pulkit's idea C) shown in place of the buttons under the picture, not as a sheet
+    var inline = false
+    var onDone: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("whiteBalance") private var whiteBalance = 0
+    /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
+    static let inlineBodyH: CGFloat = 4 * settingH + 8
+    private var bodyH: CGFloat { inline ? Self.inlineBodyH : Self.labH }
 
     struct Effect: Identifiable {
         let name: String; let key: WritableKeyPath<Look, Float>; let lo: Float
@@ -64,7 +71,7 @@ struct MoreSheet: View {
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
     /// the sheet fits the tab that is open, so there is never empty space at the bottom
     static func height(_ t: Tab) -> CGFloat {
-        let body: CGFloat = t == .camera ? 4 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
+        let body: CGFloat = t == .camera ? 5 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
         return top + headH + 28 + tabsH + 8 + body + 12
     }
     static let height: CGFloat = height(.look)
@@ -73,18 +80,33 @@ struct MoreSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            Spacer().frame(height: 28)
+            Spacer().frame(height: inline ? 16 : 28)
             tabs
             Spacer().frame(height: 8)
-            if tab == .camera { cameraCard } else if tab == .more { moreCard } else if tab == .lab { labCard } else { sliders(Self.effects[tab] ?? []) }
+            if tab == .lab { labCard }
+            else if inline {
+                ScrollView(.vertical, showsIndicators: false) { tabContent }
+                    .frame(height: bodyH)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .mask(fade)
+            } else { tabContent }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, Self.side).padding(.top, Self.top)
+        .padding(.horizontal, inline ? 8 : Self.side).padding(.top, inline ? 16 : Self.top)
         .foregroundStyle(R8.text)
         .background(Color.black)
         .preferredColorScheme(.dark)
         .presentationDetents([.height(Self.height(tab))])
         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: tab)
+    }
+
+    @ViewBuilder private var tabContent: some View {
+        if tab == .camera { cameraCard } else if tab == .more { moreCard } else { sliders(Self.effects[tab] ?? []) }
+    }
+    private var fade: some View {
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
+                               .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
+                       startPoint: .top, endPoint: .bottom)
     }
 
     // MARK: - the film's name on the left; put back and done on the right
@@ -116,7 +138,7 @@ struct MoreSheet: View {
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Put every effect back")
-            Button { dismiss() } label: {
+            Button { if let onDone { onDone() } else { dismiss() } } label: {
                 Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(R8.accent).frame(width: 36, height: 36)
                     .background(Circle().fill(Self.chosen))
@@ -203,6 +225,8 @@ struct MoreSheet: View {
                     guard !recording else { return }; shape = ["1:1", "4:3", "16:9"][i]
                 }
                 divider
+                pillRow("White balance", ["Auto", "Sun", "Cloud", "Lamp"], selected: whiteBalance) { i in whiteBalance = i; cam.setWhiteBalance(i) }
+                divider
                 Toggle("Auto exposure", isOn: $look.autoExposure).font(.subheadline).frame(height: Self.rowH)
                 divider
                 Toggle("Light leak when a clip starts", isOn: $look.leak).font(.subheadline).frame(height: Self.rowH)
@@ -275,10 +299,8 @@ struct MoreSheet: View {
                     .padding(.vertical, 12)
             }
         }
-        .frame(height: Self.labH)
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
-                                     .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
-                             startPoint: .top, endPoint: .bottom))
+        .frame(height: bodyH)
+        .mask(fade)
         .padding(.top, 8)
     }
 

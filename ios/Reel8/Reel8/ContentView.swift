@@ -89,11 +89,19 @@ struct ContentView: View {
                 viewfinder
                 Group {
                     if newUI { newControls }
-                    else {
+                    else if showMore {
+                        // settings take the place of the buttons; the picture moves up and stays whole (3 Dec, Pulkit's idea)
+                        MoreSheet(look: $look, cam: cam, film: film,
+                                  fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
+                                  shape: $shape, recording: recording, inline: true,
+                                  onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    } else {
                         VStack(spacing: 16) {
                             controlRow
                             bottomRow
                         }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 .opacity(launched ? 1 : 0)
@@ -227,16 +235,6 @@ struct ContentView: View {
                     .overlay(alignment: .bottom) {                       // first-time tips, once
                         if launched && tipStep < 3 && !recording && !newUI && !showMore {
                             tipCard.padding(.horizontal, 12).padding(.bottom, 72)
-                                .transition(.move(edge: .bottom).combined(with: .opacity))
-                        }
-                    }
-                    .overlay(alignment: .bottom) {                       // settings: a card rising from the foot of the picture (3 Dec)
-                        if showMore {
-                            SettingsCard(look: $look, cam: cam, film: film,
-                                         fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
-                                         recording: recording,
-                                         close: { withAnimation(.spring(response: 0.38, dampingFraction: 0.9)) { showMore = false } })
-                                .padding(8)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
                     }
