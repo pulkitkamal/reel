@@ -84,7 +84,7 @@ enum R8 {
 /// behind it. Before iOS 26: Figma's rgba(178,178,178,0.2) pill with light on its rim.
 struct SelectedGlass: View {
     var body: some View {
-        if R8.realGlass { Color.clear.glass(Capsule(), tint: .white.opacity(0.14)) }
+        if R8.realGlass { Color.clear.glass(Capsule(), tint: .white.opacity(0.14)).overlay(GlassRim(shape: Capsule(), strength: 0.7)) }
         else { DrawnSelectedGlass() }
     }
 }
@@ -140,5 +140,34 @@ extension View {
         #else
         self
         #endif
+    }
+}
+
+extension R8 {
+    /// Pulkit's Figma glass for the back pills: fill #181818 at 50%.
+    static let glassFill = Color(red: 0x18 / 255.0, green: 0x18 / 255.0, blue: 0x18 / 255.0).opacity(0.5)
+}
+
+/// The light on a glass edge, as the Figma's glass (light at −45°, 80%): bright where the light strikes the top-left edge,
+/// and caught again on the far bottom-right edge, fading out along the sides.
+struct GlassRim<S: InsettableShape>: View {
+    var shape: S
+    var strength: Double = 0.8
+    var body: some View {
+        shape.strokeBorder(LinearGradient(stops: [
+            .init(color: .white.opacity(0.85 * strength), location: 0.0),
+            .init(color: .white.opacity(0.18 * strength), location: 0.22),
+            .init(color: .white.opacity(0.0), location: 0.45),
+            .init(color: .white.opacity(0.0), location: 0.6),
+            .init(color: .white.opacity(0.22 * strength), location: 0.82),
+            .init(color: .white.opacity(0.55 * strength), location: 1.0)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+        .allowsHitTesting(false)
+    }
+}
+
+extension View {
+    /// A back pill or button in the Figma's glass: Apple's glass tinted #181818 at 50%, with the light on its rim.
+    func containerGlass<S: InsettableShape>(_ shape: S) -> some View {
+        self.glass(shape, tint: R8.glassFill).overlay(GlassRim(shape: shape))
     }
 }

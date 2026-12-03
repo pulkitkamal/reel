@@ -98,7 +98,7 @@ struct ContentView: View {
                     }
                     .foregroundStyle(R8.text)
                     .frame(width: 44, height: 44)
-                    .glass(Circle())
+                    .containerGlass(Circle())
                 }
                 .buttonStyle(GlassPress())
                 .accessibilityLabel("Film speed \(fps). Press to change")
@@ -109,7 +109,7 @@ struct ContentView: View {
                     Image(systemName: cam.torch ? "bolt.fill" : "bolt").font(.system(size: 16, weight: .regular))
                         .foregroundStyle(cam.torch ? R8.accent : R8.text)
                         .frame(width: 44, height: 44)
-                        .glass(Circle())
+                        .containerGlass(Circle())
                 }
                 .buttonStyle(GlassPress())
                 .accessibilityLabel(cam.torch ? "Switch the light off" : "Switch the light on")
@@ -194,7 +194,7 @@ struct ContentView: View {
                 modeButton(video: true)
                 modeButton(video: false)
             }
-            .padding(4).frame(width: 84, height: 44).glass(Capsule())
+            .padding(4).frame(width: 84, height: 44).containerGlass(Capsule())
             shapeButton
             zoomPills                       // on the right, taking the rest of the row
         }
@@ -210,7 +210,7 @@ struct ContentView: View {
                 Text(shape).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.text)
                     .contentTransition(.numericText())
             }
-            .padding(.horizontal, 24).frame(height: 44).glass(Capsule())
+            .padding(.horizontal, 24).frame(height: 44).containerGlass(Capsule())
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel("Picture shape \(shape). Next shape")
@@ -269,7 +269,7 @@ struct ContentView: View {
                 })
         }
         .frame(height: 44)
-        .glass(Capsule())
+        .containerGlass(Capsule())
     }
 
     /// The web app's zoom: each frame it moves part of the way to where it is going, so it eases in and settles.
@@ -289,14 +289,14 @@ struct ContentView: View {
                     if let t = shots.list.first?.thumb { Image(uiImage: t).resizable().scaledToFill() }
                     else { Circle().strokeBorder(R8.text, lineWidth: 1).frame(width: 16.73, height: 16.73) }
                 }
-                .frame(width: 40, height: 40).clipShape(Circle()).glass(Circle())
+                .frame(width: 40, height: 40).clipShape(Circle()).containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Open clips and photos")
             shutter
             Button { guard !recording else { return }; cam.flip(); tick() } label: {
                 Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 14, weight: .light)).foregroundStyle(R8.text)
-                    .frame(width: 40, height: 40).glass(Circle())
+                    .frame(width: 40, height: 40).containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Turn to the other camera")
@@ -316,7 +316,7 @@ struct ContentView: View {
                     .shadow(color: .black.opacity(0.53), radius: 2.6, x: 4, y: 4)
                     .animation(.snappy(duration: 0.22), value: recording)
                     .frame(width: 76, height: 76)
-                    .glass(Circle())
+                    .containerGlass(Circle())
             }
             .contentShape(Circle())
         }
