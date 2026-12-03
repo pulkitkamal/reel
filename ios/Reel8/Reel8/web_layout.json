@@ -140,7 +140,7 @@
  },
  "hotw": {
   "fn": "fs_hotw",
-  "size": 16,
+  "size": 28,
   "uniforms": [
    {
     "name": "uArea",
@@ -167,6 +167,27 @@
     "name": "uEmax",
     "type": "float",
     "offset": 12,
+    "array": 0,
+    "stride": 0
+   },
+   {
+    "name": "uReal",
+    "type": "float",
+    "offset": 16,
+    "array": 0,
+    "stride": 0
+   },
+   {
+    "name": "uRealDay",
+    "type": "float",
+    "offset": 20,
+    "array": 0,
+    "stride": 0
+   },
+   {
+    "name": "uRealExp",
+    "type": "float",
+    "offset": 24,
     "array": 0,
     "stride": 0
    }

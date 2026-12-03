@@ -9,6 +9,9 @@ struct UB
     float uBn;
     float uBd;
     float uEmax;
+    float uReal;
+    float uRealDay;
+    float uRealExp;
 };
 
 struct fs_hotw_out
@@ -21,7 +24,7 @@ struct fs_hotw_in
     float2 vUv [[user(locn0)]];
 };
 
-fragment fs_hotw_out fs_hotw(fs_hotw_in in [[stage_in]], constant UB& _97 [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uB [[texture(2)]], texture2d<float> uC [[texture(3)]], texture2d<float> uD [[texture(4)]], sampler uASmplr [[sampler(1)]], sampler uBSmplr [[sampler(2)]], sampler uCSmplr [[sampler(3)]], sampler uDSmplr [[sampler(4)]])
+fragment fs_hotw_out fs_hotw(fs_hotw_in in [[stage_in]], constant UB& _88 [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uB [[texture(2)]], texture2d<float> uC [[texture(3)]], texture2d<float> uD [[texture(4)]], sampler uASmplr [[sampler(1)]], sampler uBSmplr [[sampler(2)]], sampler uCSmplr [[sampler(3)]], sampler uDSmplr [[sampler(4)]])
 {
     fs_hotw_out out = {};
     float a = uA.sample(uASmplr, in.vUv).x;
@@ -35,15 +38,28 @@ fragment fs_hotw_out fs_hotw(fs_hotw_in in [[stage_in]], constant UB& _97 [[buff
             m += fast::min(dot(c * c, float3(0.300000011920928955078125, 0.5, 0.20000000298023223876953125)), 0.20000000298023223876953125);
         }
     }
-    float day = smoothstep(0.039999999105930328369140625, 0.14000000059604644775390625, m / 16.0);
-    float w = a * fast::max(1.0 - ((_97.uArea * day) * smoothstep(0.2199999988079071044921875, 0.60000002384185791015625, b)), 0.0599999986588954925537109375);
+    float _93;
+    if (_88.uReal > 0.5)
+    {
+        _93 = _88.uRealDay;
+    }
+    else
+    {
+        _93 = smoothstep(0.039999999105930328369140625, 0.14000000059604644775390625, m / 16.0);
+    }
+    float day = _93;
+    float w = a * fast::max(1.0 - ((_88.uArea * day) * smoothstep(0.2199999988079071044921875, 0.60000002384185791015625, b)), 0.0599999986588954925537109375);
     float3 c_1 = uC.sample(uCSmplr, in.vUv).xyz;
     float y = dot(c_1 * c_1, float3(0.300000011920928955078125, 0.5, 0.20000000298023223876953125));
     float2 n = uD.sample(uDSmplr, in.vUv).xy;
     float near = fast::max(n.y - n.x, 0.0) / fast::max(1.0 - n.x, 0.0500000007450580596923828125);
     float lamp = mix(mix(0.20000000298023223876953125, 1.0, smoothstep(0.039999999105930328369140625, 0.180000007152557373046875, near)), 1.0, day);
-    float E = y * (1.0 + (((mix(_97.uBn, _97.uBd, day) - 1.0) * w) * lamp));
-    out.oColor = float4(E / _97.uEmax, (w * (1.0 - day)) * (1.0 - day), 0.0, 1.0);
+    float E = y * (1.0 + (((mix(_88.uBn, _88.uBd, day) - 1.0) * w) * lamp));
+    if (_88.uReal > 0.5)
+    {
+        E *= _88.uRealExp;
+    }
+    out.oColor = float4(E / _88.uEmax, (w * (1.0 - day)) * (1.0 - day), 0.0, 1.0);
     return out;
 }
 

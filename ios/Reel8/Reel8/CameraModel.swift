@@ -1,4 +1,5 @@
 import AVFoundation
+import ImageIO
 import UIKit
 
 /// The phone's camera and microphone. Picks a 3:4 picture with HDR (HLG, 10 bit) when the phone has it,
@@ -189,7 +190,13 @@ final class CameraModel: NSObject, ObservableObject,
     func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
         if output === videoOut {
             guard let pb = CMSampleBufferGetImageBuffer(sb) else { return }
-            renderer?.process(pb, time: CMSampleBufferGetPresentationTimeStamp(sb), hlg: hlg)
+            // the camera's real exposure for this picture (shutter time x boost), from the picture's own notes; else the camera's settings
+            var gain: Double? = nil
+            if let exif = CMGetAttachment(sb, key: kCGImagePropertyExifDictionary, attachmentModeOut: nil) as? [String: Any],
+               let t = exif[kCGImagePropertyExifExposureTime as String] as? Double,
+               let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue { gain = t * iso }
+            else if let d = device { gain = d.exposureDuration.seconds * Double(d.iso) }
+            renderer?.process(pb, time: CMSampleBufferGetPresentationTimeStamp(sb), hlg: hlg, gain: gain)
         } else {
             recorder.appendAudio(sb)
         }
