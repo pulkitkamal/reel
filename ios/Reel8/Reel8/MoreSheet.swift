@@ -64,7 +64,7 @@ struct MoreSheet: View {
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
     /// the sheet fits the tab that is open, so there is never empty space at the bottom
     static func height(_ t: Tab) -> CGFloat {
-        let body: CGFloat = t == .camera ? 4 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : t == .lab ? labH : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
+        let body: CGFloat = t == .camera ? 4 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
         return top + headH + 28 + tabsH + 8 + body + 12
     }
     static let height: CGFloat = height(.look)
@@ -276,6 +276,10 @@ struct MoreSheet: View {
             }
         }
         .frame(height: Self.labH)
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
+                                     .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
+                             startPoint: .top, endPoint: .bottom))
+        .padding(.top, 8)
     }
 
     private var divider: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
@@ -311,13 +315,17 @@ struct MoreSheet: View {
 struct RulerSlider: View {
     @Binding var value: Float
     let lo: Float
+    /// (3 Dec) a drag only moves the slider if it starts sideways; an up-or-down drag is left to the list, so scrolling never nudges a slider
+    @State private var axis = 0          // 0 not decided yet, 1 sideways (ours), 2 up or down (the list's)
 
     var body: some View {
         GeometryReader { g in
             let w = g.size.width - 4, x0: CGFloat = 2
             RulerDrawing(value: CGFloat(value), lo: lo)
                 .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onChanged { d in
+                .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { d in
+                    if axis == 0 { axis = abs(d.translation.width) > abs(d.translation.height) ? 1 : 2 }
+                    guard axis == 1 else { return }
                     let t = Float(max(0, min(1, (d.location.x - x0) / max(w, 1))))
                     var v = ((lo + t * (1 - lo)) * 100).rounded() / 100
                     if abs(v) < 0.03 { v = 0 }                     // a little catch at zero
@@ -328,7 +336,7 @@ struct RulerSlider: View {
                         else if ta != tb { Haptics.tick() }                 // every 10
                         value = v
                     }
-                })
+                }.onEnded { _ in axis = 0 })
         }
     }
 }
