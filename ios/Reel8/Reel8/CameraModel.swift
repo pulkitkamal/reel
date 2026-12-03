@@ -86,6 +86,13 @@ final class CameraModel: NSObject, ObservableObject,
         for i in session.inputs { session.removeInput(i) }
         for o in session.outputs { session.removeOutput(o) }
         session.automaticallyConfiguresCaptureDeviceForWideColor = true    // left as it is, as Safari leaves it
+        // Haptics (3 Dec): while the microphone is open iOS turns every haptic off unless the app asks to keep them.
+        // So the app sets up its own sound session, the same kind the camera would set up, with haptics allowed.
+        session.automaticallyConfiguresApplicationAudioSession = false
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+        try? audio.setAllowHapticsAndSystemSoundsDuringRecording(true)
+        try? audio.setActive(true)
         session.sessionPreset = .inputPriority
         let isFront = facingFront
         renderer?.mirror = isFront
