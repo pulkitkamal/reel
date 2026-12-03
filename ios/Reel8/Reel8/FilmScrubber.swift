@@ -148,27 +148,30 @@ private struct StripDrawing: View, Animatable {
             .scaleEffect(x: pressing ? 1.05 : 1, y: pressing ? 1.08 : 1)
             .position(x: mid, y: size.height / 2)
         ZStack {
-            if !R8.realGlass { lens }            // drawn pill: behind the names
-            // names outside the pill, cream, fading with distance. With Apple's glass they run on under the lens,
-            // which sits on top of them and bends them as they pass, as in the Camera app.
+            lens                                 // the glass pill, behind the names
+            // The names: cream outside the pill (fading with distance), orange inside it; then all of them seen through the
+            // lens, which enlarges them a touch inside and bends what crosses its rim, as the Camera app's mode lens does.
             ZStack {
-                ForEach(0..<n, id: \.self) { i in
-                    s.name(i, color: R8.text.opacity(s.alpha(abs(CGFloat(i) - f))))
-                        .position(x: c[i] + shift, y: size.height / 2)
+                ZStack {
+                    ForEach(0..<n, id: \.self) { i in
+                        s.name(i, color: R8.text.opacity(s.alpha(abs(CGFloat(i) - f))))
+                            .position(x: c[i] + shift, y: size.height / 2)
+                    }
                 }
+                .frame(width: size.width, height: size.height)
+                .mask(Rectangle().overlay(inner.fill(.black).blendMode(.destinationOut)).compositingGroup())
+                ZStack {
+                    ForEach(0..<n, id: \.self) { i in
+                        s.name(i, color: R8.accent).position(x: c[i] + shift, y: size.height / 2)
+                    }
+                }
+                .frame(width: size.width, height: size.height)
+                .mask(pill.fill(.black))
             }
             .frame(width: size.width, height: size.height)
-            .mask(Rectangle().overlay(inner.fill(.black).blendMode(.destinationOut)).compositingGroup())
-            // names inside the pill, orange
-            ZStack {
-                ForEach(0..<n, id: \.self) { i in
-                    s.name(i, color: R8.accent).position(x: c[i] + shift, y: size.height / 2)
-                }
-            }
-            .frame(width: size.width, height: size.height)
-            .mask(pill.fill(.black))
-            .glassBehind(pill)                   // Apple's clear glass under the orange name, the name on top
-            // with Apple's glass, the lens is the glass behind these orange names: they sit on it, and it bends the cream names around it
+            .layerEffect(ShaderLibrary.r8Lens(.float4(Float(mid), Float(size.height / 2), Float(pw / 2), Float(h / 2)), .float(9)),
+                         maxSampleOffset: CGSize(width: 14, height: 14))
+            .allowsHitTesting(false)
         }
     }
 }

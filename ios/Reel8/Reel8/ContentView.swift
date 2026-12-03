@@ -43,12 +43,17 @@ struct ContentView: View {
     var body: some View {
         // The whole screen is picture (3 Dec): the shot sharp in its place, the same scene softened and dimmed all around it,
         // and every control floating on it in glass.
+        // The reader keeps to the safe area so it can tell where the status bar and the home bar are; what it holds then spreads
+        // to the whole screen.
         GeometryReader { g in
-            let size = g.size, top = g.safeAreaInsets.top, bottom = g.safeAreaInsets.bottom
+            let top = g.safeAreaInsets.top, bottom = g.safeAreaInsets.bottom
+            let size = CGSize(width: g.size.width + g.safeAreaInsets.leading + g.safeAreaInsets.trailing, height: g.size.height + top + bottom)
             let shot = shotFrame(size, top: top, bottom: bottom), open = openArea(size, top: top, bottom: bottom)
             ZStack(alignment: .topLeading) {
                 Color.black
-                finder.frame(width: shot.width, height: shot.height).offset(x: shot.minX, y: shot.minY)
+                finder.frame(width: shot.width, height: shot.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .offset(x: shot.minX, y: shot.minY)
                 shotOverlays(open.size)
                     .frame(width: open.width, height: open.height)
                     .offset(x: open.minX, y: open.minY)
@@ -74,10 +79,11 @@ struct ContentView: View {
                 }
                 if cam.denied { deniedCard.frame(width: size.width, height: size.height) }
             }
+            .frame(width: size.width, height: size.height)
+            .ignoresSafeArea()
             .onAppear { place(shot, in: size) }
             .onChange(of: shot) { _, r in place(r, in: size) }
         }
-        .ignoresSafeArea()
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showMore) { MoreSheet(look: $look, cam: cam).presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
@@ -137,13 +143,14 @@ struct ContentView: View {
     /// The viewfinder (3 Dec): edge to edge, the full width of the screen (4:3's width) and as tall as a 16:9 picture,
     /// starting under the status bar. The picture always fills it; the controls float over its lower part.
     private func shotFrame(_ size: CGSize, top: CGFloat, bottom: CGFloat) -> CGRect {
-        let h = min(size.width * 16 / 9, size.height - top)
-        return CGRect(x: 0, y: top, width: size.width, height: h)
+        let w = size.width - 16, h = min(w * 16 / 9, size.height - top - 8 - max(bottom, 8))
+        return CGRect(x: 8, y: top + 8, width: w, height: h)
     }
     /// The part of the screen between the top and the controls, for the zoom dial, the readings and 18 fps / torch.
     private func openArea(_ size: CGSize, top: CGFloat, bottom: CGFloat) -> CGRect {
         let to = size.height - max(bottom, 8) - 4 - Self.footerHeight - 8
-        return CGRect(x: 0, y: top, width: size.width, height: max(0, min(to, top + size.width * 16 / 9) - top))
+        let box = shotFrame(size, top: top, bottom: bottom)
+        return CGRect(x: box.minX, y: box.minY, width: box.width, height: max(0, min(to, box.maxY) - box.minY))
     }
     private func place(_ r: CGRect, in size: CGSize) {
         cam.renderer?.shotRect = CGRect(x: 0, y: 0, width: 1, height: 1)     // the picture fills the viewfinder
