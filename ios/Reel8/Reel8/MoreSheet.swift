@@ -728,7 +728,8 @@ struct RoundAction: ViewModifier {
             .frame(width: R8.round, height: R8.round)
             .contentShape(Circle())
             .background {
-                if onBlack { Circle().fill(R8.pillGrey).overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)) }
+                // (4 Dec) on black: exactly the camera screen's own button material, not a look-alike with a drawn outline
+                if onBlack { Color.clear.containerGlass(Circle()) }
                 // (4 Dec, Pulkit) on the picture: Liquid Glass. Grey buttons are clear glass; the orange tick is glass tinted orange.
                 else if fill == RoundAction.grey { Color.clear.barGlass(Circle()) }
                 else if R8.realGlass { Color.clear.glass(Circle(), tint: fill.opacity(0.9)) }

@@ -1074,8 +1074,7 @@ struct ToastPill: View {
             Text(toast).font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
         }
         .padding(.horizontal, 16).frame(height: 40)
-        .background(Capsule().fill(Color(white: 0.11)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
+        .barGlass(Capsule())                 // the same floating glass as the islands and the Films button
     }
 }
 
