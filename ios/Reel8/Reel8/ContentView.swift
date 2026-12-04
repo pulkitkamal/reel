@@ -200,8 +200,14 @@ struct ContentView: View {
                 // (4 Dec, Pulkit) the film wall, one tap from the camera: it was buried in settings, and it is what we will sell
                 if !showMore && !recording {
                     Button { showFilms = true; tick() } label: {
-                        Image(systemName: "film.stack").resizable().scaledToFit().foregroundStyle(R8.text)
-                            .modifier(RoundAction(fill: RoundAction.grey, glyph: 20))
+                        HStack(spacing: 8) {                       // icon with the word, so a new user knows what it is
+                            Image(systemName: "film.stack").font(.system(size: 16, weight: .semibold))
+                            Text("Films").font(.subheadline.weight(.medium))
+                        }
+                        .foregroundStyle(R8.text)
+                        .padding(.leading, 13).padding(.trailing, 16).frame(height: R8.round)
+                        .background(Capsule().fill(RoundAction.grey))
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(GlassPress())
                     .accessibilityLabel("Choose films")
