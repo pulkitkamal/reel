@@ -205,14 +205,13 @@ struct ContentView: View {
             if newUI { newFinderTop } else {                       // no glass group: inside one, Apple draws the glass over the buttons' text
             HStack(alignment: .top) {
                 Button { guard !recording else { return }; withAnimation(.snappy) { fps = fps == 18 ? 24 : 18 }; cam.setFPS(fps); tick() } label: {
-                    // (4 Dec, Pulkit) just light words on the picture, no button: it says the speed and keeps out of the way
-                    Text("\(fps) FPS").font(.system(size: 11, weight: .medium, design: .monospaced)).kerning(0.8)
+                    // (4 Dec, Pulkit) the same round glass button as Films and the flash, with the speed as its number
+                    Text("\(fps)").font(.system(size: 15, weight: .semibold, design: .monospaced))
                         .contentTransition(.numericText(value: Double(fps)))
-                        .foregroundStyle(R8.text.opacity(0.75))
-                        .shadow(color: .black.opacity(0.6), radius: 3)
-                        .padding(.leading, 6)
-                        .frame(minWidth: 44, minHeight: 44, alignment: .leading)        // level with the middle of the films button
-                        .contentShape(Rectangle())
+                        .foregroundStyle(R8.text)
+                        .frame(width: R8.round, height: R8.round)
+                        .barGlass(Circle())
+                        .contentShape(Circle())
                 }
                 .buttonStyle(GlassPress())
                 .accessibilityLabel("Film speed \(fps). Press to change")
