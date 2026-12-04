@@ -317,9 +317,8 @@ struct MoreSheet: View {
                     .animation(.snappy(duration: 0.2), value: v)
                     .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
             }
-            .contentShape(Rectangle())
-            .onTapGesture(count: 2) { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look[keyPath: e.key] = 0 }; tick() }   // double-tap the name to put it back
-            RulerSlider(value: Binding(get: { look[keyPath: e.key] }, set: { look[keyPath: e.key] = $0 }), lo: e.lo)
+            RulerSlider(value: Binding(get: { look[keyPath: e.key] }, set: { look[keyPath: e.key] = $0 }), lo: e.lo,
+                        reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look[keyPath: e.key] = 0 }; tick() })   // double-tap the row to put it back
                 .frame(height: 22)
                 .accessibilityElement()
                 .accessibilityLabel(e.name)
@@ -400,12 +399,16 @@ struct MoreSheet: View {
 struct RulerSlider: View {
     @Binding var value: Float
     let lo: Float
+    /// two taps anywhere on the row: back to where it starts
+    var reset: (() -> Void)? = nil
 
     var body: some View {
         GeometryReader { g in
             let w = g.size.width - 4, x0: CGFloat = 2
             RulerDrawing(value: CGFloat(value), lo: lo)
-                .overlay(SidewaysDrag { x in
+                // (4 Dec, Pulkit: "i keep dragging, nothing happens") the finger had to land on the ruler itself, a strip
+                // 22 points tall; a touch a little above it, on the name, did nothing. Now the whole row takes the drag.
+                .overlay(SidewaysDrag(doubleTap: reset) { x in
                     let t = Float(max(0, min(1, (x - x0) / max(w, 1))))
                     var v = ((lo + t * (1 - lo)) * 100).rounded() / 100
                     if abs(v) < 0.03 { v = 0 }                     // a little catch at zero
@@ -416,7 +419,7 @@ struct RulerSlider: View {
                         else if ta != tb { Haptics.tick() }                 // every 10
                         value = v
                     }
-                })
+                }.padding(.top, -30).padding(.bottom, -8))
         }
     }
 }
@@ -455,6 +458,7 @@ private struct RulerDrawing: View, Animatable {
 /// (4 Dec) A drag that only starts when the finger moves sideways. Up-or-down never starts it, so the list underneath
 /// scrolls as if the slider were not there (SwiftUI's own drag, even "simultaneous", made the list stick).
 struct SidewaysDrag: UIViewRepresentable {
+    var doubleTap: (() -> Void)? = nil
     var changed: (CGFloat) -> Void
     func makeCoordinator() -> C { C(self) }
     func makeUIView(context: Context) -> UIView {
@@ -462,6 +466,9 @@ struct SidewaysDrag: UIViewRepresentable {
         let p = UIPanGestureRecognizer(target: context.coordinator, action: #selector(C.pan(_:)))
         p.delegate = context.coordinator
         v.addGestureRecognizer(p)
+        let t = UITapGestureRecognizer(target: context.coordinator, action: #selector(C.tapped(_:)))
+        t.numberOfTapsRequired = 2
+        v.addGestureRecognizer(t)
         return v
     }
     func updateUIView(_ v: UIView, context: Context) { context.coordinator.p = self }
@@ -471,10 +478,13 @@ struct SidewaysDrag: UIViewRepresentable {
         @objc func pan(_ g: UIPanGestureRecognizer) {
             if g.state == .began || g.state == .changed { p.changed(g.location(in: g.view).x) }
         }
+        @objc func tapped(_ g: UITapGestureRecognizer) { p.doubleTap?() }
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             guard let pan = g as? UIPanGestureRecognizer else { return true }
             let v = pan.velocity(in: pan.view)
-            return abs(v.x) > abs(v.y)
+            // (4 Dec) a drag that starts a little on the slant still counts: before, anything not mostly sideways in its
+            // first instant was refused for the whole touch, and the slider sat still however far the finger went
+            return abs(v.x) > abs(v.y) * 0.6
         }
     }
 }
