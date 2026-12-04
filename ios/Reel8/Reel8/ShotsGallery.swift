@@ -75,6 +75,9 @@ struct ShotsGallery: View {
                 .opacity(selecting && !on ? 0.7 : 1)
         }
         .buttonStyle(GlassPress())
+        // (4 Dec) read aloud: what the shot is, and whether it is chosen while selecting
+        .accessibilityLabel(s.isPhoto ? "Photo" : "Clip, \(Int(s.secs)) seconds")
+        .accessibilityValue(selecting ? (on ? "Chosen" : "Not chosen") : (s.saved ? "Saved to Photos" : ""))
         .contextMenu {                                   // hold a tile: share, save or delete without opening it (3 Dec)
             ShareLink(item: s.url) { Label("Share", systemImage: "square.and.arrow.up") }
             if !s.saved {

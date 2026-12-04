@@ -17,8 +17,8 @@ final class Recorder {
     private(set) var tooShort = false
     private var url: URL?
     private var _rec = false
-    private var soundCfg = (film: true, whirr: false, fps: 18)
-    private var stripe: SoundStripe?            // the clip's sound: film stripe and camera whirr (made from the first buffer's rate)
+    private var soundCfg = (whirr: false, fps: 18)
+    private var stripe: SoundStripe?            // the camera whirr on the clip's sound (made from the first buffer's rate)
     var isRecording: Bool { lock.lock(); defer { lock.unlock() }; return _rec }
 
     /// (4 Dec) Setting up the movie writer takes a moment. It used to run on the screen's own thread while holding the
@@ -53,7 +53,7 @@ final class Recorder {
         w.add(v); if w.canAdd(a) { w.add(a) }
         guard w.startWriting() else { return false }
         let d = UserDefaults.standard
-        let cfg = (film: d.object(forKey: "filmSound") as? Bool ?? true, whirr: d.bool(forKey: "whirr"), fps: fps)
+        let cfg = (whirr: d.bool(forKey: "whirr"), fps: fps)
         lock.lock()
         writer = w; vIn = v; aIn = a; adaptor = ad; url = u; started = false; _rec = true
         firstT = .invalid; lastT = .invalid
@@ -87,7 +87,7 @@ final class Recorder {
         lock.lock(); defer { lock.unlock() }
         guard _rec, started, let w = writer, let a = aIn, w.status == .writing, a.isReadyForMoreMediaData else { return }
         if stripe == nil, let fd = CMSampleBufferGetFormatDescription(sb), let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee {
-            stripe = SoundStripe(rate: asbd.mSampleRate, film: soundCfg.film, whirr: soundCfg.whirr, fps: soundCfg.fps)
+            stripe = SoundStripe(rate: asbd.mSampleRate, whirr: soundCfg.whirr, fps: soundCfg.fps)
         }
         stripe?.process(sb)
         a.append(sb)

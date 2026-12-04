@@ -78,24 +78,12 @@ struct ContentView: View {
     @State private var launched = false            // the picture fades up and the controls rise in when the app opens
     @State private var flipTurns: Double = 0       // the flip icon turns round
     // extras (3 Dec)
-    @AppStorage("cartridge") private var cartridge = false            // a roll of Super 8: 3600 frames, 3:20 at 18 fps
-    @AppStorage("rollUsed") private var rollUsed: Double = 0          // frames shot on this roll
-    @AppStorage("photoFrame") private var photoFrame = 0
     @AppStorage("favs") private var favs = ""
     @AppStorage("filmShow") private var filmShow = "all"
     @AppStorage("tipStep") private var tipStep = 0                    // the old tip card: 3 or more means its three tips were read
     @AppStorage("tipsSeen2") private var tipsSeen = ""                 // (4 Dec) the pointing tips already seen, by name
     @State private var tipNow: String? = nil
     @State private var tipGen = 0
-    @State private var rollTask: Task<Void, Never>?
-    // the new design on trial (3 Dec): off by default, switched on in settings
-    @AppStorage("newUI") private var newUIStored = false
-    private var newUI: Bool { false }        // (3 Dec) the trial design was turned down: parked, the current design stays
-    enum Panel { case none, films, adjust }
-    @State private var panel: Panel = .none
-    @State private var adjSel = 0
-    @State private var showAdv = false
-    static let rollFrames: Double = 3600
     @State private var showShots = false
     @State private var showMore = false
     @State private var saveTask: Task<Void, Never>?
@@ -124,8 +112,7 @@ struct ContentView: View {
             VStack(spacing: 12) {
                 viewfinder
                 Group {
-                    if newUI { newControls }
-                    else if showMore {
+                    if showMore {
                         // settings take the place of the buttons; the picture moves up and stays whole (3 Dec, Pulkit's idea)
                         MoreSheet(developing: developing, look: $look, cam: cam, film: film,
                                   fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
@@ -154,14 +141,6 @@ struct ContentView: View {
         }
         .preferredColorScheme(.dark)
         .modifier(CaptureButton { shutterTap() })            // the volume buttons and Camera Control's press take the shot
-        .sheet(isPresented: $showAdv) {
-            AdvancedSheet(look: $look, film: film,
-                          fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
-                          recording: recording, newUI: $newUIStored)
-                .presentationDetents([.fraction(0.5), .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.5)))
-        }
-
         .fullScreenCover(isPresented: $showShots) {
             ShotsGallery(shots: shots, say: say, filmName: film.name, importPhoto: { photo, done in
                 // (4 Dec) bring in your own photo: it takes the camera's place, to be developed with any film and every slider
@@ -207,9 +186,6 @@ struct ContentView: View {
             }
         }
         .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
-            // (4 Dec, Pulkit) film sound, roll countdown and photo frame left the settings for now ("maybe next release"):
-            // all three are off (Pulkit: "no film sound - no switch"), so nobody is left with one they cannot switch back
-            UserDefaults.standard.set(false, forKey: "filmSound"); cartridge = false; photoFrame = 0
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
             cam.onFilmPicked = { i in                                     // Camera Control: slide along the side button for films
                 guard !recording, Films.all.indices.contains(i), i != filmIndex else { return }
@@ -255,7 +231,6 @@ struct ContentView: View {
     // MARK: - on the picture: film speed, (recording time), torch, as glass buttons floating over it
     private var finderControls: some View {
         Group {
-            if newUI { newFinderTop } else {                       // no glass group: inside one, Apple draws the glass over the buttons' text
             HStack(alignment: .top) {
                 if developing && !showMore {
                     Text("Your photo").font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
@@ -277,7 +252,6 @@ struct ContentView: View {
                 Spacer()
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
-                if cartridge && !showMore { rollBadge.transition(.scale.combined(with: .opacity)) }   // film left on the roll
                 VStack(alignment: .trailing, spacing: 8) {      // (4 Dec, Pulkit) the flash sits under the Films button, top right
                 // (4 Dec, Pulkit) the film wall, one tap from the camera: it was buried in settings, and it is what we will sell
                 if !showMore && !recording && !developing {
@@ -301,10 +275,9 @@ struct ContentView: View {
                     .accessibilityLabel("Choose films")
                     .tipAnchor("films")
                     .transition(.opacity)
-                } else if !cartridge || showMore { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred
+                } else { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred
                 if !showMore && !developing { torchButton; fpsButton }
                 }
-            }
             }
         }
     }
@@ -346,12 +319,11 @@ struct ContentView: View {
                         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: 0.5),
                                                .init(color: .black.opacity(0.7), location: 1)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 120)
-                        .opacity(newUI || showMore ? 0 : 1)                 // (4 Dec) not under the film's name: two fades stacked looked muddy
+                        .opacity(showMore ? 0 : 1)                 // (4 Dec) not under the film's name: two fades stacked looked muddy
                         .allowsHitTesting(false)
                     }
                     .overlay(alignment: .bottom) {
-                        if newUI { newZoom.padding(.bottom, 12) }
-                        else { filmStrip.tipAnchor("strip").padding(.horizontal, 12).padding(.bottom, 12).opacity(showMore ? 0 : 1) }   // the films at the foot, no bar
+                        filmStrip.tipAnchor("strip").padding(.horizontal, 12).padding(.bottom, 12).opacity(showMore ? 0 : 1)   // the films at the foot, no bar
                     }
                     // (4 Dec) where the two finger tips point: the right side for light, the middle for holding
                     .overlay(alignment: .trailing) { Color.clear.frame(width: 96, height: 200).tipAnchor("light").padding(.trailing, 12) }
@@ -644,7 +616,7 @@ struct ContentView: View {
                 cam.renderer?.takePhoto { img in
                     DispatchQueue.main.async {
                         guard let img else { say("Could not save the photo."); return }
-                        shots.addPhoto(PhotoFrame.apply(img, style: photoFrame), film: name)
+                        shots.addPhoto(img, film: name)
                         say("Saved to Shots in \(name.capitalized)")
                     }
                 }
@@ -808,7 +780,7 @@ struct ContentView: View {
             cam.renderer?.takePhoto { img in
                 DispatchQueue.main.async {
                     guard let img else { say("Could not take the photo."); return }
-                    shots.addPhoto(PhotoFrame.apply(img, style: photoFrame), film: name)
+                    shots.addPhoto(img, film: name)
                 }
             }
             return
@@ -816,7 +788,6 @@ struct ContentView: View {
         if recording {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = false }
             Haptics.recStop()
-            endRollClock()
             let name = film.name, f = fps
             cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) } else { say(cam.clipWasTooShort ? "Too short to keep" : "Could not keep the clip.") } } }
         } else {
@@ -824,12 +795,11 @@ struct ContentView: View {
             recStart = Date()
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = true }
             Haptics.recStart()
-            startRollClock()
             cam.startRecording(fps: fps) { ok in
                 if ok { recStart = Date(); cam.renderer?.flashLeak() }
                 else {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = false }
-                    endRollClock(); say("Could not start recording.")
+                    say("Could not start recording.")
                 }
             }
         }
@@ -846,7 +816,7 @@ struct ContentView: View {
         }
     }
     private var tipsAllowed: Bool {
-        launched && !recording && !newUI && !showMore && !developing && !showFilms && !showShots && !showStepIntro && !bursting
+        launched && !recording && !showMore && !developing && !showFilms && !showShots && !showStepIntro && !bursting
     }
     private func queueTip(after s: Double) {
         tipGen += 1
@@ -880,47 +850,6 @@ struct ContentView: View {
                 if tipStep >= 3 && tipsSeen.isEmpty { tipsSeen = "strip,light,hold" }    // the three old tips were read
                 queueTip(after: 2.5)
             }
-    }
-
-    // MARK: - the roll (cartridge countdown)
-    private var rollLeft: Double { max(0, (Self.rollFrames - rollUsed) / Double(fps)) }          // seconds left at this speed
-    private func startRollClock() {
-        guard cartridge else { return }
-        if rollLeft < 0.5 { rollUsed = 0; say("A fresh roll is in.") }
-        let left = rollLeft, started = recStart
-        rollTask?.cancel()
-        rollTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000))
-            guard !Task.isCancelled, recording, recStart == started else { return }
-            shutterTap()                                   // the roll has run out: the camera stops, as a real one does
-            Haptics.edge()
-            say("That's the end of the roll. A fresh one is loaded.")
-            rollUsed = 0
-        }
-    }
-    private func endRollClock() {
-        rollTask?.cancel(); rollTask = nil
-        guard cartridge else { return }
-        rollUsed = min(Self.rollFrames, rollUsed + Date().timeIntervalSince(recStart) * Double(fps))
-    }
-    private var rollBadge: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let shooting = recording ? ctx.date.timeIntervalSince(recStart) : 0
-            let s = max(0, Int((rollLeft - shooting).rounded(.up)))
-            let used = min(1, (rollUsed + shooting * Double(fps)) / Self.rollFrames)
-            VStack(spacing: 1) {
-                Text(String(format: "%d:%02d", s / 60, s % 60)).font(R8.speed).monospacedDigit()
-                    .contentTransition(.numericText(value: Double(s)))
-                    .animation(.snappy, value: s)
-                Capsule().fill(R8.text.opacity(0.25)).frame(width: 26, height: 3)
-                    .overlay(alignment: .leading) { Capsule().fill(s < 20 ? Color.red : R8.accent).frame(width: 26 * (1 - used), height: 3) }
-            }
-            .foregroundStyle(R8.text)
-            .frame(width: 52, height: 44)
-            .background(DrawnGlass(shape: Capsule(), fill: R8.backPillColour))
-        }
-        .allowsHitTesting(false)
-        .accessibilityLabel("Film left on the roll")
     }
 
     private func stopIfRecording() {
@@ -1006,263 +935,6 @@ private struct CaptureButton: ViewModifier {
         } else { content }
     }
 }
-
-// MARK: - the new design on trial (3 Dec). Same camera, same film, same shutter; only what is around them changes.
-extension ContentView {
-    /// over the picture: the torch on the left; the recording time in the middle; the speed (video) or Done (a panel open) on the right
-    fileprivate var newFinderTop: some View {
-        HStack(alignment: .center) {
-            if panel == .adjust {
-                Button { withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {
-                    Text("Reset").font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
-                        .padding(.horizontal, 14).frame(height: 36)
-                        .background(DrawnGlass(shape: Capsule(), fill: R8.backPillColour))
-                }
-                .buttonStyle(GlassPress())
-            } else {
-                Button { cam.setTorch(!cam.torch); tick() } label: {
-                    Image(systemName: cam.torch ? "flashlight.on.fill" : "flashlight.off.fill").font(.system(size: 16))
-                        .foregroundStyle(cam.torch ? Color.black : R8.text)
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 44, height: 44)
-                        .background(DrawnGlass(shape: Circle(), fill: cam.torch ? R8.accent : R8.backPillColour))
-                }
-                .buttonStyle(GlassPress())
-                .accessibilityLabel(cam.torch ? "Switch the light off" : "Switch the light on")
-            }
-            Spacer()
-            if recording { recBadge.transition(.move(edge: .top).combined(with: .opacity)) }
-            Spacer()
-            if panel != .none {
-                Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { panel = .none }; tick() } label: {
-                    Text("Done").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
-                        .padding(.horizontal, 14).frame(height: 36)
-                        .background(DrawnGlass(shape: Capsule(), fill: R8.backPillColour))
-                }
-                .buttonStyle(GlassPress())
-            } else if !photoMode {
-                Button { guard !recording else { say("Stop recording to change the speed."); return }; withAnimation(.snappy) { fps = fps == 18 ? 24 : 18 }; cam.setFPS(fps); tick() } label: {
-                    Text("\(fps) fps").font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(R8.text.opacity(recording ? 0.5 : 1))
-                        .contentTransition(.numericText(value: Double(fps)))
-                        .padding(.horizontal, 12).frame(height: 36)
-                        .background(DrawnGlass(shape: Capsule(), fill: R8.backPillColour))
-                }
-                .buttonStyle(GlassPress())
-                .accessibilityLabel("Film speed \(fps). Press to change")
-            } else {
-                Color.clear.frame(width: 44, height: 44)
-            }
-        }
-        .frame(height: 44)
-    }
-
-    /// zoom on the picture: four steps on a dark see-through capsule, the chosen one in a lighter circle
-    fileprivate var newZoom: some View {
-        HStack(spacing: 2) {
-            ForEach([1, 2, 3, 4], id: \.self) { n in
-                let on = abs(zoom - CGFloat(n)) < 0.5
-                Button { zoomGoal = CGFloat(n); tick() } label: {
-                    Text(on ? (abs(zoom - zoom.rounded()) < 0.05 ? "\(n)×" : String(format: "%.1f", zoom)) : "\(n)")
-                        .font(.system(size: on ? 13 : 12, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(on ? R8.accent : R8.text)
-                        .frame(width: 36, height: 36)
-                        .background { if on { Circle().fill(Color.white.opacity(0.14)) } }
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Zoom \(n) times")
-            }
-        }
-        .padding(.horizontal, 4)
-        .background(Capsule().fill(Color.black.opacity(0.35)))
-        .opacity(panel == .none ? 1 : 0.0)
-        .allowsHitTesting(panel == .none)
-    }
-
-    /// under the picture: film and Adjust (or the open panel), Photo / Video, then shots, shutter, flip
-    fileprivate var newControls: some View {
-        VStack(spacing: 12) {
-            ZStack {
-                switch panel {
-                case .none: newMain.transition(.move(edge: .bottom).combined(with: .opacity))
-                case .films: newFilms.transition(.move(edge: .bottom).combined(with: .opacity))
-                case .adjust: newAdjust.transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-            .frame(height: 132, alignment: .bottom)
-            .animation(.spring(response: 0.4, dampingFraction: 0.85), value: panel)
-            bottomRow
-        }
-    }
-
-    fileprivate var newMain: some View {
-        VStack(spacing: 16) {
-            if recording {
-                VStack(spacing: 8) {
-                    if cartridge {
-                        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                            let s = max(0, Int((rollLeft - ctx.date.timeIntervalSince(recStart)).rounded(.up)))
-                            Text("\(film.name.capitalized) · \(s / 60):\(String(format: "%02d", s % 60)) left on this roll")
-                                .font(.footnote).foregroundStyle(R8.text.opacity(0.8)).monospacedDigit()
-                        }
-                    } else {
-                        Text(film.name.capitalized).font(.footnote).foregroundStyle(R8.text.opacity(0.8))
-                    }
-                }
-                .frame(height: 44)
-            } else {
-                HStack(spacing: 8) {
-                    Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { panel = .films }; tick() } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: film.icon).font(.system(size: 14)).foregroundStyle(R8.accent)
-                            Text(film.name.capitalized).font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
-                            Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(R8.text.opacity(0.6))
-                        }
-                        .padding(.horizontal, 16).frame(height: 44)
-                        .background(Capsule().fill(Color.white.opacity(0.1)))
-                    }
-                    .buttonStyle(GlassPress())
-                    .accessibilityLabel("Film: \(film.name). Choose another")
-                    Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { panel = .adjust }; tick() } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "slider.horizontal.3").font(.system(size: 14)).foregroundStyle(R8.text)
-                            Text("Adjust").font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
-                            if look.resetEffects() != look { Circle().fill(R8.accent).frame(width: 6, height: 6) }
-                        }
-                        .padding(.horizontal, 16).frame(height: 44)
-                        .background(Capsule().fill(Color.white.opacity(0.1)))
-                    }
-                    .buttonStyle(GlassPress())
-                }
-            }
-            HStack(spacing: 24) {
-                ForEach([false, true], id: \.self) { video in
-                    let on = video != photoMode
-                    Button { guard !recording else { return }; withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { photoMode = !video }; tick() } label: {
-                        Text(video ? "Video" : "Photo").font(.footnote.weight(on ? .semibold : .regular))
-                            .foregroundStyle(on ? R8.accent : R8.text.opacity(0.6))
-                            .frame(minWidth: 44, minHeight: 32)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .opacity(recording ? 0 : 1)
-        }
-    }
-
-    /// Films: the family chips, the chosen film's line with its star, then a row of films to tap
-    fileprivate var newFilms: some View {
-        let fam: [(String, String)] = [("all", "All"), ("favs", "Favourites")] + Films.families.filter { $0.0 != "all" }
-        let vis = visibleFilms
-        let fav = MoreSheet.favList(favs).contains(film.id)
-        return VStack(alignment: .leading, spacing: 10) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(fam.indices, id: \.self) { j in
-                        let f = fam[j], on = filmShow == f.0
-                        Button { withAnimation(.snappy) { filmShow = f.0 }; tick() } label: {
-                            Text(f.1).font(.footnote.weight(.medium)).foregroundStyle(on ? Color.black : R8.text)
-                                .padding(.horizontal, 12).frame(height: 30)
-                                .background(Capsule().fill(on ? R8.accent : Color.white.opacity(0.1)))
-                                .frame(minHeight: 44)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .frame(height: 30)
-            HStack(spacing: 8) {
-                Text(film.name.capitalized).font(.footnote.weight(.semibold)).foregroundStyle(R8.text)
-                Text(film.about).font(.footnote).foregroundStyle(R8.text.opacity(0.6)).lineLimit(1)
-                Spacer(minLength: 4)
-                Button {
-                    var l = MoreSheet.favList(favs)
-                    if let i = l.firstIndex(of: film.id) { l.remove(at: i) } else { l.append(film.id) }
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { favs = l.joined(separator: ",") }; tick()
-                } label: {
-                    Image(systemName: fav ? "star.fill" : "star").font(.system(size: 15))
-                        .foregroundStyle(fav ? R8.accent : R8.text.opacity(0.7))
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 32, height: 32)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(fav ? "Remove from My films" : "Add to My films")
-            }
-            .frame(height: 24)
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(vis, id: \.self) { i in
-                            let f = Films.all[i], on = i == filmIndex
-                            Button { guard !recording else { say("Stop recording to change film."); return }; withAnimation(.snappy) { filmIndex = i }; tick() } label: {
-                                VStack(spacing: 4) {
-                                    Image(systemName: f.icon).font(.system(size: 16))
-                                        .foregroundStyle(on ? R8.accent : R8.text)
-                                        .frame(width: 44, height: 44)
-                                        .background(Circle().fill(Color.white.opacity(on ? 0.16 : 0.08)))
-                                        .overlay(Circle().strokeBorder(on ? R8.accent : Color.clear, lineWidth: 2))
-                                    Text(f.name).font(.caption2).foregroundStyle(on ? R8.accent : R8.text.opacity(0.7)).lineLimit(1)
-                                }
-                                .frame(width: 56)
-                            }
-                            .buttonStyle(.plain)
-                            .id(i)
-                        }
-                    }
-                }
-                .onAppear { proxy.scrollTo(filmIndex, anchor: .center) }
-            }
-            .frame(height: 62)
-        }
-    }
-
-    /// Adjust: one ruler for the chosen effect, then the five effects and Advanced
-    fileprivate var newAdjust: some View {
-        let q = NewUI.quick[min(adjSel, NewUI.quick.count - 1)]
-        let v = look[keyPath: q.key]
-        return VStack(spacing: 12) {
-            HStack {
-                Text(q.name).font(.footnote.weight(.semibold)).foregroundStyle(R8.text)
-                Spacer()
-                Text(NewUI.value(v, lo: q.lo)).font(.footnote.monospacedDigit()).foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.5) : R8.accent)
-                    .contentTransition(.numericText(value: Double(v)))
-                    .animation(.snappy(duration: 0.2), value: v)
-            }
-            RulerSlider(value: Binding(get: { look[keyPath: q.key] }, set: { look[keyPath: q.key] = $0 }), lo: q.lo)
-                .frame(height: 22)
-                .accessibilityElement().accessibilityLabel(q.name).accessibilityValue(NewUI.value(v, lo: q.lo))
-            HStack(spacing: 0) {
-                ForEach(NewUI.quick.indices, id: \.self) { i in
-                    let e = NewUI.quick[i], on = i == adjSel, changed = abs(look[keyPath: e.key]) > 0.005
-                    Button { withAnimation(.snappy) { adjSel = i }; tick() } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: e.icon).font(.system(size: 16))
-                                .foregroundStyle(on ? Color.black : R8.text)
-                                .frame(width: 44, height: 44)
-                                .background(Circle().fill(on ? R8.accent : Color.white.opacity(0.1)))
-                                .overlay(alignment: .topTrailing) { if changed && !on { Circle().fill(R8.accent).frame(width: 7, height: 7) } }
-                            Text(e.name).font(.caption2).foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.plain)
-                }
-                Button { showAdv = true; tick() } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: "ellipsis").font(.system(size: 16)).foregroundStyle(R8.text)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(Color.white.opacity(0.1)))
-                        Text("Advanced").font(.caption2).foregroundStyle(R8.text.opacity(0.7))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-}
-
 
 /// (4 Dec) The small message, the same on every screen: a dark pill with a little mark.
 struct ToastPill: View {

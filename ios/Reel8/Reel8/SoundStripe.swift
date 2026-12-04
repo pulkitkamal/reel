@@ -1,13 +1,12 @@
 import AVFoundation
 import Foundation
 
-/// The sound of a Super 8 clip (3 Dec), the web app's sound graph (sndGraph) worked sample by sample:
-/// "film sound" — the magnetic stripe: a narrow band (90 Hz to 6–7 kHz), pitch that sways (0.6/s) and trembles (6.3/s),
-/// a gentle overload and a little hiss; and the camera's own "whirr" — a motor hum and a short tick as the claw pulls
-/// each frame down, at the film speed. Made here, not recordings. The microphone's own buffers are changed in place.
+/// The camera's own "whirr" on a clip's sound (3 Dec), from the web app's sound graph (sndGraph), worked sample by sample:
+/// a motor hum and a short tick as the claw pulls each frame down, at the film speed. Made here, not a recording.
+/// The microphone's own buffers are changed in place. (The "film sound" stripe was taken out on 4 Dec.)
 final class SoundStripe {
     private let rate: Double
-    private let film: Bool, whirr: Bool
+    private let whirr: Bool
     private let fps: Double
 
     private struct Biquad {
@@ -36,19 +35,13 @@ final class SoundStripe {
         }
     }
 
-    private var hp, lp1, lp2, hissF, wF, rF, humF: Biquad
-    private var ring: [Double]
-    private var w = 0
-    private var t = 0.0, tickPhase = 0.0, humPhase = 0.0
+    private var wF, rF, humF: Biquad
+    private var tickPhase = 0.0, humPhase = 0.0
     private var seed: UInt32 = 0x9E3779B9
-    private let shapeNorm = tanh(1.6)
 
-    init(rate: Double, film: Bool, whirr: Bool, fps: Int) {
-        self.rate = rate; self.film = film; self.whirr = whirr; self.fps = Double(fps)
-        hp = Biquad("highpass", 90, 0.7, rate); lp1 = Biquad("lowpass", 6000, 0.7, rate); lp2 = Biquad("lowpass", 7000, 0.7, rate)
-        hissF = Biquad("bandpass", 3200, 0.5, rate)
+    init(rate: Double, whirr: Bool, fps: Int) {
+        self.rate = rate; self.whirr = whirr; self.fps = Double(fps)
         wF = Biquad("bandpass", 1700, 1.2, rate); rF = Biquad("bandpass", 520, 0.8, rate); humF = Biquad("lowpass", 420, 0.7, rate)
-        ring = [Double](repeating: 0, count: Int(rate * 0.1) + 4)
     }
 
     private func noise() -> Double {
@@ -59,18 +52,6 @@ final class SoundStripe {
     /// one sample of the microphone in, one sample of the clip's sound out
     private func step(_ x: Double) -> Double {
         var out = x
-        if film {
-            var y = lp2.run(lp1.run(hp.run(x)))
-            ring[w] = y
-            let d = (0.02 + 0.0005 * sin(2 * .pi * 0.6 * t) + 0.00005 * sin(2 * .pi * 6.3 * t)) * rate
-            var r = Double(w) - d
-            while r < 0 { r += Double(ring.count) }
-            let i0 = Int(r) % ring.count, i1 = (i0 + 1) % ring.count, fr = r - floor(r)
-            y = ring[i0] * (1 - fr) + ring[i1] * fr
-            w = (w + 1) % ring.count
-            let z = tanh(1.6 * y) / shapeNorm
-            out = (z + hissF.run(noise()) * 0.006) * 0.6
-        }
         if whirr {
             let n = noise()
             tickPhase += fps / rate; if tickPhase >= 1 { tickPhase -= 1 }
@@ -80,13 +61,12 @@ final class SoundStripe {
             let tri = 1 - 4 * abs(humPhase - 0.5)                          // the motor
             out += wF.run(n) * gate * 0.08 + humF.run(tri) * 0.02 + rF.run(n) * 0.01
         }
-        t += 1 / rate
         return max(-1, min(1, out))
     }
 
     /// Changes the sound in a microphone buffer in place (16-bit or float, any number of interleaved channels).
     func process(_ sb: CMSampleBuffer) {
-        guard film || whirr, let fd = CMSampleBufferGetFormatDescription(sb),
+        guard whirr, let fd = CMSampleBufferGetFormatDescription(sb),
               let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee,
               let bb = CMSampleBufferGetDataBuffer(sb) else { return }
         var len = 0, ptr: UnsafeMutablePointer<Int8>?

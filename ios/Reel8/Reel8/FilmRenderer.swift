@@ -398,9 +398,21 @@ final class FilmRenderer {
         let T1 = gpu.target("T1", pw, ph), PB = gpu.target("PB", pw, ph), so = WebData.s8Soft * fpw / 600 * sharpK
         blur(Ps, T1, [so / fpw, 0]); blur(T1, PB, [0, so / fph])
         // pass 3: glow from the bright parts only
-        let gw = max(16, pw >> 1), gh = max(16, ph >> 1), fgw = Float(gw), fgh = Float(gh)
+        // (4 Dec, Pulkit: "please retune" for Sharp) Bloom and halation are soft, wide layers, tuned on the Film frame. On the
+        // Sharp frame the same blurs had to reach twice as many dots with the same few samples, so a small lamp could
+        // show a row of faint copies instead of a smooth glow, and the chip did four times the work. On Sharp the glow
+        // now starts from a half-size copy of the picture, so it is worked out at the Film frame's size: the same glow
+        // on both, and less heat. The picture itself stays sharp.
+        var Pg = Ps, gpw = pw, gph = ph
+        if min(pw, ph) > 600 {
+            gpw = pw >> 1; gph = ph >> 1
+            let PH = gpu.target("PH", gpw, gph)
+            blur(Ps, PH, [0, 0])
+            Pg = PH
+        }
+        let gw = max(16, gpw >> 1), gh = max(16, gph >> 1), fgw = Float(gw), fgh = Float(gh)
         let A = gpu.target("GA", gw, gh), B = gpu.target("GB", gw, gh), hs = WebData.s8Halo * fgw / 300
-        blur(Ps, A, [hs / fgw, 0], 0.38); blur(A, B, [0, hs / fgh])
+        blur(Pg, A, [hs / fgw, 0], 0.38); blur(A, B, [0, hs / fgh])
         // pass 3b: halation, as spektrafilm models it
         let H0 = WebData.halo
         let HS = gpu.target("HS", gw, gh), HA = gpu.target("HA", gw, gh, true), HB = gpu.target("HB", gw, gh, true), HC = gpu.target("HC", gw, gh, true)
@@ -415,10 +427,10 @@ final class FilmRenderer {
             if s1 > 1.8 { let k = s1 > 3.6 ? 4 : 2, q = s1 / Float(k).squareRoot(); blur1(src, a, b, q); for _ in 1..<k { blur1(b, a, b, q) } }
             else { blur1(src, a, b, s1) }
         }
-        gpu.bind(0, Ps.tex); _ = gpu.use("hsrc", ["uTex": .tex(0), "uPx": .v([1 / fpw, 1 / fph])]); gpu.draw(HS)
+        gpu.bind(0, Pg.tex); _ = gpu.use("hsrc", ["uTex": .tex(0), "uPx": .v([1 / Float(gpw), 1 / Float(gph)])]); gpu.draw(HS)
         blur1(HS, HA, HB, sig * 2.5); blur1(HB, HA, HB, sig * 5); blur1(HB, HA, HB, sig * 9)
         blur2(HS, HA, HD, stp(sig * 2.5))
-        gpu.bind(0, HS.tex); gpu.bind(1, HB.tex); gpu.bind(2, Ps.tex); gpu.bind(3, HD.tex)
+        gpu.bind(0, HS.tex); gpu.bind(1, HB.tex); gpu.bind(2, Pg.tex); gpu.bind(3, HD.tex)
         var real: [String: WebGPU.V] = ["uReal": .f(0)]
         if camGain > 0 && Self.realDay {
             let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now

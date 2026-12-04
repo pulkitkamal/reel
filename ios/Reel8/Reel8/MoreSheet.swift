@@ -23,8 +23,8 @@ struct MoreSheet: View {
     @AppStorage("stepStrength") private var stepStrength = 2
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
     static let inlineBodyH: CGFloat = 4 * 60 + 22         // (4 Dec) four settings, and the top of a fifth peeking when there is more
-    static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .wear: "film", .lens: "camera.aperture",
-                                          .camera: "camera", .more: "slider.horizontal.3", .lab: "flask"]
+    static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .lens: "camera.aperture",
+                                          .camera: "camera", .lab: "flask"]
     static let icons: [String: String] = [
         "Grain": "circle.dotted", "Glow": "sun.max", "Halation": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
         "Warmth": "thermometer.medium", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
@@ -33,8 +33,8 @@ struct MoreSheet: View {
         "Bleach bypass": "drop.triangle", "Cross process": "arrow.triangle.swap", "Highlight roll-off": "sun.max.trianglebadge.exclamationmark",
         "Edge outline": "square.dashed", "Colour smear": "paintbrush.pointed", "Print": "photo",
         "Frame rate": "speedometer", "Picture": "sparkles.rectangle.stack", "Shape": "rectangle", "White balance": "sun.min", "Auto exposure": "plusminus.circle",
-        "Light leak when a clip starts": "bolt", "Film sound": "speaker.wave.2", "Camera whirr": "gearshape.2",
-        "Roll countdown (3:20 a cartridge)": "timer", "Photo frame": "photo.on.rectangle", "Films in the strip": "square.stack",
+        "Light leak when a clip starts": "bolt", "Camera whirr": "gearshape.2",
+        "Films in the strip": "square.stack",
     ]
     private func icon(_ name: String) -> some View {
         Image(systemName: Self.icons[name] ?? "slider.horizontal.3").font(.system(size: 15))
@@ -61,11 +61,11 @@ struct MoreSheet: View {
         var hint: String? = nil
         var id: String { name }
     }
-    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", wear = "Wear", lens = "Lens", camera = "Camera", more = "Extras", lab = "Lab" }
+    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", lens = "Lens", camera = "Camera", lab = "Lab" }
     /// (4 Dec, Pulkit: "the previous menu was better in terms of control") every slider one tap away again, in five
-    /// tabs. The More tab is gone: film sound, roll countdown and photo frame wait for a later release, and the two
-    /// switches that were left sit in Camera.
-    static let shown: [Tab] = [.look, .colour, .lens, .lab, .camera]      // Wear is no longer a tab (its list below is kept for the old design's code only)
+    /// tabs. Wear's sliders sit in Look. Film sound, roll countdown and photo frame were taken out of the app (4 Dec);
+    /// they are in the project's history if they come back.
+    static let shown: [Tab] = [.look, .colour, .lens, .lab, .camera]
     static let effects: [Tab: [Effect]] = [
         .look: [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Halation", key: \.glow, lo: 0, hint: "Red glow round lights"),      // (4 Dec, Pulkit) its real name; "Glow" read too much like Bloom
                 Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas"), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty"),
@@ -83,8 +83,6 @@ struct MoreSheet: View {
                 Effect(name: "Soft edges", key: \.lens.soft, lo: 0, hint: "Blurry toward the corners"),
                 Effect(name: "Dark corners", key: \.corners, lo: -1),
                 Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens")],
-        .wear: [Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers"),
-                Effect(name: "Wobble", key: \.wobble, lo: -1, hint: "The picture shakes"), Effect(name: "Dust and hairs", key: \.dust, lo: -1)],
         .lab: [Effect(name: "Push / pull", key: \.lab.push, lo: -1, fmt: { v in
                     let st = Double(v) * 2
                     return abs(st) < 0.05 ? "None" : String(format: st > 0 ? "Push %.1f stop" : "Pull %.1f stop", abs(st)) + (abs(st) > 1.05 ? "s" : "")
@@ -105,7 +103,6 @@ struct MoreSheet: View {
     @AppStorage("whirr") private var whirr = false
     @AppStorage("favs") private var favs = ""
     @AppStorage("filmShow") private var filmShow = "all"
-    @AppStorage("newUI") private var newUI = false
     private var starred: Bool { Self.favList(favs).contains(film.id) }
     static func favList(_ s: String) -> [String] { s.split(separator: ",").map(String.init) }
     // (4 Dec, Pulkit) "My films": the starred films ARE the strip, ten at most
@@ -132,7 +129,7 @@ struct MoreSheet: View {
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
     /// the sheet fits the tab that is open, so there is never empty space at the bottom
     static func height(_ t: Tab) -> CGFloat {
-        let body: CGFloat = t == .camera ? 5 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
+        let body: CGFloat = t == .camera ? 5 * rowH + 8 + 36 : t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
         return top + headH + 28 + tabsH + 8 + body + 12
     }
     static let height: CGFloat = height(.look)
@@ -166,37 +163,6 @@ struct MoreSheet: View {
         .preferredColorScheme(.dark)
         .presentationDetents([.height(Self.height(tab))])
         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: tab)
-    }
-
-    /// Favourite, Reset and Done, each in words (4 Dec)
-    private var actions: some View {
-        HStack(spacing: 8) {
-            Button {
-                var l = Self.favList(favs)
-                if let i = l.firstIndex(of: film.id) { l.remove(at: i) } else { l.append(film.id) }
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { favs = l.joined(separator: ",") }
-                Haptics.tick()
-            } label: {
-                Label("Favourite", systemImage: starred ? "star.fill" : "star")
-                    .contentTransition(.symbolEffect(.replace))
-                    .foregroundStyle(starred ? R8.accent : R8.text)
-                    .modifier(ActionPill())
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityValue(starred ? "On" : "Off")
-            Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {
-                Label("Reset", systemImage: "arrow.counterclockwise").foregroundStyle(R8.text).modifier(ActionPill())
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityHint("Puts every effect back")
-            Spacer(minLength: 8)
-            Button { if let onDone { onDone() } else { dismiss() } } label: {
-                Text("Done").font(.subheadline.weight(.semibold)).foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
-                    .padding(.horizontal, 20).frame(height: 36)
-                    .background(Capsule().fill(R8.accent))
-            }
-            .buttonStyle(GlassPress())
-        }
     }
 
     @ViewBuilder private var tabContent: some View {
