@@ -118,6 +118,7 @@ final class FilmRenderer {
         var weaveAmt: Float = 1, dmgAmt: Float = 1, diffAmt: Float = 0, smAmt: Float = 0, filter = 4, con: Float = 0, ev: Float = 0
         var ae = true, burn = true, cmy: [Float] = [1, 1, 1]
         var lab = Lab()                                 // the Lab tab (3 Dec)
+        var lens = Lens()                               // the Lens tab (4 Dec)
         func withoutEffects() -> S {                    // the web's hold: every effect at 0, the plain filter; the film's colour stays
             var s = self
             s.grainAmt = 0; s.halAmt = 0; s.bloomAmt = 0; s.vigAmt = 0; s.breathAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.diffAmt = 0; s.smAmt = 0; s.filter = 4
@@ -135,6 +136,7 @@ final class FilmRenderer {
         s.cmy = [exp2(-0.5 * lk.cyan), exp2(-0.5 * lk.magenta), exp2(-0.5 * lk.yellow)]   // the colour head, as light filtered before the film
         s.lab = lk.lab
         if lk.compare { return s.withoutEffects() }                                       // holding the picture: the web's "Before"
+        s.lens = lk.lens
         s.diffAmt = clamp01(lk.diffusion); s.smAmt = clamp01(lk.smudge); s.bloomAmt = max(0, 1 + lk.bloom); s.halAmt = max(0, min(2, lk.halation + lk.glow + (PhoneFilms.ownGlow[fm.id] ?? 0)))
         s.grainAmt = max(0, 1 + lk.grain); s.vigAmt = max(0, 1 + lk.corners); s.breathAmt = max(0, 1 + lk.flicker)
         s.weaveAmt = max(0, 1 + lk.wobble); s.dmgAmt = max(0, 1 + lk.dust)
@@ -356,6 +358,14 @@ final class FilmRenderer {
         }
         // pass 2: soften the picture (real small-gauge film is far softer than a phone), and the lens smudge — the web's, line for line
         var Ps = Pt
+        // the lens first (4 Dec): bend, colour fringing and soft edges, before anything the film does
+        if s.lens.bend > 0 || s.lens.fringe > 0 || s.lens.soft > 0, gpu.has("lens") {
+            let LN = gpu.target("LN", pw, ph)
+            gpu.bind(0, Ps.tex)
+            _ = gpu.use("lens", ["uTex": .tex(0), "uAspect": .f(fpw / fph), "uBend": .f(clamp01(s.lens.bend)),
+                                 "uFringe": .f(clamp01(s.lens.fringe)), "uSoft": .f(clamp01(s.lens.soft))])
+            gpu.draw(LN); Ps = LN
+        }
         let smOn = s.smAmt > 0 && smudgeTex != nil
         if (s.diffAmt > 0 || smOn), gpu.has("fx") {
             let PX = gpu.target("PX", pw, ph), dw = max(16, pw >> 2), dh = max(16, ph >> 2)

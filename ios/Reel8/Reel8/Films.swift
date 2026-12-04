@@ -65,6 +65,13 @@ enum Films {
 
 /// What the person has set, the same sliders as the web app.
 /// "one" sliders go 0...1 (0 = off); "two" sliders go -1...1 (0 = the film's own amount).
+/// (4 Dec, Pulkit) what the lens does to the picture before the film sees it. All off to start.
+struct Lens: Equatable, Codable {
+    var bend: Float = 0         // 0...1 straight lines curve outward, up to a fisheye
+    var fringe: Float = 0       // 0...1 red and blue edges toward the corners
+    var soft: Float = 0         // 0...1 sharp in the middle, soft toward the corners
+}
+
 struct Look: Equatable, Codable {
     var ev: Float = 0           // exposure in stops, -3...3 (slide on the right of the picture)
     var contrast: Float = 0     // -1...1 (slide on the left of the picture)
@@ -93,6 +100,9 @@ struct Look: Equatable, Codable {
     /// the Lab tab (3 Dec): kept as an optional so looks saved before it still load
     var labOpt: Lab? = nil
     var lab: Lab { get { labOpt ?? Lab() } set { labOpt = newValue } }
+    /// the Lens tab (4 Dec): an optional for the same reason
+    var lensOpt: Lens? = nil
+    var lens: Lens { get { lensOpt ?? Lens() } set { lensOpt = newValue } }
     static let effectKeys: [WritableKeyPath<Look, Float>] = [\.cyan, \.magenta, \.yellow, \.diffusion, \.bloom, \.halation, \.grain, \.filter, \.corners, \.flicker, \.wobble, \.dust, \.smudge]
     /// The effects back to where they start (exposure and contrast stay).
     func resetEffects() -> Look { var l = Look(); l.ev = ev; l.contrast = contrast; l.leak = leak; l.autoExposure = autoExposure; return l }

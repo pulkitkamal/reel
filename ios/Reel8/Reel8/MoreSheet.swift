@@ -22,7 +22,7 @@ struct MoreSheet: View {
     @AppStorage("stepStrength") private var stepStrength = 2
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
     static let inlineBodyH: CGFloat = 4 * 60 + 22         // (4 Dec) four settings, and the top of a fifth peeking when there is more
-    static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .wear: "film",
+    static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .wear: "film", .lens: "camera.aperture",
                                           .camera: "camera", .more: "slider.horizontal.3", .lab: "flask"]
     static let icons: [String: String] = [
         "Grain": "circle.dotted", "Glow": "sun.max", "Halation": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
@@ -60,11 +60,11 @@ struct MoreSheet: View {
         var hint: String? = nil
         var id: String { name }
     }
-    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", wear = "Wear", camera = "Camera", more = "Extras", lab = "Lab" }
+    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", wear = "Wear", lens = "Lens", camera = "Camera", more = "Extras", lab = "Lab" }
     /// (4 Dec, Pulkit: "the previous menu was better in terms of control") every slider one tap away again, in five
     /// tabs. The More tab is gone: film sound, roll countdown and photo frame wait for a later release, and the two
     /// switches that were left sit in Camera.
-    static let shown: [Tab] = [.look, .colour, .wear, .lab, .camera]
+    static let shown: [Tab] = [.look, .colour, .lens, .wear, .lab, .camera]
     static let effects: [Tab: [Effect]] = [
         .look: [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Halation", key: \.glow, lo: 0, hint: "Red glow round lights"),      // (4 Dec, Pulkit) its real name; "Glow" read too much like Bloom
                 Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas"), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty")],
@@ -72,9 +72,14 @@ struct MoreSheet: View {
                   Effect(name: "Cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan"),
                   Effect(name: "Magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta"),
                   Effect(name: "Yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow")],
-        .wear: [Effect(name: "Dark corners", key: \.corners, lo: -1), Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers"),
-                Effect(name: "Wobble", key: \.wobble, lo: -1, hint: "The picture shakes"), Effect(name: "Dust and hairs", key: \.dust, lo: -1),
+        // (4 Dec, Pulkit) the lens: three new ones, and the two that were always the lens's doing move here from Wear
+        .lens: [Effect(name: "Lens bend", key: \.lens.bend, lo: 0, hint: "Lines curve, up to a fisheye"),
+                Effect(name: "Colour fringing", key: \.lens.fringe, lo: 0, hint: "Red and blue edges"),
+                Effect(name: "Soft edges", key: \.lens.soft, lo: 0, hint: "Blurry toward the corners"),
+                Effect(name: "Dark corners", key: \.corners, lo: -1),
                 Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens")],
+        .wear: [Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers"),
+                Effect(name: "Wobble", key: \.wobble, lo: -1, hint: "The picture shakes"), Effect(name: "Dust and hairs", key: \.dust, lo: -1)],
         .lab: [Effect(name: "Push / pull", key: \.lab.push, lo: -1, fmt: { v in
                     let st = Double(v) * 2
                     return abs(st) < 0.05 ? "None" : String(format: st > 0 ? "Push %.1f stop" : "Pull %.1f stop", abs(st)) + (abs(st) > 1.05 ? "s" : "")

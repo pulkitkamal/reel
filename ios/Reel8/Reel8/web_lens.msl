@@ -1,0 +1,56 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (4 Dec, Pulkit) lens effects, written for the phone (the web app has no such pass): the picture as an old or cheap
+// lens would have drawn it, before the film sees it. uBend: straight lines curve outward, up to a fisheye.
+// uFringe: red and blue part company toward the corners. uSoft: sharp in the middle, soft toward the corners.
+struct UB
+{
+    float uAspect;
+    float uBend;
+    float uFringe;
+    float uSoft;
+};
+
+struct fs_lens_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_lens_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_lens_out fs_lens(fs_lens_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
+{
+    fs_lens_out out = {};
+    // from the centre, measured so that the corners are at distance 1 whatever the picture's shape
+    float2 sc = (float2(u.uAspect, 1.0) * 2.0) / float2(sqrt((u.uAspect * u.uAspect) + 1.0));
+    float2 d = (in.vUv - float2(0.5)) * sc;
+    float r2 = dot(d, d);
+    float k = u.uBend * 0.9;
+    float2 src = (d * (1.0 + (k * r2))) / float2(1.0 + k);          // the corners stay in the corners; the middle swells
+    float a = (u.uFringe * 0.018) * r2;
+    float rad = (u.uSoft * 0.035) * smoothstep(0.15, 1.0, sqrt(r2));
+    int n = (rad > 0.0005) ? 13 : 1;
+    float3 acc = float3(0.0);
+    for (int i = 0; i < n; i++)
+    {
+        float fi = float(i);
+        float rr = rad * sqrt(fi / 12.0);
+        float th = fi * 2.3999631;
+        float2 p = src + (float2(cos(th), sin(th)) * rr);
+        float3 c = uTex.sample(uTexSmplr, float2(0.5) + (p / sc)).xyz;
+        if (a > 0.00001)
+        {
+            c.x = uTex.sample(uTexSmplr, float2(0.5) + ((p * (1.0 + a)) / sc)).x;
+            c.z = uTex.sample(uTexSmplr, float2(0.5) + ((p * (1.0 - a)) / sc)).z;
+        }
+        acc += (c * c);
+    }
+    out.oColor = float4(sqrt(acc / float3(float(n))), 1.0);
+    return out;
+}
