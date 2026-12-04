@@ -21,7 +21,7 @@ struct MoreSheet: View {
     @AppStorage("stepPrint") private var stepPrint = 0
     @AppStorage("stepStrength") private var stepStrength = 2
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
-    static let inlineBodyH: CGFloat = 4 * 60 + 60         // (4 Dec) four settings, and the top of a fifth peeking when there is more
+    static let inlineBodyH: CGFloat = 4 * 60 + 22         // (4 Dec) four settings, and the top of a fifth peeking when there is more
     static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .wear: "film",
                                           .camera: "camera", .more: "slider.horizontal.3", .lab: "flask"]
     static let icons: [String: String] = [
@@ -61,30 +61,20 @@ struct MoreSheet: View {
         var id: String { name }
     }
     enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", wear = "Wear", camera = "Camera", more = "Extras", lab = "Lab" }
-    /// (4 Dec, Pulkit: "less intimidating") three tabs on show. Colour, Wear and Lab live behind Fine-tune in Look
-    static let shown: [Tab] = [.look, .camera, .more]
-    /// the four sliders Look opens with; Wear moves dark corners, flicker, wobble and dust together
-    static let simple: [Effect] = [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Glow", key: \.glow, lo: 0),
-                                   Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm"),
-                                   Effect(name: "Wear", key: \.wearAll, lo: -1)]
-    static let fineLight: [Effect] = [Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Bright areas spread"),
-                                      Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty")]
-    static let fineColour: [Effect] = [Effect(name: "Cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan"),
-                                       Effect(name: "Magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta"),
-                                       Effect(name: "Yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow")]
-    static let fineWear: [Effect] = [Effect(name: "Dark corners", key: \.corners, lo: -1), Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers"),
-                                     Effect(name: "Wobble", key: \.wobble, lo: -1, hint: "The picture shakes"), Effect(name: "Dust and hairs", key: \.dust, lo: -1),
-                                     Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens")]
+    /// (4 Dec, Pulkit: "the previous menu was better in terms of control") every slider one tap away again, in five
+    /// tabs. The More tab is gone: film sound, roll countdown and photo frame wait for a later release, and the two
+    /// switches that were left sit in Camera.
+    static let shown: [Tab] = [.look, .colour, .wear, .lab, .camera]
     static let effects: [Tab: [Effect]] = [
         .look: [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Glow", key: \.glow, lo: 0),
-                Effect(name: "Bloom", key: \.bloom, lo: -1), Effect(name: "Diffusion", key: \.diffusion, lo: 0)],
+                Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Bright areas spread"), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty")],
         .colour: [Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm"),
                   Effect(name: "Cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan"),
                   Effect(name: "Magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta"),
                   Effect(name: "Yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow")],
-        .wear: [Effect(name: "Dark corners", key: \.corners, lo: -1), Effect(name: "Flicker", key: \.flicker, lo: -1),
-                Effect(name: "Wobble", key: \.wobble, lo: -1), Effect(name: "Dust and hairs", key: \.dust, lo: -1),
-                Effect(name: "Lens smudge", key: \.smudge, lo: 0)],
+        .wear: [Effect(name: "Dark corners", key: \.corners, lo: -1), Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers"),
+                Effect(name: "Wobble", key: \.wobble, lo: -1, hint: "The picture shakes"), Effect(name: "Dust and hairs", key: \.dust, lo: -1),
+                Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens")],
         .lab: [Effect(name: "Push / pull", key: \.lab.push, lo: -1, fmt: { v in
                     let st = Double(v) * 2
                     return abs(st) < 0.05 ? "None" : String(format: st > 0 ? "Push %.1f stop" : "Pull %.1f stop", abs(st)) + (abs(st) > 1.05 ? "s" : "")
@@ -99,13 +89,9 @@ struct MoreSheet: View {
     ]
 
     @State private var tab: Tab = .look
-    @State private var fine = false            // Fine-tune is open, inside Look
     @Namespace private var tabNS
     // the extras (3 Dec), kept apart from the look so older saved looks still load
-    @AppStorage("filmSound") private var filmSound = true
     @AppStorage("whirr") private var whirr = false
-    @AppStorage("cartridge") private var cartridge = false
-    @AppStorage("photoFrame") private var photoFrame = 0
     @AppStorage("favs") private var favs = ""
     @AppStorage("filmShow") private var filmShow = "all"
     @AppStorage("newUI") private var newUI = false
@@ -135,7 +121,7 @@ struct MoreSheet: View {
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
     /// the sheet fits the tab that is open, so there is never empty space at the bottom
     static func height(_ t: Tab) -> CGFloat {
-        let body: CGFloat = t == .camera ? 5 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : t == .lab ? labH + 8 : 4 * settingH + 58 + hintH
+        let body: CGFloat = t == .camera ? 5 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
         return top + headH + 28 + tabsH + 8 + body + 12
     }
     static let height: CGFloat = height(.look)
@@ -199,7 +185,7 @@ struct MoreSheet: View {
     }
 
     @ViewBuilder private var tabContent: some View {
-        if tab == .camera { cameraCard } else if tab == .more { moreCard } else if fine { fineCard } else { lookCard }
+        if tab == .camera { cameraCard } else if tab == .lab { labRows } else { sliders(Self.effects[tab] ?? []) }
     }
     private var fade: some View {
         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
@@ -277,51 +263,11 @@ struct MoreSheet: View {
         .padding(.horizontal, -8).padding(.bottom, 2)             // out to the picture's edges
     }
 
-    // MARK: - Look: four sliders, and everything else behind Fine-tune (4 Dec)
-    private var lookCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Self.simple) { e in sliderRow(e) }
-            Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { fine = true }; tick() } label: {
-                HStack {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 15)).foregroundStyle(R8.text.opacity(0.7))
-                    Text("Fine-tune").font(.subheadline)
-                    Spacer()
-                    Text("Colour, wear and the lab").font(.caption).foregroundStyle(R8.text.opacity(0.45))
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(R8.text.opacity(0.45))
-                }
-                .padding(.horizontal, 14).frame(height: 44)
-                .background(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous).fill(R8.pillGrey))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(GlassPress())
-            .padding(.top, 14)
-        }
-    }
-    private func section(_ name: String) -> some View {
-        Text(name).font(.caption.weight(.semibold)).foregroundStyle(R8.accent)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22)
-    }
-    private var fineCard: some View {
+    // MARK: - the Lab: darkroom choices for people who want them. All off to start
+    private var labRows: some View {
         let can = Lab.negative[film.id] != nil, pr = look.lab.print
         return VStack(alignment: .leading, spacing: 0) {
-            Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { fine = false }; tick() } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold))
-                    Text("Fine-tune").font(.subheadline.weight(.semibold))
-                    Spacer()
-                }
-                .frame(height: 36).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back to the simple sliders")
-            section("Light")
-            ForEach(Self.fineLight) { e in sliderRow(e) }
-            section("Colour")
-            ForEach(Self.fineColour) { e in sliderRow(e) }
-            section("Wear")
-            ForEach(Self.fineWear) { e in sliderRow(e) }
-            section("Lab")
-            if can {
+            if can {                                        // a film with no print choice shows no Print row
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
                         named("Print")
@@ -405,32 +351,19 @@ struct MoreSheet: View {
                 }
                 divider
                 switchRow("Auto exposure", $look.autoExposure)
+                divider
+                switchRow("Light leak when a clip starts", $look.leak)
+                divider
+                switchRow("Camera whirr", $whirr)
+                // the credit must stay in sight (CC BY-SA): it sat on the More tab, which is gone
+                Text("Film colours use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
+                    .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity).padding(.vertical, 16)
             }
             .tint(R8.accent)
             .padding(.top, inline ? 0 : 8)       // under the picture the five rows fit exactly, so the Camera tab does not scroll by a hair
         }
-    }
-
-    // MARK: - more: sound, the roll, photo frames, which films the strip shows
-    private var moreCard: some View {
-        VStack(spacing: 0) {
-            // (4 Dec, Pulkit) My films moved to the button on the picture's top right; no longer listed here
-            switchRow("Film sound", $filmSound)
-            divider
-            switchRow("Camera whirr", $whirr)
-            divider
-            switchRow("Roll countdown", $cartridge)
-            divider
-            pillRow("Photo frame", ["None", "Film", "Date"], selected: photoFrame) { i in photoFrame = i }
-            divider
-            switchRow("Light leak when a clip starts", $look.leak)
-            Text("Film colours use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
-                .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity).padding(.vertical, 16)
-        }
-        .tint(R8.accent)
-        .padding(.top, inline ? 0 : 8)
     }
 
     private var divider: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }

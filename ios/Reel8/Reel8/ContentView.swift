@@ -180,6 +180,9 @@ struct ContentView: View {
             }
         }
         .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
+            // (4 Dec, Pulkit) film sound, roll countdown and photo frame left the settings for now ("maybe next release"):
+            // the sound stays on, the other two are off, so nobody is left with one they cannot switch back
+            UserDefaults.standard.set(true, forKey: "filmSound"); cartridge = false; photoFrame = 0
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
             cam.onFilmPicked = { i in                                     // Camera Control: slide along the side button for films
                 guard !recording, Films.all.indices.contains(i), i != filmIndex else { return }
