@@ -5,6 +5,8 @@ import UIKit
 /// The film's name on the left, put-back and done on the right; four tabs; under them one card with every
 /// control of that tab showing at once. Spacing to Pulkit's system: 12 at the sides, 16 between blocks, 8 between items.
 struct MoreSheet: View {
+    /// (4 Dec) a photo from the library is being developed: the camera-only rows (shape, step print) are left out
+    var developing = false
     @Binding var look: Look
     @ObservedObject var cam: CameraModel
     let film: Film
@@ -237,7 +239,6 @@ struct MoreSheet: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
     static let barH: CGFloat = 60
-    static let barTint = Color(white: 0.5).opacity(0.22)
     /// (4 Dec, Pulkit) the same liquid glass as the buttons under the viewfinder: the dark glass pill behind, and the
     /// lens that sits under the chosen tab, slides to the next one and bends what is under it. The bar reaches the
     /// picture's own left and right edges.
@@ -315,10 +316,12 @@ struct MoreSheet: View {
             VStack(spacing: 0) {
                 pillRow("Frame rate", ["18", "24"], selected: fps == 18 ? 0 : 1) { i in guard !recording else { return }; fps = i == 0 ? 18 : 24 }
                 divider
+                if !developing {                 // a photo being developed keeps its own shape
                 pillRow("Shape", ["1:1", "4:3", "16:9"], selected: ["1:1", "4:3", "16:9"].firstIndex(of: shape) ?? 1) { i in
                     guard !recording else { return }; shape = ["1:1", "4:3", "16:9"][i]
                 }
                 divider
+                }
                 pillRow("White balance", ["Auto", "Sun", "Cloud", "Lamp"], icons: ["a.circle", "sun.max", "cloud", "lightbulb"], selected: whiteBalance) { i in whiteBalance = i; cam.setWhiteBalance(i) }
                 divider
                 // (4 Dec, Pulkit's idea) smeared, stuttering movement, as in Chungking Express
@@ -771,7 +774,7 @@ struct ConfirmPanel: View {
                 HStack(spacing: 8) {
                     Button(action: cancel) {
                         Text("Keep").font(.body.weight(.medium)).foregroundStyle(R8.text)
-                            .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(Color(white: 0.17)))
+                            .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(Color.white.opacity(0.1)))
                     }
                     Button(action: confirm) {
                         Text(action).font(.body.weight(.semibold)).foregroundStyle(Color(red: 0.1, green: 0.02, blue: 0.01))
@@ -783,7 +786,7 @@ struct ConfirmPanel: View {
             }
             .foregroundStyle(R8.text)
             .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 18)
-            .background(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous).fill(Color(white: 0.09)))
+            .barGlass(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))            // floating: the floating glass
             .padding(.horizontal, 12).padding(.bottom, 8)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }

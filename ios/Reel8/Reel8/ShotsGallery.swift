@@ -105,8 +105,12 @@ struct ShotsGallery: View {
                     if selecting {
                         Button {
                             withAnimation(.snappy(duration: 0.15)) { picked = picked.count == shots.list.count ? [] : Set(shots.list.map { $0.id }) }
-                        } label: { Text(picked.count == shots.list.count ? "None" : "All").font(.body).foregroundStyle(R8.text) }
-                        .padding(.trailing, 8)
+                        } label: {
+                            Image(systemName: picked.count == shots.list.count ? "checklist.unchecked" : "checklist.checked").resizable().scaledToFit()
+                                .foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 18, onBlack: true))
+                        }
+                        .padding(.trailing, 2)
+                        .accessibilityLabel(picked.count == shots.list.count ? "Select none" : "Select all")
                         Button { stopSelecting() } label: { Image(systemName: "xmark").resizable().scaledToFit().foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 14, onBlack: true)) }
                             .accessibilityLabel("Stop selecting")
                     } else {
@@ -147,8 +151,9 @@ struct ShotsGallery: View {
                             Text("Press the shutter to film a clip\nor take a photo.").font(.subheadline).foregroundStyle(R8.text.opacity(0.55))
                                 .multilineTextAlignment(.center).padding(.top, 6)
                             Button { dismiss() } label: {
-                                Text("Open the camera").font(.subheadline.weight(.semibold)).foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
-                                    .padding(.horizontal, 20).frame(height: 40).background(Capsule().fill(R8.accent))
+                                // (4 Dec) the same dark glass pill as every button on black, with the word in orange
+                                Label("Open the camera", systemImage: "camera.fill").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
+                                    .padding(.horizontal, 20).frame(height: R8.round).containerGlass(Capsule())
                             }
                             .buttonStyle(GlassPress()).padding(.top, 18)
                         }

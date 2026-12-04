@@ -142,7 +142,7 @@ struct StepIntro: View {
             }
             .foregroundStyle(R8.text)
             .padding(20)
-            .background(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous).fill(Color(white: 0.09)))
+            .barGlass(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))
             .padding(.horizontal, 24)
         }
     }

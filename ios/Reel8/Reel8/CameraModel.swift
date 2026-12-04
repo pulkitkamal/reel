@@ -264,27 +264,6 @@ final class CameraModel: NSObject, ObservableObject,
         r.setShape(lastShape)
     }
 
-    /// (4 Dec) Bring in your own photo: the film is shown this photo in place of the camera's picture, takes its
-    /// photograph of it, and the camera's own picture and shape come back. done(nil) if it could not be done.
-    func develop(_ image: UIImage, done: @escaping (UIImage?) -> Void) {
-        guard let r = renderer, !recorder.isRecording, let pb = PhotoImport.pixelBuffer(from: image) else { done(nil); return }
-        let size = PhotoImport.frameSize(width: CVPixelBufferGetWidth(pb), height: CVPixelBufferGetHeight(pb))
-        let wasMirror = r.mirror, wasStep = r.step
-        r.mirror = false; r.step = 0
-        r.setShape(width: size.0, height: size.1)
-        holdLock.lock(); holding = true; held = pb; holdLock.unlock()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {               // a moment for the film to settle on the photo
-            r.takePhoto { img in
-                DispatchQueue.main.async {
-                    self.holdPicture(false)
-                    r.mirror = wasMirror; r.step = wasStep
-                    r.setShape(self.lastShape)
-                    done(img)
-                }
-            }
-        }
-    }
-
     func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
         if output === videoOut {
             guard var pb = CMSampleBufferGetImageBuffer(sb) else { return }

@@ -122,7 +122,7 @@ struct ContentView: View {
                     if newUI { newControls }
                     else if showMore {
                         // settings take the place of the buttons; the picture moves up and stays whole (3 Dec, Pulkit's idea)
-                        MoreSheet(look: $look, cam: cam, film: film,
+                        MoreSheet(developing: developing, look: $look, cam: cam, film: film,
                                   fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
                                   shape: $shape, recording: recording, inline: true,
                                   onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
@@ -305,7 +305,7 @@ struct ContentView: View {
                         else { filmStrip.padding(.horizontal, 12).padding(.bottom, 12).opacity(showMore ? 0 : 1) }   // the films at the foot, no bar
                     }
                     .overlay(alignment: .bottom) {                       // first-time tips, once
-                        if launched && tipStep < 3 && !recording && !newUI && !showMore {
+                        if launched && tipStep < Self.tips.count && !recording && !newUI && !showMore && !developing {
                             tipCard.padding(.horizontal, 12).padding(.bottom, 72)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
@@ -787,21 +787,25 @@ struct ContentView: View {
         ("Pick a film", "Swipe the film names. Tap the one in the middle for its settings."),
         ("Light and contrast", "Slide up or down on the picture: the right side for light, the left side for contrast."),
         ("See the difference", "Hold the picture to see it without the film's effects."),
+        // (4 Dec) the three below came later; someone who has seen the first three is shown these once
+        ("More films", "Tap the film stack at the top right to choose which films sit in your strip."),
+        ("Three ways to shoot", "The switch under the picture: video, step print, or photo. Step print smears and stutters movement."),
+        ("Night burst", "In photo, hold the shutter. Eight flashes become a loop you can share as a GIF."),
     ]
     private var tipCard: some View {
         let t = Self.tips[min(tipStep, Self.tips.count - 1)]
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Tip \(tipStep + 1) of 3").font(.caption).foregroundStyle(R8.text.opacity(0.5))
+            Text("Tip \(tipStep + 1) of \(Self.tips.count)").font(.caption).foregroundStyle(R8.text.opacity(0.5))
             Text(t.0).font(.headline).foregroundStyle(R8.text)
             Text(t.1).font(.subheadline).foregroundStyle(R8.text.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 16) {
                 Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { tipStep += 1 }; tick() } label: {
-                    Text(tipStep < 2 ? "Next" : "Got it").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
+                    Text(tipStep < Self.tips.count - 1 ? "Next" : "Got it").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
                         .padding(.horizontal, 16).frame(height: 36).background(Capsule().fill(MoreSheet.chosen))
                 }
                 .buttonStyle(GlassPress())
-                if tipStep < 2 {
-                    Button("Skip") { withAnimation(.easeOut(duration: 0.25)) { tipStep = 3 } }
+                if tipStep < Self.tips.count - 1 {
+                    Button("Skip") { withAnimation(.easeOut(duration: 0.25)) { tipStep = Self.tips.count } }
                         .font(.subheadline).foregroundStyle(R8.text.opacity(0.6))
                 }
             }
@@ -809,7 +813,7 @@ struct ContentView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous).fill(Color(white: 0.05).opacity(0.94)))
+        .barGlass(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))        // floating over the picture: the floating glass
         .id(tipStep)
     }
 
