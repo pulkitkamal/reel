@@ -194,6 +194,7 @@ private struct ShotPage: View {
                     .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: p.currentItem)) { _ in
                         p.seek(to: .zero); p.play()                      // clips loop, as a projector on a loop
                     }
+                    .aspectRatio(max(shot.aspect, 0.1), contentMode: .fit)   // the clip's own shape, so the rounded corners sit on the clip itself
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             } else {
                 Color.black
