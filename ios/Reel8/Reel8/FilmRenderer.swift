@@ -431,7 +431,9 @@ final class FilmRenderer {
             // halation jumped between its daylight strength and 30 times that. Day or night now comes from the camera's
             // true exposure, eased over a second and a half. The exposure correction stays off: it made the glow far too strong.
             real = ["uReal": .f(1), "uRealDay": .f(Float(day)), "uRealExp": .f(Self.realLight ? Float(ex) : 1)]
+#if DEBUG
             if now - realLogT > 2000 { realLogT = now; print(String(format: "Reel8 light: camera %.3f  film %.3f  day %.2f  exp %.2f", camGain, exp2(filmLog), day, ex)) }
+            #endif
         }
         let hv: [String: WebGPU.V] = ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uArea": .f(H0["area"]!), "uBn": .f(H0["night"]!), "uBd": .f(H0["day"]!), "uEmax": .f(1)]
         _ = gpu.use("hotw", hv.merging(real) { $1 })
@@ -554,7 +556,10 @@ final class FilmRenderer {
         U["uGrain"] = .f(stG * s.grainAmt * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, 0, seed])        // the film gate is parked (3 Dec)
-        U["uLab4"] = .v([max(0, min(1, lb.edge)) * 3.5, 2.5, max(0, min(1, lb.smear)), 0])   // VHS edge outline and colour smear
+        // (4 Dec) on the Sharp frame the outline and the smear were measured in its smaller dots, so both came out about half
+        // as wide as on Film. They now grow with the frame, and look the same on both.
+        let labK = max(1, Float(min(pw, ph)) / 520)
+        U["uLab4"] = .v([max(0, min(1, lb.edge)) * 3.5, 2.5 * labK, max(0, min(1, lb.smear)), labK])   // VHS edge outline and colour smear
         U["uGs"] = .f(GM.gs * gpx)
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)

@@ -73,3 +73,8 @@ Parked: imported clips and their sound; the aspect ratio true frame.
 - Link page: /r/index.html on the site; opens the app with reel8://r?d=… (Info.plist beside the project holds the reel8 link type).
 - Open: what to do when a recipe uses a film the receiver has not got (paid films later). For now the settings are added and the film stays.
 - Not done: scanning a QR code from inside the app.
+
+## 4 Dec, evening: hygiene pass
+- Fixed: Edge outline and Colour smear now the same width on Sharp as on Film; phone no longer auto-locks mid-clip; the "Reel8 light" console line is debug-only; one VoiceOver label said "favourites" (now "My films").
+- Checked, fine: no crash-prone unwraps on user data; recording stops and saves when the app leaves the screen; save failures tell the user; clips cleaned up on delete.
+- Left for Pulkit to decide: remove parked code (NewUI, film sound, roll countdown, photo frame); privacy file needed before the App Store; about 20 icon buttons on the camera screen have no VoiceOver label; text does not grow with the phone's text-size setting; grain and glow not retuned for Sharp; saved photos only 1152 wide.

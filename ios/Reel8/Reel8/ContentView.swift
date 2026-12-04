@@ -729,6 +729,7 @@ struct ContentView: View {
             if photoMode && !bursting { burstFired = true; startBurst() }
         })
         .onChange(of: recording) { _, on in
+            UIApplication.shared.isIdleTimerDisabled = on        // (4 Dec) the phone must not dim and lock itself in the middle of a clip
             if on && stepPrint == 0 { withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { breathe = true } }
             else { withAnimation(.easeOut(duration: 0.2)) { breathe = false } }
         }
@@ -1186,7 +1187,7 @@ extension ContentView {
                         .frame(width: 32, height: 32)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(fav ? "Remove from favourites" : "Add to favourites")
+                .accessibilityLabel(fav ? "Remove from My films" : "Add to My films")
             }
             .frame(height: 24)
             ScrollViewReader { proxy in
