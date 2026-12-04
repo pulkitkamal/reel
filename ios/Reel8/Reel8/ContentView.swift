@@ -110,10 +110,18 @@ struct ContentView: View {
             }
             .padding(.horizontal, 12)
             if let toast {
-                Text(toast).font(.subheadline.weight(.medium)).foregroundStyle(.white)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .glass(Capsule(), interactive: false)
-                    .padding(.top, 120).transition(.opacity).allowsHitTesting(false)
+                HStack(spacing: 8) {                                 // (4 Dec) our own small message: a dark pill with a little mark
+                    if toast.hasPrefix("Saved") { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(R8.accent) }
+                    else if toast.contains("My films") { Image(systemName: "star.fill").font(.caption).foregroundStyle(R8.accent) }
+                    else if toast.hasPrefix("Stop") || toast.hasPrefix("Could not") || toast.hasPrefix("Allow") {
+                        Circle().fill(Color(red: 1, green: 0.42, blue: 0.38)).frame(width: 8, height: 8)
+                    }
+                    Text(toast).font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
+                }
+                .padding(.horizontal, 16).frame(height: 40)
+                .background(Capsule().fill(Color(white: 0.11)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
+                .padding(.top, 120).transition(.opacity.combined(with: .scale(scale: 0.94))).allowsHitTesting(false)
             }
             if cam.denied { deniedCard.frame(maxHeight: .infinity) }
         }

@@ -101,8 +101,28 @@ struct ShotsGallery: View {
                 .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 2)
                 ScrollView {
                     if shots.list.isEmpty {
-                        ContentUnavailableView("No shots yet", systemImage: "film", description: Text("Press the shutter to film a clip or take a photo."))
-                            .padding(.top, 120)
+                        VStack(spacing: 0) {                         // (4 Dec) our own empty wall
+                            HStack(alignment: .top, spacing: 8) {
+                                ForEach(0..<2, id: \.self) { c in
+                                    VStack(spacing: 8) {
+                                        ForEach(0..<2, id: \.self) { row in
+                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                .strokeBorder(R8.text.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                                                .frame(height: FilmPicker.height(row: row, col: c))
+                                        }
+                                    }
+                                }
+                            }
+                            Text("Your shots will live here").font(.headline).padding(.top, 28)
+                            Text("Press the shutter to film a clip\nor take a photo.").font(.subheadline).foregroundStyle(R8.text.opacity(0.55))
+                                .multilineTextAlignment(.center).padding(.top, 6)
+                            Button { dismiss() } label: {
+                                Text("Open the camera").font(.subheadline.weight(.semibold)).foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                                    .padding(.horizontal, 20).frame(height: 40).background(Capsule().fill(R8.accent))
+                            }
+                            .buttonStyle(GlassPress()).padding(.top, 18)
+                        }
+                        .padding(.horizontal, 20).padding(.top, 14)
                     } else {
                         let cols = masonry(shots.list)
                         HStack(alignment: .top, spacing: 8) {
@@ -140,7 +160,7 @@ struct ShotsGallery: View {
                                 stopSelecting()
                             } label: { pill("Save", "square.and.arrow.down") }
                             Spacer(minLength: 8)
-                            Button { askDelete = true } label: { pill("Delete", "trash", tint: Color(red: 1, green: 0.42, blue: 0.38)) }
+                            Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { askDelete = true } } label: { pill("Delete", "trash", tint: Color(red: 1, green: 0.42, blue: 0.38)) }
                         }
                         .buttonStyle(GlassPress())
                         .disabled(none).opacity(none ? 0.45 : 1)
@@ -151,11 +171,16 @@ struct ShotsGallery: View {
             }
             .foregroundStyle(R8.text)
             .background(Color.black.ignoresSafeArea())
-            .confirmationDialog(picked.count == 1 ? "Delete this shot?" : "Delete \(picked.count) shots?", isPresented: $askDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    let list = chosen
-                    withAnimation(.snappy) { for s in list { shots.delete(s) } }
-                    stopSelecting()
+            .overlay {
+                if askDelete {
+                    ConfirmPanel(title: picked.count == 1 ? "Delete this shot?" : "Delete \(picked.count) shots?",
+                                 message: "Removed from Reel 8. Shots you saved to Photos stay there.", action: "Delete",
+                                 confirm: {
+                                     let list = chosen
+                                     withAnimation(.snappy) { for s in list { shots.delete(s) }; askDelete = false }
+                                     stopSelecting()
+                                 },
+                                 cancel: { withAnimation(.snappy(duration: 0.2)) { askDelete = false } })
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -221,7 +246,7 @@ struct ShotPager: View {
                 .disabled(s.saved)
                 .accessibilityLabel(s.saved ? "Saved to Photos" : "Save to Photos")
                 Spacer(minLength: 8)
-                Button { asking = true } label: { pill("Delete", "trash", tint: Color(red: 1, green: 0.42, blue: 0.38)) }
+                Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { asking = true } } label: { pill("Delete", "trash", tint: Color(red: 1, green: 0.42, blue: 0.38)) }
             }
         }
         .buttonStyle(GlassPress())
@@ -244,12 +269,17 @@ struct ShotPager: View {
         .background(Color.black.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar, .bottomBar)
         .statusBarHidden(!chrome)
-        .confirmationDialog("Delete this shot?", isPresented: $asking, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                guard let s = shot else { return }
-                let i = shots.list.firstIndex(of: s) ?? 0
-                shots.delete(s)
-                if shots.list.isEmpty { dismiss() } else { current = shots.list[min(i, shots.list.count - 1)].id }
+        .overlay {
+            if asking {
+                ConfirmPanel(title: "Delete this shot?", message: "Removed from Reel 8. If you saved it to Photos, it stays there.", action: "Delete",
+                             confirm: {
+                                 asking = false
+                                 guard let s = shot else { return }
+                                 let i = shots.list.firstIndex(of: s) ?? 0
+                                 shots.delete(s)
+                                 if shots.list.isEmpty { dismiss() } else { current = shots.list[min(i, shots.list.count - 1)].id }
+                             },
+                             cancel: { withAnimation(.snappy(duration: 0.2)) { asking = false } })
             }
         }
     }

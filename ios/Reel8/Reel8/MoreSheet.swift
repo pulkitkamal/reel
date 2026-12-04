@@ -42,9 +42,9 @@ struct MoreSheet: View {
         HStack(spacing: 8) {
             named(name)
             Spacer(minLength: 8)
-            Toggle(name, isOn: on).labelsHidden().fixedSize()
+            Toggle(name, isOn: on).labelsHidden().toggleStyle(R8Switch()).fixedSize()
         }
-        .frame(height: Self.rowH)
+        .frame(height: inline ? 60 : Self.rowH)
     }
     private var bodyH: CGFloat { inline ? Self.inlineBodyH : Self.labH }
 
@@ -126,8 +126,7 @@ struct MoreSheet: View {
                 header
                 Spacer().frame(height: 28)
             }
-            tabs
-            Spacer().frame(height: inline ? 0 : 8)
+            if !inline { tabs; Spacer().frame(height: 8) }
             if tab == .lab { labCard }
             else if inline {
                 ScrollView(.vertical) { tabContent.padding(.trailing, 4) }
@@ -137,9 +136,9 @@ struct MoreSheet: View {
                     .scrollIndicatorsFlash(onAppear: true)
                     .mask(fade)
             } else { tabContent }
-            if !inline { Spacer(minLength: 0) }
+            if !inline { Spacer(minLength: 0) } else { tabBar.padding(.top, 10) }
         }
-        .padding(.horizontal, inline ? 8 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 8 : 0)
+        .padding(.horizontal, inline ? 8 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 4 : 0)
         .foregroundStyle(R8.text)
         .background(Color.black)
         .preferredColorScheme(.dark)
@@ -216,6 +215,33 @@ struct MoreSheet: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.1)).frame(height: 0.5) }
     }
 
+    /// (4 Dec, Pulkit) the tabs as one rounded bar floating at the foot; the open one is orange with a small dot under it
+    private var tabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(Tab.allCases, id: \.self) { t in
+                let on = tab == t
+                Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { tab = t }; tick() } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: Self.tabIcons[t] ?? "circle").font(.system(size: 18))
+                            .symbolEffect(.bounce, value: on)
+                            .frame(height: 22)
+                        Text(t.rawValue).font(.system(size: 10.5, weight: on ? .semibold : .regular))
+                        Circle().fill(R8.accent).frame(width: 4, height: 4).opacity(on ? 1 : 0)
+                    }
+                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.55))
+                    .frame(maxWidth: .infinity).frame(height: 68).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(t.rawValue)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 8)
+        .background(Capsule().fill(Color(white: 0.12)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
+        .padding(.horizontal, 6)
+    }
+
     // MARK: - the sliders, straight on black
     private func sliders(_ list: [Effect]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -263,7 +289,7 @@ struct MoreSheet: View {
     private var cameraCard: some View {
         VStack(spacing: 12) {
             VStack(spacing: 0) {
-                pillRow("Frame rate", ["18 fps", "24 fps"], selected: fps == 18 ? 0 : 1) { i in guard !recording else { return }; fps = i == 0 ? 18 : 24 }
+                pillRow("Frame rate", ["18", "24"], selected: fps == 18 ? 0 : 1) { i in guard !recording else { return }; fps = i == 0 ? 18 : 24 }
                 divider
                 pillRow("Shape", ["1:1", "4:3", "16:9"], selected: ["1:1", "4:3", "16:9"].firstIndex(of: shape) ?? 1) { i in
                     guard !recording else { return }; shape = ["1:1", "4:3", "16:9"][i]
@@ -283,14 +309,6 @@ struct MoreSheet: View {
     // MARK: - more: sound, the roll, photo frames, which films the strip shows
     private var moreCard: some View {
         VStack(spacing: 0) {
-            switchRow("Film sound", $filmSound)
-            divider
-            switchRow("Camera whirr", $whirr)
-            divider
-            switchRow("Roll countdown (3:20 a cartridge)", $cartridge)
-            divider
-            pillRow("Photo frame", ["None", "Film", "Date"], selected: photoFrame) { i in photoFrame = i }
-            divider
             Button { pickFilms = true; tick() } label: {
                 HStack(spacing: 6) {
                     named("My films")
@@ -298,17 +316,25 @@ struct MoreSheet: View {
                     Text("\(Self.favList(favs).count) of \(Self.stackMax)").font(.footnote.monospacedDigit()).foregroundStyle(R8.accent)
                     Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(R8.text.opacity(0.4))
                 }
-                .frame(height: Self.rowH).contentShape(Rectangle())
+                .frame(height: inline ? 60 : Self.rowH).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .sheet(isPresented: $pickFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
+            divider
+            switchRow("Film sound", $filmSound)
+            divider
+            switchRow("Camera whirr", $whirr)
+            divider
+            switchRow("Roll countdown", $cartridge)
+            divider
+            pillRow("Photo frame", ["None", "Film", "Date"], selected: photoFrame) { i in photoFrame = i }
             Text("Film colours use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity).padding(.vertical, 16)
         }
         .tint(R8.accent)
-        .padding(.top, 8)
+        .padding(.top, inline ? 0 : 8)
     }
 
     // MARK: - the Lab (3 Dec): darkroom choices for people who want them. All off to start; the camera stays point and shoot
@@ -316,30 +342,31 @@ struct MoreSheet: View {
         let can = Lab.negative[film.id] != nil, pr = look.lab.print
         return ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline) {
-                        named("Print")
-                        Spacer()
-                        Text(can ? Lab.prints[min(pr, Lab.prints.count - 1)].about : "This film has no print choice")
-                            .font(.caption).foregroundStyle(R8.text.opacity(0.45)).lineLimit(1)
-                    }
-                    HStack(spacing: 0) {
-                        ForEach(Lab.prints.indices, id: \.self) { i in
-                            Button { guard can else { return }; withAnimation(.snappy(duration: 0.25)) { look.lab.print = i }; tick() } label: {
-                                Text(Lab.prints[i].short).font(.footnote)
-                                    .foregroundStyle(can && i == pr ? R8.accent : R8.text)
-                                    .frame(maxWidth: .infinity).frame(height: 28)
-                                    .background { if can && i == pr { Capsule().fill(Self.chosen) } }
-                                    .contentShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
+                if can {                                        // (4 Dec) no greyed-out bar: a film with no print choice shows no Print row
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .firstTextBaseline) {
+                            named("Print")
+                            Spacer()
+                            Text(Lab.prints[min(pr, Lab.prints.count - 1)].about).font(.caption).foregroundStyle(R8.accent).lineLimit(1)
                         }
+                        HStack(spacing: 0) {
+                            ForEach(Lab.prints.indices, id: \.self) { i in
+                                let on = i == pr
+                                Button { withAnimation(.snappy(duration: 0.25)) { look.lab.print = i }; tick() } label: {
+                                    Text(Lab.prints[i].short).font(.footnote.weight(on ? .semibold : .regular))
+                                        .foregroundStyle(on ? Color(red: 0.1, green: 0.06, blue: 0.02) : R8.text.opacity(0.75))
+                                        .frame(maxWidth: .infinity).frame(height: 30)
+                                        .background { if on { Capsule().fill(R8.accent) } }
+                                        .contentShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(3)
+                        .background(Capsule().fill(Color.white.opacity(0.08)))
                     }
-                    .padding(2)
-                    .background(Capsule().fill(Self.back))
-                    .opacity(can ? 1 : 0.4)
+                    .padding(.top, 14).padding(.bottom, 6)
                 }
-                .padding(.top, 14)
                 ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
                 Text("Prints are spektrafilm's measured print films and papers (Andrea Volpato, CC BY-SA 4.0).")
                     .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
@@ -349,7 +376,7 @@ struct MoreSheet: View {
         .frame(height: bodyH)
         .scrollIndicatorsFlash(onAppear: true)
         .mask(fade)
-        .padding(.top, 8)
+        .padding(.top, inline ? 0 : 8)
     }
 
     private var divider: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
@@ -357,25 +384,26 @@ struct MoreSheet: View {
     private func pillRow(_ name: String, _ items: [String], selected: Int, pick: @escaping (Int) -> Void) -> some View {
         HStack(spacing: 8) {
             named(name)
-            Spacer(minLength: 8)
+            Spacer(minLength: 12)
             HStack(spacing: 0) {
                 ForEach(items.indices, id: \.self) { i in
+                    let on = i == selected
                     Button { pick(i); tick() } label: {
-                        Text(items[i]).font(.footnote).monospacedDigit()
-                            .foregroundStyle(i == selected ? R8.accent : R8.text)
-                            .frame(maxWidth: .infinity).frame(height: 28)
-                            .background { if i == selected { Capsule().fill(Self.chosen) } }
+                        Text(items[i]).font(.footnote.weight(on ? .semibold : .regular)).monospacedDigit()
+                            .foregroundStyle(on ? Color(red: 0.1, green: 0.06, blue: 0.02) : R8.text.opacity(0.75))
+                            .frame(maxWidth: .infinity).frame(height: 30)
+                            .background { if on { Capsule().fill(R8.accent) } }
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(2)
-            .frame(width: 204)
-            .background(Capsule().fill(Self.back))
+            .padding(3)
+            .frame(width: 216)
+            .background(Capsule().fill(Color.white.opacity(0.08)))
             .opacity(recording ? 0.5 : 1)
         }
-        .frame(height: Self.rowH)
+        .frame(height: inline ? 60 : Self.rowH)
     }
 
     private func tick() { Haptics.tick() }
@@ -716,5 +744,59 @@ private struct ActionPill: ViewModifier {
         content.font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon)
             .padding(.horizontal, 14).frame(height: 36)
             .background(Capsule().fill(Color.white.opacity(0.1)))
+    }
+}
+
+
+/// (4 Dec) Our own switch: orange with a dark knob when on, grey with a cream knob when off
+struct R8Switch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let on = configuration.isOn
+        return Capsule().fill(on ? R8.accent : Color.white.opacity(0.14))
+            .frame(width: 48, height: 28)
+            .overlay(alignment: on ? .trailing : .leading) {
+                Circle().fill(on ? Color(red: 0.1, green: 0.06, blue: 0.02) : R8.text).frame(width: 22, height: 22).padding(3)
+            }
+            .animation(.spring(response: 0.28, dampingFraction: 0.75), value: on)
+            .contentShape(Capsule())
+            .onTapGesture { configuration.isOn.toggle(); Haptics.tick() }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityValue(on ? "On" : "Off")
+    }
+}
+
+/// (4 Dec) Our own "are you sure" panel, at the foot of the screen: Keep, or the red action
+struct ConfirmPanel: View {
+    let title: String
+    let message: String
+    let action: String
+    var confirm: () -> Void
+    var cancel: () -> Void
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.55).ignoresSafeArea().onTapGesture(perform: cancel)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.headline)
+                Text(message).font(.subheadline).foregroundStyle(R8.text.opacity(0.55)).padding(.top, 6)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button(action: cancel) {
+                        Text("Keep").font(.body.weight(.medium)).foregroundStyle(R8.text)
+                            .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(Color(white: 0.17)))
+                    }
+                    Button(action: confirm) {
+                        Text(action).font(.body.weight(.semibold)).foregroundStyle(Color(red: 0.1, green: 0.02, blue: 0.01))
+                            .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(Color(red: 1, green: 0.42, blue: 0.38)))
+                    }
+                }
+                .buttonStyle(GlassPress())
+                .padding(.top, 18)
+            }
+            .foregroundStyle(R8.text)
+            .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 18)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(white: 0.09)))
+            .padding(.horizontal, 12).padding(.bottom, 8)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
     }
 }
