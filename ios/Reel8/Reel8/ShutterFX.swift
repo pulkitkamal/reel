@@ -68,7 +68,13 @@ private struct Comet: View {
     @State private var spin = false
     var body: some View {
         Circle().trim(from: 0, to: 0.42)
-            .stroke(AngularGradient(stops: [.init(color: R8.accent.opacity(0), location: 0), .init(color: R8.accent, location: 0.42)], center: .center),
+            // (4 Dec, Pulkit: "the gradient is not right") the colour stayed full orange all the way round past the head, so
+            // the round end of the faint tail landed in full orange and showed as a bright dot. Now it is clear on both sides
+            // of the light, and the tail fades in a curve, not a straight ramp, so it thins out smoothly.
+            .stroke(AngularGradient(stops: [.init(color: R8.accent.opacity(0), location: 0), .init(color: R8.accent.opacity(0.06), location: 0.14),
+                                            .init(color: R8.accent.opacity(0.28), location: 0.26), .init(color: R8.accent.opacity(0.68), location: 0.36),
+                                            .init(color: R8.accent, location: 0.42), .init(color: R8.accent, location: 0.47),
+                                            .init(color: R8.accent.opacity(0), location: 0.56), .init(color: R8.accent.opacity(0), location: 1)], center: .center),
                     style: StrokeStyle(lineWidth: 3, lineCap: .round))
             .frame(width: 90, height: 90)
             .rotationEffect(.degrees(spin ? 360 : 0))
