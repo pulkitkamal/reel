@@ -14,7 +14,6 @@ struct UB
     float uFringe;
     float uSoft;
     float uPurple;
-    float uLean;
 };
 
 struct fs_lens_out
@@ -44,10 +43,6 @@ fragment fs_lens_out fs_lens(fs_lens_in in [[stage_in]], constant UB& u [[buffer
     }
     float a = (u.uFringe * 0.018) * r2;
     float rad = (u.uSoft * 0.035) * smoothstep(0.15, 1.0, sqrt(r2));
-    // uLean: a lens knocked a little out of line. One side of the picture (right above 0, left below) is a touch softer,
-    // growing gently from the middle to that edge
-    float nx = d.x / (sc.x * 0.5);
-    rad += (abs(u.uLean) * 0.022) * smoothstep(-0.15, 1.0, nx * sign(u.uLean));
     int n = (rad > 0.0005) ? 13 : 1;
     float3 acc = float3(0.0);
     for (int i = 0; i < n; i++)

@@ -81,7 +81,6 @@ struct MoreSheet: View {
                 Effect(name: "Colour fringing", key: \.lens.fringe, lo: 0, hint: "Red and blue edges"),
                 Effect(name: "Purple fringing", key: \.lens.purple, lo: 0, hint: "Purple edge on bright things"),
                 Effect(name: "Soft edges", key: \.lens.soft, lo: 0, hint: "Blurry toward the corners"),
-                Effect(name: "One-sided softness", key: \.lens.lean, lo: -1, left: "Left", right: "Right", hint: "One side a touch softer"),
                 Effect(name: "Dark corners", key: \.corners, lo: -1),
                 Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens")],
         .wear: [Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers"),
