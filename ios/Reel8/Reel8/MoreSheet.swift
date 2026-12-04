@@ -617,7 +617,7 @@ struct FilmPicker: View {
                 Button { dismiss() } label: { Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13)) }
                     .accessibilityLabel("Done")
             }
-            .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 2)
+            .padding(.horizontal, R8.side).padding(.top, 26).padding(.bottom, 2)
             ScrollView {
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(0..<2, id: \.self) { c in
@@ -626,7 +626,7 @@ struct FilmPicker: View {
                         }
                     }
                 }
-                .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 48)
+                .padding(.horizontal, R8.side).padding(.top, 14).padding(.bottom, 48)
             }
             // (4 Dec, Pulkit) the pictures fade into black at the top and the foot, never cut off hard
             .mask(VStack(spacing: 0) {
@@ -682,7 +682,7 @@ struct FilmPicker: View {
                             .transition(.scale.combined(with: .opacity))
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
                 .opacity(!on && full ? 0.45 : 1)
                 .contentShape(Rectangle())
         }
@@ -726,12 +726,18 @@ struct RoundAction: ViewModifier {
     let fill: Color
     /// the glyph's box: the tick is a heavier shape than the arrow or the star, so it gets a smaller box to look the same size
     var glyph: CGFloat = 16
+    /// (4 Dec) on a black screen the button is the same dark pill as the camera's buttons (6% grey, a thin light edge);
+    /// on a picture it stays the solid grey disc, which does not melt into dark pictures
+    var onBlack = false
     func body(content: Content) -> some View {
         content.fontWeight(.semibold)
             .frame(width: glyph, height: glyph)
-            .frame(width: 38, height: 38)
-            .contentShape(Circle().inset(by: -3))
-            .background(Circle().fill(fill))
+            .frame(width: R8.round, height: R8.round)
+            .contentShape(Circle())
+            .background {
+                if onBlack { Circle().fill(R8.pillGrey).overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)) }
+                else { Circle().fill(fill) }
+            }
     }
 }
 
@@ -774,7 +780,7 @@ struct ConfirmPanel: View {
             }
             .foregroundStyle(R8.text)
             .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 18)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(white: 0.09)))
+            .background(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous).fill(Color(white: 0.09)))
             .padding(.horizontal, 12).padding(.bottom, 8)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }

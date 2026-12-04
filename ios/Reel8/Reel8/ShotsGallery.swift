@@ -11,6 +11,12 @@ struct ShotsGallery: View {
     @State private var selecting = false
     @State private var picked: Set<UUID> = []
     @State private var askDelete = false
+    // (4 Dec) messages show here too: before, they appeared on the camera screen hidden behind this one
+    @State private var note: String?
+    private func tell(_ s: String) {
+        withAnimation { note = s }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { withAnimation { if note == s { note = nil } } }
+    }
     private var chosen: [Shot] { shots.list.filter { picked.contains($0.id) } }
     private func stopSelecting() { withAnimation(.snappy(duration: 0.2)) { selecting = false; picked = [] } }
     private func pill(_ title: String, _ icon: String, tint: Color = R8.text) -> some View {
@@ -38,7 +44,7 @@ struct ShotsGallery: View {
         } label: {
             Color(white: 0.1).frame(maxWidth: .infinity).frame(height: h)
                 .overlay { if let t = s.thumb { Image(uiImage: t).resizable().scaledToFill() } }
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
                 .overlay(alignment: .bottomTrailing) {
                     if !s.isPhoto {
                         Text(String(format: "%d:%02d", Int(s.secs) / 60, Int(s.secs) % 60))
@@ -59,14 +65,14 @@ struct ShotsGallery: View {
                         .frame(width: 24, height: 24).padding(8)
                     }
                 }
-                .overlay { if selecting && on { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(R8.accent, lineWidth: 2) } }
+                .overlay { if selecting && on { RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous).strokeBorder(R8.accent, lineWidth: 2) } }
                 .opacity(selecting && !on ? 0.7 : 1)
         }
         .buttonStyle(GlassPress())
         .contextMenu {                                   // hold a tile: share, save or delete without opening it (3 Dec)
             ShareLink(item: s.url) { Label("Share", systemImage: "square.and.arrow.up") }
             if !s.saved {
-                Button { shots.save(s) { ok in say(ok ? "Saved to Photos" : "Allow Photos in Settings to save.") } } label: {
+                Button { shots.save(s) { ok in tell(ok ? "Saved to Photos" : "Allow Photos in Settings to save.") } } label: {
                     Label("Save to Photos", systemImage: "square.and.arrow.down")
                 }
             }
@@ -80,7 +86,7 @@ struct ShotsGallery: View {
         NavigationStack {
             VStack(spacing: 0) {
                 HStack(alignment: .center) {                  // (4 Dec) round buttons sit level with the title block
-                    Button { dismiss() } label: { Image(systemName: "chevron.left").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 15)) }
+                    Button { dismiss() } label: { Image(systemName: "chevron.left").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true)) }
                         .accessibilityLabel("Back")
                         .padding(.trailing, 6)
                     VStack(alignment: .leading, spacing: 3) {
@@ -95,17 +101,17 @@ struct ShotsGallery: View {
                             withAnimation(.snappy(duration: 0.15)) { picked = picked.count == shots.list.count ? [] : Set(shots.list.map { $0.id }) }
                         } label: { Text(picked.count == shots.list.count ? "None" : "All").font(.body).foregroundStyle(R8.text) }
                         .padding(.trailing, 8)
-                        Button { stopSelecting() } label: { Image(systemName: "xmark").resizable().scaledToFit().foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 13)) }
+                        Button { stopSelecting() } label: { Image(systemName: "xmark").resizable().scaledToFit().foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 14, onBlack: true)) }
                             .accessibilityLabel("Stop selecting")
                     } else {
                         if !shots.list.isEmpty {
-                            Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { Image(systemName: "checkmark.circle").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 18)) }
+                            Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { Image(systemName: "checkmark.circle").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 20, onBlack: true)) }
                                 .padding(.trailing, 2)
                                 .accessibilityLabel("Select shots")
                         }
                     }
                 }
-                .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 2)
+                .padding(.horizontal, R8.side).padding(.top, 16).padding(.bottom, 2)
                 ScrollView {
                     if shots.list.isEmpty {
                         VStack(spacing: 0) {                         // (4 Dec) our own empty wall
@@ -113,7 +119,7 @@ struct ShotsGallery: View {
                                 ForEach(0..<2, id: \.self) { c in
                                     VStack(spacing: 8) {
                                         ForEach(0..<2, id: \.self) { row in
-                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                            RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous)
                                                 .strokeBorder(R8.text.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                                                 .frame(height: FilmPicker.height(row: row, col: c))
                                         }
@@ -139,7 +145,7 @@ struct ShotsGallery: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 48)
+                        .padding(.horizontal, R8.side).padding(.top, 14).padding(.bottom, 48)
                     }
                 }
                 .mask(VStack(spacing: 0) {                          // fades into black at the top and the foot
@@ -155,13 +161,13 @@ struct ShotsGallery: View {
                             ShareLink(items: list.map { $0.url }) { pill("Share", "square.and.arrow.up") }
                             Button {
                                 let todo = list.filter { !$0.saved }
-                                guard !todo.isEmpty else { say("Already in Photos"); stopSelecting(); return }
+                                guard !todo.isEmpty else { tell("Already in Photos"); stopSelecting(); return }
                                 var left = todo.count, good = 0
                                 for s in todo {
                                     shots.save(s) { ok in
                                         if ok { good += 1 }
                                         left -= 1
-                                        if left == 0 { say(good == todo.count ? "Saved \(good) to Photos" : "Allow Photos in Settings to save.") }
+                                        if left == 0 { tell(good == todo.count ? "Saved \(good) to Photos" : "Allow Photos in Settings to save.") }
                                     }
                                 }
                                 stopSelecting()
@@ -191,7 +197,10 @@ struct ShotsGallery: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(item: $open) { id in ShotPager(shots: shots, start: id, say: say) }
+            .navigationDestination(item: $open) { id in ShotPager(shots: shots, start: id, say: tell) }
+        }
+        .overlay(alignment: .top) {
+            if let note { ToastPill(toast: note).padding(.top, 64).transition(.opacity.combined(with: .scale(scale: 0.94))).allowsHitTesting(false) }
         }
         .preferredColorScheme(.dark)
     }
@@ -228,7 +237,7 @@ struct ShotPager: View {
         let film = Films.all.first { $0.name.lowercased() == (shot?.film ?? "").lowercased() }
         let stock = film.flatMap { FilmHeader.split($0.about).stock }
         return HStack(alignment: .center) {
-            Button { dismiss() } label: { Image(systemName: "chevron.left").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 15)) }
+            Button { dismiss() } label: { Image(systemName: "chevron.left").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true)) }
             .accessibilityLabel("Back")
             .padding(.trailing, 6)
             VStack(alignment: .leading, spacing: 3) {
@@ -245,7 +254,7 @@ struct ShotPager: View {
             }
             Spacer()
         }
-        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
+        .padding(.horizontal, R8.side).padding(.top, 16).padding(.bottom, 12)
     }
 
     private var actions: some View {
@@ -306,14 +315,14 @@ private struct ShotPage: View {
         Group {
             if shot.isPhoto, let im = UIImage(contentsOfFile: shot.url.path) {
                 Image(uiImage: im).resizable().scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))     // the corners follow the photo itself
+                    .clipShape(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))     // the corners follow the photo itself
             } else if let p = player {
                 VideoPlayer(player: p)
                     .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: p.currentItem)) { _ in
                         p.seek(to: .zero); p.play()                      // clips loop, as a projector on a loop
                     }
                     .aspectRatio(max(shot.aspect, 0.1), contentMode: .fit)   // the clip's own shape, so the rounded corners sit on the clip itself
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))
             } else {
                 Color.black
             }

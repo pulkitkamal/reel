@@ -12,6 +12,9 @@ final class Recorder {
     private var aIn: AVAssetWriterInput?
     private var adaptor: AVAssetWriterInputPixelBufferAdaptor?
     private var started = false
+    private var firstT = CMTime.invalid, lastT = CMTime.invalid     // (4 Dec) how long the clip really is
+    /// true when the last stop threw the clip away because it was shorter than a third of a second (those showed as blank 0:00 tiles)
+    private(set) var tooShort = false
     private var url: URL?
     private var _rec = false
     private var soundCfg = (film: true, whirr: false, fps: 18)
@@ -53,6 +56,7 @@ final class Recorder {
         let cfg = (film: d.object(forKey: "filmSound") as? Bool ?? true, whirr: d.bool(forKey: "whirr"), fps: fps)
         lock.lock()
         writer = w; vIn = v; aIn = a; adaptor = ad; url = u; started = false; _rec = true
+        firstT = .invalid; lastT = .invalid
         soundCfg = cfg; stripe = nil
         lock.unlock()
         return true
@@ -75,8 +79,8 @@ final class Recorder {
     func appendVideo(_ pb: CVPixelBuffer, time: CMTime) {
         lock.lock(); defer { lock.unlock() }
         guard _rec, let w = writer, let v = vIn, let ad = adaptor, w.status == .writing else { return }
-        if !started { w.startSession(atSourceTime: time); started = true }
-        if v.isReadyForMoreMediaData { ad.append(pb, withPresentationTime: time) }
+        if !started { w.startSession(atSourceTime: time); started = true; firstT = time }
+        if v.isReadyForMoreMediaData, ad.append(pb, withPresentationTime: time) { lastT = time }
     }
 
     func appendAudio(_ sb: CMSampleBuffer) {
@@ -95,11 +99,13 @@ final class Recorder {
         lock.lock()
         guard _rec, let w = writer, let u = url else { lock.unlock(); done(nil); return }
         _rec = false
-        let hadFrames = started
+        let long = firstT.isValid && lastT.isValid ? CMTimeGetSeconds(lastT - firstT) : 0
+        let hadFrames = started && long >= 0.3
+        tooShort = !hadFrames
         vIn?.markAsFinished(); aIn?.markAsFinished()
         writer = nil; vIn = nil; aIn = nil; adaptor = nil
         lock.unlock()
-        guard hadFrames else { w.cancelWriting(); done(nil); return }
+        guard hadFrames else { w.cancelWriting(); try? FileManager.default.removeItem(at: u); done(nil); return }
         w.finishWriting { done(w.status == .completed ? u : nil) }
     }
 

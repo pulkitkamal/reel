@@ -230,6 +230,7 @@ final class CameraModel: NSObject, ObservableObject,
     }
 
     func stopRecording(_ done: @escaping (URL?) -> Void) { recorder.stop(done) }
+    var clipWasTooShort: Bool { recorder.tooShort }
 
     // (4 Dec) My films: one camera picture is held and shown through every film, so the small pictures all match
     private let holdLock = NSLock()

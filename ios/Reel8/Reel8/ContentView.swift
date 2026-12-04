@@ -112,18 +112,8 @@ struct ContentView: View {
             }
             .padding(.horizontal, 12)
             if let toast {
-                HStack(spacing: 8) {                                 // (4 Dec) our own small message: a dark pill with a little mark
-                    if toast.hasPrefix("Saved") { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(R8.accent) }
-                    else if toast.contains("My films") { Image(systemName: "star.fill").font(.caption).foregroundStyle(R8.accent) }
-                    else if toast.hasPrefix("Stop") || toast.hasPrefix("Could not") || toast.hasPrefix("Allow") {
-                        Circle().fill(Color(red: 1, green: 0.42, blue: 0.38)).frame(width: 8, height: 8)
-                    }
-                    Text(toast).font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
-                }
-                .padding(.horizontal, 16).frame(height: 40)
-                .background(Capsule().fill(Color(white: 0.11)))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
-                .padding(.top, 120).transition(.opacity.combined(with: .scale(scale: 0.94))).allowsHitTesting(false)
+                ToastPill(toast: toast)
+                    .padding(.top, 120).transition(.opacity.combined(with: .scale(scale: 0.94))).allowsHitTesting(false)
             }
             if cam.denied { deniedCard.frame(maxHeight: .infinity) }
         }
@@ -497,7 +487,7 @@ struct ContentView: View {
                     else { Circle().strokeBorder(R8.text, lineWidth: 1.5).frame(width: 20, height: 20) }
                 }
                 .animation(.spring(response: 0.4, dampingFraction: 0.55), value: shots.list.first?.id)
-                .frame(width: 48, height: 48).clipShape(Circle()).containerGlass(Circle())
+                .frame(width: 44, height: 44).clipShape(Circle()).containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Open clips and photos")
@@ -508,7 +498,7 @@ struct ContentView: View {
             } label: {
                 Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 17, weight: .regular)).foregroundStyle(R8.text)
                     .rotationEffect(.degrees(flipTurns * 180))
-                    .frame(width: 48, height: 48).containerGlass(Circle())
+                    .frame(width: 44, height: 44).containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Turn to the other camera")
@@ -574,7 +564,7 @@ struct ContentView: View {
             Haptics.recStop()
             endRollClock()
             let name = film.name, f = fps
-            cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) } else { say("Could not keep the clip.") } } }
+            cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) } else { say(cam.clipWasTooShort ? "Too short to keep" : "Could not keep the clip.") } } }
         } else {
             // (4 Dec) the button answers at once; the movie file is set up off to the side, so the screen never freezes
             recStart = Date()
@@ -618,7 +608,7 @@ struct ContentView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(white: 0.05).opacity(0.94)))
+        .background(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous).fill(Color(white: 0.05).opacity(0.94)))
         .id(tipStep)
     }
 
@@ -969,4 +959,31 @@ extension ContentView {
             }
         }
     }
+}
+
+
+/// (4 Dec) The small message, the same on every screen: a dark pill with a little mark.
+struct ToastPill: View {
+    let toast: String
+    var body: some View {
+        HStack(spacing: 8) {
+            if toast.hasPrefix("Saved") || toast.hasPrefix("Already") { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(R8.accent) }
+            else if toast.contains("My films") { Image(systemName: "star.fill").font(.caption).foregroundStyle(R8.accent) }
+            else if toast.hasPrefix("Stop") || toast.hasPrefix("Could not") || toast.hasPrefix("Allow") {
+                Circle().fill(Color(red: 1, green: 0.42, blue: 0.38)).frame(width: 8, height: 8)
+            }
+            Text(toast).font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
+        }
+        .padding(.horizontal, 16).frame(height: 40)
+        .background(Capsule().fill(Color(white: 0.11)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
+    }
+}
+
+/// (4 Dec) One set of sizes for the whole app, so every screen lines up with the camera picture.
+extension R8 {
+    static let side: CGFloat = 12            // the camera picture's own side margin; titles, walls and buttons use it too
+    static let cornerBig: CGFloat = 24       // the camera picture, an open shot, panels
+    static let cornerCard: CGFloat = 14      // cards in My films and Shots
+    static let round: CGFloat = 44           // every round button
 }
