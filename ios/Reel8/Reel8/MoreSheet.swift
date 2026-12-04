@@ -25,7 +25,7 @@ struct MoreSheet: View {
     static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .wear: "film",
                                           .camera: "camera", .more: "slider.horizontal.3", .lab: "flask"]
     static let icons: [String: String] = [
-        "Grain": "circle.dotted", "Glow": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
+        "Grain": "circle.dotted", "Glow": "sun.max", "Halation": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
         "Warmth": "thermometer.medium", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
         "Dark corners": "camera.aperture", "Flicker": "lightbulb", "Wobble": "water.waves", "Dust and hairs": "allergens", "Lens smudge": "hand.point.up",
         "Push / pull": "plusminus", "Colour punch": "paintpalette", "Expired film": "hourglass",
@@ -66,8 +66,8 @@ struct MoreSheet: View {
     /// switches that were left sit in Camera.
     static let shown: [Tab] = [.look, .colour, .wear, .lab, .camera]
     static let effects: [Tab: [Effect]] = [
-        .look: [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Glow", key: \.glow, lo: 0),
-                Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Bright areas spread"), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty")],
+        .look: [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Halation", key: \.glow, lo: 0, hint: "Red glow round lights"),      // (4 Dec, Pulkit) its real name; "Glow" read too much like Bloom
+                Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas"), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty")],
         .colour: [Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm"),
                   Effect(name: "Cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan"),
                   Effect(name: "Magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta"),

@@ -233,7 +233,20 @@ struct ContentView: View {
                 if developing && !showMore {
                     Text("Your photo").font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
                         .padding(.horizontal, 14).frame(height: R8.round).barGlass(Capsule())
-                } else { Color.clear.frame(width: 44, height: 44) }      // the left corner is empty; this keeps the timer centred
+                } else if !showMore && !recording && !developing {
+                    // (4 Dec, Pulkit: "settings are hard to find") a button for them, top left, the twin of Films on the right
+                    Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true }; tick() } label: {
+                        Image(systemName: "slider.horizontal.3").font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(R8.text)
+                            .frame(width: R8.round, height: R8.round)
+                            .barGlass(Circle())
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(GlassPress())
+                    .accessibilityLabel("Settings")
+                    .tipAnchor("settings")
+                    .transition(.opacity)
+                } else { Color.clear.frame(width: 44, height: 44) }      // keeps the timer centred
                 Spacer()
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
@@ -828,6 +841,7 @@ struct ContentView: View {
     private var tipWatch: some View {
         Color.clear
             .onChange(of: showFilms) { _, on in if on { markTip("films") } }
+            .onChange(of: showMore) { _, on in if on { markTip("settings") } }
             .onChange(of: filmIndex) { _, _ in markTip("strip") }
             .onChange(of: bursting) { _, on in if on { markTip("burst") } }
             .onAppear {
