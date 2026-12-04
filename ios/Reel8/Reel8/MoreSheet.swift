@@ -146,8 +146,8 @@ struct MoreSheet: View {
             if !inline { tabs; Spacer().frame(height: 8) }
             if inline {
                 ScrollView(.vertical) { tabContent.padding(.horizontal, 11).padding(.bottom, 14) }
+                    .mask(fade)                                     // the fade first: put on after the widening, it cut the knob at the margin
                     .padding(.horizontal, -11)                      // the scroll view reaches into the margin, so a knob at the far end is whole
-                    .mask(fade)
                     .floatingBar { tabBar }
                     .frame(height: bodyH)
                     .scrollBounceBehavior(.basedOnSize)
