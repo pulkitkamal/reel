@@ -104,36 +104,70 @@ struct ShotPager: View {
 
     private var shot: Shot? { shots.list.first { $0.id == current } }
 
-    var body: some View {
-        TabView(selection: $current) {
-            ForEach(shots.list) { s in
-                ShotPage(shot: s, active: s.id == current).tag(s.id)
-            }
-        }
-        .tabViewStyle(.page(indexDisplayMode: .never))
-        .background(Color.black.ignoresSafeArea())
-        .ignoresSafeArea(edges: chrome ? [] : .all)
-        .onTapGesture { withAnimation(.easeInOut(duration: 0.25)) { chrome.toggle() } }
-        .toolbar(chrome ? .visible : .hidden, for: .navigationBar, .bottomBar)
-        .statusBarHidden(!chrome)
-        .navigationTitle(shot.map { $0.film } ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItemGroup(placement: .bottomBar) {
-                if let s = shot {
-                    ShareLink(item: s.url) { Image(systemName: "square.and.arrow.up") }
-                    Spacer()
-                    Button {
-                        shots.save(s) { ok in say(ok ? "Saved to Photos" : "Allow Photos in Settings to save.") }
-                    } label: { Image(systemName: s.saved ? "checkmark.circle.fill" : "square.and.arrow.down") }
-                    .disabled(s.saved)
-                    .accessibilityLabel(s.saved ? "Saved to Photos" : "Save to Photos")
-                    Spacer()
-                    Button(role: .destructive) { asking = true } label: { Image(systemName: "trash") }
-                        .accessibilityLabel("Delete")
+    // (4 Dec, Pulkit) made to match the rest: the film's name and the real film it is based on, an orange Done,
+    // the shot with rounded corners, and Share / Save / Delete in words under it.
+    private func pill(_ title: String, _ icon: String, tint: Color = R8.text) -> some View {
+        Label(title, systemImage: icon).font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon)
+            .foregroundStyle(tint)
+            .padding(.horizontal, 14).frame(height: 38)
+            .background(Capsule().fill(Color.white.opacity(0.1)))
+    }
+
+    private var header: some View {
+        let film = Films.all.first { $0.name.lowercased() == (shot?.film ?? "").lowercased() }
+        let stock = film.flatMap { FilmHeader.split($0.about).stock }
+        return HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text((shot?.film ?? "").capitalized).font(.title2.weight(.semibold))
+                HStack(spacing: 8) {
+                    if let stock {
+                        Text(stock.uppercased()).font(.system(size: 10.5, weight: .medium, design: .monospaced)).kerning(0.6).foregroundStyle(R8.accent)
+                    }
+                    if let s = shot {
+                        Text(s.isPhoto ? "Photo" : String(format: "Clip %d:%02d", Int(s.secs) / 60, Int(s.secs) % 60))
+                            .font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+                    }
                 }
             }
+            Spacer()
+            Button { dismiss() } label: { Text("Done").font(.body.weight(.semibold)).foregroundStyle(R8.accent) }
         }
+        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
+    }
+
+    private var actions: some View {
+        HStack(spacing: 8) {
+            if let s = shot {
+                ShareLink(item: s.url) { pill("Share", "square.and.arrow.up") }
+                Button {
+                    shots.save(s) { ok in say(ok ? "Saved to Photos" : "Allow Photos in Settings to save.") }
+                } label: { pill(s.saved ? "Saved" : "Save", s.saved ? "checkmark" : "square.and.arrow.down", tint: s.saved ? R8.accent : R8.text) }
+                .disabled(s.saved)
+                .accessibilityLabel(s.saved ? "Saved to Photos" : "Save to Photos")
+                Spacer(minLength: 8)
+                Button { asking = true } label: { pill("Delete", "trash", tint: Color(red: 1, green: 0.42, blue: 0.38)) }
+            }
+        }
+        .buttonStyle(GlassPress())
+        .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 10)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if chrome { header.transition(.opacity) }
+            TabView(selection: $current) {
+                ForEach(shots.list) { s in
+                    ShotPage(shot: s, active: s.id == current).tag(s.id)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .onTapGesture { withAnimation(.easeInOut(duration: 0.25)) { chrome.toggle() } }    // tap the shot: just the shot
+            if chrome { actions.transition(.opacity) }
+        }
+        .foregroundStyle(R8.text)
+        .background(Color.black.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar, .bottomBar)
+        .statusBarHidden(!chrome)
         .confirmationDialog("Delete this shot?", isPresented: $asking, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 guard let s = shot else { return }
@@ -154,15 +188,18 @@ private struct ShotPage: View {
         Group {
             if shot.isPhoto, let im = UIImage(contentsOfFile: shot.url.path) {
                 Image(uiImage: im).resizable().scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))     // the corners follow the photo itself
             } else if let p = player {
                 VideoPlayer(player: p)
                     .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: p.currentItem)) { _ in
                         p.seek(to: .zero); p.play()                      // clips loop, as a projector on a loop
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             } else {
                 Color.black
             }
         }
+        .padding(.horizontal, 12)
         .onAppear {
             if !shot.isPhoto && player == nil { player = AVPlayer(url: shot.url) }
             if active { player?.play() }                         // a clip plays as soon as it is open, with its sound
