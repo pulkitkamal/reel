@@ -31,3 +31,24 @@
 - **My films** (built 4 Dec): the starred films are the strip, ten at most (MoreSheet.toggle / stackMax / starter;
   FilmPicker opens from More › My films). A starter ten is set the first time. Films outside the ten are reached
   only through that list. Pulkit's later thought: extra stacks (more than one set of ten) could be a paid add-on.
+
+## 4 Dec, later (to do, in Pulkit's words where possible)
+- **Step print example clip** (waiting on Pulkit): he will shoot a 3 to 5 second step-print clip "tonight", no
+  recognisable face. Put it in the first-time card (StepIntro in ShutterFX.swift) looping silently, step print
+  only, in place of the two moving dots. Add the file to the Reel8 folder (the project picks up new files itself).
+- **Aspect ratio / true frame**: tried a "Full" shape with a dashed frame line and taken out the same day
+  ("it's not right. i need time to think about this"). Known problem underneath: with 1:1 and 4:3 the saved shot
+  is wider than what the camera screen shows. He liked dashed lines as a way to show a shape. Do not rebuild
+  until he says how.
+- **Built 4 Dec, each still to be confirmed by him on the phone**: night burst (hold the shutter in photo: 8
+  flashed photos, a loop clip and a GIF); step print as a way of shooting (video / step print / photo switch,
+  strength Soft or Hard in the Camera tab); shutter animations (photo blink, video light with a fading tail,
+  burst ring, step print spin); Films button on the picture (glass, word fades to icon after 5 s); islands for
+  Share / Save / Delete; back button in Shots.
+- **Two materials only**: dark glass on black (containerGlass), clear Liquid Glass over pictures (barGlass).
+  Still off the system: the delete panel, the first-time tips card, the orange "Open the camera" pill.
+- **Features still to build, in order**: bring in your own photos and clips; save your own looks; make a film
+  from a photo; double exposure; self-timer and interval; open from the Action button; paid film stacks
+  (needs his App Store account). Night burst could later become a fourth way of shooting in the switch.
+- **Gulal**: an approximation of his Lightroom edit, not a true copy. To get closer he can send the edited photo
+  as a full-size JPEG and a screenshot of Gulal on a similar scene.
