@@ -236,15 +236,34 @@ struct MoreSheet: View {
     }
     static let barH: CGFloat = 60
     static let barTint = Color(white: 0.5).opacity(0.22)
+    /// (4 Dec, Pulkit) the same liquid glass as the buttons under the viewfinder: the dark glass pill behind, and the
+    /// lens that sits under the chosen tab, slides to the next one and bends what is under it. The bar reaches the
+    /// picture's own left and right edges.
     private var tabBar: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 0) { ForEach(Tab.allCases.filter { $0 != .more }, id: \.self) { t in tabItem(t) } }
-                .padding(.horizontal, 6)
-                .glass(Capsule(), tint: Self.barTint)               // liquid glass with a little grey in it, so it reads as a bar even over black
-            tabItem(.more).frame(width: Self.barH)
-                .glass(Circle(), tint: Self.barTint)
+        let main = Tab.allCases.filter { $0 != .more }, lensH = Self.barH - 8
+        return HStack(spacing: 8) {
+            GeometryReader { g in
+                let slot = (g.size.width - 8) / CGFloat(main.count), idx = main.firstIndex(of: tab)
+                let x = 4 + slot * CGFloat(idx ?? 0)
+                ZStack(alignment: .leading) {
+                    LensBody(press: 0).frame(width: slot, height: lensH).offset(x: x).opacity(idx == nil ? 0 : 1)
+                    HStack(spacing: 0) { ForEach(main, id: \.self) { t in tabItem(t) } }
+                        .padding(.horizontal, 4)
+                        .r8Lens(centre: CGPoint(x: x + slot / 2, y: Self.barH / 2),
+                                half: idx == nil ? .zero : CGSize(width: slot / 2, height: lensH / 2), press: 0)
+                }
+                .frame(width: g.size.width, height: Self.barH, alignment: .leading)
+                .containerGlass(Capsule())
+            }
+            .frame(height: Self.barH)
+            ZStack {
+                LensBody(press: 0).frame(width: lensH, height: lensH).opacity(tab == .more ? 1 : 0)
+                tabItem(.more)
+            }
+            .frame(width: Self.barH, height: Self.barH)
+            .containerGlass(Circle())
         }
-        .padding(.horizontal, 8).padding(.bottom, 2)
+        .padding(.horizontal, -8).padding(.bottom, 2)             // out to the picture's edges
     }
 
     // MARK: - the sliders, straight on black
