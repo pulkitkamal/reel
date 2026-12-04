@@ -167,7 +167,7 @@ final class CameraModel: NSObject, ObservableObject,
     private var wantH = 1440
     func setShape(_ shape: String) {
         renderer?.setShape(shape)
-        let h = shape == "16:9" ? 1080 : 1440
+        let h = shape == "16:9" || shape == "Full" ? 1080 : 1440          // Full is tall, so it is cut from the tall camera picture
         videoQueue.async {
             guard h != self.wantH else { return }
             self.wantH = h

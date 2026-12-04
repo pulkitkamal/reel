@@ -314,8 +314,9 @@ struct MoreSheet: View {
             VStack(spacing: 0) {
                 pillRow("Frame rate", ["18", "24"], selected: fps == 18 ? 0 : 1) { i in guard !recording else { return }; fps = i == 0 ? 18 : 24 }
                 divider
-                pillRow("Shape", ["1:1", "4:3", "16:9"], selected: ["1:1", "4:3", "16:9"].firstIndex(of: shape) ?? 1) { i in
-                    guard !recording else { return }; shape = ["1:1", "4:3", "16:9"][i]
+                // (4 Dec) Full: the whole camera screen is the shot. The others show their true frame inside a dashed line.
+                pillRow("Shape", ["Full", "1:1", "4:3", "16:9"], selected: ["Full", "1:1", "4:3", "16:9"].firstIndex(of: shape) ?? 0) { i in
+                    guard !recording else { return }; shape = ["Full", "1:1", "4:3", "16:9"][i]
                 }
                 divider
                 pillRow("White balance", ["Auto", "Sun", "Cloud", "Lamp"], icons: ["a.circle", "sun.max", "cloud", "lightbulb"], selected: whiteBalance) { i in whiteBalance = i; cam.setWhiteBalance(i) }

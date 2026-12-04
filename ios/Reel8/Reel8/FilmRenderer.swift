@@ -14,8 +14,12 @@ final class FilmRenderer {
     private(set) var W = 1152, H = 1536
     private var wantShape: (Int, Int)?
     /// 1:1, 4:3 or 16:9 (upright). Takes effect from the next frame.
+    /// (4 Dec) "Full": the shot has the camera screen's own shape, so the whole screen is the shot. fullRatio is that
+    /// shape (height over width), told to us by the screen.
+    var fullRatio: CGFloat = 1.645
     func setShape(_ shape: String) {
-        let h = shape == "1:1" ? 1152 : shape == "16:9" ? 2048 : 1536
+        let full = min(2048, max(1152, Int((1152 * fullRatio / 2).rounded()) * 2))
+        let h = shape == "1:1" ? 1152 : shape == "16:9" ? 2048 : shape == "Full" ? full : 1536
         lock.lock(); wantShape = (1152, h); lock.unlock()
     }
 
