@@ -204,6 +204,7 @@ struct ContentView: View {
         Group {
             if newUI { newFinderTop } else {                       // no glass group: inside one, Apple draws the glass over the buttons' text
             HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {      // (4 Dec, Pulkit) the flash sits under the film speed, on the picture
                 Button { guard !recording else { return }; withAnimation(.snappy) { fps = fps == 18 ? 24 : 18 }; cam.setFPS(fps); tick() } label: {
                     // (4 Dec, Pulkit) just light words on the picture, no button: it says the speed and keeps out of the way
                     Text("\(fps) FPS").font(.system(size: 11, weight: .medium, design: .monospaced)).kerning(0.8)
@@ -216,6 +217,8 @@ struct ContentView: View {
                 }
                 .buttonStyle(GlassPress())
                 .accessibilityLabel("Film speed \(fps). Press to change")
+                torchButton
+                }
                 Spacer()
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
@@ -397,8 +400,9 @@ struct ContentView: View {
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: cam.torch)
                 .shadow(color: R8.accent.opacity(cam.torch ? 0.8 : 0), radius: 6)        // the bolt lights up
-                .frame(width: 44, height: 44)
-                .containerGlass(Circle())
+                .frame(width: R8.round, height: R8.round)        // a true circle, the same size as every round button
+                .barGlass(Circle())                              // on the picture: the floating glass
+                .contentShape(Circle())
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel(cam.torch ? "Switch the light off" : "Switch the light on")
@@ -406,7 +410,7 @@ struct ContentView: View {
 
     private var controlRow: some View {
         HStack(spacing: 8) {
-            torchButton                     // the torch, far left, next to video or photo (3 Dec)
+            // the flash moved onto the picture (4 Dec), which gives the zoom slider the room
             // (4 Dec, Pulkit) three ways of shooting in one switch: video, step print, photo
             ZStack(alignment: .leading) {
                 LensBody(press: 0).frame(width: 44, height: 36).offset(x: CGFloat(shootMode) * 44)    // the glass under the chosen one
