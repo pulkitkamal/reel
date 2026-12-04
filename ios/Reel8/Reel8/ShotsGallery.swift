@@ -80,6 +80,9 @@ struct ShotsGallery: View {
         NavigationStack {
             VStack(spacing: 0) {
                 HStack(alignment: .center) {                  // (4 Dec) round buttons sit level with the title block
+                    Button { dismiss() } label: { Image(systemName: "chevron.left").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 15)) }
+                        .accessibilityLabel("Back")
+                        .padding(.trailing, 6)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Shots").font(.title2.weight(.semibold))
                         Text(selecting ? (picked.isEmpty ? "Tap the shots you want" : "\(picked.count) selected")
@@ -100,8 +103,6 @@ struct ShotsGallery: View {
                                 .padding(.trailing, 2)
                                 .accessibilityLabel("Select shots")
                         }
-                        Button { dismiss() } label: { Image(systemName: "camera.fill").resizable().scaledToFit().foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 18)) }
-                            .accessibilityLabel("Back to the camera")
                     }
                 }
                 .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 2)
@@ -227,6 +228,9 @@ struct ShotPager: View {
         let film = Films.all.first { $0.name.lowercased() == (shot?.film ?? "").lowercased() }
         let stock = film.flatMap { FilmHeader.split($0.about).stock }
         return HStack(alignment: .center) {
+            Button { dismiss() } label: { Image(systemName: "chevron.left").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 15)) }
+            .accessibilityLabel("Back")
+            .padding(.trailing, 6)
             VStack(alignment: .leading, spacing: 3) {
                 Text((shot?.film ?? "").capitalized).font(.title2.weight(.semibold))
                 HStack(spacing: 8) {
@@ -240,8 +244,6 @@ struct ShotPager: View {
                 }
             }
             Spacer()
-            Button { dismiss() } label: { Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13)) }
-                .accessibilityLabel("Done")
         }
         .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
     }
