@@ -575,13 +575,20 @@ struct ContentView: View {
             endRollClock()
             let name = film.name, f = fps
             cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) } else { say("Could not keep the clip.") } } }
-        } else if cam.startRecording(fps: fps) {
+        } else {
+            // (4 Dec) the button answers at once; the movie file is set up off to the side, so the screen never freezes
             recStart = Date()
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = true }
             Haptics.recStart()
-            cam.renderer?.flashLeak()
             startRollClock()
-        } else { say("Could not start recording.") }
+            cam.startRecording(fps: fps) { ok in
+                if ok { recStart = Date(); cam.renderer?.flashLeak() }
+                else {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = false }
+                    endRollClock(); say("Could not start recording.")
+                }
+            }
+        }
     }
 
     // MARK: - first-time tips

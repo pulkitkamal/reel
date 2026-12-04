@@ -224,9 +224,9 @@ final class CameraModel: NSObject, ObservableObject,
         dev.unlockForConfiguration()
     }
 
-    func startRecording(fps: Int) -> Bool {
-        guard let r = renderer else { return false }
-        return recorder.start(width: r.W, height: r.H, fps: fps)
+    func startRecording(fps: Int, done: @escaping (Bool) -> Void) {
+        guard let r = renderer else { done(false); return }
+        recorder.start(width: r.W, height: r.H, fps: fps, done: done)
     }
 
     func stopRecording(_ done: @escaping (URL?) -> Void) { recorder.stop(done) }

@@ -18,8 +18,14 @@ final class Recorder {
     private var stripe: SoundStripe?            // the clip's sound: film stripe and camera whirr (made from the first buffer's rate)
     var isRecording: Bool { lock.lock(); defer { lock.unlock() }; return _rec }
 
-    func start(width: Int, height: Int, fps: Int) -> Bool {
-        lock.lock(); defer { lock.unlock() }
+    /// (4 Dec) Setting up the movie writer takes a moment. It used to run on the screen's own thread while holding the
+    /// lock the picture needs for every frame, so the whole screen froze for a second when a clip began. Now it is set up
+    /// on a side queue, and the lock is held only for the instant the finished writer is handed over.
+    private let setup = DispatchQueue(label: "reel8.recorder.setup", qos: .userInitiated)
+    func start(width: Int, height: Int, fps: Int, done: @escaping (Bool) -> Void) {
+        setup.async { let ok = self.build(width: width, height: height, fps: fps); DispatchQueue.main.async { done(ok) } }
+    }
+    private func build(width: Int, height: Int, fps: Int) -> Bool {
         let u = Shots.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 10)).mov")
         try? FileManager.default.removeItem(at: u)
         guard let w = try? AVAssetWriter(outputURL: u, fileType: .mov) else { return false }
@@ -43,9 +49,12 @@ final class Recorder {
         guard w.canAdd(v) else { return false }
         w.add(v); if w.canAdd(a) { w.add(a) }
         guard w.startWriting() else { return false }
-        writer = w; vIn = v; aIn = a; adaptor = ad; url = u; started = false; _rec = true
         let d = UserDefaults.standard
-        soundCfg = (film: d.object(forKey: "filmSound") as? Bool ?? true, whirr: d.bool(forKey: "whirr"), fps: fps); stripe = nil
+        let cfg = (film: d.object(forKey: "filmSound") as? Bool ?? true, whirr: d.bool(forKey: "whirr"), fps: fps)
+        lock.lock()
+        writer = w; vIn = v; aIn = a; adaptor = ad; url = u; started = false; _rec = true
+        soundCfg = cfg; stripe = nil
+        lock.unlock()
         return true
     }
 
@@ -81,7 +90,8 @@ final class Recorder {
     }
 
     /// Stops. done(the clip's file) when it is written, nil if nothing was recorded.
-    func stop(_ done: @escaping (URL?) -> Void) {
+    func stop(_ done: @escaping (URL?) -> Void) { setup.async { self.finish(done) } }     // after any start still setting up
+    private func finish(_ done: @escaping (URL?) -> Void) {
         lock.lock()
         guard _rec, let w = writer, let u = url else { lock.unlock(); done(nil); return }
         _rec = false
