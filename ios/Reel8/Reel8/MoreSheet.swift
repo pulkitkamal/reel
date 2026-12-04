@@ -404,7 +404,7 @@ struct RulerSlider: View {
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width - 4, x0: CGFloat = 2
+            let w = g.size.width - 22, x0: CGFloat = 11        // room at each end for the round knob
             RulerDrawing(value: CGFloat(value), lo: lo)
                 // (4 Dec, Pulkit: "i keep dragging, nothing happens") the finger had to land on the ruler itself, a strip
                 // 22 points tall; a touch a little above it, on the name, did nothing. Now the whole row takes the drag.
@@ -432,7 +432,7 @@ private struct RulerDrawing: View, Animatable {
 
     var body: some View {
         Canvas { ctx, size in
-            let w = size.width - 4, x0: CGFloat = 2, v = Float(value)
+            let w = size.width - 22, x0: CGFloat = 11, v = Float(value)
             let n = 100                                               // (4 Dec) the same fine ticks on every slider, one way or two
             let a = min(v, max(lo, 0)), b = max(v, max(lo, 0))
             for i in 0...n {
@@ -449,7 +449,10 @@ private struct RulerDrawing: View, Animatable {
                 ctx.fill(Path(roundedRect: CGRect(x: xz - 1, y: (size.height - 16) / 2, width: 2, height: 16), cornerRadius: 1), with: .color(Color.white.opacity(0.4)))
             }
             let xv = x0 + CGFloat((v - lo) / (1 - lo)) * w
-            ctx.fill(Path(roundedRect: CGRect(x: xv - 2, y: 0, width: 4, height: size.height), cornerRadius: 2), with: .color(R8.text))
+            // (4 Dec, Pulkit) a round knob in place of the thin marker: plainly something to take hold of
+            let r = min(10, size.height / 2), cy = size.height / 2
+            ctx.fill(Path(ellipseIn: CGRect(x: xv - r - 1.5, y: cy - r - 1.5, width: 2 * r + 3, height: 2 * r + 3)), with: .color(.black))   // a dark rim, so the ticks stop short of it
+            ctx.fill(Path(ellipseIn: CGRect(x: xv - r, y: cy - r, width: 2 * r, height: 2 * r)), with: .color(R8.text))
         }
     }
 }
