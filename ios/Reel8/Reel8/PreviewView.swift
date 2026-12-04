@@ -24,6 +24,8 @@ final class PreviewUIView: UIView {
     private var slide: Slide = .exposure
     private var holdTimer: Timer?
     private var fingers = 0
+    /// (4 Dec) two fingers have been down in this touch: it is a pinch, so it must never end as a swipe to the next film
+    private var two = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -48,6 +50,8 @@ final class PreviewUIView: UIView {
     @objc private func pinched(_ g: UIPinchGestureRecognizer) {
         cancelHold()
         if mode == 1 { onSlideEnd?() }
+        if mode == 2 && !two { onHDrag?(0, true) } // a sideways drag had begun with the first finger: let go of it
+        two = true
         mode = 2                                   // nothing else for the rest of this touch
         onZoom?(g.scale, g.state == .ended || g.state == .cancelled)
     }
@@ -56,7 +60,13 @@ final class PreviewUIView: UIView {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         fingers += touches.count
+        if fingers >= 2 {                          // a second finger: this touch is a pinch from here on
+            if mode == 2 && !two { onHDrag?(0, true) }
+            if mode == 1 { onSlideEnd?(); mode = 2 }
+            two = true
+        }
         guard fingers == 1, let t = touches.first else { cancelHold(); return }
+        two = false
         start = t.location(in: self); mode = 0; t0 = t.timestamp
         cancelHold()
         holdTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
@@ -66,7 +76,7 @@ final class PreviewUIView: UIView {
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard fingers == 1, let t = touches.first else { return }
+        guard fingers == 1, !two, let t = touches.first else { return }
         let p = t.location(in: self), dx = p.x - start.x, dy = p.y - start.y
         // a busy phone can fire the hold late, after the finger has started to move: then it was a swipe, not a hold
         if mode == 3 && t.timestamp - t0 < 0.48 && hypot(dx, dy) > 10 { onHold?(false); mode = 0 }
@@ -98,12 +108,14 @@ final class PreviewUIView: UIView {
         case 1: onSlideEnd?()
         case 2:
             let dx = p.x - start.x
-            onHDrag?(cancelled ? 0 : dx, true)
-            if !cancelled && abs(dx) > 50 && fingers == 0 { onSwipe?(dx < 0 ? 1 : -1) }
+            if !two {
+                onHDrag?(cancelled ? 0 : dx, true)
+                if !cancelled && abs(dx) > 50 && fingers == 0 { onSwipe?(dx < 0 ? 1 : -1) }
+            }
         default:
             if !cancelled, fingers == 0, let t = touches.first, t.timestamp - t0 < 0.4, hypot(p.x - start.x, p.y - start.y) < 10 { onTap?() }
         }
-        if fingers == 0 { mode = 0 }
+        if fingers == 0 { mode = 0; two = false }
     }
 }
 
