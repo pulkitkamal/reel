@@ -100,6 +100,7 @@ final class Shots: ObservableObject {
 
     func delete(_ s: Shot) {
         try? FileManager.default.removeItem(at: s.url)
+        if !s.isPhoto { try? FileManager.default.removeItem(at: Burst.gifURL(for: s.url)) }     // a burst's GIF goes with it
         list.removeAll { $0.id == s.id }
         saveInfo()
     }

@@ -45,6 +45,9 @@ struct ContentView: View {
     @State private var slideBase: Float = 0
     @State private var toast: String?
     @State private var flash = false
+    // (4 Dec) night burst: hold the shutter in photo
+    @State private var bursting = false
+    @State private var burstFired = false
     // micro-interactions (3 Dec)
     @State private var shutterDip = false          // the shutter dips under the thumb for a photo
     @State private var filmFade: Double = 0        // a soft dip as the picture changes to a new film
@@ -525,7 +528,10 @@ struct ContentView: View {
             .contentShape(Circle())
         }
         .buttonStyle(GlassPress())
-        .accessibilityLabel(photoMode ? "Take a photo" : recording ? "Stop recording" : "Start recording")
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+            if photoMode && !bursting { burstFired = true; startBurst() }
+        })
+        .accessibilityLabel(photoMode ? "Take a photo. Hold for a night burst" : recording ? "Stop recording" : "Start recording")
     }
 
     private var recBadge: some View {
@@ -543,7 +549,43 @@ struct ContentView: View {
         .allowsHitTesting(false)
     }
 
+    /// (4 Dec, Pulkit's idea) Night burst: a run of photos with the light pulsing on each, made into a loop.
+    private func startBurst() {
+        bursting = true
+        Haptics.shutter()
+        let name = film.name, hadTorch = cam.torch
+        var got: [UIImage] = []
+        func step(_ i: Int) {
+            guard i < Burst.frames else {
+                cam.setTorch(hadTorch)
+                guard got.count >= 3 else { bursting = false; burstFired = false; say("Could not take the burst."); return }
+                say("Making your loop")
+                Burst.make(got) { url in
+                    bursting = false; burstFired = false
+                    if let url { shots.addClip(url, film: name, fps: 8); say("Saved the burst to Shots") } else { say("Could not keep the burst.") }
+                }
+                return
+            }
+            cam.setTorch(true)
+            withAnimation(.easeOut(duration: 0.04)) { flash = true }            // the screen flashes too (it is the light for selfies)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.10) {
+                cam.renderer?.takePhoto { img in
+                    DispatchQueue.main.async {
+                        if let img { got.append(img) }
+                        cam.setTorch(false)
+                        withAnimation(.easeIn(duration: 0.08)) { flash = false }
+                        tick()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + Burst.gap - 0.10) { step(i + 1) }
+                    }
+                }
+            }
+        }
+        step(0)
+    }
+
     private func shutterTap() {
+        if burstFired { burstFired = false; return }          // the finger lifting after a burst is not a photo
+        if bursting { return }
         if photoMode {
             Haptics.shutter()
             shutterDip = true

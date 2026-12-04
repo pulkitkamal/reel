@@ -260,7 +260,8 @@ struct ShotPager: View {
     private var actions: some View {
         HStack(spacing: 0) {
             if let s = shot {
-                ShareLink(item: s.url) { pill("Share", "square.and.arrow.up") }
+                let gif = Burst.gifURL(for: s.url), isBurst = !s.isPhoto && FileManager.default.fileExists(atPath: gif.path)
+                ShareLink(item: isBurst ? gif : s.url) { pill(isBurst ? "Share GIF" : "Share", "square.and.arrow.up") }       // a burst is shared as its GIF
                 Button {
                     shots.save(s) { ok in say(ok ? "Saved to Photos" : "Allow Photos in Settings to save.") }
                 } label: { pill(s.saved ? "Saved" : "Save", s.saved ? "checkmark" : "square.and.arrow.down", tint: s.saved ? R8.accent : R8.text) }
