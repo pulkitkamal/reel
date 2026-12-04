@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Reel 8 recipe</title>
+<style>
+  :root { --text: #F6ECD8; --dim: rgba(246,236,216,.58); --accent: #FF8E04; --card: #161616; --line: rgba(246,236,216,.1); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; color: var(--text); font: 16px/1.45 -apple-system, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 420px; margin: 0 auto; padding: 56px 20px 48px; }
+  .from { color: var(--dim); font-size: 13px; margin: 0 0 6px; }
+  h1 { font-size: 34px; line-height: 1.1; font-weight: 600; margin: 0 0 6px; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .film { color: var(--accent); font-size: 17px; font-weight: 600; margin: 0 0 28px; }
+  .open { display: block; width: 100%; height: 52px; line-height: 52px; text-align: center; border-radius: 26px; background: var(--accent); color: #1a0f05; font-weight: 600; font-size: 17px; text-decoration: none; }
+  .open:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  .help { color: var(--dim); font-size: 13px; margin: 12px 4px 30px; }
+  dl { margin: 0; background: var(--card); border-radius: 14px; padding: 4px 16px; }
+  dl div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+  dl div:first-child { border-top: 0; }
+  dt { color: var(--text); } dd { margin: 0; color: var(--dim); font-variant-numeric: tabular-nums; text-align: right; }
+  .none { color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <p class="from">A Reel 8 recipe</p>
+  <h1 id="name">Recipe</h1>
+  <p class="film" id="film"></p>
+  <a class="open" id="open" href="#">Open in Reel 8</a>
+  <p class="help" id="help">Opens on an iPhone that has Reel 8. If nothing happens, copy this page's link, then in Reel 8 open Settings, tap the bookmark and choose "Paste a recipe link".</p>
+  <dl id="list"></dl>
+</main>
+<script>
+(function () {
+  var films = {"200T":"Islands","50D":"Clario50","100D":"Silvia200","250D":"Velo","500T":"Laurel","K64":"Crème","VELVIA":"Verda","400H":"Mina","P400":"Temple","GOLD":"Sona","EKTAR":"Latte","MOCHA":"Mocha","CHAI":"Chai","MATCHA":"Matcha","ESPRESSO":"Espresso","CORTADO":"Cortado","BW":"Grafit","CINDRA":"Cindra","SOLANE":"Solane","LAGRA":"Lagra","ROSEL":"Rosel","NOCTAR":"Noctar","UMBRIN":"Umbrin","RUBRA":"Rubra","NOIRA":"Noira","PEACH":"Peach","NEON":"Neon","SAGE":"Sage","ZEST":"Zest","P160":"Linen","P800":"Ember","C200":"Kiwi","VERITA":"Dune","PROVIA":"Clara","GULAL":"Gulal"};
+  var names = {gr:"Grain",gl:"Halation",bl:"Bloom",df:"Diffusion",du:"Dust and hairs",fl:"Flicker",wo:"Wobble",fi:"Cool or warm",co:"Dark corners",sm:"Lens smudge",we:"Wear",cy:"Cyan",ma:"Magenta",ye:"Yellow",pu:"Push or pull",pc:"Colour punch",ag:"Expired film",by:"Bleach bypass",cr:"Cross process",ro:"Highlight roll-off",ed:"Edge outline",se:"Colour smear",lb:"Lens bend",lf:"Colour fringing",ls:"Soft edges",lp:"Purple fringing",pr:"Print",bd:"Film gate"};
+  var prints = ["Own","Cinema","Premier","Soft","Bright"];
+  var code = (location.hash || "").slice(1).replace(/[^A-Za-z0-9_-]/g, "");
+  var list = document.getElementById("list");
+  function fail() {
+    document.getElementById("name").textContent = "No recipe here";
+    document.getElementById("open").style.display = "none";
+    list.style.display = "none";
+    document.getElementById("help").style.display = "none";
+  }
+  if (!code || code.length > 4000) { fail(); return; }
+  var r;
+  try {
+    var b = code.replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "=";
+    var bytes = Uint8Array.from(atob(b), function (c) { return c.charCodeAt(0); });
+    r = JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) { fail(); return; }
+  if (!r || typeof r.n !== "string" || typeof r.f !== "string" || typeof r.k !== "object" || r.k === null) { fail(); return; }
+  var name = r.n.slice(0, 32) || "Recipe";
+  document.getElementById("name").textContent = name;
+  document.title = name + " · Reel 8 recipe";
+  document.getElementById("film").textContent = films[r.f] || r.f.slice(0, 24);
+  var link = "reel8://r?d=" + code;
+  document.getElementById("open").setAttribute("href", link);
+  var keys = Object.keys(names).filter(function (k) { return typeof r.k[k] === "number"; });
+  if (!keys.length) {
+    var p = document.createElement("div"); p.className = "none"; p.textContent = "The film as it comes, no sliders moved."; list.appendChild(p);
+  }
+  keys.forEach(function (k) {
+    var v = Math.round(r.k[k]), row = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = names[k];
+    dd.textContent = k === "pr" ? (prints[v] || "") : k === "bd" ? "On" : (v > 0 && k !== "we" ? "+" : "") + v;
+    row.appendChild(dt); row.appendChild(dd); list.appendChild(row);
+  });
+})();
+</script>
+</body>
+</html>

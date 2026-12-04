@@ -54,6 +54,8 @@ struct ContentView: View {
     // (4 Dec) developing a photo brought in from the library: it sits where the camera's picture was
     @State private var developing = false
     @State private var developRatio: CGFloat = 4.0 / 3.0
+    @State private var showRecipes = false        // saved looks (4 Dec)
+    @State private var gotRecipe: Recipe?         // a recipe that came in by link, waiting for a yes
     @State private var showFilms = false          // the film wall, opened from the picture's top right
     // (4 Dec) night burst: hold the shutter in photo
     @State private var bursting = false
@@ -171,6 +173,31 @@ struct ContentView: View {
             })
         }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
+        .sheet(isPresented: $showRecipes) { RecipesSheet(look: look, film: film, use: useRecipe) }
+        // (4 Dec) a recipe link opened the app: ask first, then add it to the list and put it on the camera
+        .onOpenURL { url in
+            guard let r = RecipeCode.read(url.absoluteString) else { say("That link has no recipe in it."); return }
+            showRecipes = false; showFilms = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { gotRecipe = r }
+        }
+        .alert("Add this recipe?", isPresented: Binding(get: { gotRecipe != nil }, set: { if !$0 { gotRecipe = nil } })) {
+            Button("Add and use") {
+                if var r = gotRecipe {
+                    var all = RecipeBox.load()
+                    if all.count >= RecipeBox.most { say("That is \(RecipeBox.most) recipes. Delete one first.") }
+                    else {
+                        r.id = UUID()
+                        if RecipeBox.filmName(r.film) == nil { r.film = film.id }
+                        all.insert(r, at: 0); RecipeBox.save(all)
+                        if useRecipe(r) { say("Added \(r.name)") }
+                    }
+                }
+                gotRecipe = nil
+            }
+            Button("Cancel", role: .cancel) { gotRecipe = nil }
+        } message: {
+            Text(gotRecipe.map { RecipesSheet.about($0) } ?? "")
+        }
         .background(tipWatch)
         .overlayPreferenceValue(TipAnchorKey.self) { anchors in tipLayer(anchors) }
         .overlay {
@@ -345,7 +372,11 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .topTrailing) {                  // favourite in the top-right corner (4 Dec)
                         if showMore {
-                            FinderStar(film: film, say: say).padding(12).transition(.opacity)
+                            HStack(spacing: 10) {
+                                FinderRecipes { showRecipes = true; tick() }
+                                FinderStar(film: film, say: say)
+                            }
+                            .padding(12).transition(.opacity)
                         }
                     }
                     .overlay(alignment: .bottomTrailing) {               // favourite, reset, done up the right side (4 Dec)
@@ -943,6 +974,14 @@ struct ContentView: View {
 
 
     private func tick() { Haptics.tick() }
+    /// Puts a saved recipe on the camera: its film and every slider. Exposure and contrast stay where they are.
+    @discardableResult private func useRecipe(_ r: Recipe) -> Bool {
+        guard !recording else { say("Stop recording to use a recipe."); return false }
+        if let i = Films.all.firstIndex(where: { $0.id == r.film }), i != filmIndex { withAnimation(.snappy) { filmIndex = i } }
+        withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = RecipeCode.apply(r.vals, to: look) }
+        UserDefaults.standard.set(r.id.uuidString, forKey: "recipeNow")
+        return true
+    }
     private func say(_ s: String) {
         withAnimation { toast = s }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { withAnimation { if toast == s { toast = nil } } }

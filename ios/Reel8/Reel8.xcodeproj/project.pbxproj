@@ -176,6 +176,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Reel 8";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Reel 8 films through your camera.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Reel 8 records sound with your clips.";
@@ -206,6 +207,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Reel 8";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Reel 8 films through your camera.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Reel 8 records sound with your clips.";

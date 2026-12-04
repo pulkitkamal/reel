@@ -67,3 +67,9 @@ Open questions for Pulkit:
 - Lens presets (Vintage, Plastic, Fisheye) on top of the three sliders, if wanted.
 Still waiting on him: the step print clip; 6 to 8 base photos for the film wall and a yes on the one-liner tone.
 Parked: imported clips and their sound; the aspect ratio true frame.
+
+## 4 Dec, evening: recipes
+- Recipes.swift: save film + sliders under a name, use, change and save again, rename, delete, share as link or QR card, paste a link.
+- Link page: /r/index.html on the site; opens the app with reel8://r?d=… (Info.plist beside the project holds the reel8 link type).
+- Open: what to do when a recipe uses a film the receiver has not got (paid films later). For now the settings are added and the film stays.
+- Not done: scanning a QR code from inside the app.
