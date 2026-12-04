@@ -45,6 +45,7 @@ struct ContentView: View {
     @State private var slideBase: Float = 0
     @State private var toast: String?
     @State private var flash = false
+    @State private var filmsWord = true           // the word beside the films icon, for its first five seconds
     @State private var showFilms = false          // the film wall, opened from the picture's top right
     // (4 Dec) night burst: hold the shutter in photo
     @State private var bursting = false
@@ -196,8 +197,8 @@ struct ContentView: View {
                         .contentTransition(.numericText(value: Double(fps)))
                         .foregroundStyle(R8.text.opacity(0.75))
                         .shadow(color: .black.opacity(0.6), radius: 3)
-                        .padding(.leading, 6).padding(.top, 4)
-                        .frame(minWidth: 44, minHeight: 44, alignment: .topLeading)
+                        .padding(.leading, 6)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .leading)        // level with the middle of the films button
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(GlassPress())
@@ -209,14 +210,20 @@ struct ContentView: View {
                 // (4 Dec, Pulkit) the film wall, one tap from the camera: it was buried in settings, and it is what we will sell
                 if !showMore && !recording {
                     Button { showFilms = true; tick() } label: {
-                        HStack(spacing: 8) {                       // icon with the word, so a new user knows what it is
+                        // (4 Dec, Pulkit) Liquid Glass; the word "Films" shows for five seconds, then it settles into just the icon
+                        HStack(spacing: 8) {
                             Image(systemName: "film.stack").font(.system(size: 16, weight: .semibold))
-                            Text("Films").font(.subheadline.weight(.medium))
+                            if filmsWord { Text("Films").font(.subheadline.weight(.medium)).transition(.opacity) }
                         }
                         .foregroundStyle(R8.text)
-                        .padding(.leading, 13).padding(.trailing, 16).frame(height: R8.round)
-                        .background(Capsule().fill(RoundAction.grey))
+                        .padding(.horizontal, filmsWord ? 14 : 0)
+                        .frame(minWidth: R8.round).frame(height: R8.round)
+                        .barGlass(Capsule())
                         .contentShape(Capsule())
+                        .onAppear {
+                            filmsWord = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { filmsWord = false } }
+                        }
                     }
                     .buttonStyle(GlassPress())
                     .accessibilityLabel("Choose films")
