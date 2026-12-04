@@ -301,7 +301,7 @@ struct MoreSheet: View {
                 .frame(height: Self.rowH).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .sheet(isPresented: $pickFilms) { FilmPicker() }
+            .sheet(isPresented: $pickFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
             Text("Film colours use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -546,46 +546,60 @@ struct FinderStar: View {
     }
 }
 
-/// (4 Dec, Pulkit) Every film, in groups. Tap to put a film in the strip or take it out; ten at most.
+/// (4 Dec, Pulkit) Every film as a wall of pictures, two columns of different heights (his pick). Each picture is what
+/// the camera sees right now through that film. Tap to put a film in the strip or take it out; ten at most.
 struct FilmPicker: View {
+    let cam: CameraModel
+    let current: Film
+    var recording = false
     @AppStorage("favs") private var favs = ""
     @Environment(\.dismiss) private var dismiss
     @State private var nudge = 0
+    @State private var shots: [String: UIImage] = FilmPicker.kept
+    /// the last pictures, so the wall is full at once the next time it opens
+    private static var kept: [String: UIImage] = [:]
 
-    static func group(_ f: Film) -> String {
+    static func group(_ f: Film) -> Int {
         switch f.family {
-        case "bw": return "Black and white"
-        case "latte": return "Latte"
-        case "odd": return "Odd"
-        default: return f.about.contains("In the spirit of") ? "Real films" : "Everyday"
+        case "latte": return 2
+        case "bw": return 3
+        case "odd": return 4
+        default: return f.about.contains("In the spirit of") ? 0 : 1
         }
     }
-    private static let order = ["Real films", "Everyday", "Latte", "Black and white", "Odd"]
+    /// real films first, then everyday, latte, black and white, odd
+    private static let films: [Film] = Films.all.enumerated().sorted { (group($0.element), $0.offset) < (group($1.element), $1.offset) }.map { $0.element }
+    private static let heights: [CGFloat] = [210, 150, 170, 230, 150, 200, 220, 160, 180, 150, 200, 170, 160, 210]
+    /// the two columns: each film goes to the shorter one
+    private static let columns: [[(film: Film, h: CGFloat)]] = {
+        var cols: [[(film: Film, h: CGFloat)]] = [[], []], sum: [CGFloat] = [0, 0]
+        for (k, f) in films.enumerated() {
+            let h = heights[k % heights.count], c = sum[0] <= sum[1] ? 0 : 1
+            cols[c].append((f, h)); sum[c] += h + 8
+        }
+        return cols
+    }()
 
     var body: some View {
         let mine = MoreSheet.favList(favs), full = mine.count >= MoreSheet.stackMax
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("My films").font(.title3.weight(.semibold))
-                    Text(full ? "\(mine.count) of \(MoreSheet.stackMax). Remove one to add another." : "\(mine.count) of \(MoreSheet.stackMax). These show in the film strip.")
-                        .font(.footnote).foregroundStyle(full ? R8.accent : R8.text.opacity(0.55))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("My films").font(.title2.weight(.semibold))
+                    (Text("\(mine.count) of \(MoreSheet.stackMax)").foregroundStyle(R8.accent)
+                     + Text(full ? "  Remove one to add another" : "  in your film strip").foregroundStyle(R8.text.opacity(0.55)))
+                        .font(.footnote)
                         .modifier(Shake(n: CGFloat(nudge)))
                 }
                 Spacer()
-                Button("Done") { dismiss() }.font(.body.weight(.semibold)).tint(R8.accent)
+                Button { dismiss() } label: { Text("Done").font(.body.weight(.semibold)).foregroundStyle(R8.accent) }
             }
-            .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 8)
+            .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 14)
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Self.order, id: \.self) { g in
-                        let films = Films.all.filter { Self.group($0) == g }
-                        if !films.isEmpty {
-                            Text(g).font(.footnote.weight(.medium)).foregroundStyle(R8.text.opacity(0.5))
-                                .padding(.top, 20).padding(.bottom, 8)
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
-                                ForEach(films, id: \.id) { f in cell(f, on: mine.contains(f.id), full: full) }
-                            }
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(0..<2, id: \.self) { c in
+                        LazyVStack(spacing: 8) {
+                            ForEach(Self.columns[c], id: \.film.id) { e in card(e.film, e.h, on: mine.contains(e.film.id), full: full) }
                         }
                     }
                 }
@@ -593,36 +607,72 @@ struct FilmPicker: View {
             }
         }
         .foregroundStyle(R8.text)
-        .background(Color(white: 0.05).ignoresSafeArea())
+        .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .task { await shoot() }
+        .onDisappear { cam.renderer?.film = current }           // whatever happens, the camera goes back to its film
     }
 
-    private func cell(_ f: Film, on: Bool, full: Bool) -> some View {
-        Button {
+    private func card(_ f: Film, _ h: CGFloat, on: Bool, full: Bool) -> some View {
+        let stock = FilmHeader.split(f.about).stock
+        return Button {
             var s = favs
             switch MoreSheet.toggle(f.id, in: &s) {
             case .full, .last: Haptics.edge(); withAnimation(.linear(duration: 0.35)) { nudge += 1 }
             default: withAnimation(.snappy(duration: 0.2)) { favs = s }; Haptics.tick()
             }
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: f.icon).font(.system(size: 15)).frame(width: 22)
-                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.6))
-                Text(f.name.capitalized).font(.subheadline.weight(on ? .semibold : .regular)).lineLimit(1)
-                Spacer(minLength: 4)
-                Image(systemName: on ? "star.fill" : "star").font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.3))
-            }
-            .padding(.horizontal, 14).frame(height: 48)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? MoreSheet.chosen : Color.white.opacity(0.07)))
-            .opacity(!on && full ? 0.5 : 1)
-            .contentShape(Rectangle())
+            Color(white: 0.1)
+                .frame(maxWidth: .infinity).frame(height: h)
+                .overlay {
+                    if let im = shots[f.id] { Image(uiImage: im).resizable().scaledToFill().transition(.opacity) }
+                    else { Image(systemName: f.icon).font(.system(size: 22)).foregroundStyle(R8.text.opacity(0.25)) }
+                }
+                .overlay(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(f.name.capitalized).font(.subheadline.weight(.semibold))
+                        if let stock {
+                            Text(stock.uppercased()).font(.system(size: 9, weight: .medium, design: .monospaced)).kerning(0.6)
+                                .foregroundStyle(R8.text.opacity(0.75)).lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10).padding(.bottom, 9).padding(.top, 26)
+                    .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
+                }
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "star.fill").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(on ? Color(red: 0.1, green: 0.06, blue: 0.02) : R8.text.opacity(0.7))
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(on ? R8.accent : Color.black.opacity(0.5)))
+                        .padding(8)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .opacity(!on && full ? 0.45 : 1)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPress())
         .accessibilityLabel(f.name)
         .accessibilityValue(on ? "In My films" : "Not in My films")
+    }
+
+    /// One small picture per film: the camera is switched to each film in turn for a moment (the wall covers the
+    /// picture meanwhile), then put back. Never while a clip is being recorded: that would change the clip.
+    private func shoot() async {
+        guard !recording, let r = cam.renderer else { return }
+        for f in Self.films {
+            if Task.isCancelled { break }
+            r.film = f
+            try? await Task.sleep(nanoseconds: 160_000_000)                 // a few frames, so the film has settled
+            let im: UIImage? = await withCheckedContinuation { c in r.takePhoto { c.resume(returning: $0) } }
+            if let small = await im?.byPreparingThumbnail(ofSize: CGSize(width: 360, height: 640)) {
+                withAnimation(.easeOut(duration: 0.2)) { shots[f.id] = small }
+                Self.kept[f.id] = small
+            }
+        }
+        r.film = current
     }
 }
 
