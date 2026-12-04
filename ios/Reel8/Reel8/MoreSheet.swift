@@ -594,7 +594,7 @@ struct FilmPicker: View {
                 Spacer()
                 Button { dismiss() } label: { Text("Done").font(.body.weight(.semibold)).foregroundStyle(R8.accent) }
             }
-            .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 14)
+            .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 2)
             ScrollView {
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(0..<2, id: \.self) { c in
@@ -603,8 +603,15 @@ struct FilmPicker: View {
                         }
                     }
                 }
-                .padding(.horizontal, 20).padding(.bottom, 32)
+                .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 48)
             }
+            // (4 Dec, Pulkit) the pictures fade into black at the top and the foot, never cut off hard
+            .mask(VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56)
+            })
+            .ignoresSafeArea(edges: .bottom)
         }
         .foregroundStyle(R8.text)
         .background(Color.black.ignoresSafeArea())
