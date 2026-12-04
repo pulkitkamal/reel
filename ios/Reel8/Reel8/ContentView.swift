@@ -15,7 +15,11 @@ struct ContentView: View {
         if let d = UserDefaults.standard.data(forKey: "look2"), var l = try? JSONDecoder().decode(Look.self, from: d) { l.compare = false; return l }
         return Look()
     }()
-    @State private var shape = UserDefaults.standard.string(forKey: "shape") ?? "4:3"
+    // (4 Dec) the "Full" shape was tried and taken out; a phone that was switched to it goes back to 4:3
+    @State private var shape: String = {
+        let s = UserDefaults.standard.string(forKey: "shape") ?? "4:3"
+        return s == "Full" ? "4:3" : s
+    }()
     @State private var fps = 18
     @State private var photoMode = false
     @State private var zoom: CGFloat = 1
