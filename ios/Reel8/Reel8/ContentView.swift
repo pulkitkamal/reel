@@ -82,7 +82,7 @@ struct ContentView: View {
     @AppStorage("favs") private var favs = ""
     @AppStorage("filmShow") private var filmShow = "all"
     @AppStorage("tipStep") private var tipStep = 0                    // the old tip card: 3 or more means its three tips were read
-    @AppStorage("tipsSeen") private var tipsSeen = ""                 // (4 Dec) the pointing tips already seen, by name
+    @AppStorage("tipsSeen2") private var tipsSeen = ""                 // (4 Dec) the pointing tips already seen, by name
     @State private var tipNow: String? = nil
     @State private var tipGen = 0
     @State private var rollTask: Task<Void, Never>?
