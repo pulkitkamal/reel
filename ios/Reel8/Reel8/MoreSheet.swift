@@ -730,6 +730,9 @@ struct RoundAction: ViewModifier {
             .contentShape(Circle())
             .background {
                 if onBlack { Circle().fill(R8.pillGrey).overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)) }
+                // (4 Dec, Pulkit) on the picture: Liquid Glass. Grey buttons are clear glass; the orange tick is glass tinted orange.
+                else if fill == RoundAction.grey { Color.clear.barGlass(Circle()) }
+                else if R8.realGlass { Color.clear.glass(Circle(), tint: fill.opacity(0.9)) }
                 else { Circle().fill(fill) }
             }
     }
