@@ -46,7 +46,7 @@ struct MoreSheet: View {
         }
         .frame(height: inline ? 60 : Self.rowH)
     }
-    private var bodyH: CGFloat { inline ? Self.inlineBodyH : Self.labH }
+    private var bodyH: CGFloat { inline ? Self.inlineBodyH + Self.barH + 14 : Self.labH }
 
     struct Effect: Identifiable {
         let name: String; let key: WritableKeyPath<Look, Float>; let lo: Float
@@ -129,15 +129,16 @@ struct MoreSheet: View {
             if !inline { tabs; Spacer().frame(height: 8) }
             if tab == .lab { labCard }
             else if inline {
-                ScrollView(.vertical) { tabContent.padding(.trailing, 4) }
+                ScrollView(.vertical) { tabContent.padding(.trailing, 4).padding(.bottom, Self.barH + 14) }
                     .frame(height: bodyH)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicatorsFlash(trigger: tab)            // a thin bar shows for a moment when a tab opens, if there is more below
                     .scrollIndicatorsFlash(onAppear: true)
                     .mask(fade)
             } else { tabContent }
-            if !inline { Spacer(minLength: 0) } else { tabBar.padding(.top, 10) }
+            if !inline { Spacer(minLength: 0) }
         }
+        .overlay(alignment: .bottom) { if inline { tabBar } }
         .padding(.horizontal, inline ? 8 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 4 : 0)
         .foregroundStyle(R8.text)
         .background(Color.black)
@@ -182,7 +183,7 @@ struct MoreSheet: View {
     }
     private var fade: some View {
         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
-                               .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
+                               .init(color: .black, location: inline ? 1 : 0.95), .init(color: inline ? .black : .clear, location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
 
@@ -215,30 +216,33 @@ struct MoreSheet: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.1)).frame(height: 0.5) }
     }
 
-    /// (4 Dec, Pulkit) the tabs as one rounded bar floating at the foot; the open one is orange with a small dot under it
-    private var tabBar: some View {
-        HStack(spacing: 0) {
-            ForEach(Tab.allCases, id: \.self) { t in
-                let on = tab == t
-                Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { tab = t }; tick() } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: Self.tabIcons[t] ?? "circle").font(.system(size: 18))
-                            .symbolEffect(.bounce, value: on)
-                            .frame(height: 22)
-                        Text(t.rawValue).font(.system(size: 10.5, weight: on ? .semibold : .regular))
-                        Circle().fill(R8.accent).frame(width: 4, height: 4).opacity(on ? 1 : 0)
-                    }
-                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.55))
-                    .frame(maxWidth: .infinity).frame(height: 68).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t.rawValue)
-                .accessibilityAddTraits(on ? .isSelected : [])
+    /// (4 Dec, Pulkit) the tabs float at the foot in liquid glass, with the settings sliding under them: one bar for
+    /// Look, Colour, Wear, Camera and Lab, and More as its own round button to the right. The open tab is orange.
+    private func tabItem(_ t: Tab) -> some View {
+        let on = tab == t
+        return Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { tab = t }; tick() } label: {
+            VStack(spacing: 4) {
+                Image(systemName: Self.tabIcons[t] ?? "circle").font(.system(size: 18))
+                    .symbolEffect(.bounce, value: on)
+                    .frame(height: 22)
+                Text(t.rawValue).font(.system(size: 10.5, weight: on ? .semibold : .regular))
             }
+            .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
+            .frame(maxWidth: .infinity).frame(height: 64).contentShape(Rectangle())
         }
-        .padding(.horizontal, 8)
-        .background(Capsule().fill(Color(white: 0.12)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
+        .buttonStyle(.plain)
+        .accessibilityLabel(t.rawValue)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+    static let barH: CGFloat = 64
+    private var tabBar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 0) { ForEach(Tab.allCases.filter { $0 != .more }, id: \.self) { t in tabItem(t) } }
+                .padding(.horizontal, 8)
+                .glass(Capsule(), interactive: false)
+            tabItem(.more).frame(width: Self.barH)
+                .glass(Circle(), interactive: false)
+        }
         .padding(.horizontal, 6)
     }
 
@@ -372,6 +376,7 @@ struct MoreSheet: View {
                     .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
                     .padding(.vertical, 12)
             }
+            .padding(.bottom, inline ? Self.barH + 14 : 0)
         }
         .frame(height: bodyH)
         .scrollIndicatorsFlash(onAppear: true)
