@@ -144,7 +144,7 @@ struct MoreSheet: View {
             }
             if !inline { tabs; Spacer().frame(height: 8) }
             if inline {
-                ScrollView(.vertical) { tabContent.padding(.trailing, 4).padding(.bottom, 14) }
+                ScrollView(.vertical) { tabContent.padding(.bottom, 14) }
                     .mask(fade)
                     .floatingBar { tabBar }
                     .frame(height: bodyH)
@@ -155,7 +155,9 @@ struct MoreSheet: View {
             } else { tabContent }
             if !inline { Spacer(minLength: 0) }
         }
-        .padding(.horizontal, inline ? 8 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 4 : 0)
+        // (4 Dec, Pulkit: "align the labels with the main text") 19 at the sides: every label now starts under the film's
+        // name on the picture, and every value ends under its tick button
+        .padding(.horizontal, inline ? 19 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 4 : 0)
         .foregroundStyle(R8.text)
         .background(Color.black)
         .preferredColorScheme(.dark)
@@ -270,7 +272,7 @@ struct MoreSheet: View {
             }
             .frame(height: Self.barH)
         }
-        .padding(.horizontal, -8).padding(.bottom, 2)             // out to the picture's edges
+        .padding(.horizontal, -19).padding(.bottom, 2)            // out to the picture's edges
     }
 
     // MARK: - the Lab: darkroom choices for people who want them. All off to start
@@ -320,6 +322,7 @@ struct MoreSheet: View {
             RulerSlider(value: Binding(get: { look[keyPath: e.key] }, set: { look[keyPath: e.key] = $0 }), lo: e.lo,
                         reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look[keyPath: e.key] = 0 }; tick() })   // double-tap the row to put it back
                 .frame(height: 22)
+                .padding(.horizontal, inline ? -11 : 0)        // the knob's room hangs into the margin, so the ticks start under the label
                 .accessibilityElement()
                 .accessibilityLabel(e.name)
                 .accessibilityValue(label(e, v))
