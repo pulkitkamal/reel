@@ -317,7 +317,7 @@ struct MoreSheet: View {
                     guard !recording else { return }; shape = ["1:1", "4:3", "16:9"][i]
                 }
                 divider
-                pillRow("White balance", ["Auto", "Sun", "Cloud", "Lamp"], selected: whiteBalance) { i in whiteBalance = i; cam.setWhiteBalance(i) }
+                pillRow("White balance", ["Auto", "Sun", "Cloud", "Lamp"], icons: ["a.circle", "sun.max", "cloud", "lightbulb"], selected: whiteBalance) { i in whiteBalance = i; cam.setWhiteBalance(i) }
                 divider
                 switchRow("Auto exposure", $look.autoExposure)
                 divider
@@ -391,11 +391,11 @@ struct MoreSheet: View {
 
     private var divider: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
 
-    private func pillRow(_ name: String, _ items: [String], selected: Int, pick: @escaping (Int) -> Void) -> some View {
+    private func pillRow(_ name: String, _ items: [String], icons: [String]? = nil, selected: Int, pick: @escaping (Int) -> Void) -> some View {
         HStack(spacing: 8) {
             named(name)
             Spacer(minLength: 12)
-            GlassChoices(items: items, selected: selected, pick: pick)
+            GlassChoices(items: items, icons: icons, selected: selected, pick: pick)
                 .frame(width: 216)
                 .opacity(recording ? 0.5 : 1)
         }
@@ -614,7 +614,8 @@ struct FilmPicker: View {
                         .modifier(Shake(n: CGFloat(nudge)))
                 }
                 Spacer()
-                Button { dismiss() } label: { Text("Done").font(.body.weight(.semibold)).foregroundStyle(R8.accent) }
+                Button { dismiss() } label: { Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13)) }
+                    .accessibilityLabel("Done")
             }
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 2)
             ScrollView {
@@ -719,7 +720,7 @@ private struct Shake: GeometryEffect {
     }
 }
 
-private struct RoundAction: ViewModifier {
+struct RoundAction: ViewModifier {
     /// a solid grey disc: the see-through dark one melted into dark pictures and looked smaller than the orange one
     static let grey = Color(white: 0.22)
     let fill: Color
@@ -785,6 +786,7 @@ struct ConfirmPanel: View {
 /// The chosen word is orange. No glass of our own here: glass is kept for the things that float.
 struct GlassChoices: View {
     let items: [String]
+    var icons: [String]? = nil          // (4 Dec, Pulkit) pictures in place of words, e.g. white balance
     let selected: Int
     var height: CGFloat = 36
     var pick: (Int) -> Void
@@ -795,7 +797,9 @@ struct GlassChoices: View {
     var body: some View {
         let _ = Self.styled
         Picker("", selection: Binding(get: { selected }, set: { i in pick(i); Haptics.tick() })) {
-            ForEach(items.indices, id: \.self) { i in Text(items[i]).tag(i) }
+            ForEach(items.indices, id: \.self) { i in
+                if let icons, i < icons.count { Image(systemName: icons[i]).accessibilityLabel(items[i]).tag(i) } else { Text(items[i]).tag(i) }
+            }
         }
         .pickerStyle(.segmented).labelsHidden()
     }

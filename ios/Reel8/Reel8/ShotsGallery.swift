@@ -14,10 +14,13 @@ struct ShotsGallery: View {
     private var chosen: [Shot] { shots.list.filter { picked.contains($0.id) } }
     private func stopSelecting() { withAnimation(.snappy(duration: 0.2)) { selecting = false; picked = [] } }
     private func pill(_ title: String, _ icon: String, tint: Color = R8.text) -> some View {
-        Label(title, systemImage: icon).font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon)
-            .foregroundStyle(tint)
-            .padding(.horizontal, 14).frame(height: 38)
-            .containerGlass(Capsule())
+        VStack(spacing: 4) {
+            Image(systemName: icon).font(.system(size: 18)).frame(height: 22)
+            Text(title).font(.system(size: 10.5))
+        }
+        .foregroundStyle(tint)
+        .frame(width: 76, height: 60).contentShape(Rectangle())
+        .accessibilityElement(children: .ignore).accessibilityLabel(title)
     }
 
     /// (4 Dec, Pulkit) the same wall as My films: two columns, two heights in a steady pattern
@@ -95,7 +98,8 @@ struct ShotsGallery: View {
                             Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { Text("Select").font(.body).foregroundStyle(R8.text) }
                                 .padding(.trailing, 16)
                         }
-                        Button { dismiss() } label: { Text("Camera").font(.body.weight(.semibold)).foregroundStyle(R8.accent) }
+                        Button { dismiss() } label: { Image(systemName: "camera.fill").resizable().scaledToFit().foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 18)) }
+                            .accessibilityLabel("Back to the camera")
                     }
                 }
                 .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 2)
@@ -144,7 +148,7 @@ struct ShotsGallery: View {
                 .overlay(alignment: .bottom) {
                     if selecting {
                         let list = chosen, none = list.isEmpty
-                        HStack(spacing: 8) {
+                        HStack(spacing: 0) {
                             ShareLink(items: list.map { $0.url }) { pill("Share", "square.and.arrow.up") }
                             Button {
                                 let todo = list.filter { !$0.saved }
@@ -159,12 +163,12 @@ struct ShotsGallery: View {
                                 }
                                 stopSelecting()
                             } label: { pill("Save", "square.and.arrow.down") }
-                            Spacer(minLength: 8)
                             Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { askDelete = true } } label: { pill("Delete", "trash", tint: Color(red: 1, green: 0.42, blue: 0.38)) }
                         }
                         .buttonStyle(GlassPress())
+                        .padding(.horizontal, 8).containerGlass(Capsule())          // (4 Dec, Pulkit) one floating island
                         .disabled(none).opacity(none ? 0.45 : 1)
-                        .padding(.horizontal, 20).padding(.bottom, 10)
+                        .padding(.bottom, 10)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
@@ -208,10 +212,13 @@ struct ShotPager: View {
     // (4 Dec, Pulkit) made to match the rest: the film's name and the real film it is based on, an orange Done,
     // the shot with rounded corners, and Share / Save / Delete in words under it.
     private func pill(_ title: String, _ icon: String, tint: Color = R8.text) -> some View {
-        Label(title, systemImage: icon).font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon)
-            .foregroundStyle(tint)
-            .padding(.horizontal, 14).frame(height: 38)
-            .containerGlass(Capsule())
+        VStack(spacing: 4) {
+            Image(systemName: icon).font(.system(size: 18)).frame(height: 22)
+            Text(title).font(.system(size: 10.5))
+        }
+        .foregroundStyle(tint)
+        .frame(width: 76, height: 60).contentShape(Rectangle())
+        .accessibilityElement(children: .ignore).accessibilityLabel(title)
     }
 
     private var header: some View {
@@ -231,13 +238,14 @@ struct ShotPager: View {
                 }
             }
             Spacer()
-            Button { dismiss() } label: { Text("Done").font(.body.weight(.semibold)).foregroundStyle(R8.accent) }
+            Button { dismiss() } label: { Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13)) }
+                .accessibilityLabel("Done")
         }
         .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
     }
 
     private var actions: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 0) {
             if let s = shot {
                 ShareLink(item: s.url) { pill("Share", "square.and.arrow.up") }
                 Button {
@@ -245,12 +253,12 @@ struct ShotPager: View {
                 } label: { pill(s.saved ? "Saved" : "Save", s.saved ? "checkmark" : "square.and.arrow.down", tint: s.saved ? R8.accent : R8.text) }
                 .disabled(s.saved)
                 .accessibilityLabel(s.saved ? "Saved to Photos" : "Save to Photos")
-                Spacer(minLength: 8)
                 Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { asking = true } } label: { pill("Delete", "trash", tint: Color(red: 1, green: 0.42, blue: 0.38)) }
             }
         }
         .buttonStyle(GlassPress())
-        .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 10)
+        .padding(.horizontal, 8).containerGlass(Capsule())                  // (4 Dec, Pulkit) one floating island over the shot
+        .padding(.bottom, 10)
     }
 
     var body: some View {
@@ -263,7 +271,7 @@ struct ShotPager: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .onTapGesture { withAnimation(.easeInOut(duration: 0.25)) { chrome.toggle() } }    // tap the shot: just the shot
-            if chrome { actions.transition(.opacity) }
+            .overlay(alignment: .bottom) { if chrome { actions.transition(.opacity) } }
         }
         .foregroundStyle(R8.text)
         .background(Color.black.ignoresSafeArea())
