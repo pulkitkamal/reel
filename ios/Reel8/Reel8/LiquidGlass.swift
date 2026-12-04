@@ -167,7 +167,7 @@ extension View {
     func containerGlass<S: InsettableShape>(_ shape: S) -> some View {
         // Apple's plain Liquid Glass, as the Camera app's buttons (no tint, no drawn light); the drawn Figma pill before iOS 26
         Group {
-            if R8.realGlass { self.background { Color.clear.glass(shape, tint: R8.backPillColour) } } else { self.background(BackPill(shape: shape)) }   // glass behind, so a selected pill on it can swell past its edge without being cut
+            if R8.realGlass { self.background { ZStack { Color.clear.glass(shape, tint: R8.backPillColour); shape.inset(by: 1).fill(R8.pillGrey).allowsHitTesting(false) } } } else { self.background(BackPill(shape: shape)) }   // glass behind, so a selected pill on it can swell past its edge without being cut
         }
     }
 }
@@ -296,7 +296,7 @@ extension View {
     /// (4 Dec, from Apple's Liquid Glass guide) The floating bar's glass: only lightly tinted, so what scrolls under it shows through.
     func barGlass<S: InsettableShape>(_ shape: S) -> some View {
         Group {
-            if R8.realGlass { self.background { Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3)) } } else { self.background(BackPill(shape: shape)) }
+            if R8.realGlass { self.background { ZStack { Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3)); shape.inset(by: 1).fill(R8.pillGrey.opacity(0.6)).allowsHitTesting(false) } } } else { self.background(BackPill(shape: shape)) }
         }
     }
     /// A bar floating at the foot of a scrolling list. On iOS 26, Apple's own bar: the list runs under it and softens there.
@@ -308,4 +308,9 @@ extension View {
         self.safeAreaInset(edge: .bottom, spacing: 0) { bar() }
         #endif
     }
+}
+
+extension R8 {
+    /// (4 Dec, from Pulkit's editor: "Glass: how light 6%") the pills read as dark grey, not pure black, on the black screen
+    static let pillGrey = Color(white: 0.06)
 }
