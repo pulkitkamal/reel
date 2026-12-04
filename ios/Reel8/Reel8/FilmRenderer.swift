@@ -389,7 +389,10 @@ final class FilmRenderer {
             gpu.draw(PX)
             Ps = PX
         }
-        let T1 = gpu.target("T1", pw, ph), PB = gpu.target("PB", pw, ph), so = WebData.s8Soft * fpw / 600
+        // (4 Dec) the softening is a share of the frame's width, so on the Sharp frame it grew with it and blurred away
+        // most of what Sharp had gained (Pulkit: "i am not seeing any difference"). On Sharp it is cut to under a third.
+        let sharpK: Float = min(pw, ph) > 600 ? 0.3 : 1
+        let T1 = gpu.target("T1", pw, ph), PB = gpu.target("PB", pw, ph), so = WebData.s8Soft * fpw / 600 * sharpK
         blur(Ps, T1, [so / fpw, 0]); blur(T1, PB, [0, so / fph])
         // pass 3: glow from the bright parts only
         let gw = max(16, pw >> 1), gh = max(16, ph >> 1), fgw = Float(gw), fgh = Float(gh)
