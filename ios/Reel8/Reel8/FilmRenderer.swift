@@ -567,7 +567,7 @@ final class FilmRenderer {
         let lb = s.lab, stops = lb.push * 2
         U["uGrain"] = .f(stG * s.grainAmt * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
-        U["uLab2"] = .v([lb.punch, lb.rolloff, 0, seed])        // the film gate is parked (3 Dec)
+        U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
         // (4 Dec) on the Sharp frame the outline and the smear were measured in its smaller dots, so both came out about half
         // as wide as on Film. They now grow with the frame, and look the same on both.
         let labK = max(1, Float(min(pw, ph)) / 520)
@@ -577,15 +577,10 @@ final class FilmRenderer {
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
         U["uLift"] = .f(st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
         U["uBw"] = .f(st.bw)
-        let gateOn = false                              // (3 Dec) film gate parked: did not look real. To do: rebuild from a real scanned gate
-        U["uFlicker"] = .f(1 + ((R() - 0.5) * (gateOn ? 0.07 : 0.03) + dyn.breath * (gateOn ? 1.6 : 1)) * s.breathAmt)   // through the gate the light flickers more, like a projector
-        if gateOn {
-            scratchLife = 0                             // (3 Dec) Pulkit: no long scratch
-            let jump: Float = R() < 0.04 ? 0.006 : 0.0018
-            U["uLab3"] = .v([scratchX, scratchLife > 0 ? scratchK : 0, (R() - 0.5) * jump, (R() - 0.5) * jump])
-        } else {
-            U["uLab3"] = .v([0, 0, 0, 0])
-        }
+        U["uFlicker"] = .f(1 + ((R() - 0.5) * 0.03 + dyn.breath) * s.breathAmt)
+        // the film frame sits a hair differently on each frame, as film does in its gate; still while the wobble is right down
+        let shake: Float = lb.border && s.weaveAmt > 0 ? 0.0012 : 0
+        U["uLab3"] = .v([0, 0, (R() - 0.5) * shake, (R() - 0.5) * shake])
         let gm = geo(s)
         U["uOver"] = .f(0)
         U["uSide"] = .f(0)

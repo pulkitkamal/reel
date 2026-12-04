@@ -33,7 +33,7 @@ struct MoreSheet: View {
         "Bleach bypass": "drop.triangle", "Cross process": "arrow.triangle.swap", "Highlight roll-off": "sun.max.trianglebadge.exclamationmark",
         "Edge outline": "square.dashed", "Colour smear": "paintbrush.pointed", "Print": "photo",
         "Frame rate": "speedometer", "Picture": "sparkles.rectangle.stack", "Shape": "rectangle", "White balance": "sun.min", "Auto exposure": "plusminus.circle",
-        "Light leak when a clip starts": "bolt", "Camera whirr": "gearshape.2",
+        "Light leak when a clip starts": "bolt", "Film frame": "rectangle.inset.filled", "Camera whirr": "gearshape.2",
         "Films in the strip": "square.stack",
     ]
     private func icon(_ name: String) -> some View {
@@ -259,6 +259,7 @@ struct MoreSheet: View {
                 }
                 .padding(.top, 14).padding(.bottom, 6)
             }
+            switchRow("Film frame", $look.lab.border)        // (4 Dec) a soft black frame round the picture, as on scanned film
             ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
             Text("Prints are spektrafilm's measured print films and papers (Andrea Volpato, CC BY-SA 4.0).")
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)

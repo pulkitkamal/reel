@@ -82,7 +82,7 @@ struct UB
     float uVexp;
     float4 uLab;     // the Lab (3 Dec): push/pull in stops, age, cross process, bleach bypass
     float4 uLab2;    // colour punch, highlight roll-off, film gate on, this frame's seed
-    float4 uLab3;    // the gate's long scratch: across, strength; the gate's shake: x, y
+    float4 uLab3;    // unused, unused; the frame's shake: x, y
     float4 uLab4;    // VHS edge outline: strength, spread in picture pixels; VHS colour smear: strength
 };
 
@@ -682,37 +682,29 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         base = mix(base, float3(1.0, 0.9700000286102294921875, 0.89999997615814208984375) * v_179.uFlicker, float3(1.0 - smoothstep(-2.0, 2.0, dh)));
         outc = mix(base, g, float3(inside));
     }
-    // the film gate (3 Dec, from Pulkit's two pictures): a black edge with round corners, rough and chipped like a real gate
+    // the film frame (4 Dec, rebuilt; Pulkit: the first one was "too mechanical. in reality it's not, there are blur, colour
+    // leaking"): no sprocket hole, no hard line. The edge wanders and is out of focus, more in some places than others;
+    // the lens leaves a thin blue rim toward the corners; and bright parts of the picture spill a little light into the black.
     if (v_179.uLab2.z > 0.5)
     {
-        float sd = v_179.uLab2.w;
         float2 c0 = float2(W, H) * 0.5;
-        float2 hf = c0 - float2(0.034 * m);
-        float rc = 0.07 * m;
-        float2 Pg = P + v_179.uLab3.zw * m;                                                        // the gate shakes a hair, frame to frame
+        float2 hf = c0 - float2(0.032 * m);
+        float rc = 0.055 * m;
+        float2 Pg = P + v_179.uLab3.zw * m;                                                        // the frame sits a hair differently each frame
         float2 qd = abs(Pg - c0) - (hf - float2(rc));
         float gd = length(fast::max(qd, float2(0.0))) + fast::min(fast::max(qd.x, qd.y), 0.0) - rc;
         float2 nq = Pg / m;
-        float n1 = uNoise.sample(uNoiseSmplr, nq * 0.06 + float2(0.17, 0.61)).x;                 // gentle waves along the edge
-        float n2 = uNoise.sample(uNoiseSmplr, nq * 0.6 + float2(sd * 0.0005, 0.29)).y;         // a little grit
-        float n3 = uNoise.sample(uNoiseSmplr, nq * 0.15 + float2(0.43, 0.07)).z;                // now and then a nick
-        bool side = abs(qd.x) > abs(qd.y);                                                       // nearer a left or right edge
-        float n4 = uNoise.sample(uNoiseSmplr, side ? nq * float2(0.5, 0.03) + float2(0.31, 0.5) : nq * float2(0.03, 0.5) + float2(0.5, 0.31)).x;   // streaks along the edge
-        gd += (n1 - 0.5) * 0.012 * m + (n2 - 0.5) * 0.0018 * m - smoothstep(0.8, 0.93, n3) * 0.016 * m - smoothstep(0.62, 0.85, n4) * 0.006 * m;
-        float gk = smoothstep(-1.8 * (m / 1080.0), 1.8 * (m / 1080.0), gd);
-        float px = m / 1080.0;
-        // (3 Dec) the dirt specks were taken out again: Pulkit did not want black dust here
-        // the long scratch: one thin line down the film that stays for a while and drifts
-        if (v_179.uLab3.y > 0.0)
-        {
-            float sx = v_179.uLab3.x * W;
-            float sw = 0.9 * px + 0.6 * px * uNoise.sample(uNoiseSmplr, float2(0.21, P.y / m * 0.8 + sd * 0.01)).x;
-            float br = smoothstep(0.25, 0.4, uNoise.sample(uNoiseSmplr, float2(0.67, P.y / m * 0.12)).y);         // it breaks off here and there
-            float ln = (1.0 - smoothstep(sw * 0.5, sw * 0.5 + 1.2 * px, abs(P.x - sx))) * br * v_179.uLab3.y;
-            outc = mix(outc, outc * 0.35, float3(ln));
-        }
-        outc *= 1.0 - 0.22 * exp(-fast::max(-gd, 0.0) / (0.018 * m));                          // light falls off just inside the gate
-        outc = mix(outc, float3(0.018, 0.018, 0.016), float3(gk));
+        float n1 = uNoise.sample(uNoiseSmplr, nq * 0.009 + float2(0.17, 0.61)).x;                // slow waves along the edge
+        float n2 = uNoise.sample(uNoiseSmplr, nq * 0.04 + float2(0.43, 0.07)).z;                 // smaller wobbles
+        float nb = uNoise.sample(uNoiseSmplr, nq * 0.006 + float2(0.71, 0.23)).y;                // how far out of focus the edge is here
+        gd += (n1 - 0.5) * 0.032 * m + (n2 - 0.5) * 0.010 * m;
+        float soft = (0.004 + 0.010 * fast::clamp((nb - 0.5) * 3.0 + 0.5, 0.0, 1.0)) * m;
+        float2 dv = (Pg - c0) / (0.5 * m);
+        float ca = 0.0011 * m * (0.3 + dot(dv, dv));                                             // red and blue part ways toward the corners
+        float3 gk = float3(smoothstep(-soft, soft, gd + ca), smoothstep(-soft, soft, gd), smoothstep(-soft, soft, gd - ca));
+        outc *= 1.0 - 0.18 * exp(-fast::max(-gd, 0.0) / (0.03 * m));                            // light falls off just inside the frame
+        float3 spill = sqrt(fast::max(gw, float3(0.0))) * exp(-fast::max(gd, 0.0) / (0.022 * m)) * 0.45 * float3(1.0, 0.86, 0.72);
+        outc = mix(outc, float3(0.012, 0.011, 0.010) + spill, gk);
     }
     out.oColor = float4(fast::clamp(outc, float3(0.0), float3(1.0)), 1.0);
     return out;
