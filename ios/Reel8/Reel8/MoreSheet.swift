@@ -335,18 +335,7 @@ struct MoreSheet: View {
     // MARK: - more: sound, the roll, photo frames, which films the strip shows
     private var moreCard: some View {
         VStack(spacing: 0) {
-            Button { pickFilms = true; tick() } label: {
-                HStack(spacing: 6) {
-                    named("My films")
-                    Spacer()
-                    Text("\(Self.favList(favs).count) of \(Self.stackMax)").font(.footnote.monospacedDigit()).foregroundStyle(R8.accent)
-                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(R8.text.opacity(0.4))
-                }
-                .frame(height: inline ? 60 : Self.rowH).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .sheet(isPresented: $pickFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
-            divider
+            // (4 Dec, Pulkit) My films moved to the button on the picture's top right; no longer listed here
             switchRow("Film sound", $filmSound)
             divider
             switchRow("Camera whirr", $whirr)
