@@ -272,10 +272,10 @@ final class CameraModel: NSObject, ObservableObject,
             holdLock.unlock()
             // the camera's real exposure for this picture (shutter time x boost), from the picture's own notes; else the camera's settings
             var gain: Double? = nil
-            if FilmRenderer.realLight, let exif = CMGetAttachment(sb, key: kCGImagePropertyExifDictionary, attachmentModeOut: nil) as? [String: Any],
+            if FilmRenderer.realDay, let exif = CMGetAttachment(sb, key: kCGImagePropertyExifDictionary, attachmentModeOut: nil) as? [String: Any],
                let t = exif[kCGImagePropertyExifExposureTime as String] as? Double,
                let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue { gain = t * iso }
-            else if FilmRenderer.realLight, let d = device { gain = d.exposureDuration.seconds * Double(d.iso) }   // only read when used (off)
+            else if FilmRenderer.realDay, let d = device { gain = d.exposureDuration.seconds * Double(d.iso) }   // only read when used
             renderer?.process(pb, time: CMSampleBufferGetPresentationTimeStamp(sb), hlg: hlg, gain: gain)
         } else {
             recorder.appendAudio(sb)

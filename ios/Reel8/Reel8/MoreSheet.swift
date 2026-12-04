@@ -98,6 +98,7 @@ struct MoreSheet: View {
     ]
 
     @State private var tab: Tab = .look
+    @State private var touched = ""            // (4 Dec) the slider last moved: only it shows its plain-words hint
     @Namespace private var tabNS
     // the extras (3 Dec), kept apart from the look so older saved looks still load
     @AppStorage("whirr") private var whirr = false
@@ -144,7 +145,8 @@ struct MoreSheet: View {
             }
             if !inline { tabs; Spacer().frame(height: 8) }
             if inline {
-                ScrollView(.vertical) { tabContent.padding(.bottom, 14) }
+                ScrollView(.vertical) { tabContent.padding(.horizontal, 11).padding(.bottom, 14) }
+                    .padding(.horizontal, -11)                      // the scroll view reaches into the margin, so a knob at the far end is whole
                     .mask(fade)
                     .floatingBar { tabBar }
                     .frame(height: bodyH)
@@ -312,14 +314,14 @@ struct MoreSheet: View {
         return VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 named(e.name)
-                if let h = e.hint { Text(h).font(.caption).foregroundStyle(R8.text.opacity(0.45)).lineLimit(1).minimumScaleFactor(0.8) }
+                if let h = e.hint, touched == e.name { Text(h).font(.caption).foregroundStyle(R8.text.opacity(0.45)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
                 Spacer()
                 Text(label(e, v)).font(.footnote.monospaced())
                     .contentTransition(.numericText(value: Double(v)))                 // the number rolls
                     .animation(.snappy(duration: 0.2), value: v)
                     .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
             }
-            RulerSlider(value: Binding(get: { look[keyPath: e.key] }, set: { look[keyPath: e.key] = $0 }), lo: e.lo,
+            RulerSlider(value: Binding(get: { look[keyPath: e.key] }, set: { look[keyPath: e.key] = $0; if touched != e.name { withAnimation(.easeOut(duration: 0.2)) { touched = e.name } } }), lo: e.lo,
                         reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look[keyPath: e.key] = 0 }; tick() })   // double-tap the row to put it back
                 .frame(height: 22)
                 .padding(.horizontal, inline ? -11 : 0)        // the knob's room hangs into the margin, so the ticks start under the label
@@ -331,7 +333,7 @@ struct MoreSheet: View {
                     look[keyPath: e.key] = min(1, max(e.lo, ((v + step) * 100).rounded() / 100))
                 }
         }
-        .frame(height: inline ? 60 : Self.settingH, alignment: .bottom)
+        .frame(height: inline ? 68 : Self.settingH, alignment: .bottom)      // (4 Dec) 8 more between sliders: it looked crowded
     }
 
     private func label(_ e: Effect, _ v: Float) -> String {
@@ -445,7 +447,7 @@ private struct RulerDrawing: View, Animatable {
                 let tall = i % 10 == 0
                 let h: CGFloat = tall ? 10 : 6
                 ctx.fill(Path(CGRect(x: x - 0.5, y: (size.height - h) / 2, width: 1, height: h)),
-                         with: .color(lit ? R8.accent : Color.white.opacity(0.22)))
+                         with: .color(lit ? R8.accent.opacity(tall ? 1 : 0.7) : Color.white.opacity(tall ? 0.3 : 0.12)))      // (4 Dec) the small ticks step back, the tens stay
             }
             if lo < 0 {
                 let xz = x0 + CGFloat((0 - lo) / (1 - lo)) * w

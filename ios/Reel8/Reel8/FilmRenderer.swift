@@ -221,11 +221,12 @@ final class FilmRenderer {
     private var camGain = 0.0, filmLog = 0.0, filmT = 0.0, realLogT = 0.0
     // the web's SMUDGE and SMUDGE_THR
     static let smAng: Float = -0.42, smSteps: [Float] = [0.008, 0.016, 0.032, 0.064, 0.12], smHaze: Float = 0.5, smStreak: Float = 2.6, smThr: Float = 0.84   // the live web app's values (3 Dec)
+    static let realDay = true                       // (4 Dec) day or night for the halation from the camera's true exposure, not guessed from the picture
     static let realLight = false                    // off: tried 3 Dec, the glow came out far too strong when the camera darkened. Same halation as the web app.
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil) {
         let now = CACurrentMediaTime() * 1000
         defer { perfCpu += CACurrentMediaTime() * 1000 - now }
-        if let g = gain, g > 0 { camGain = g }
+        if let g = gain, g > 0 { camGain = g } else { camGain = 0 }      // a photo being developed has no exposure of its own
         let s = settings()
         lock.lock(); let fw = flareWanted; flareWanted = false; let ws = wantShape; wantShape = nil; lock.unlock()
         if let ws, ws.0 != W || ws.1 != H, !(recorder?.isRecording ?? false) {
@@ -419,13 +420,17 @@ final class FilmRenderer {
         blur2(HS, HA, HD, stp(sig * 2.5))
         gpu.bind(0, HS.tex); gpu.bind(1, HB.tex); gpu.bind(2, Ps.tex); gpu.bind(3, HD.tex)
         var real: [String: WebGPU.V] = ["uReal": .f(0)]
-        if camGain > 0 && Self.realLight {
+        if camGain > 0 && Self.realDay {
             let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
             filmLog = filmLog == 0 ? lc : filmLog + (lc - filmLog) * (1 - exp(-dtf / 1.5))
             // day or night: bright daylight (0.4 or less, e.g. ISO 50 at 1/125 s) ... a dim room at night (6 or more, e.g. ISO 400 at 1/60 s)
             let t = max(0, min(1, (filmLog - log2(0.4)) / (log2(6.0) - log2(0.4)))), day = 1 - t * t * (3 - 2 * t)
             let ex = max(0.25, min(4, exp2(filmLog - lc)))       // the phone's quick exposure changes taken back out
-            real = ["uReal": .f(1), "uRealDay": .f(Float(day)), "uRealExp": .f(Float(ex))]
+            // (4 Dec, Pulkit's recording: a window's sky flipping between blue and flooded pink) the shader judged day or
+            // night from how bright the picture was, and a dark room with a bright window sits right on that line, so the
+            // halation jumped between its daylight strength and 30 times that. Day or night now comes from the camera's
+            // true exposure, eased over a second and a half. The exposure correction stays off: it made the glow far too strong.
+            real = ["uReal": .f(1), "uRealDay": .f(Float(day)), "uRealExp": .f(Self.realLight ? Float(ex) : 1)]
             if now - realLogT > 2000 { realLogT = now; print(String(format: "Reel8 light: camera %.3f  film %.3f  day %.2f  exp %.2f", camGain, exp2(filmLog), day, ex)) }
         }
         let hv: [String: WebGPU.V] = ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uArea": .f(H0["area"]!), "uBn": .f(H0["night"]!), "uBd": .f(H0["day"]!), "uEmax": .f(1)]
