@@ -221,7 +221,7 @@ struct ShotsGallery: View {
         .onChange(of: picked1) { _, item in
             guard let item else { return }
             importing = true
-            tell("Developing your photo")
+            tell("Opening your photo")
             Task {
                 let data = try? await item.loadTransferable(type: Data.self)
                 let photo = data.flatMap { UIImage(data: $0) }
@@ -230,7 +230,7 @@ struct ShotsGallery: View {
                     guard let photo else { importing = false; tell("Could not open that photo."); return }
                     importPhoto(photo) { ok in
                         importing = false
-                        tell(ok ? "Added to Shots" + (filmName.isEmpty ? "" : " in \(filmName.capitalized)") : "Could not develop that photo.")
+                        if !ok { tell("Could not open that photo.") }        // when it opens, this screen closes and the photo is on the camera screen
                     }
                 }
             }

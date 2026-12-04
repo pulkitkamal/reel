@@ -168,6 +168,7 @@ final class CameraModel: NSObject, ObservableObject,
     private var lastShape = "4:3"
     func setShape(_ shape: String) {
         lastShape = shape
+        if developWas != nil { return }          // a photo is being developed: it keeps its own shape; this one is used after
         renderer?.setShape(shape)
         let h = shape == "16:9" ? 1080 : 1440
         videoQueue.async {
@@ -239,6 +240,29 @@ final class CameraModel: NSObject, ObservableObject,
     private var holding = false
     private var held: CVPixelBuffer?
     func holdPicture(_ on: Bool) { holdLock.lock(); holding = on; if !on { held = nil }; holdLock.unlock() }
+
+    /// (4 Dec, Pulkit: "i'd like to be able to develop my film") A photo from the library takes the camera's place and
+    /// stays there, so it can be seen through any film and edited with every slider, until endDevelop.
+    /// Gives back the photo's shape (height over width), nil if it could not be opened.
+    private var developWas: (mirror: Bool, step: Int)?
+    func beginDevelop(_ image: UIImage) -> CGFloat? {
+        guard let r = renderer, !recorder.isRecording, let pb = PhotoImport.pixelBuffer(from: image) else { return nil }
+        let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
+        let size = PhotoImport.frameSize(width: w, height: h)
+        if developWas == nil { developWas = (r.mirror, r.step) }
+        r.mirror = false; r.step = 0
+        r.setShape(width: size.0, height: size.1)
+        holdLock.lock(); holding = true; held = pb; holdLock.unlock()
+        return CGFloat(h) / CGFloat(w)
+    }
+    func endDevelop() {
+        guard let r = renderer, let was = developWas else { return }
+        developWas = nil
+        holdPicture(false)
+        r.mirror = was.mirror; r.step = was.step
+        r.shotRect = nil
+        r.setShape(lastShape)
+    }
 
     /// (4 Dec) Bring in your own photo: the film is shown this photo in place of the camera's picture, takes its
     /// photograph of it, and the camera's own picture and shape come back. done(nil) if it could not be done.

@@ -51,6 +51,9 @@ struct ContentView: View {
     @State private var flash = false
     @State private var fpsWord = false            // "fps" beside the speed, for two seconds after a tap
     @State private var filmsWord = true           // the word beside the films icon, for its first five seconds
+    // (4 Dec) developing a photo brought in from the library: it sits where the camera's picture was
+    @State private var developing = false
+    @State private var developRatio: CGFloat = 4.0 / 3.0
     @State private var showFilms = false          // the film wall, opened from the picture's top right
     // (4 Dec) night burst: hold the shutter in photo
     @State private var bursting = false
@@ -99,6 +102,12 @@ struct ContentView: View {
     private var film: Film { Films.all[min(max(filmIndex, 0), Films.all.count - 1)] }
     private static let orange = R8.accent
     private static let shapes: [(String, CGFloat)] = [("1:1", 1), ("4:3", 4.0 / 3.0), ("16:9", 16.0 / 9.0)]   // height over width, upright
+    /// Where a picture of shape r (height over width) sits inside the camera screen, as parts of it, when all of it must show.
+    private func fitRect(_ r: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect? {
+        guard w > 0, h > 0, abs(r - h / w) > 0.01 else { return nil }
+        if r < h / w { let fh = w * r / h; return CGRect(x: 0, y: (1 - fh) / 2, width: 1, height: fh) }
+        let fw = (h / r) / w; return CGRect(x: (1 - fw) / 2, y: 0, width: fw, height: 1)
+    }
     private func ratio(_ s: String) -> CGFloat { Self.shapes.first { $0.0 == s }?.1 ?? 4.0 / 3.0 }
 
     var body: some View {
@@ -122,8 +131,7 @@ struct ContentView: View {
                     } else {
                         GlassGroup(spacing: 0) {                 // one group, as Apple asks, so the glass is drawn together
                             VStack(spacing: 16) {
-                                controlRow
-                                bottomRow
+                                if developing { developHint; developRow } else { controlRow; bottomRow }
                             }
                         }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -151,12 +159,12 @@ struct ContentView: View {
 
         .fullScreenCover(isPresented: $showShots) {
             ShotsGallery(shots: shots, say: say, filmName: film.name, importPhoto: { photo, done in
-                // (4 Dec) bring in your own photo: developed through the film that is chosen now
-                let name = film.name
-                cam.develop(photo) { out in
-                    if let out { shots.addPhoto(PhotoFrame.apply(out, style: photoFrame), film: name) }
-                    done(out != nil)
-                }
+                // (4 Dec) bring in your own photo: it takes the camera's place, to be developed with any film and every slider
+                guard !recording, let r = cam.beginDevelop(photo) else { done(false); return }
+                developRatio = r
+                done(true)
+                showShots = false
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { developing = true }
             })
         }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
@@ -214,14 +222,17 @@ struct ContentView: View {
         Group {
             if newUI { newFinderTop } else {                       // no glass group: inside one, Apple draws the glass over the buttons' text
             HStack(alignment: .top) {
-                Color.clear.frame(width: 44, height: 44)         // the left corner is empty now; this keeps the timer centred
+                if developing && !showMore {
+                    Text("Your photo").font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
+                        .padding(.horizontal, 14).frame(height: R8.round).barGlass(Capsule())
+                } else { Color.clear.frame(width: 44, height: 44) }      // the left corner is empty; this keeps the timer centred
                 Spacer()
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
                 if cartridge && !showMore { rollBadge.transition(.scale.combined(with: .opacity)) }   // film left on the roll
                 VStack(alignment: .trailing, spacing: 8) {      // (4 Dec, Pulkit) the flash sits under the Films button, top right
                 // (4 Dec, Pulkit) the film wall, one tap from the camera: it was buried in settings, and it is what we will sell
-                if !showMore && !recording {
+                if !showMore && !recording && !developing {
                     Button { showFilms = true; tick() } label: {
                         // (4 Dec, Pulkit) Liquid Glass; the word "Films" shows for five seconds, then it settles into just the icon
                         HStack(spacing: 8) {
@@ -242,7 +253,7 @@ struct ContentView: View {
                     .accessibilityLabel("Choose films")
                     .transition(.opacity)
                 } else if !cartridge || showMore { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred
-                if !showMore { torchButton; fpsButton }
+                if !showMore && !developing { torchButton; fpsButton }
                 }
             }
             }
@@ -272,6 +283,10 @@ struct ContentView: View {
                             },
                             onTap: { })
                     .frame(width: w, height: h)
+                    // developing a photo: all of it shows, at its own shape, black around it
+                    .onChange(of: "\(developing) \(Int(w)) \(Int(h)) \(developRatio)") { _, _ in
+                        cam.renderer?.shotRect = developing ? fitRect(developRatio, w, h) : nil
+                    }
                     .overlay(alignment: .bottom) {
                         // the half-circle zoom dial is gone (3 Dec); the pill shows the zoom
                     }
@@ -555,6 +570,53 @@ struct ContentView: View {
     }
 
     // MARK: - shots, shutter, flip
+    // MARK: - developing a photo from the library (4 Dec)
+    private var developHint: some View {
+        Text("Swipe for another film. Sliders to edit. Tick to save.")
+            .font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+            .frame(maxWidth: .infinity).frame(height: 44)
+    }
+    private var developRow: some View {
+        HStack(spacing: 40) {
+            Button {
+                cam.endDevelop(); tick()
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { developing = false }
+            } label: {
+                Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(R8.text)
+                    .frame(width: 44, height: 44).containerGlass(Circle())
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel("Close your photo and go back to the camera")
+            Button {
+                Haptics.shutter(); fxPulse += 1
+                let name = film.name
+                cam.renderer?.takePhoto { img in
+                    DispatchQueue.main.async {
+                        guard let img else { say("Could not save the photo."); return }
+                        shots.addPhoto(PhotoFrame.apply(img, style: photoFrame), film: name)
+                        say("Saved to Shots in \(name.capitalized)")
+                    }
+                }
+            } label: {
+                Image(systemName: "checkmark").font(.system(size: 26, weight: .bold)).foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                    .frame(width: 66, height: 66).background(Circle().fill(R8.accent))
+                    .frame(width: 80, height: 80)
+                    .overlay { ShutterFX(recording: false, step: false, bursting: false, burstCount: 0, burstSpin: false, done: false, blink: 0, pulse: fxPulse) }
+                    .containerGlass(Circle())
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel("Save this version to Shots")
+            Button { tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = true } } label: {
+                Image(systemName: "slider.horizontal.3").font(.system(size: 17)).foregroundStyle(R8.text)
+                    .frame(width: 44, height: 44).containerGlass(Circle())
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel("Edit the look")
+        }
+        .frame(height: 80)
+        .frame(maxWidth: .infinity)
+    }
+
     private var bottomRow: some View {
         HStack(spacing: 40) {
             Button { showShots = true } label: {

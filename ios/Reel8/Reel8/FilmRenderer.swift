@@ -572,7 +572,7 @@ final class FilmRenderer {
             let r = shotRect ?? CGRect(x: 0, y: 0, width: 1, height: 1)
             let fill: SIMD2<Float> = da > ta ? [1, ta / da] : [da / ta, 1]
             var pp = ScreenP(shot: [Float(r.minX), Float(r.minY), Float(max(r.width, 0.001)), Float(max(r.height, 0.001))],
-                             fill: [fill.x, fill.y, 0.38, r.width >= 0.999 && r.height >= 0.999 ? 1 : 0],   // whole frame: picture fills it
+                             fill: [fill.x, fill.y, 0, r.width >= 0.999 && r.height >= 0.999 ? 1 : 0],   // whole frame: picture fills it
                              frame: [da, Float(12 * layer.contentsScale / max(ds.height, 1)), 0, 0])        // 12 pt rounded corners
             if let enc = cb.makeRenderCommandEncoder(descriptor: rp) {
                 enc.setRenderPipelineState(presentPSO)
