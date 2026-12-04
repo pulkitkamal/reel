@@ -52,3 +52,18 @@
   (needs his App Store account). Night burst could later become a fourth way of shooting in the switch.
 - **Gulal**: an approximation of his Lightroom edit, not a true copy. To get closer he can send the edited photo
   as a full-size JPEG and a screenshot of Gulal on a similar scene.
+
+## 4 Dec, afternoon
+Done and seen working by Pulkit: tips that point at things (orange ring, one at a time); Sharp picture with clean edges.
+Built, not yet confirmed by Pulkit:
+- Settings button top left of the picture; five direct tabs plus Lens; plain hints beside technical names; Glow renamed Halation.
+- Lens tab: lens bend (both ways), colour fringing, soft edges (web_lens.msl, written for the phone; the web has no such pass).
+- Pinch to zoom no longer changes the film.
+- Film sound off with no switch; roll countdown and photo frame off and out of settings ("maybe next release").
+Open questions for Pulkit:
+- Does Sharp lag or warm the phone? Should Sharp become the default?
+- Grain and glows are not retuned for Sharp yet.
+- Saved pictures are still 1152 wide; larger photos would be a separate step.
+- Lens presets (Vintage, Plastic, Fisheye) on top of the three sliders, if wanted.
+Still waiting on him: the step print clip; 6 to 8 base photos for the film wall and a yes on the one-liner tone.
+Parked: imported clips and their sound; the aspect ratio true frame.
