@@ -175,8 +175,10 @@ struct ShotsGallery: View {
                             Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { askDelete = true } } label: { pill("Delete", "trash", tint: Color(red: 1, green: 0.42, blue: 0.38)) }
                         }
                         .buttonStyle(GlassPress())
+                        .opacity(none ? 0.4 : 1)                                     // only the icons dim; the island itself stays solid
                         .padding(.horizontal, 8).containerGlass(Capsule())          // (4 Dec, Pulkit) one floating island
-                        .disabled(none).opacity(none ? 0.45 : 1)
+                        .shadow(color: .black.opacity(0.6), radius: 18, y: 8)       // lifted off the pictures under it
+                        .disabled(none)
                         .padding(.bottom, 10)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
@@ -272,6 +274,7 @@ struct ShotPager: View {
         }
         .buttonStyle(GlassPress())
         .padding(.horizontal, 8).containerGlass(Capsule())                  // (4 Dec, Pulkit) one floating island over the shot
+        .shadow(color: .black.opacity(0.6), radius: 18, y: 8)
         .padding(.bottom, 10)
     }
 
