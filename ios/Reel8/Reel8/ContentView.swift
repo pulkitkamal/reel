@@ -49,6 +49,10 @@ struct ContentView: View {
     // (4 Dec) night burst: hold the shutter in photo
     @State private var bursting = false
     @State private var burstFired = false
+    // (4 Dec) the shutter's small animations
+    @AppStorage("stepPrint") private var stepPrint = 0
+    @State private var fxBlink = 0, fxPulse = 0, burstCount = 0
+    @State private var burstFlash = false, burstSpin = false, burstDone = false, breathe = false
     // micro-interactions (3 Dec)
     @State private var shutterDip = false          // the shutter dips under the thumb for a photo
     @State private var filmFade: Double = 0        // a soft dip as the picture changes to a new film
@@ -533,13 +537,19 @@ struct ContentView: View {
             ZStack {
                 // the orange button sits on its glass ring (the glass is behind it, never over it)
                 RoundedRectangle(cornerRadius: recording ? 8 : 33, style: .continuous)
-                    .fill(R8.accent)
+                    .fill(burstFlash ? Color.white : R8.accent)                 // a burst flash: the button goes white for a moment
                     .frame(width: recording ? 30 : 66, height: recording ? 30 : 66)
                     .shadow(color: .black.opacity(0.53), radius: 2.6, x: 4, y: 4)
                     .scaleEffect(shutterDip ? 0.84 : 1)
+                    .opacity(recording && stepPrint > 0 ? 0 : 1)                // step print draws its own turning square
                     .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
                     .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)
+                    .scaleEffect(breathe ? 0.94 : 1)                            // video: the square breathes
                     .frame(width: 80, height: 80)
+                    .overlay {
+                        ShutterFX(recording: recording, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
+                                  burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse)
+                    }
                     .containerGlass(Circle())
             }
             .contentShape(Circle())
@@ -548,6 +558,10 @@ struct ContentView: View {
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
             if photoMode && !bursting { burstFired = true; startBurst() }
         })
+        .onChange(of: recording) { _, on in
+            if on && stepPrint == 0 { withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { breathe = true } }
+            else { withAnimation(.easeOut(duration: 0.2)) { breathe = false } }
+        }
         .accessibilityLabel(photoMode ? "Take a photo. Hold for a night burst" : recording ? "Stop recording" : "Start recording")
     }
 
@@ -568,7 +582,8 @@ struct ContentView: View {
 
     /// (4 Dec, Pulkit's idea) Night burst: a run of photos with the light pulsing on each, made into a loop.
     private func startBurst() {
-        bursting = true
+        burstCount = 0; burstSpin = false
+        withAnimation(.easeOut(duration: 0.2)) { bursting = true }
         Haptics.shutter()
         let name = film.name, hadTorch = cam.torch
         var got: [UIImage] = []
@@ -577,8 +592,14 @@ struct ContentView: View {
                 cam.setTorch(hadTorch)
                 guard got.count >= 3 else { bursting = false; burstFired = false; say("Could not take the burst."); return }
                 say("Making your loop")
+                burstSpin = true
                 Burst.make(got) { url in
-                    bursting = false; burstFired = false
+                    withAnimation(.easeOut(duration: 0.25)) { bursting = false }
+                    burstFired = false
+                    if url != nil {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { burstDone = true }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { withAnimation(.easeOut(duration: 0.25)) { burstDone = false } }
+                    }
                     if let url { shots.addClip(url, film: name, fps: 8); say("Saved the burst to Shots") } else { say("Could not keep the burst.") }
                 }
                 return
@@ -589,6 +610,8 @@ struct ContentView: View {
                 cam.renderer?.takePhoto { img in
                     DispatchQueue.main.async {
                         if let img { got.append(img) }
+                        burstCount = i + 1; fxPulse += 1; burstFlash = true
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { burstFlash = false }
                         cam.setTorch(false)
                         withAnimation(.easeIn(duration: 0.08)) { flash = false }
                         tick()
@@ -605,6 +628,7 @@ struct ContentView: View {
         if bursting { return }
         if photoMode {
             Haptics.shutter()
+            fxBlink += 1; fxPulse += 1
             shutterDip = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { shutterDip = false }
             withAnimation(.easeOut(duration: 0.05)) { flash = true }
