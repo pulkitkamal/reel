@@ -183,7 +183,7 @@ struct MoreSheet: View {
     }
     private var fade: some View {
         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
-                               .init(color: .black, location: inline ? 1 : 0.95), .init(color: inline ? .black : .clear, location: 1)],
+                               .init(color: .black, location: inline ? 0.7 : 0.95), .init(color: .clear, location: inline ? 0.8 : 1)],
                        startPoint: .top, endPoint: .bottom)
     }
 
@@ -249,8 +249,6 @@ struct MoreSheet: View {
                     LensBody(press: 0).frame(width: slot, height: lensH).offset(x: x).opacity(idx == nil ? 0 : 1)
                     HStack(spacing: 0) { ForEach(main, id: \.self) { t in tabItem(t) } }
                         .padding(.horizontal, 4)
-                        .r8Lens(centre: CGPoint(x: x + slot / 2, y: Self.barH / 2),
-                                half: idx == nil ? .zero : CGSize(width: slot / 2, height: lensH / 2), press: 0)
                 }
                 .frame(width: g.size.width, height: Self.barH, alignment: .leading)
                 .containerGlass(Capsule())
@@ -373,21 +371,7 @@ struct MoreSheet: View {
                             Spacer()
                             Text(Lab.prints[min(pr, Lab.prints.count - 1)].about).font(.caption).foregroundStyle(R8.accent).lineLimit(1)
                         }
-                        HStack(spacing: 0) {
-                            ForEach(Lab.prints.indices, id: \.self) { i in
-                                let on = i == pr
-                                Button { withAnimation(.snappy(duration: 0.25)) { look.lab.print = i }; tick() } label: {
-                                    Text(Lab.prints[i].short).font(.footnote.weight(on ? .semibold : .regular))
-                                        .foregroundStyle(on ? Color(red: 0.1, green: 0.06, blue: 0.02) : R8.text.opacity(0.75))
-                                        .frame(maxWidth: .infinity).frame(height: 30)
-                                        .background { if on { Capsule().fill(R8.accent) } }
-                                        .contentShape(Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(3)
-                        .background(Capsule().fill(Color.white.opacity(0.08)))
+                        GlassChoices(items: Lab.prints.map { $0.short }, selected: pr) { i in look.lab.print = i }
                     }
                     .padding(.top, 14).padding(.bottom, 6)
                 }
@@ -410,23 +394,9 @@ struct MoreSheet: View {
         HStack(spacing: 8) {
             named(name)
             Spacer(minLength: 12)
-            HStack(spacing: 0) {
-                ForEach(items.indices, id: \.self) { i in
-                    let on = i == selected
-                    Button { pick(i); tick() } label: {
-                        Text(items[i]).font(.footnote.weight(on ? .semibold : .regular)).monospacedDigit()
-                            .foregroundStyle(on ? Color(red: 0.1, green: 0.06, blue: 0.02) : R8.text.opacity(0.75))
-                            .frame(maxWidth: .infinity).frame(height: 30)
-                            .background { if on { Capsule().fill(R8.accent) } }
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(3)
-            .frame(width: 216)
-            .background(Capsule().fill(Color.white.opacity(0.08)))
-            .opacity(recording ? 0.5 : 1)
+            GlassChoices(items: items, selected: selected, pick: pick)
+                .frame(width: 216)
+                .opacity(recording ? 0.5 : 1)
         }
         .frame(height: inline ? 60 : Self.rowH)
     }
@@ -773,20 +743,23 @@ private struct ActionPill: ViewModifier {
 }
 
 
-/// (4 Dec) Our own switch: orange with a dark knob when on, grey with a cream knob when off
+/// (4 Dec) Our own switch, in the same glass: a dark glass track, the lens as its knob, an orange light in the knob when on
 struct R8Switch: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         let on = configuration.isOn
-        return Capsule().fill(on ? R8.accent : Color.white.opacity(0.14))
-            .frame(width: 48, height: 28)
-            .overlay(alignment: on ? .trailing : .leading) {
-                Circle().fill(on ? Color(red: 0.1, green: 0.06, blue: 0.02) : R8.text).frame(width: 22, height: 22).padding(3)
-            }
-            .animation(.spring(response: 0.28, dampingFraction: 0.75), value: on)
-            .contentShape(Capsule())
-            .onTapGesture { configuration.isOn.toggle(); Haptics.tick() }
-            .accessibilityAddTraits(.isButton)
-            .accessibilityValue(on ? "On" : "Off")
+        return ZStack(alignment: on ? .trailing : .leading) {
+            Color.clear
+            LensBody(press: 0).frame(width: 28, height: 28)
+                .overlay(Circle().fill(on ? R8.accent : R8.text.opacity(0.45)).frame(width: 10, height: 10))
+                .padding(4)
+        }
+        .frame(width: 60, height: 36)
+        .containerGlass(Capsule())
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: on)
+        .contentShape(Capsule())
+        .onTapGesture { configuration.isOn.toggle(); Haptics.tick() }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityValue(on ? "On" : "Off")
     }
 }
 
@@ -823,5 +796,38 @@ struct ConfirmPanel: View {
             .padding(.horizontal, 12).padding(.bottom, 8)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+}
+
+
+/// (4 Dec, Pulkit: "consistent design everywhere") A row of choices in the viewfinder's own glass: the dark glass pill
+/// behind, the glass lens under the chosen one (it slides when the choice changes), the chosen word in orange.
+struct GlassChoices: View {
+    let items: [String]
+    let selected: Int
+    var height: CGFloat = 36
+    var pick: (Int) -> Void
+    var body: some View {
+        GeometryReader { g in
+            let slot = (g.size.width - 8) / CGFloat(max(items.count, 1)), on = selected >= 0 && selected < items.count
+            ZStack(alignment: .leading) {
+                LensBody(press: 0).frame(width: slot, height: height - 8)
+                    .offset(x: 4 + slot * CGFloat(max(selected, 0))).opacity(on ? 1 : 0)
+                HStack(spacing: 0) {
+                    ForEach(items.indices, id: \.self) { i in
+                        Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { pick(i) }; Haptics.tick() } label: {
+                            Text(items[i]).font(.footnote.weight(i == selected ? .semibold : .regular)).monospacedDigit()
+                                .foregroundStyle(i == selected ? R8.accent : R8.text.opacity(0.8))
+                                .frame(maxWidth: .infinity).frame(height: height).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 4)
+            }
+            .frame(width: g.size.width, height: height, alignment: .leading)
+            .containerGlass(Capsule())
+        }
+        .frame(height: height)
     }
 }

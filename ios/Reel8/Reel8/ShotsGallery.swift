@@ -17,7 +17,7 @@ struct ShotsGallery: View {
         Label(title, systemImage: icon).font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon)
             .foregroundStyle(tint)
             .padding(.horizontal, 14).frame(height: 38)
-            .background(Capsule().fill(Color(white: 0.16)))
+            .containerGlass(Capsule())
     }
 
     /// (4 Dec, Pulkit) the same wall as My films: two columns, two heights in a steady pattern
@@ -211,7 +211,7 @@ struct ShotPager: View {
         Label(title, systemImage: icon).font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon)
             .foregroundStyle(tint)
             .padding(.horizontal, 14).frame(height: 38)
-            .background(Capsule().fill(Color.white.opacity(0.1)))
+            .containerGlass(Capsule())
     }
 
     private var header: some View {
