@@ -65,10 +65,13 @@ struct MoreSheet: View {
     /// (4 Dec, Pulkit: "the previous menu was better in terms of control") every slider one tap away again, in five
     /// tabs. The More tab is gone: film sound, roll countdown and photo frame wait for a later release, and the two
     /// switches that were left sit in Camera.
-    static let shown: [Tab] = [.look, .colour, .lens, .wear, .lab, .camera]
+    static let shown: [Tab] = [.look, .colour, .lens, .lab, .camera]      // Wear is no longer a tab (its list below is kept for the old design's code only)
     static let effects: [Tab: [Effect]] = [
         .look: [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Halation", key: \.glow, lo: 0, hint: "Red glow round lights"),      // (4 Dec, Pulkit) its real name; "Glow" read too much like Bloom
-                Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas"), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty")],
+                Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas"), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty"),
+                // (4 Dec, Pulkit) Wear moved into Look: what the film and the projector did to the picture, in one place
+                Effect(name: "Dust and hairs", key: \.dust, lo: -1), Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers"),
+                Effect(name: "Wobble", key: \.wobble, lo: -1, hint: "The picture shakes")],
         .colour: [Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm"),
                   Effect(name: "Cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan"),
                   Effect(name: "Magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta"),
