@@ -48,7 +48,10 @@ fragment fs_hotw_out fs_hotw(fs_hotw_in in [[stage_in]], constant UB& _88 [[buff
         _93 = smoothstep(0.039999999105930328369140625, 0.14000000059604644775390625, m / 16.0);
     }
     float day = _93;
-    float w = a * fast::max(1.0 - ((_88.uArea * day) * smoothstep(0.2199999988079071044921875, 0.60000002384185791015625, b)), 0.0599999986588954925537109375);
+    // (4 Dec, phone only; Pulkit's screenshot: a monitor in a dim room flooded pink) a large bright area (a screen, a window,
+    // the sky) is no lamp: film is already burnt out there and has no more red to give. By day such areas lost their
+    // boost; at night they kept all of it. Now they lose most of it at night too; a small lamp keeps the full glow.
+    float w = a * fast::max(1.0 - ((_88.uArea * fast::max(day, 0.85)) * smoothstep(0.2199999988079071044921875, 0.60000002384185791015625, b)), 0.0599999986588954925537109375);
     float3 c_1 = uC.sample(uCSmplr, in.vUv).xyz;
     float y = dot(c_1 * c_1, float3(0.300000011920928955078125, 0.5, 0.20000000298023223876953125));
     float2 n = uD.sample(uDSmplr, in.vUv).xy;
