@@ -86,10 +86,17 @@ struct TipLayer: View {
                 .offset(x: lineX - 1, y: below ? hole.maxY : hole.minY - gap)
                 .allowsHitTesting(false)
 
-            bubble
-                .frame(width: bubbleWidth, alignment: .leading)
-                .alignmentGuide(.top) { d in below ? d[.top] : d[.bottom] }
-                .offset(x: bubbleX, y: below ? hole.maxY + gap : hole.minY - gap)
+            // the words. Above the thing they sit in a box that ends where the line begins, pushed to its foot
+            // (an alignment guide here grew the whole layer by the bubble's height and pushed the ring down the screen)
+            if below {
+                bubble
+                    .frame(width: bubbleWidth, alignment: .leading)
+                    .offset(x: bubbleX, y: hole.maxY + gap)
+            } else {
+                bubble
+                    .frame(width: bubbleWidth, height: max(0, hole.minY - gap), alignment: .bottomLeading)
+                    .offset(x: bubbleX)
+            }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true } }
