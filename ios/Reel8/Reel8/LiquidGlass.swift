@@ -92,13 +92,9 @@ struct SelectedGlass: View {
 struct GlassGroup<Content: View>: View {
     var spacing: CGFloat = 8
     @ViewBuilder var content: Content
-    var body: some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) { GlassEffectContainer(spacing: spacing) { content } } else { content }
-        #else
-        content
-        #endif
-    }
+    // (4 Dec) Apple's container drew its glass over our icons and words (they vanished), because our glass sits behind
+    // the content, not on it. So the pieces are simply laid out; no container.
+    var body: some View { content }
 }
 
 extension R8 {
