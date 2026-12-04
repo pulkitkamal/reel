@@ -296,7 +296,8 @@ extension View {
     /// (4 Dec, from Apple's Liquid Glass guide) The floating bar's glass: only lightly tinted, so what scrolls under it shows through.
     func barGlass<S: InsettableShape>(_ shape: S) -> some View {
         Group {
-            if R8.realGlass { self.background { ZStack { Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3)); shape.inset(by: 1).fill(R8.pillGrey.opacity(0.6)).allowsHitTesting(false) } } } else { self.background(BackPill(shape: shape)) }
+            // (4 Dec, Pulkit: "No Liquid Glass?") real glass with only a light tint and nothing painted over it, so what is under it shows through and bends
+            if R8.realGlass { self.background { Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3)) } } else { self.background(BackPill(shape: shape)) }
         }
     }
     /// A bar floating at the foot of a scrolling list. On iOS 26, Apple's own bar: the list runs under it and softens there.

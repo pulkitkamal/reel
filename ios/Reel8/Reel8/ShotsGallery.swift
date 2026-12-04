@@ -176,8 +176,8 @@ struct ShotsGallery: View {
                         }
                         .buttonStyle(GlassPress())
                         .opacity(none ? 0.4 : 1)                                     // only the icons dim; the island itself stays solid
-                        .padding(.horizontal, 8).containerGlass(Capsule())          // (4 Dec, Pulkit) one floating island
-                        .shadow(color: .black.opacity(0.6), radius: 18, y: 8)       // lifted off the pictures under it
+                        .padding(.horizontal, 8).barGlass(Capsule())                // (4 Dec, Pulkit) one floating island, in real Liquid Glass
+                        .shadow(color: .black.opacity(0.3), radius: 14, y: 6)       // lifted off the pictures under it
                         .disabled(none)
                         .padding(.bottom, 10)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -273,8 +273,8 @@ struct ShotPager: View {
             }
         }
         .buttonStyle(GlassPress())
-        .padding(.horizontal, 8).containerGlass(Capsule())                  // (4 Dec, Pulkit) one floating island over the shot
-        .shadow(color: .black.opacity(0.6), radius: 18, y: 8)
+        .padding(.horizontal, 8).barGlass(Capsule())                        // (4 Dec, Pulkit) one floating island over the shot, in real Liquid Glass
+        .shadow(color: .black.opacity(0.3), radius: 14, y: 6)
         .padding(.bottom, 10)
     }
 
