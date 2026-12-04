@@ -149,7 +149,16 @@ struct ContentView: View {
                 .presentationBackgroundInteraction(.enabled(upThrough: .fraction(0.5)))
         }
 
-        .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
+        .fullScreenCover(isPresented: $showShots) {
+            ShotsGallery(shots: shots, say: say, filmName: film.name, importPhoto: { photo, done in
+                // (4 Dec) bring in your own photo: developed through the film that is chosen now
+                let name = film.name
+                cam.develop(photo) { out in
+                    if let out { shots.addPhoto(PhotoFrame.apply(out, style: photoFrame), film: name) }
+                    done(out != nil)
+                }
+            })
+        }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
         .overlay {
             if showStepIntro {
@@ -1119,7 +1128,7 @@ struct ToastPill: View {
     let toast: String
     var body: some View {
         HStack(spacing: 8) {
-            if toast.hasPrefix("Saved") || toast.hasPrefix("Already") { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(R8.accent) }
+            if toast.hasPrefix("Saved") || toast.hasPrefix("Already") || toast.hasPrefix("Added") { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(R8.accent) }
             else if toast.contains("My films") { Image(systemName: "star.fill").font(.caption).foregroundStyle(R8.accent) }
             else if toast.hasPrefix("Stop") || toast.hasPrefix("Could not") || toast.hasPrefix("Allow") {
                 Circle().fill(Color(red: 1, green: 0.42, blue: 0.38)).frame(width: 8, height: 8)

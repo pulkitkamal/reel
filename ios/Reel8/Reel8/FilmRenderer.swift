@@ -14,6 +14,8 @@ final class FilmRenderer {
     private(set) var W = 1152, H = 1536
     private var wantShape: (Int, Int)?
     /// 1:1, 4:3 or 16:9 (upright). Takes effect from the next frame.
+    /// any size, for a photo brought in from the library (its own shape, not one of the camera's three)
+    func setShape(width: Int, height: Int) { lock.lock(); wantShape = (width, height); lock.unlock() }
     func setShape(_ shape: String) {
         let h = shape == "1:1" ? 1152 : shape == "16:9" ? 2048 : 1536
         lock.lock(); wantShape = (1152, h); lock.unlock()

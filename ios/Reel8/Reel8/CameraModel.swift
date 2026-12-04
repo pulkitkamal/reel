@@ -165,7 +165,9 @@ final class CameraModel: NSObject, ObservableObject,
     /// Front or back camera: the camera is set up again from the start.
     /// The picture's shape. As the web app: 1:1 and 4:3 take the camera's whole 4:3 picture (1920 x 1440); 16:9 asks for its wide one (1920 x 1080).
     private var wantH = 1440
+    private var lastShape = "4:3"
     func setShape(_ shape: String) {
+        lastShape = shape
         renderer?.setShape(shape)
         let h = shape == "16:9" ? 1080 : 1440
         videoQueue.async {
@@ -237,6 +239,27 @@ final class CameraModel: NSObject, ObservableObject,
     private var holding = false
     private var held: CVPixelBuffer?
     func holdPicture(_ on: Bool) { holdLock.lock(); holding = on; if !on { held = nil }; holdLock.unlock() }
+
+    /// (4 Dec) Bring in your own photo: the film is shown this photo in place of the camera's picture, takes its
+    /// photograph of it, and the camera's own picture and shape come back. done(nil) if it could not be done.
+    func develop(_ image: UIImage, done: @escaping (UIImage?) -> Void) {
+        guard let r = renderer, !recorder.isRecording, let pb = PhotoImport.pixelBuffer(from: image) else { done(nil); return }
+        let size = PhotoImport.frameSize(width: CVPixelBufferGetWidth(pb), height: CVPixelBufferGetHeight(pb))
+        let wasMirror = r.mirror, wasStep = r.step
+        r.mirror = false; r.step = 0
+        r.setShape(width: size.0, height: size.1)
+        holdLock.lock(); holding = true; held = pb; holdLock.unlock()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {               // a moment for the film to settle on the photo
+            r.takePhoto { img in
+                DispatchQueue.main.async {
+                    self.holdPicture(false)
+                    r.mirror = wasMirror; r.step = wasStep
+                    r.setShape(self.lastShape)
+                    done(img)
+                }
+            }
+        }
+    }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
         if output === videoOut {

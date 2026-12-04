@@ -1,10 +1,16 @@
 import SwiftUI
 import AVKit
+import PhotosUI
 
 /// Your shots, like the Photos app: a grid of squares; tap one to see it, swipe between them.
 struct ShotsGallery: View {
     @ObservedObject var shots: Shots
     let say: (String) -> Void
+    var filmName = ""
+    /// (4 Dec) bring in your own photo: hands it to the camera's film; done(true) when it is in Shots
+    var importPhoto: (UIImage, @escaping (Bool) -> Void) -> Void = { _, done in done(false) }
+    @State private var picked1: PhotosPickerItem?
+    @State private var importing = false
     @Environment(\.dismiss) private var dismiss
     @State private var open: UUID?
     // (4 Dec, Pulkit) Select: pick several shots, then share, save or delete them together
@@ -104,6 +110,17 @@ struct ShotsGallery: View {
                         Button { stopSelecting() } label: { Image(systemName: "xmark").resizable().scaledToFit().foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 14, onBlack: true)) }
                             .accessibilityLabel("Stop selecting")
                     } else {
+                        // (4 Dec) bring in a photo from your library; it gets the film that is chosen on the camera
+                        PhotosPicker(selection: $picked1, matching: .images) {
+                            Group {
+                                if importing { ProgressView().tint(R8.text) }
+                                else { Image(systemName: "plus").resizable().scaledToFit().foregroundStyle(R8.text) }
+                            }
+                            .modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
+                        }
+                        .disabled(importing)
+                        .padding(.trailing, 2)
+                        .accessibilityLabel("Bring in a photo from your library")
                         if !shots.list.isEmpty {
                             Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { Image(systemName: "checkmark.circle").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 20, onBlack: true)) }
                                 .padding(.trailing, 2)
@@ -200,6 +217,23 @@ struct ShotsGallery: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $open) { id in ShotPager(shots: shots, start: id, say: tell) }
+        }
+        .onChange(of: picked1) { _, item in
+            guard let item else { return }
+            importing = true
+            tell("Developing your photo")
+            Task {
+                let data = try? await item.loadTransferable(type: Data.self)
+                let photo = data.flatMap { UIImage(data: $0) }
+                await MainActor.run {
+                    picked1 = nil
+                    guard let photo else { importing = false; tell("Could not open that photo."); return }
+                    importPhoto(photo) { ok in
+                        importing = false
+                        tell(ok ? "Added to Shots" + (filmName.isEmpty ? "" : " in \(filmName.capitalized)") : "Could not develop that photo.")
+                    }
+                }
+            }
         }
         .overlay(alignment: .top) {
             if let note { ToastPill(toast: note).padding(.top, 64).transition(.opacity.combined(with: .scale(scale: 0.94))).allowsHitTesting(false) }
