@@ -166,3 +166,12 @@ struct Rul: Identifiable {
         Rul(id: "smudge", label: "Lens smudge", key: \.smudge, kind: .one),
     ]
 }
+
+extension Look {
+    /// (4 Dec) one Wear slider for the simple settings: dark corners, flicker, wobble and dust moved together.
+    /// Reads as their average, so it stays true after any of them is fine-tuned on its own.
+    var wearAll: Float {
+        get { (corners + flicker + wobble + dust) / 4 }
+        set { corners = newValue; flicker = newValue; wobble = newValue; dust = newValue }
+    }
+}

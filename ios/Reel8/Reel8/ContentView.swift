@@ -422,7 +422,7 @@ struct ContentView: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Text("\(fps)").font(.system(size: 15, weight: .semibold, design: .monospaced))
+                Text("\(fps)").font(.system(size: 17, weight: .semibold).width(.condensed))     // (4 Dec, Pulkit) a condensed face
                     .contentTransition(.numericText(value: Double(fps)))
                 if fpsWord { Text("fps").font(.subheadline.weight(.medium)).transition(.opacity) }
             }
@@ -438,7 +438,7 @@ struct ContentView: View {
 
     private var torchButton: some View {
         Button { cam.setTorch(!cam.torch); tick() } label: {
-            Image(systemName: cam.torch ? "bolt.fill" : "bolt").font(.system(size: 16, weight: .regular))
+            Image(systemName: "bolt.fill").font(.system(size: 16, weight: .regular))          // (4 Dec, Pulkit) solid, lit orange when on
                 .foregroundStyle(cam.torch ? R8.accent : R8.text)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: cam.torch)

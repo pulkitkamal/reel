@@ -21,9 +21,9 @@ struct MoreSheet: View {
     @AppStorage("stepPrint") private var stepPrint = 0
     @AppStorage("stepStrength") private var stepStrength = 2
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
-    static let inlineBodyH: CGFloat = 4 * 60 + 22         // (4 Dec) four settings, and the top of a fifth peeking when there is more
+    static let inlineBodyH: CGFloat = 4 * 60 + 60         // (4 Dec) four settings, and the top of a fifth peeking when there is more
     static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .wear: "film",
-                                          .camera: "camera", .more: "ellipsis.circle", .lab: "flask"]
+                                          .camera: "camera", .more: "slider.horizontal.3", .lab: "flask"]
     static let icons: [String: String] = [
         "Grain": "circle.dotted", "Glow": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
         "Warmth": "thermometer.medium", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
@@ -56,9 +56,25 @@ struct MoreSheet: View {
         let name: String; let key: WritableKeyPath<Look, Float>; let lo: Float
         var left: String? = nil; var right: String? = nil
         var fmt: ((Float) -> String)? = nil
+        /// (4 Dec) a few plain words beside a technical name
+        var hint: String? = nil
         var id: String { name }
     }
-    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", wear = "Wear", camera = "Camera", more = "More", lab = "Lab" }
+    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", wear = "Wear", camera = "Camera", more = "Extras", lab = "Lab" }
+    /// (4 Dec, Pulkit: "less intimidating") three tabs on show. Colour, Wear and Lab live behind Fine-tune in Look
+    static let shown: [Tab] = [.look, .camera, .more]
+    /// the four sliders Look opens with; Wear moves dark corners, flicker, wobble and dust together
+    static let simple: [Effect] = [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Glow", key: \.glow, lo: 0),
+                                   Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm"),
+                                   Effect(name: "Wear", key: \.wearAll, lo: -1)]
+    static let fineLight: [Effect] = [Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Bright areas spread"),
+                                      Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty")]
+    static let fineColour: [Effect] = [Effect(name: "Cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan"),
+                                       Effect(name: "Magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta"),
+                                       Effect(name: "Yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow")]
+    static let fineWear: [Effect] = [Effect(name: "Dark corners", key: \.corners, lo: -1), Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers"),
+                                     Effect(name: "Wobble", key: \.wobble, lo: -1, hint: "The picture shakes"), Effect(name: "Dust and hairs", key: \.dust, lo: -1),
+                                     Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens")]
     static let effects: [Tab: [Effect]] = [
         .look: [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Glow", key: \.glow, lo: 0),
                 Effect(name: "Bloom", key: \.bloom, lo: -1), Effect(name: "Diffusion", key: \.diffusion, lo: 0)],
@@ -74,15 +90,16 @@ struct MoreSheet: View {
                     return abs(st) < 0.05 ? "None" : String(format: st > 0 ? "Push %.1f stop" : "Pull %.1f stop", abs(st)) + (abs(st) > 1.05 ? "s" : "")
                }),
                Effect(name: "Colour punch", key: \.lab.punch, lo: -1, left: "Calmer", right: "Deeper"),
-               Effect(name: "Expired film", key: \.lab.age, lo: 0),
-               Effect(name: "Bleach bypass", key: \.lab.bypass, lo: 0),
-               Effect(name: "Cross process", key: \.lab.cross, lo: 0),
-               Effect(name: "Highlight roll-off", key: \.lab.rolloff, lo: 0),
-               Effect(name: "Edge outline", key: \.lab.edge, lo: 0),
-               Effect(name: "Colour smear", key: \.lab.smear, lo: 0)],
+               Effect(name: "Expired film", key: \.lab.age, lo: 0, hint: "Old, faded stock"),
+               Effect(name: "Bleach bypass", key: \.lab.bypass, lo: 0, hint: "Silvery, less colour"),
+               Effect(name: "Cross process", key: \.lab.cross, lo: 0, hint: "Shifted colours"),
+               Effect(name: "Highlight roll-off", key: \.lab.rolloff, lo: 0, hint: "Gentler bright areas"),
+               Effect(name: "Edge outline", key: \.lab.edge, lo: 0, hint: "Like old video tape"),
+               Effect(name: "Colour smear", key: \.lab.smear, lo: 0, hint: "Like old video tape")],
     ]
 
     @State private var tab: Tab = .look
+    @State private var fine = false            // Fine-tune is open, inside Look
     @Namespace private var tabNS
     // the extras (3 Dec), kept apart from the look so older saved looks still load
     @AppStorage("filmSound") private var filmSound = true
@@ -118,7 +135,7 @@ struct MoreSheet: View {
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
     /// the sheet fits the tab that is open, so there is never empty space at the bottom
     static func height(_ t: Tab) -> CGFloat {
-        let body: CGFloat = t == .camera ? 5 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
+        let body: CGFloat = t == .camera ? 5 * rowH + 8 + 36 : t == .more ? 5 * rowH + 8 : t == .lab ? labH + 8 : 4 * settingH + 58 + hintH
         return top + headH + 28 + tabsH + 8 + body + 12
     }
     static let height: CGFloat = height(.look)
@@ -131,8 +148,7 @@ struct MoreSheet: View {
                 Spacer().frame(height: 28)
             }
             if !inline { tabs; Spacer().frame(height: 8) }
-            if tab == .lab { labCard }
-            else if inline {
+            if inline {
                 ScrollView(.vertical) { tabContent.padding(.trailing, 4).padding(.bottom, 14) }
                     .mask(fade)
                     .floatingBar { tabBar }
@@ -183,7 +199,7 @@ struct MoreSheet: View {
     }
 
     @ViewBuilder private var tabContent: some View {
-        if tab == .camera { cameraCard } else if tab == .more { moreCard } else { sliders(Self.effects[tab] ?? []) }
+        if tab == .camera { cameraCard } else if tab == .more { moreCard } else if fine { fineCard } else { lookCard }
     }
     private var fade: some View {
         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
@@ -199,7 +215,7 @@ struct MoreSheet: View {
     // MARK: - the four tabs: words, the open one bright with an orange dot under it
     private var tabs: some View {
         HStack(spacing: 0) {
-            ForEach(Tab.allCases, id: \.self) { t in
+            ForEach(Self.shown, id: \.self) { t in
                 let on = tab == t
                 Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { tab = t }; tick() } label: {
                     VStack(spacing: 5) {
@@ -243,13 +259,13 @@ struct MoreSheet: View {
     /// lens that sits under the chosen tab, slides to the next one and bends what is under it. The bar reaches the
     /// picture's own left and right edges.
     private var tabBar: some View {
-        let main = Tab.allCases.filter { $0 != .more }, lensH = Self.barH - 8
-        return GlassGroup(spacing: 0) { HStack(spacing: 8) {
+        let main = Self.shown
+        return GlassGroup(spacing: 0) {
             GeometryReader { g in
                 let slot = (g.size.width - 8) / CGFloat(main.count), idx = main.firstIndex(of: tab)
                 let x = 4 + slot * CGFloat(idx ?? 0)
                 ZStack(alignment: .leading) {
-                    LensBody(press: 0).frame(width: slot, height: lensH).offset(x: x).opacity(idx == nil ? 0 : 1)
+                    LensBody(press: 0).frame(width: slot, height: Self.barH - 8).offset(x: x).opacity(idx == nil ? 0 : 1)
                     HStack(spacing: 0) { ForEach(main, id: \.self) { t in tabItem(t) } }
                         .padding(.horizontal, 4)
                 }
@@ -257,14 +273,70 @@ struct MoreSheet: View {
                 .barGlass(Capsule())
             }
             .frame(height: Self.barH)
-            ZStack {
-                LensBody(press: 0).frame(width: lensH, height: lensH).opacity(tab == .more ? 1 : 0)
-                tabItem(.more)
-            }
-            .frame(width: Self.barH, height: Self.barH)
-            .barGlass(Circle())
-        } }
+        }
         .padding(.horizontal, -8).padding(.bottom, 2)             // out to the picture's edges
+    }
+
+    // MARK: - Look: four sliders, and everything else behind Fine-tune (4 Dec)
+    private var lookCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Self.simple) { e in sliderRow(e) }
+            Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { fine = true }; tick() } label: {
+                HStack {
+                    Image(systemName: "slider.horizontal.3").font(.system(size: 15)).foregroundStyle(R8.text.opacity(0.7))
+                    Text("Fine-tune").font(.subheadline)
+                    Spacer()
+                    Text("Colour, wear and the lab").font(.caption).foregroundStyle(R8.text.opacity(0.45))
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(R8.text.opacity(0.45))
+                }
+                .padding(.horizontal, 14).frame(height: 44)
+                .background(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous).fill(R8.pillGrey))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(GlassPress())
+            .padding(.top, 14)
+        }
+    }
+    private func section(_ name: String) -> some View {
+        Text(name).font(.caption.weight(.semibold)).foregroundStyle(R8.accent)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 22)
+    }
+    private var fineCard: some View {
+        let can = Lab.negative[film.id] != nil, pr = look.lab.print
+        return VStack(alignment: .leading, spacing: 0) {
+            Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { fine = false }; tick() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold))
+                    Text("Fine-tune").font(.subheadline.weight(.semibold))
+                    Spacer()
+                }
+                .frame(height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back to the simple sliders")
+            section("Light")
+            ForEach(Self.fineLight) { e in sliderRow(e) }
+            section("Colour")
+            ForEach(Self.fineColour) { e in sliderRow(e) }
+            section("Wear")
+            ForEach(Self.fineWear) { e in sliderRow(e) }
+            section("Lab")
+            if can {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline) {
+                        named("Print")
+                        Spacer()
+                        Text(Lab.prints[min(pr, Lab.prints.count - 1)].about).font(.caption).foregroundStyle(R8.accent).lineLimit(1)
+                    }
+                    GlassChoices(items: Lab.prints.map { $0.short }, selected: pr) { i in look.lab.print = i }
+                }
+                .padding(.top, 14).padding(.bottom, 6)
+            }
+            ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
+            Text("Prints are spektrafilm's measured print films and papers (Andrea Volpato, CC BY-SA 4.0).")
+                .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                .padding(.vertical, 12)
+        }
     }
 
     // MARK: - the sliders, straight on black
@@ -282,6 +354,7 @@ struct MoreSheet: View {
         return VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 named(e.name)
+                if let h = e.hint { Text(h).font(.caption).foregroundStyle(R8.text.opacity(0.45)).lineLimit(1).minimumScaleFactor(0.8) }
                 Spacer()
                 Text(label(e, v)).font(.footnote.monospaced())
                     .contentTransition(.numericText(value: Double(v)))                 // the number rolls
@@ -314,8 +387,7 @@ struct MoreSheet: View {
     private var cameraCard: some View {
         VStack(spacing: 12) {
             VStack(spacing: 0) {
-                pillRow("Frame rate", ["18", "24"], selected: fps == 18 ? 0 : 1) { i in guard !recording else { return }; fps = i == 0 ? 18 : 24 }
-                divider
+                // (4 Dec) frame rate left the settings: the number on the picture does it
                 if !developing {                 // a photo being developed keeps its own shape
                 pillRow("Shape", ["1:1", "4:3", "16:9"], selected: ["1:1", "4:3", "16:9"].firstIndex(of: shape) ?? 1) { i in
                     guard !recording else { return }; shape = ["1:1", "4:3", "16:9"][i]
@@ -333,8 +405,6 @@ struct MoreSheet: View {
                 }
                 divider
                 switchRow("Auto exposure", $look.autoExposure)
-                divider
-                switchRow("Light leak when a clip starts", $look.leak)
             }
             .tint(R8.accent)
             .padding(.top, inline ? 0 : 8)       // under the picture the five rows fit exactly, so the Camera tab does not scroll by a hair
@@ -352,42 +422,14 @@ struct MoreSheet: View {
             switchRow("Roll countdown", $cartridge)
             divider
             pillRow("Photo frame", ["None", "Film", "Date"], selected: photoFrame) { i in photoFrame = i }
+            divider
+            switchRow("Light leak when a clip starts", $look.leak)
             Text("Film colours use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity).padding(.vertical, 16)
         }
         .tint(R8.accent)
-        .padding(.top, inline ? 0 : 8)
-    }
-
-    // MARK: - the Lab (3 Dec): darkroom choices for people who want them. All off to start; the camera stays point and shoot
-    private var labCard: some View {
-        let can = Lab.negative[film.id] != nil, pr = look.lab.print
-        return ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 0) {
-                if can {                                        // (4 Dec) no greyed-out bar: a film with no print choice shows no Print row
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .firstTextBaseline) {
-                            named("Print")
-                            Spacer()
-                            Text(Lab.prints[min(pr, Lab.prints.count - 1)].about).font(.caption).foregroundStyle(R8.accent).lineLimit(1)
-                        }
-                        GlassChoices(items: Lab.prints.map { $0.short }, selected: pr) { i in look.lab.print = i }
-                    }
-                    .padding(.top, 14).padding(.bottom, 6)
-                }
-                ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
-                Text("Prints are spektrafilm's measured print films and papers (Andrea Volpato, CC BY-SA 4.0).")
-                    .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
-                    .padding(.vertical, 12)
-            }
-            .padding(.bottom, inline ? 14 : 0)
-        }
-        .mask(fade)
-        .floatingBarIf(inline) { tabBar }
-        .frame(height: bodyH)
-        .scrollIndicatorsFlash(onAppear: true)
         .padding(.top, inline ? 0 : 8)
     }
 
