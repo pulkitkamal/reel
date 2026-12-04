@@ -231,9 +231,18 @@ final class CameraModel: NSObject, ObservableObject,
 
     func stopRecording(_ done: @escaping (URL?) -> Void) { recorder.stop(done) }
 
+    // (4 Dec) My films: one camera picture is held and shown through every film, so the small pictures all match
+    private let holdLock = NSLock()
+    private var holding = false
+    private var held: CVPixelBuffer?
+    func holdPicture(_ on: Bool) { holdLock.lock(); holding = on; if !on { held = nil }; holdLock.unlock() }
+
     func captureOutput(_ output: AVCaptureOutput, didOutput sb: CMSampleBuffer, from connection: AVCaptureConnection) {
         if output === videoOut {
-            guard let pb = CMSampleBufferGetImageBuffer(sb) else { return }
+            guard var pb = CMSampleBufferGetImageBuffer(sb) else { return }
+            holdLock.lock()
+            if holding { if held == nil { held = pb }; if let h = held { pb = h } }
+            holdLock.unlock()
             // the camera's real exposure for this picture (shutter time x boost), from the picture's own notes; else the camera's settings
             var gain: Double? = nil
             if FilmRenderer.realLight, let exif = CMGetAttachment(sb, key: kCGImagePropertyExifDictionary, attachmentModeOut: nil) as? [String: Any],

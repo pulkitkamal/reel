@@ -569,14 +569,12 @@ struct FilmPicker: View {
     }
     /// real films first, then everyday, latte, black and white, odd
     private static let films: [Film] = Films.all.enumerated().sorted { (group($0.element), $0.offset) < (group($1.element), $1.offset) }.map { $0.element }
-    private static let heights: [CGFloat] = [210, 150, 170, 230, 150, 200, 220, 160, 180, 150, 200, 170, 160, 210]
-    /// the two columns: each film goes to the shorter one
+    /// two heights only, in a steady pattern: tall beside short, then short beside tall
+    static let tall: CGFloat = 230, short: CGFloat = 160
+    static func height(row: Int, col: Int) -> CGFloat { (row + col) % 2 == 0 ? tall : short }
     private static let columns: [[(film: Film, h: CGFloat)]] = {
-        var cols: [[(film: Film, h: CGFloat)]] = [[], []], sum: [CGFloat] = [0, 0]
-        for (k, f) in films.enumerated() {
-            let h = heights[k % heights.count], c = sum[0] <= sum[1] ? 0 : 1
-            cols[c].append((f, h)); sum[c] += h + 8
-        }
+        var cols: [[(film: Film, h: CGFloat)]] = [[], []]
+        for (k, f) in films.enumerated() { let c = k % 2; cols[c].append((f, height(row: cols[c].count, col: c))) }
         return cols
     }()
 
@@ -619,7 +617,7 @@ struct FilmPicker: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .task { await shoot() }
-        .onDisappear { cam.renderer?.film = current }           // whatever happens, the camera goes back to its film
+        .onDisappear { cam.renderer?.film = current; cam.holdPicture(false) }           // whatever happens, the camera goes back to its film
     }
 
     private func card(_ f: Film, _ h: CGFloat, on: Bool, full: Bool) -> some View {
@@ -649,12 +647,15 @@ struct FilmPicker: View {
                     .padding(.horizontal, 10).padding(.bottom, 9).padding(.top, 26)
                     .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
                 }
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: "star.fill").font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(on ? Color(red: 0.1, green: 0.06, blue: 0.02) : R8.text.opacity(0.7))
-                        .frame(width: 26, height: 26)
-                        .background(Circle().fill(on ? R8.accent : Color.black.opacity(0.5)))
-                        .padding(8)
+                .overlay(alignment: .topTrailing) {                 // a star only on the films in the strip; the rest stay clean
+                    if on {
+                        Image(systemName: "star.fill").font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                            .frame(width: 26, height: 26)
+                            .background(Circle().fill(R8.accent))
+                            .padding(8)
+                            .transition(.scale.combined(with: .opacity))
+                    }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .opacity(!on && full ? 0.45 : 1)
@@ -669,6 +670,8 @@ struct FilmPicker: View {
     /// picture meanwhile), then put back. Never while a clip is being recorded: that would change the clip.
     private func shoot() async {
         guard !recording, let r = cam.renderer else { return }
+        cam.holdPicture(true)                                               // one picture, shown through every film
+        defer { cam.holdPicture(false) }
         for f in Self.films {
             if Task.isCancelled { break }
             r.film = f

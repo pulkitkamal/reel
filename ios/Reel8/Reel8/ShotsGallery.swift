@@ -8,21 +8,18 @@ struct ShotsGallery: View {
     @Environment(\.dismiss) private var dismiss
     @State private var open: UUID?
 
-    /// Shots shared out over two columns: each goes to the column that is shorter so far (heights as width-to-height).
-    private func masonry(_ list: [Shot]) -> [[Shot]] {
-        var cols: [[Shot]] = [[], []], h: [CGFloat] = [0, 0]
-        for s in list {
-            let i = h[0] <= h[1] ? 0 : 1
-            cols[i].append(s); h[i] += 1 / max(s.aspect, 0.1)
-        }
+    /// (4 Dec, Pulkit) the same wall as My films: two columns, two heights in a steady pattern
+    private func masonry(_ list: [Shot]) -> [[(shot: Shot, h: CGFloat)]] {
+        var cols: [[(shot: Shot, h: CGFloat)]] = [[], []]
+        for (k, s) in list.enumerated() { let c = k % 2; cols[c].append((s, FilmPicker.height(row: cols[c].count, col: c))) }
         return cols
     }
 
-    private func tile(_ s: Shot) -> some View {
+    private func tile(_ s: Shot, _ h: CGFloat) -> some View {
         Button { open = s.id } label: {
-            Color(white: 0.1).aspectRatio(max(s.aspect, 0.1), contentMode: .fit)
+            Color(white: 0.1).frame(maxWidth: .infinity).frame(height: h)
                 .overlay { if let t = s.thumb { Image(uiImage: t).resizable().scaledToFill() } }
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(alignment: .bottomTrailing) {
                     if !s.isPhoto {
                         Text(String(format: "%d:%02d", Int(s.secs) / 60, Int(s.secs) % 60))
@@ -34,7 +31,7 @@ struct ShotsGallery: View {
                     if s.saved { Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2).padding(8) }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPress())
         .contextMenu {                                   // hold a tile: share, save or delete without opening it (3 Dec)
             ShareLink(item: s.url) { Label("Share", systemImage: "square.and.arrow.up") }
             if !s.saved {
@@ -50,27 +47,42 @@ struct ShotsGallery: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                if shots.list.isEmpty {
-                    ContentUnavailableView("No shots yet", systemImage: "film", description: Text("Press the shutter to film a clip or take a photo."))
-                        .padding(.top, 120)
-                } else {
-                    // Masonry, like Pinterest (3 Dec): two columns, each shot at its own shape (1:1, 4:3, 16:9),
-                    // each placed in whichever column is shorter; 8 between and around, rounded corners.
-                    let cols = masonry(shots.list)
-                    HStack(alignment: .top, spacing: 8) {
-                        ForEach(0..<2, id: \.self) { c in
-                            LazyVStack(spacing: 8) {
-                                ForEach(cols[c]) { s in tile(s) }
+            VStack(spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Shots").font(.title2.weight(.semibold))
+                        Text(shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots").font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+                    }
+                    Spacer()
+                    Button { dismiss() } label: { Text("Camera").font(.body.weight(.semibold)).foregroundStyle(R8.accent) }
+                }
+                .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 2)
+                ScrollView {
+                    if shots.list.isEmpty {
+                        ContentUnavailableView("No shots yet", systemImage: "film", description: Text("Press the shutter to film a clip or take a photo."))
+                            .padding(.top, 120)
+                    } else {
+                        let cols = masonry(shots.list)
+                        HStack(alignment: .top, spacing: 8) {
+                            ForEach(0..<2, id: \.self) { c in
+                                LazyVStack(spacing: 8) {
+                                    ForEach(cols[c], id: \.shot.id) { e in tile(e.shot, e.h) }
+                                }
                             }
                         }
+                        .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 48)
                     }
-                    .padding(8)
                 }
+                .mask(VStack(spacing: 0) {                          // fades into black at the top and the foot
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56)
+                })
+                .ignoresSafeArea(edges: .bottom)
             }
-            .navigationTitle("Shots")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Camera") { dismiss() } } }
+            .foregroundStyle(R8.text)
+            .background(Color.black.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $open) { id in ShotPager(shots: shots, start: id, say: say) }
         }
         .preferredColorScheme(.dark)
