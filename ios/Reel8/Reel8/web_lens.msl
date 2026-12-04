@@ -4,7 +4,7 @@
 using namespace metal;
 
 // (4 Dec, Pulkit) lens effects, written for the phone (the web app has no such pass): the picture as an old or cheap
-// lens would have drawn it, before the film sees it. uBend: straight lines curve outward, up to a fisheye.
+// lens would have drawn it, before the film sees it. uBend: above 0 straight lines curve outward, up to a fisheye; below 0 they curve inward.
 // uFringe: red and blue part company toward the corners. uSoft: sharp in the middle, soft toward the corners.
 struct UB
 {
@@ -31,8 +31,14 @@ fragment fs_lens_out fs_lens(fs_lens_in in [[stage_in]], constant UB& u [[buffer
     float2 sc = (float2(u.uAspect, 1.0) * 2.0) / float2(sqrt((u.uAspect * u.uAspect) + 1.0));
     float2 d = (in.vUv - float2(0.5)) * sc;
     float r2 = dot(d, d);
-    float k = u.uBend * 0.9;
-    float2 src = (d * (1.0 + (k * r2))) / float2(1.0 + k);          // the corners stay in the corners; the middle swells
+    // up: the middle swells and lines curve outward, toward a fisheye (the corners stay in the corners).
+    // down: the corners are pulled out and lines curve inward (the middle stays as it was).
+    float k = (u.uBend >= 0.0) ? (u.uBend * 0.9) : (u.uBend * 0.3);
+    float2 src = d * (1.0 + (k * r2));
+    if (u.uBend >= 0.0)
+    {
+        src = src / float2(1.0 + k);
+    }
     float a = (u.uFringe * 0.018) * r2;
     float rad = (u.uSoft * 0.035) * smoothstep(0.15, 1.0, sqrt(r2));
     int n = (rad > 0.0005) ? 13 : 1;

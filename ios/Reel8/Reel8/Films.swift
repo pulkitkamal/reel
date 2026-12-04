@@ -67,7 +67,7 @@ enum Films {
 /// "one" sliders go 0...1 (0 = off); "two" sliders go -1...1 (0 = the film's own amount).
 /// (4 Dec, Pulkit) what the lens does to the picture before the film sees it. All off to start.
 struct Lens: Equatable, Codable {
-    var bend: Float = 0         // 0...1 straight lines curve outward, up to a fisheye
+    var bend: Float = 0         // -1...1 above 0 lines curve outward, up to a fisheye; below 0 they curve inward
     var fringe: Float = 0       // 0...1 red and blue edges toward the corners
     var soft: Float = 0         // 0...1 sharp in the middle, soft toward the corners
 }
