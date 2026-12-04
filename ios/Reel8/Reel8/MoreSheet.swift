@@ -149,8 +149,9 @@ struct MoreSheet: View {
                     .floatingBar { tabBar }
                     .frame(height: bodyH)
                     .scrollBounceBehavior(.basedOnSize)
-                    .scrollIndicatorsFlash(trigger: tab)            // a thin bar shows for a moment when a tab opens, if there is more below
-                    .scrollIndicatorsFlash(onAppear: true)
+                    // (4 Dec, Pulkit: "scroll comes over the nos.") no scroll bar: it sat on top of the values. The fade at the
+                    // foot and the row peeking through it say there is more below
+                    .scrollIndicators(.hidden)
             } else { tabContent }
             if !inline { Spacer(minLength: 0) }
         }
