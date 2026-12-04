@@ -51,8 +51,13 @@ struct ContentView: View {
     @State private var burstFired = false
     // (4 Dec) the shutter's small animations
     @AppStorage("stepPrint") private var stepPrint = 0
-    @State private var fxBlink = 0, fxPulse = 0, burstCount = 0
-    @State private var burstFlash = false, burstSpin = false, burstDone = false, breathe = false
+    @State private var fxBlink = 0
+    @State private var fxPulse = 0
+    @State private var burstCount = 0
+    @State private var burstFlash = false
+    @State private var burstSpin = false
+    @State private var burstDone = false
+    @State private var breathe = false
     // micro-interactions (3 Dec)
     @State private var shutterDip = false          // the shutter dips under the thumb for a photo
     @State private var filmFade: Double = 0        // a soft dip as the picture changes to a new film
