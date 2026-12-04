@@ -49,6 +49,7 @@ struct ContentView: View {
     @State private var slideBase: Float = 0
     @State private var toast: String?
     @State private var flash = false
+    @State private var fpsWord = false            // "fps" beside the speed, for two seconds after a tap
     @State private var filmsWord = true           // the word beside the films icon, for its first five seconds
     @State private var showFilms = false          // the film wall, opened from the picture's top right
     // (4 Dec) night burst: hold the shutter in photo
@@ -204,17 +205,7 @@ struct ContentView: View {
         Group {
             if newUI { newFinderTop } else {                       // no glass group: inside one, Apple draws the glass over the buttons' text
             HStack(alignment: .top) {
-                Button { guard !recording else { return }; withAnimation(.snappy) { fps = fps == 18 ? 24 : 18 }; cam.setFPS(fps); tick() } label: {
-                    // (4 Dec, Pulkit) the same round glass button as Films and the flash, with the speed as its number
-                    Text("\(fps)").font(.system(size: 15, weight: .semibold, design: .monospaced))
-                        .contentTransition(.numericText(value: Double(fps)))
-                        .foregroundStyle(R8.text)
-                        .frame(width: R8.round, height: R8.round)
-                        .barGlass(Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(GlassPress())
-                .accessibilityLabel("Film speed \(fps). Press to change")
+                Color.clear.frame(width: 44, height: 44)         // the left corner is empty now; this keeps the timer centred
                 Spacer()
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
@@ -242,7 +233,7 @@ struct ContentView: View {
                     .accessibilityLabel("Choose films")
                     .transition(.opacity)
                 } else if !cartridge || showMore { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred
-                if !showMore { torchButton }
+                if !showMore { torchButton; fpsButton }
                 }
             }
             }
@@ -392,6 +383,32 @@ struct ContentView: View {
     }
 
     // MARK: - zoom, video or photo, shape
+    /// (4 Dec, Pulkit) the film speed, under the flash. Tap: the next speed, and for two seconds it says "fps" beside the number.
+    private var fpsButton: some View {
+        Button {
+            guard !recording else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { fps = fps == 18 ? 24 : 18; fpsWord = true }
+            cam.setFPS(fps); tick()
+            let now = fps
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                if fps == now { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { fpsWord = false } }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Text("\(fps)").font(.system(size: 15, weight: .semibold, design: .monospaced))
+                    .contentTransition(.numericText(value: Double(fps)))
+                if fpsWord { Text("fps").font(.subheadline.weight(.medium)).transition(.opacity) }
+            }
+            .foregroundStyle(R8.text)
+            .padding(.horizontal, fpsWord ? 14 : 0)
+            .frame(minWidth: R8.round).frame(height: R8.round)
+            .barGlass(Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Film speed \(fps) frames a second. Press for the next speed")
+    }
+
     private var torchButton: some View {
         Button { cam.setTorch(!cam.torch); tick() } label: {
             Image(systemName: cam.torch ? "bolt.fill" : "bolt").font(.system(size: 16, weight: .regular))
