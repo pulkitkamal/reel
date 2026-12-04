@@ -211,6 +211,7 @@ final class FilmRenderer {
     // Halation from the camera's real exposure (this app knows it; the web app has to guess from the picture).
     // camGain: shutter time x boost for the newest picture. filmLog: the same, eased over 1.5 s, as the film's own exposure.
     private var hqFlip = false, hqN = 0, hqSize = 0
+    static let haloCarry: Float = 0.2               // how much of the last frame's hot-light map is kept (the web keeps 0.5)
     private var aeReady = false
     private var lastCheck = 0.0
     static let speedLog = false      // speed lines in Xcode's console (3 Dec lag hunt)
@@ -435,7 +436,9 @@ final class FilmRenderer {
         hqFlip.toggle()
         if hqN > 0 && hqSize == gw * 10000 + gh { gpu.bind(1, hp.tex) } else { gpu.bind(1, HC.tex); hqN = 0 }   // first frame: only itself (a new picture on the phone holds leftover memory, not black as on the web)
         hqSize = gw * 10000 + gh
-        gpu.bind(0, HC.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(hqN > 0 ? 0.5 : 0)]); gpu.draw(hq); hqN += 1
+        gpu.bind(0, HC.tex); // (4 Dec, Pulkit: "the halation was drifting on lights") at half and half the glow sat where the light WAS, and
+        // trailed it whenever the camera or the light moved. Now a fifth of the last frame: enough to stop it shimmering
+        _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(hqN > 0 ? Self.haloCarry : 0)]); gpu.draw(hq); hqN += 1
         blur2(hq, HA, HB, stp(sig)); blur2(HB, HA, HD, stp(sig * 1.732)); blur2(HD, HA, HF2, stp(sig * 2.236))
         let HE = HC; blur2(HS, HA, HE, stp(sig * 0.6))
         gpu.bind(0, HB.tex); gpu.bind(1, HD.tex); gpu.bind(2, HF2.tex); gpu.bind(3, HE.tex)
