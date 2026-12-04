@@ -17,6 +17,7 @@ struct MoreSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
     @AppStorage("stepPrint") private var stepPrint = 0
+    @AppStorage("stepStrength") private var stepStrength = 2
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
     static let inlineBodyH: CGFloat = 4 * 60 + 22         // (4 Dec) four settings, and the top of a fifth peeking when there is more
     static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .wear: "film",
@@ -321,7 +322,12 @@ struct MoreSheet: View {
                 pillRow("White balance", ["Auto", "Sun", "Cloud", "Lamp"], icons: ["a.circle", "sun.max", "cloud", "lightbulb"], selected: whiteBalance) { i in whiteBalance = i; cam.setWhiteBalance(i) }
                 divider
                 // (4 Dec, Pulkit's idea) smeared, stuttering movement, as in Chungking Express
-                pillRow("Step print", ["Off", "Soft", "Hard"], selected: stepPrint) { i in guard !recording else { return }; stepPrint = i; cam.renderer?.step = i }
+                // how strong the step print way of shooting is (it is switched on from the camera screen)
+                pillRow("Step print strength", ["Soft", "Hard"], selected: stepStrength - 1) { i in
+                    guard !recording else { return }
+                    stepStrength = i + 1
+                    if stepPrint > 0 { stepPrint = i + 1; cam.renderer?.step = i + 1 }
+                }
                 divider
                 switchRow("Auto exposure", $look.autoExposure)
                 divider

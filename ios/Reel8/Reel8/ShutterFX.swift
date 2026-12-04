@@ -97,3 +97,61 @@ private struct StepSpin: View {
         }
     }
 }
+
+
+/// (4 Dec, Pulkit) The first time step print is chosen: what it does, shown with a small moving example.
+struct StepIntro: View {
+    var done: () -> Void
+    private func x(_ t: Double) -> Double { 0.5 + 0.42 * sin(t * 1.7) }
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.55).ignoresSafeArea().onTapGesture(perform: done)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Step print").font(.title3.weight(.semibold))
+                Text("Movement smears and stutters, like a dream sequence. Best with people walking, traffic, or lights at night.")
+                    .font(.subheadline).foregroundStyle(R8.text.opacity(0.6)).padding(.top, 6)
+                    .fixedSize(horizontal: false, vertical: true)
+                TimelineView(.animation) { ctx in
+                    let t = ctx.date.timeIntervalSinceReferenceDate
+                    let k = floor(t * 6)
+                    VStack(alignment: .leading, spacing: 10) {
+                        lane("Video") { w in
+                            Circle().fill(R8.text).frame(width: 18, height: 18).position(x: 9 + (w - 18) * x(t), y: 14)
+                        }
+                        lane("Step print") { w in
+                            ZStack {
+                                ForEach([4, 3, 2, 1], id: \.self) { j in
+                                    Circle().fill(R8.accent).frame(width: 18, height: 18)
+                                        .opacity(0.6 / Double(j + 1))
+                                        .position(x: 9 + (w - 18) * x((k - Double(j)) / 6), y: 14)
+                                }
+                                Capsule().fill(R8.accent)
+                                    .frame(width: 18 + abs((w - 18) * (x(k / 6) - x((k - 1) / 6))), height: 18)
+                                    .position(x: 9 + (w - 18) * (x(k / 6) + x((k - 1) / 6)) / 2, y: 14)
+                            }
+                        }
+                    }
+                }
+                .padding(.top, 16)
+                Button(action: done) {
+                    Text("Got it").font(.body.weight(.semibold)).foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                        .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(R8.accent))
+                }
+                .buttonStyle(GlassPress())
+                .padding(.top, 18)
+            }
+            .foregroundStyle(R8.text)
+            .padding(20)
+            .background(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous).fill(Color(white: 0.09)))
+            .padding(.horizontal, 24)
+        }
+    }
+    private func lane<V: View>(_ name: String, @ViewBuilder _ dot: @escaping (CGFloat) -> V) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.caption).foregroundStyle(R8.text.opacity(0.55))
+            GeometryReader { g in dot(g.size.width) }
+                .frame(height: 28)
+                .background(Capsule().fill(Color.white.opacity(0.06)))
+        }
+    }
+}

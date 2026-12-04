@@ -56,6 +56,9 @@ struct ContentView: View {
     @State private var burstFired = false
     // (4 Dec) the shutter's small animations
     @AppStorage("stepPrint") private var stepPrint = 0
+    @AppStorage("stepStrength") private var stepStrength = 2          // 1 soft, 2 hard: what the step print way of shooting uses
+    @AppStorage("stepIntroSeen") private var stepIntroSeen = false
+    @State private var showStepIntro = false
     @State private var fxBlink = 0
     @State private var fxPulse = 0
     @State private var burstCount = 0
@@ -147,6 +150,12 @@ struct ContentView: View {
 
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
+        .overlay {
+            if showStepIntro {
+                StepIntro { stepIntroSeen = true; withAnimation(.easeOut(duration: 0.25)) { showStepIntro = false } }
+                    .transition(.opacity)
+            }
+        }
         .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
             cam.onFilmPicked = { i in                                     // Camera Control: slide along the side button for films
@@ -398,15 +407,17 @@ struct ContentView: View {
     private var controlRow: some View {
         HStack(spacing: 8) {
             torchButton                     // the torch, far left, next to video or photo (3 Dec)
+            // (4 Dec, Pulkit) three ways of shooting in one switch: video, step print, photo
             ZStack(alignment: .leading) {
-                LensBody(press: 0).frame(width: 44, height: 36).offset(x: photoMode ? 44 : 0)    // the glass under the chosen one
+                LensBody(press: 0).frame(width: 44, height: 36).offset(x: CGFloat(shootMode) * 44)    // the glass under the chosen one
                 HStack(spacing: 0) {
-                    modeButton(video: true)
-                    modeButton(video: false)
+                    shootButton(0)
+                    shootButton(1)
+                    shootButton(2)
                 }
-                .r8Lens(centre: CGPoint(x: photoMode ? 66 : 22, y: 18), half: CGSize(width: 22, height: 18), press: 0)
+                .r8Lens(centre: CGPoint(x: 22 + CGFloat(shootMode) * 44, y: 18), half: CGSize(width: 22, height: 18), press: 0)
             }
-            .padding(4).frame(width: 96, height: 44).containerGlass(Capsule())
+            .padding(4).frame(width: 140, height: 44).containerGlass(Capsule())
             // shapeButton        // taken off the screen for now (3 Dec); kept in the code, just in case
             zoomPills                       // on the right, taking the rest of the row
         }
@@ -765,6 +776,28 @@ struct ContentView: View {
             Text("Turn it on in Settings › Reel 8.").font(.subheadline).foregroundStyle(.secondary)
         }
         .padding(28).glass(RoundedRectangle(cornerRadius: 24, style: .continuous), interactive: false)
+    }
+
+    /// 0 video, 1 step print, 2 photo
+    private var shootMode: Int { photoMode ? 2 : stepPrint > 0 ? 1 : 0 }
+    private func shootButton(_ m: Int) -> some View {
+        let on = shootMode == m
+        return Button {
+            guard !recording, !bursting else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                photoMode = m == 2
+                stepPrint = m == 1 ? max(1, stepStrength) : 0
+            }
+            cam.renderer?.step = stepPrint
+            tick()
+            if m == 1 && !stepIntroSeen { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStepIntro = true } }
+        } label: {
+            Image(systemName: m == 0 ? "play.rectangle.fill" : m == 1 ? "square.stack.3d.forward.dottedline.fill" : "camera.fill").font(.system(size: 13))
+                .foregroundStyle(on ? R8.accent : R8.text)
+                .frame(width: 44, height: 36)
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel(m == 0 ? "Video" : m == 1 ? "Step print" : "Photo")
     }
 
     private func modeButton(video: Bool) -> some View {
