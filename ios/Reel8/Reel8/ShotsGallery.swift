@@ -7,6 +7,18 @@ struct ShotsGallery: View {
     let say: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var open: UUID?
+    // (4 Dec, Pulkit) Select: pick several shots, then share, save or delete them together
+    @State private var selecting = false
+    @State private var picked: Set<UUID> = []
+    @State private var askDelete = false
+    private var chosen: [Shot] { shots.list.filter { picked.contains($0.id) } }
+    private func stopSelecting() { withAnimation(.snappy(duration: 0.2)) { selecting = false; picked = [] } }
+    private func pill(_ title: String, _ icon: String, tint: Color = R8.text) -> some View {
+        Label(title, systemImage: icon).font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon)
+            .foregroundStyle(tint)
+            .padding(.horizontal, 14).frame(height: 38)
+            .background(Capsule().fill(Color(white: 0.16)))
+    }
 
     /// (4 Dec, Pulkit) the same wall as My films: two columns, two heights in a steady pattern
     private func masonry(_ list: [Shot]) -> [[(shot: Shot, h: CGFloat)]] {
@@ -16,7 +28,11 @@ struct ShotsGallery: View {
     }
 
     private func tile(_ s: Shot, _ h: CGFloat) -> some View {
-        Button { open = s.id } label: {
+        let on = picked.contains(s.id)
+        return Button {
+            if selecting { withAnimation(.snappy(duration: 0.15)) { if on { picked.remove(s.id) } else { picked.insert(s.id) } }; Haptics.tick() }
+            else { open = s.id }
+        } label: {
             Color(white: 0.1).frame(maxWidth: .infinity).frame(height: h)
                 .overlay { if let t = s.thumb { Image(uiImage: t).resizable().scaledToFill() } }
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -30,6 +46,18 @@ struct ShotsGallery: View {
                 .overlay(alignment: .bottomLeading) {
                     if s.saved { Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2).padding(8) }
                 }
+                .overlay(alignment: .topTrailing) {                 // while selecting: a ring on every shot, an orange tick on the chosen
+                    if selecting {
+                        ZStack {
+                            Circle().fill(on ? R8.accent : Color.black.opacity(0.35))
+                            Circle().strokeBorder(on ? R8.accent : Color.white.opacity(0.85), lineWidth: 1.5)
+                            if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)) }
+                        }
+                        .frame(width: 24, height: 24).padding(8)
+                    }
+                }
+                .overlay { if selecting && on { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(R8.accent, lineWidth: 2) } }
+                .opacity(selecting && !on ? 0.7 : 1)
         }
         .buttonStyle(GlassPress())
         .contextMenu {                                   // hold a tile: share, save or delete without opening it (3 Dec)
@@ -51,10 +79,24 @@ struct ShotsGallery: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Shots").font(.title2.weight(.semibold))
-                        Text(shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots").font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+                        Text(selecting ? (picked.isEmpty ? "Tap the shots you want" : "\(picked.count) selected")
+                                       : (shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots"))
+                            .font(.footnote).foregroundStyle(selecting && !picked.isEmpty ? R8.accent : R8.text.opacity(0.55))
                     }
                     Spacer()
-                    Button { dismiss() } label: { Text("Camera").font(.body.weight(.semibold)).foregroundStyle(R8.accent) }
+                    if selecting {
+                        Button {
+                            withAnimation(.snappy(duration: 0.15)) { picked = picked.count == shots.list.count ? [] : Set(shots.list.map { $0.id }) }
+                        } label: { Text(picked.count == shots.list.count ? "None" : "All").font(.body).foregroundStyle(R8.text) }
+                        .padding(.trailing, 16)
+                        Button { stopSelecting() } label: { Text("Cancel").font(.body.weight(.semibold)).foregroundStyle(R8.accent) }
+                    } else {
+                        if !shots.list.isEmpty {
+                            Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { Text("Select").font(.body).foregroundStyle(R8.text) }
+                                .padding(.trailing, 16)
+                        }
+                        Button { dismiss() } label: { Text("Camera").font(.body.weight(.semibold)).foregroundStyle(R8.accent) }
+                    }
                 }
                 .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 2)
                 ScrollView {
@@ -79,9 +121,43 @@ struct ShotsGallery: View {
                     LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56)
                 })
                 .ignoresSafeArea(edges: .bottom)
+                .overlay(alignment: .bottom) {
+                    if selecting {
+                        let list = chosen, none = list.isEmpty
+                        HStack(spacing: 8) {
+                            ShareLink(items: list.map { $0.url }) { pill("Share", "square.and.arrow.up") }
+                            Button {
+                                let todo = list.filter { !$0.saved }
+                                guard !todo.isEmpty else { say("Already in Photos"); stopSelecting(); return }
+                                var left = todo.count, good = 0
+                                for s in todo {
+                                    shots.save(s) { ok in
+                                        if ok { good += 1 }
+                                        left -= 1
+                                        if left == 0 { say(good == todo.count ? "Saved \(good) to Photos" : "Allow Photos in Settings to save.") }
+                                    }
+                                }
+                                stopSelecting()
+                            } label: { pill("Save", "square.and.arrow.down") }
+                            Spacer(minLength: 8)
+                            Button { askDelete = true } label: { pill("Delete", "trash", tint: Color(red: 1, green: 0.42, blue: 0.38)) }
+                        }
+                        .buttonStyle(GlassPress())
+                        .disabled(none).opacity(none ? 0.45 : 1)
+                        .padding(.horizontal, 20).padding(.bottom, 10)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
             }
             .foregroundStyle(R8.text)
             .background(Color.black.ignoresSafeArea())
+            .confirmationDialog(picked.count == 1 ? "Delete this shot?" : "Delete \(picked.count) shots?", isPresented: $askDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    let list = chosen
+                    withAnimation(.snappy) { for s in list { shots.delete(s) } }
+                    stopSelecting()
+                }
+            }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $open) { id in ShotPager(shots: shots, start: id, say: say) }
         }
