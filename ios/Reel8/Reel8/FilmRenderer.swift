@@ -392,6 +392,7 @@ final class FilmRenderer {
         // (4 Dec) the softening is a share of the frame's width, so on the Sharp frame it grew with it and blurred away
         // most of what Sharp had gained (Pulkit: "i am not seeing any difference"). On Sharp it is cut to under a third.
         let sharpK: Float = min(pw, ph) > 600 ? 0.3 : 1
+        let sharpK2: Float = min(pw, ph) > 600 ? 0.5 : 1
         let T1 = gpu.target("T1", pw, ph), PB = gpu.target("PB", pw, ph), so = WebData.s8Soft * fpw / 600 * sharpK
         blur(Ps, T1, [so / fpw, 0]); blur(T1, PB, [0, so / fph])
         // pass 3: glow from the bright parts only
@@ -509,7 +510,11 @@ final class FilmRenderer {
         U["uGrho"] = .f(GM.rho)
         U["uGskew"] = .f(GM.skew)
         U["uGrot"] = .v(Self.ROT[Int(R() * 8) & 7])
-        U["uJit"] = .v([GM.jit * stG * 10.64 * gpx / Float(W), GM.jit * stG * 10.64 * gpx / Float(H)])
+        // (4 Dec) the grain nudges where the picture is read, so edges are a hair ragged, as on film. It did so at full
+        // strength even with the grain slider right down (Pulkit: "when i take the grain out, i get weird distorted edges"),
+        // and on the Sharp frame the raggedness shows plainly. Now it follows the grain slider, and Sharp gets half of it.
+        let jitK = min(1, s.grainAmt) * sharpK2
+        U["uJit"] = .v([GM.jit * stG * 10.64 * gpx / Float(W) * jitK, GM.jit * stG * 10.64 * gpx / Float(H) * jitK])
         U["uDp"] = .v(D.dp)
         U["uDq"] = .v(D.dq)
         U["uSc"] = .v(D.sc)
