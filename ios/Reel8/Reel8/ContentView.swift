@@ -204,7 +204,6 @@ struct ContentView: View {
         Group {
             if newUI { newFinderTop } else {                       // no glass group: inside one, Apple draws the glass over the buttons' text
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {      // (4 Dec, Pulkit) the flash sits under the film speed, on the picture
                 Button { guard !recording else { return }; withAnimation(.snappy) { fps = fps == 18 ? 24 : 18 }; cam.setFPS(fps); tick() } label: {
                     // (4 Dec, Pulkit) just light words on the picture, no button: it says the speed and keeps out of the way
                     Text("\(fps) FPS").font(.system(size: 11, weight: .medium, design: .monospaced)).kerning(0.8)
@@ -217,12 +216,11 @@ struct ContentView: View {
                 }
                 .buttonStyle(GlassPress())
                 .accessibilityLabel("Film speed \(fps). Press to change")
-                torchButton
-                }
                 Spacer()
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
                 if cartridge && !showMore { rollBadge.transition(.scale.combined(with: .opacity)) }   // film left on the roll
+                VStack(alignment: .trailing, spacing: 8) {      // (4 Dec, Pulkit) the flash sits under the Films button, top right
                 // (4 Dec, Pulkit) the film wall, one tap from the camera: it was buried in settings, and it is what we will sell
                 if !showMore && !recording {
                     Button { showFilms = true; tick() } label: {
@@ -245,6 +243,8 @@ struct ContentView: View {
                     .accessibilityLabel("Choose films")
                     .transition(.opacity)
                 } else if !cartridge || showMore { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred
+                if !showMore { torchButton }
+                }
             }
             }
         }
