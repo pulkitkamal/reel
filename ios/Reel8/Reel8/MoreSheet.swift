@@ -227,23 +227,24 @@ struct MoreSheet: View {
                     .frame(height: 22)
                 Text(t.rawValue).font(.system(size: 10.5, weight: on ? .semibold : .regular))
             }
-            .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
-            .frame(maxWidth: .infinity).frame(height: 64).contentShape(Rectangle())
+            .foregroundStyle(on ? R8.accent : R8.text.opacity(0.6))
+            .frame(maxWidth: .infinity).frame(height: Self.barH).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(t.rawValue)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
-    static let barH: CGFloat = 64
+    static let barH: CGFloat = 60
+    static let barTint = Color(white: 0.5).opacity(0.22)
     private var tabBar: some View {
         HStack(spacing: 10) {
             HStack(spacing: 0) { ForEach(Tab.allCases.filter { $0 != .more }, id: \.self) { t in tabItem(t) } }
-                .padding(.horizontal, 8)
-                .glass(Capsule(), interactive: false)
+                .padding(.horizontal, 6)
+                .glass(Capsule(), tint: Self.barTint)               // liquid glass with a little grey in it, so it reads as a bar even over black
             tabItem(.more).frame(width: Self.barH)
-                .glass(Circle(), interactive: false)
+                .glass(Circle(), tint: Self.barTint)
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 8).padding(.bottom, 2)
     }
 
     // MARK: - the sliders, straight on black
