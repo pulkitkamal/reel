@@ -45,6 +45,7 @@ struct ContentView: View {
     @State private var slideBase: Float = 0
     @State private var toast: String?
     @State private var flash = false
+    @State private var showFilms = false          // the film wall, opened from the picture's top right
     // (4 Dec) night burst: hold the shutter in photo
     @State private var bursting = false
     @State private var burstFired = false
@@ -131,6 +132,7 @@ struct ContentView: View {
         }
 
         .fullScreenCover(isPresented: $showShots) { ShotsGallery(shots: shots, say: say) }
+        .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
         .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
             cam.onFilmPicked = { i in                                     // Camera Control: slide along the side button for films
@@ -195,7 +197,16 @@ struct ContentView: View {
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
                 if cartridge && !showMore { rollBadge.transition(.scale.combined(with: .opacity)) }   // film left on the roll
-                else { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred now the torch has moved to the row below
+                // (4 Dec, Pulkit) the film wall, one tap from the camera: it was buried in settings, and it is what we will sell
+                if !showMore && !recording {
+                    Button { showFilms = true; tick() } label: {
+                        Image(systemName: "film.stack").resizable().scaledToFit().foregroundStyle(R8.text)
+                            .modifier(RoundAction(fill: RoundAction.grey, glyph: 20))
+                    }
+                    .buttonStyle(GlassPress())
+                    .accessibilityLabel("Choose films")
+                    .transition(.opacity)
+                } else if !cartridge || showMore { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred
             }
             }
         }
