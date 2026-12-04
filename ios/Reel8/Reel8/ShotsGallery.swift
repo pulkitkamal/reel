@@ -92,7 +92,7 @@ struct ShotsGallery: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Shots").font(.title2.weight(.semibold))
                         Text(selecting ? (picked.isEmpty ? "Tap the shots you want" : "\(picked.count) selected")
-                                       : (shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots"))
+                                       : (shots.list.isEmpty ? "Nothing yet" : shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots"))
                             .font(.footnote).foregroundStyle(selecting && !picked.isEmpty ? R8.accent : R8.text.opacity(0.55))
                     }
                     Spacer()
@@ -135,7 +135,7 @@ struct ShotsGallery: View {
                             }
                             .buttonStyle(GlassPress()).padding(.top, 18)
                         }
-                        .padding(.horizontal, 20).padding(.top, 14)
+                        .padding(.horizontal, R8.side).padding(.top, 14)
                     } else {
                         let cols = masonry(shots.list)
                         HStack(alignment: .top, spacing: 8) {
