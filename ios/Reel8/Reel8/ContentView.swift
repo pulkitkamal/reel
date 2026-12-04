@@ -138,7 +138,7 @@ struct ContentView: View {
                 withAnimation(.snappy) { filmIndex = i }; tick()
             }
             cam.showFilm(filmIndex)
-            cam.setWhiteBalance(UserDefaults.standard.integer(forKey: "whiteBalance"))
+            cam.setWhiteBalance(UserDefaults.standard.integer(forKey: "whiteBalance")); cam.renderer?.step = UserDefaults.standard.integer(forKey: "stepPrint")
             // "My films" (4 Dec): a starter ten the first time; an older, longer list of stars is cut to ten
             let mine = MoreSheet.favList(favs).filter { id in Films.all.contains { $0.id == id } }
             if mine.isEmpty { favs = MoreSheet.starter.joined(separator: ",") }

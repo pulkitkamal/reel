@@ -59,6 +59,10 @@ final class FilmRenderer {
     /// the film gate's long scratch and shake (3 Dec, after Pulkit's 8mm overlay): where the scratch is, how long it stays
     private var scratchX: Float = 0.5, scratchLife = 0, scratchK: Float = 0
     var fps = 18                                      // the film's speed (S.fps)
+    /// (4 Dec, Pulkit's idea) Step printing, as in Chungking Express: 0 off, 1 soft (12 frames a second), 2 hard (6).
+    /// The film runs slow with the shutter open the whole time, so movement smears; each frame then stays on screen
+    /// until the next, so it stutters.
+    var step = 0
     var scaleTo: (Int, Int)?                          // Safari scales a bigger camera mode down to this size
 
     private struct ScreenP { var shot: SIMD4<Float>; var fill: SIMD4<Float>; var frame: SIMD4<Float> }
@@ -107,6 +111,7 @@ final class FilmRenderer {
     // ---------------------------------------------------------------- the settings, as the web's S
     fileprivate struct S {
         var stock = "200T", fps = 18
+        var open = false                                // step printing: the shutter stays open for the whole frame
         var grainAmt: Float = 1, halAmt: Float = 0, bloomAmt: Float = 1, vigAmt: Float = 1, breathAmt: Float = 1
         var weaveAmt: Float = 1, dmgAmt: Float = 1, diffAmt: Float = 0, smAmt: Float = 0, filter = 4, con: Float = 0, ev: Float = 0
         var ae = true, burn = true, cmy: [Float] = [1, 1, 1]
@@ -123,6 +128,7 @@ final class FilmRenderer {
         var s = S()
         s.stock = fm.id == "BW" ? "B&W" : fm.id
         s.fps = fps
+        if step > 0 { s.fps = step == 1 ? 12 : 6; s.open = true }
         s.con = lk.contrast; s.ev = lk.ev; s.ae = lk.autoExposure; s.burn = lk.leak
         s.cmy = [exp2(-0.5 * lk.cyan), exp2(-0.5 * lk.magenta), exp2(-0.5 * lk.yellow)]   // the colour head, as light filtered before the film
         s.lab = lk.lab
@@ -191,7 +197,7 @@ final class FilmRenderer {
         return best > 0 && abs(r - best) <= best * 0.035 ? best : 0 }
     private func rateFits(_ nom: Double, _ fps: Int) -> Bool { nom > 0 && (nom == Double(fps) || nom >= Double(fps) * 1.9) }
     private func groupStart(_ F: Int, _ A: Double, _ B: Int) -> Int { Int(ceil(Double(F) * A / Double(B))) }
-    private func shutterWeight(_ k: Int, _ g: Int) -> Float { let m = max(1, Int((Double(g) * 0.55).rounded())); return k < m ? 1 : (g == 2 && k == 1 ? 0.6 : 0) }
+    private func shutterWeight(_ k: Int, _ g: Int, _ open: Bool = false) -> Float { if open { return 1 }; let m = max(1, Int((Double(g) * 0.55).rounded())); return k < m ? 1 : (g == 2 && k == 1 ? 0.6 : 0) }
 
     // ---------------------------------------------------------------- one camera picture arrives
     private var frames = 0
@@ -273,8 +279,8 @@ final class FilmRenderer {
             let Fn = Int(floor(Double(i) * Double(MV.B) / MV.A)), s0 = groupStart(Fn, MV.A, MV.B), g = groupStart(Fn + 1, MV.A, MV.B) - s0, k = i - s0
             if Fn != MV.curF { MV.curF = Fn; MV.parts = 0; MV.wsum = 0; MV.done = false }
             if MV.done { return }
-            var last = 0; var j = g - 1; while j > 0 { if shutterWeight(j, g) > 0 { last = j; break }; j -= 1 }
-            let w = shutterWeight(k, g), wk = w > 0 ? w : (MV.parts == 0 ? 1 : 0)
+            var last = 0; var j = g - 1; while j > 0 { if shutterWeight(j, g, s.open) > 0 { last = j; break }; j -= 1 }
+            let w = shutterWeight(k, g, s.open), wk = w > 0 ? w : (MV.parts == 0 ? 1 : 0)
             if wk > 0, upload() {
                 if MV.parts == 0 { beginFrame(s) }
                 expose(share: wk / (MV.wsum + wk), s: s); MV.parts += 1; MV.wsum += wk
