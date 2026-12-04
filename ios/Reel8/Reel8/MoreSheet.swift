@@ -605,7 +605,7 @@ struct FilmPicker: View {
     var body: some View {
         let mine = MoreSheet.favList(favs), full = mine.count >= MoreSheet.stackMax
         VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("My films").font(.title2.weight(.semibold))
                     (Text("\(mine.count) of \(MoreSheet.stackMax)").foregroundStyle(R8.accent)

@@ -79,7 +79,7 @@ struct ShotsGallery: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .center) {                  // (4 Dec) round buttons sit level with the title block
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Shots").font(.title2.weight(.semibold))
                         Text(selecting ? (picked.isEmpty ? "Tap the shots you want" : "\(picked.count) selected")
@@ -91,12 +91,14 @@ struct ShotsGallery: View {
                         Button {
                             withAnimation(.snappy(duration: 0.15)) { picked = picked.count == shots.list.count ? [] : Set(shots.list.map { $0.id }) }
                         } label: { Text(picked.count == shots.list.count ? "None" : "All").font(.body).foregroundStyle(R8.text) }
-                        .padding(.trailing, 16)
-                        Button { stopSelecting() } label: { Text("Cancel").font(.body.weight(.semibold)).foregroundStyle(R8.accent) }
+                        .padding(.trailing, 8)
+                        Button { stopSelecting() } label: { Image(systemName: "xmark").resizable().scaledToFit().foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 13)) }
+                            .accessibilityLabel("Stop selecting")
                     } else {
                         if !shots.list.isEmpty {
-                            Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { Text("Select").font(.body).foregroundStyle(R8.text) }
-                                .padding(.trailing, 16)
+                            Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { Image(systemName: "checkmark.circle").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 18)) }
+                                .padding(.trailing, 2)
+                                .accessibilityLabel("Select shots")
                         }
                         Button { dismiss() } label: { Image(systemName: "camera.fill").resizable().scaledToFit().foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 18)) }
                             .accessibilityLabel("Back to the camera")
@@ -224,7 +226,7 @@ struct ShotPager: View {
     private var header: some View {
         let film = Films.all.first { $0.name.lowercased() == (shot?.film ?? "").lowercased() }
         let stock = film.flatMap { FilmHeader.split($0.about).stock }
-        return HStack(alignment: .firstTextBaseline) {
+        return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 3) {
                 Text((shot?.film ?? "").capitalized).font(.title2.weight(.semibold))
                 HStack(spacing: 8) {
