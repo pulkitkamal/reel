@@ -81,7 +81,10 @@ struct ContentView: View {
     @AppStorage("photoFrame") private var photoFrame = 0
     @AppStorage("favs") private var favs = ""
     @AppStorage("filmShow") private var filmShow = "all"
-    @AppStorage("tipStep") private var tipStep = 0                    // first-time tips: 0, 1, 2 shown; 3 done
+    @AppStorage("tipStep") private var tipStep = 0                    // the old tip card: 3 or more means its three tips were read
+    @AppStorage("tipsSeen") private var tipsSeen = ""                 // (4 Dec) the pointing tips already seen, by name
+    @State private var tipNow: String? = nil
+    @State private var tipGen = 0
     @State private var rollTask: Task<Void, Never>?
     // the new design on trial (3 Dec): off by default, switched on in settings
     @AppStorage("newUI") private var newUIStored = false
@@ -168,6 +171,8 @@ struct ContentView: View {
             })
         }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
+        .background(tipWatch)
+        .overlayPreferenceValue(TipAnchorKey.self) { anchors in tipLayer(anchors) }
         .overlay {
             if showStepIntro {
                 StepIntro { stepIntroSeen = true; withAnimation(.easeOut(duration: 0.25)) { showStepIntro = false } }
@@ -251,6 +256,7 @@ struct ContentView: View {
                     }
                     .buttonStyle(GlassPress())
                     .accessibilityLabel("Choose films")
+                    .tipAnchor("films")
                     .transition(.opacity)
                 } else if !cartridge || showMore { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred
                 if !showMore && !developing { torchButton; fpsButton }
@@ -302,14 +308,11 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {
                         if newUI { newZoom.padding(.bottom, 12) }
-                        else { filmStrip.padding(.horizontal, 12).padding(.bottom, 12).opacity(showMore ? 0 : 1) }   // the films at the foot, no bar
+                        else { filmStrip.tipAnchor("strip").padding(.horizontal, 12).padding(.bottom, 12).opacity(showMore ? 0 : 1) }   // the films at the foot, no bar
                     }
-                    .overlay(alignment: .bottom) {                       // first-time tips, once
-                        if launched && tipStep < Self.tips.count && !recording && !newUI && !showMore && !developing {
-                            tipCard.padding(.horizontal, 12).padding(.bottom, 72)
-                                .transition(.move(edge: .bottom).combined(with: .opacity))
-                        }
-                    }
+                    // (4 Dec) where the two finger tips point: the right side for light, the middle for holding
+                    .overlay(alignment: .trailing) { Color.clear.frame(width: 96, height: 200).tipAnchor("light").padding(.trailing, 12) }
+                    .overlay { Color.clear.frame(width: 120, height: 120).tipAnchor("hold") }
                     .overlay(alignment: .bottom) {                       // (4 Dec, Pulkit) the film's name sits on the foot of the picture while settings are open
                         if showMore {
                             FilmHeader(film: film)
@@ -462,6 +465,7 @@ struct ContentView: View {
                 .r8Lens(centre: CGPoint(x: 22 + CGFloat(shootMode) * 44, y: 18), half: CGSize(width: 22, height: 18), press: 0)
             }
             .padding(4).frame(width: 140, height: 44).containerGlass(Capsule())
+            .tipAnchor("switch")
             // shapeButton        // taken off the screen for now (3 Dec); kept in the code, just in case
             zoomPills                       // on the right, taking the rest of the row
         }
@@ -673,6 +677,7 @@ struct ContentView: View {
             .contentShape(Circle())
         }
         .buttonStyle(GlassPress())
+        .tipAnchor("burst")
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
             if photoMode && !bursting { burstFired = true; startBurst() }
         })
@@ -782,39 +787,50 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - first-time tips
-    private static let tips: [(String, String)] = [
-        ("Pick a film", "Swipe the film names. Tap the one in the middle for its settings."),
-        ("Light and contrast", "Slide up or down on the picture: the right side for light, the left side for contrast."),
-        ("See the difference", "Hold the picture to see it without the film's effects."),
-        // (4 Dec) the three below came later; someone who has seen the first three is shown these once
-        ("More films", "Tap the film stack at the top right to choose which films sit in your strip."),
-        ("Three ways to shoot", "The switch under the picture: video, step print, or photo. Step print smears and stutters movement."),
-        ("Night burst", "In photo, hold the shutter. Eight flashes become a loop you can share as a GIF."),
-    ]
-    private var tipCard: some View {
-        let t = Self.tips[min(tipStep, Self.tips.count - 1)]
-        return VStack(alignment: .leading, spacing: 8) {
-            Text("Tip \(tipStep + 1) of \(Self.tips.count)").font(.caption).foregroundStyle(R8.text.opacity(0.5))
-            Text(t.0).font(.headline).foregroundStyle(R8.text)
-            Text(t.1).font(.subheadline).foregroundStyle(R8.text.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 16) {
-                Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { tipStep += 1 }; tick() } label: {
-                    Text(tipStep < Self.tips.count - 1 ? "Next" : "Got it").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
-                        .padding(.horizontal, 16).frame(height: 36).background(Capsule().fill(MoreSheet.chosen))
-                }
-                .buttonStyle(GlassPress())
-                if tipStep < Self.tips.count - 1 {
-                    Button("Skip") { withAnimation(.easeOut(duration: 0.25)) { tipStep = Self.tips.count } }
-                        .font(.subheadline).foregroundStyle(R8.text.opacity(0.6))
-                }
-            }
-            .padding(.top, 4)
+    // MARK: - tips that point at things (4 Dec)
+    private func tipSeen(_ id: String) -> Bool { tipsSeen.split(separator: ",").contains(Substring(id)) }
+    /// the tip has been read, or the thing has been used, so it need never be shown
+    private func markTip(_ id: String) {
+        if !tipSeen(id) { tipsSeen += (tipsSeen.isEmpty ? "" : ",") + id }
+        if tipNow == id {
+            withAnimation(.easeOut(duration: 0.25)) { tipNow = nil }
+            queueTip(after: 12)                      // the next one waits a while: never two in a row
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .barGlass(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))        // floating over the picture: the floating glass
-        .id(tipStep)
+    }
+    private var tipsAllowed: Bool {
+        launched && !recording && !newUI && !showMore && !developing && !showFilms && !showShots && !showStepIntro && !bursting
+    }
+    private func queueTip(after s: Double) {
+        tipGen += 1
+        let gen = tipGen
+        DispatchQueue.main.asyncAfter(deadline: .now() + s) {
+            guard gen == tipGen, tipNow == nil else { return }
+            var next: String? = nil
+            if photoMode && !tipSeen("burst") { next = "burst" }
+            else { next = Tip.general.first(where: { !tipSeen($0) }) }
+            guard let id = next else { return }      // every tip has been seen
+            guard tipsAllowed else { queueTip(after: 6); return }
+            withAnimation(.easeOut(duration: 0.3)) { tipNow = id }
+        }
+    }
+    private func tipLayer(_ anchors: [String: Anchor<CGRect>]) -> some View {
+        GeometryReader { geo in
+            if let id = tipNow, tipsAllowed, let a = anchors[id], let t = Tip.all[id] {
+                TipLayer(tip: t, rect: geo[a], size: geo.size) { markTip(id); tick() }
+                    .transition(.opacity)
+            }
+        }
+    }
+    /// using a thing counts as knowing it
+    private var tipWatch: some View {
+        Color.clear
+            .onChange(of: showFilms) { _, on in if on { markTip("films") } }
+            .onChange(of: filmIndex) { _, _ in markTip("strip") }
+            .onChange(of: bursting) { _, on in if on { markTip("burst") } }
+            .onAppear {
+                if tipStep >= 3 && tipsSeen.isEmpty { tipsSeen = "strip,light,hold" }    // the three old tips were read
+                queueTip(after: 2.5)
+            }
     }
 
     // MARK: - the roll (cartridge countdown)
@@ -885,6 +901,8 @@ struct ContentView: View {
             }
             cam.renderer?.step = stepPrint
             tick()
+            markTip("switch")
+            if m == 2 && !tipSeen("burst") { queueTip(after: 0.8) }      // first time in photo: show the night burst
             if m == 1 && !stepIntroSeen { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStepIntro = true } }
         } label: {
             Image(systemName: m == 0 ? "play.rectangle.fill" : m == 1 ? "square.stack.3d.forward.dottedline.fill" : "camera.fill").font(.system(size: 13))
