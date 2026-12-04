@@ -231,7 +231,8 @@ extension View {
 struct LensOnly: View {
     var drawn = false                      // true over the live picture: the same look, drawn, so it costs nothing each frame
     var body: some View {
-        if drawn { DrawnGlass(shape: Capsule(), fill: R8.selectedPillColour, bright: true) } else { live }
+        // (4 Dec) always drawn: Apple asks not to lay glass on glass, and the lens always sits on a glass pill
+        DrawnGlass(shape: Capsule(), fill: R8.selectedPillColour, bright: true)
     }
     @ViewBuilder private var live: some View {
         #if compiler(>=6.2)
@@ -291,5 +292,24 @@ struct DrawnGlass<S: InsettableShape>: View {
         .compositingGroup()
         .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
         .allowsHitTesting(false)
+    }
+}
+
+
+extension View {
+    /// (4 Dec, from Apple's Liquid Glass guide) The floating bar's glass: only lightly tinted, so what scrolls under it shows through.
+    func barGlass<S: InsettableShape>(_ shape: S) -> some View {
+        Group {
+            if R8.realGlass { self.background { Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3)) } } else { self.background(BackPill(shape: shape)) }
+        }
+    }
+    /// A bar floating at the foot of a scrolling list. On iOS 26, Apple's own bar: the list runs under it and softens there.
+    @ViewBuilder func floatingBar<B: View>(@ViewBuilder _ bar: () -> B) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { self.safeAreaBar(edge: .bottom, spacing: 0) { bar() } }
+        else { self.safeAreaInset(edge: .bottom, spacing: 0) { bar() } }
+        #else
+        self.safeAreaInset(edge: .bottom, spacing: 0) { bar() }
+        #endif
     }
 }

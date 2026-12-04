@@ -42,7 +42,7 @@ struct MoreSheet: View {
         HStack(spacing: 8) {
             named(name)
             Spacer(minLength: 8)
-            Toggle(name, isOn: on).labelsHidden().toggleStyle(R8Switch()).fixedSize()
+            Toggle(name, isOn: on).labelsHidden().tint(R8.accent).fixedSize()
         }
         .frame(height: inline ? 60 : Self.rowH)
     }
@@ -129,16 +129,16 @@ struct MoreSheet: View {
             if !inline { tabs; Spacer().frame(height: 8) }
             if tab == .lab { labCard }
             else if inline {
-                ScrollView(.vertical) { tabContent.padding(.trailing, 4).padding(.bottom, Self.barH + 14) }
+                ScrollView(.vertical) { tabContent.padding(.trailing, 4).padding(.bottom, 14) }
+                    .mask(fade)
+                    .floatingBar { tabBar }
                     .frame(height: bodyH)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicatorsFlash(trigger: tab)            // a thin bar shows for a moment when a tab opens, if there is more below
                     .scrollIndicatorsFlash(onAppear: true)
-                    .mask(fade)
             } else { tabContent }
             if !inline { Spacer(minLength: 0) }
         }
-        .overlay(alignment: .bottom) { if inline { tabBar } }
         .padding(.horizontal, inline ? 8 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 4 : 0)
         .foregroundStyle(R8.text)
         .background(Color.black)
@@ -183,7 +183,7 @@ struct MoreSheet: View {
     }
     private var fade: some View {
         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
-                               .init(color: .black, location: inline ? 0.7 : 0.95), .init(color: .clear, location: inline ? 0.8 : 1)],
+                               .init(color: .black, location: inline ? 1 : 0.95), .init(color: .clear, location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
 
@@ -241,7 +241,7 @@ struct MoreSheet: View {
     /// picture's own left and right edges.
     private var tabBar: some View {
         let main = Tab.allCases.filter { $0 != .more }, lensH = Self.barH - 8
-        return HStack(spacing: 8) {
+        return GlassGroup(spacing: 0) { HStack(spacing: 8) {
             GeometryReader { g in
                 let slot = (g.size.width - 8) / CGFloat(main.count), idx = main.firstIndex(of: tab)
                 let x = 4 + slot * CGFloat(idx ?? 0)
@@ -251,7 +251,7 @@ struct MoreSheet: View {
                         .padding(.horizontal, 4)
                 }
                 .frame(width: g.size.width, height: Self.barH, alignment: .leading)
-                .containerGlass(Capsule())
+                .barGlass(Capsule())
             }
             .frame(height: Self.barH)
             ZStack {
@@ -259,8 +259,8 @@ struct MoreSheet: View {
                 tabItem(.more)
             }
             .frame(width: Self.barH, height: Self.barH)
-            .containerGlass(Circle())
-        }
+            .barGlass(Circle())
+        } }
         .padding(.horizontal, -8).padding(.bottom, 2)             // out to the picture's edges
     }
 
@@ -380,11 +380,12 @@ struct MoreSheet: View {
                     .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
                     .padding(.vertical, 12)
             }
-            .padding(.bottom, inline ? Self.barH + 14 : 0)
+            .padding(.bottom, inline ? 14 : 0)
         }
+        .mask(fade)
+        .floatingBarIf(inline) { tabBar }
         .frame(height: bodyH)
         .scrollIndicatorsFlash(onAppear: true)
-        .mask(fade)
         .padding(.top, inline ? 0 : 8)
     }
 
@@ -743,26 +744,6 @@ private struct ActionPill: ViewModifier {
 }
 
 
-/// (4 Dec) Our own switch, in the same glass: a dark glass track, the lens as its knob, an orange light in the knob when on
-struct R8Switch: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        let on = configuration.isOn
-        return ZStack(alignment: on ? .trailing : .leading) {
-            Color.clear
-            LensBody(press: 0).frame(width: 28, height: 28)
-                .overlay(Circle().fill(on ? R8.accent : R8.text.opacity(0.45)).frame(width: 10, height: 10))
-                .padding(4)
-        }
-        .frame(width: 60, height: 36)
-        .containerGlass(Capsule())
-        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: on)
-        .contentShape(Capsule())
-        .onTapGesture { configuration.isOn.toggle(); Haptics.tick() }
-        .accessibilityAddTraits(.isButton)
-        .accessibilityValue(on ? "On" : "Off")
-    }
-}
-
 /// (4 Dec) Our own "are you sure" panel, at the foot of the screen: Keep, or the red action
 struct ConfirmPanel: View {
     let title: String
@@ -800,34 +781,28 @@ struct ConfirmPanel: View {
 }
 
 
-/// (4 Dec, Pulkit: "consistent design everywhere") A row of choices in the viewfinder's own glass: the dark glass pill
-/// behind, the glass lens under the chosen one (it slides when the choice changes), the chosen word in orange.
+/// (4 Dec, from Apple's Liquid Glass guide) A row of choices: Apple's own control, which turns to glass under the finger.
+/// The chosen word is orange. No glass of our own here: glass is kept for the things that float.
 struct GlassChoices: View {
     let items: [String]
     let selected: Int
     var height: CGFloat = 36
     var pick: (Int) -> Void
+    private static let styled: Void = {
+        UISegmentedControl.appearance().setTitleTextAttributes([.foregroundColor: UIColor(R8.accent)], for: .selected)
+        UISegmentedControl.appearance().setTitleTextAttributes([.foregroundColor: UIColor(R8.text.opacity(0.8))], for: .normal)
+    }()
     var body: some View {
-        GeometryReader { g in
-            let slot = (g.size.width - 8) / CGFloat(max(items.count, 1)), on = selected >= 0 && selected < items.count
-            ZStack(alignment: .leading) {
-                LensBody(press: 0).frame(width: slot, height: height - 8)
-                    .offset(x: 4 + slot * CGFloat(max(selected, 0))).opacity(on ? 1 : 0)
-                HStack(spacing: 0) {
-                    ForEach(items.indices, id: \.self) { i in
-                        Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { pick(i) }; Haptics.tick() } label: {
-                            Text(items[i]).font(.footnote.weight(i == selected ? .semibold : .regular)).monospacedDigit()
-                                .foregroundStyle(i == selected ? R8.accent : R8.text.opacity(0.8))
-                                .frame(maxWidth: .infinity).frame(height: height).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 4)
-            }
-            .frame(width: g.size.width, height: height, alignment: .leading)
-            .containerGlass(Capsule())
+        let _ = Self.styled
+        Picker("", selection: Binding(get: { selected }, set: { i in pick(i); Haptics.tick() })) {
+            ForEach(items.indices, id: \.self) { i in Text(items[i]).tag(i) }
         }
-        .frame(height: height)
+        .pickerStyle(.segmented).labelsHidden()
+    }
+}
+
+extension View {
+    @ViewBuilder func floatingBarIf<B: View>(_ on: Bool, @ViewBuilder _ bar: () -> B) -> some View {
+        if on { self.floatingBar(bar) } else { self }
     }
 }

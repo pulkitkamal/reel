@@ -98,9 +98,11 @@ struct ContentView: View {
                             .fixedSize(horizontal: false, vertical: true)    // settings take what they need; the picture takes the rest
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     } else {
-                        VStack(spacing: 16) {
-                            controlRow
-                            bottomRow
+                        GlassGroup(spacing: 0) {                 // one group, as Apple asks, so the glass is drawn together
+                            VStack(spacing: 16) {
+                                controlRow
+                                bottomRow
+                            }
                         }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
