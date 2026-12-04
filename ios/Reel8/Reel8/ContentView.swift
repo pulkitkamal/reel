@@ -15,13 +15,7 @@ struct ContentView: View {
         if let d = UserDefaults.standard.data(forKey: "look2"), var l = try? JSONDecoder().decode(Look.self, from: d) { l.compare = false; return l }
         return Look()
     }()
-    // (4 Dec, Pulkit) the free-flowing full screen is the shape to start with; it became so once for everyone
-    @State private var shape: String = {
-        let d = UserDefaults.standard
-        if !d.bool(forKey: "shapeFullStart") { d.set(true, forKey: "shapeFullStart"); d.set("Full", forKey: "shape") }
-        return d.string(forKey: "shape") ?? "Full"
-    }()
-    @State private var fullRatio: CGFloat = 1.645      // the camera screen's own shape, height over width
+    @State private var shape = UserDefaults.standard.string(forKey: "shape") ?? "4:3"
     @State private var fps = 18
     @State private var photoMode = false
     @State private var zoom: CGFloat = 1
@@ -97,23 +91,7 @@ struct ContentView: View {
     private var film: Film { Films.all[min(max(filmIndex, 0), Films.all.count - 1)] }
     private static let orange = R8.accent
     private static let shapes: [(String, CGFloat)] = [("1:1", 1), ("4:3", 4.0 / 3.0), ("16:9", 16.0 / 9.0)]   // height over width, upright
-    private func ratio(_ s: String) -> CGFloat { s == "Full" ? fullRatio : Self.shapes.first { $0.0 == s }?.1 ?? 4.0 / 3.0 }
-    /// Where a shot of shape r (height over width) sits inside the camera screen, as parts of it. Nil: it fills the screen.
-    private func fitRect(_ r: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect? {
-        guard w > 0, h > 0, abs(r - h / w) > 0.02 else { return nil }
-        if r < h / w { let fh = w * r / h; return CGRect(x: 0, y: (1 - fh) / 2, width: 1, height: fh) }
-        let fw = (h / r) / w; return CGRect(x: (1 - fw) / 2, y: 0, width: fw, height: 1)
-    }
-    /// tells the camera where the shot sits on the screen; what is outside it is shown dimmed
-    private func placeShot(_ w: CGFloat, _ h: CGFloat) {
-        guard w > 0, h > 0 else { return }
-        var full = fullRatio
-        if !showMore, abs(h / w - fullRatio) > 0.01 {
-            full = h / w; fullRatio = full; cam.renderer?.fullRatio = full
-            if shape == "Full" { cam.setShape("Full") }
-        }
-        cam.renderer?.shotRect = fitRect(shape == "Full" ? full : ratio(shape), w, h)
-    }
+    private func ratio(_ s: String) -> CGFloat { Self.shapes.first { $0.0 == s }?.1 ?? 4.0 / 3.0 }
 
     var body: some View {
         let _ = ScreenMeter.main += 1
@@ -279,19 +257,6 @@ struct ContentView: View {
                             },
                             onTap: { })
                     .frame(width: w, height: h)
-                    .overlay {
-                        // (4 Dec, Pulkit) the true frame of the chosen shape, as a dashed line; the picture outside it is dimmed
-                        if let f = fitRect(r, w, h) {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
-                                .frame(width: f.width * w, height: f.height * h)
-                                .position(x: f.midX * w, y: f.midY * h)
-                                .allowsHitTesting(false)
-                                .transition(.opacity)
-                        }
-                    }
-                    .onAppear { placeShot(w, h) }
-                    .onChange(of: "\(shape) \(Int(w)) \(Int(h)) \(showMore)") { _, _ in placeShot(w, h) }
                     .overlay(alignment: .bottom) {
                         // the half-circle zoom dial is gone (3 Dec); the pill shows the zoom
                     }
