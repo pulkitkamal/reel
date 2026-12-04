@@ -70,6 +70,9 @@ struct Lens: Equatable, Codable {
     var bend: Float = 0         // -1...1 above 0 lines curve outward, up to a fisheye; below 0 they curve inward
     var fringe: Float = 0       // 0...1 red and blue edges toward the corners
     var soft: Float = 0         // 0...1 sharp in the middle, soft toward the corners
+    /// (4 Dec, later) a purple edge on bright things. An optional, so lens settings saved before it still load
+    var purpleOpt: Float? = nil
+    var purple: Float { get { purpleOpt ?? 0 } set { purpleOpt = newValue } }
 }
 
 struct Look: Equatable, Codable {

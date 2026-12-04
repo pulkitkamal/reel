@@ -79,6 +79,7 @@ struct MoreSheet: View {
         // (4 Dec, Pulkit) the lens: three new ones, and the two that were always the lens's doing move here from Wear
         .lens: [Effect(name: "Lens bend", key: \.lens.bend, lo: -1, left: "Pinch", right: "Bulge", hint: "Lines curve in or out"),
                 Effect(name: "Colour fringing", key: \.lens.fringe, lo: 0, hint: "Red and blue edges"),
+                Effect(name: "Purple fringing", key: \.lens.purple, lo: 0, hint: "Purple edge on bright things"),
                 Effect(name: "Soft edges", key: \.lens.soft, lo: 0, hint: "Blurry toward the corners"),
                 Effect(name: "Dark corners", key: \.corners, lo: -1),
                 Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens")],

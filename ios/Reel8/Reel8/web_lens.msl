@@ -5,13 +5,15 @@ using namespace metal;
 
 // (4 Dec, Pulkit) lens effects, written for the phone (the web app has no such pass): the picture as an old or cheap
 // lens would have drawn it, before the film sees it. uBend: above 0 straight lines curve outward, up to a fisheye; below 0 they curve inward.
-// uFringe: red and blue part company toward the corners. uSoft: sharp in the middle, soft toward the corners.
+// uFringe: red and blue part company toward the corners. uPurple: a thin purple edge on the dark side of anything bright,
+// anywhere in the frame (an old fast lens cannot bring every colour to the same focus). uSoft: sharp in the middle, soft toward the corners.
 struct UB
 {
     float uAspect;
     float uBend;
     float uFringe;
     float uSoft;
+    float uPurple;
 };
 
 struct fs_lens_out
@@ -57,6 +59,28 @@ fragment fs_lens_out fs_lens(fs_lens_in in [[stage_in]], constant UB& u [[buffer
         }
         acc += (c * c);
     }
-    out.oColor = float4(sqrt(acc / float3(float(n))), 1.0);
+    float3 res = sqrt(acc / float3(float(n)));
+    if (u.uPurple > 0.001)
+    {
+        // how bright this point is, and how bright its near surroundings are: where the surroundings are brighter,
+        // this point is just outside something bright, and takes the purple; just inside, a breath of green
+        float own = smoothstep(0.6, 0.95, fast::max(res.x, fast::max(res.y, res.z)));
+        float hb = 0.0;
+        for (int j = 0; j < 16; j++)
+        {
+            float fj = float(j);
+            float rr2 = (j < 8) ? 0.013 : 0.0065;
+            float th2 = (fj * 0.7853982) + ((j < 8) ? 0.0 : 0.39);
+            float3 s = uTex.sample(uTexSmplr, float2(0.5) + ((src + (float2(cos(th2), sin(th2)) * rr2)) / sc)).xyz;
+            hb += smoothstep(0.6, 0.95, fast::max(s.x, fast::max(s.y, s.z)));
+        }
+        hb = hb / 16.0;
+        float fr = fast::max(hb - own, 0.0);
+        float gr = fast::max(own - hb, 0.0);
+        res += ((float3(0.5, 0.02, 0.85) * fr) * (u.uPurple * 0.9));
+        res += ((float3(-0.03, 0.06, -0.05) * gr) * u.uPurple);
+        res = clamp(res, float3(0.0), float3(1.0));
+    }
+    out.oColor = float4(res, 1.0);
     return out;
 }
