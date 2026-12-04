@@ -16,6 +16,10 @@ enum PhoneFilms {
         Film(id: "C200", name: "kiwi", about: "Everyday snaps, fresh greens. In the spirit of Fujicolor C200", family: "classic"),
         Film(id: "VERITA", name: "dune", about: "Clean cinema daylight. In the spirit of Vision Verita 200D", family: "classic"),
         Film(id: "PROVIA", name: "clara", about: "Clear slide film, true blue skies. In the spirit of Provia 100F", family: "classic"),
+        // (4 Dec) made from Pulkit's own Lightroom edit of a dusk photo (16 Mar 2019): the recipe was read from the photo's
+        // saved settings and fitted to its edited preview. Warm and a little dark, a violet-pink cast in the bright parts
+        // (his highlight tone: hue 278), yellow-green in the shadows (hue 94), colour pulled back, grain.
+        Film(id: "GULAL", name: "gulal", about: "Pink dusk skies, olive shadows. From your own edit", family: "odd"),
     ]
 
     private static func like(_ k: String, lut: String?, sf: Bool, grain: Float, hal: Float, bloom: Float,
@@ -35,6 +39,7 @@ enum PhoneFilms {
         "C200": like("400H", lut: "pr_C200", sf: true, grain: 0.55, hal: 4.2, bloom: 0.12),
         "VERITA": like("250D", lut: "pr_VERITA", sf: true, grain: 0.48, hal: 4.6, bloom: 0.12),
         "PROVIA": like("VELVIA", lut: "pr_PROVIA", sf: true, grain: 0.36, hal: 2.6, bloom: 0.07),
+        "GULAL": like("250D", lut: nil, sf: false, grain: 0.6, hal: 4.2, bloom: 0.12),
     ]
     // ch is [contrast, saturation, pivot], as the web's charU
     static let char: [String: WebChar] = [
@@ -43,6 +48,7 @@ enum PhoneFilms {
         "SAGE": WebChar(m0: [0.95, 0.05, 0.0], m1: [0.0, 1.08, 0.0], m2: [0.0, 0.07, 0.97], shT: [-0.03, 0.06, 0.015], hiT: [0.01, 0.022, 0.004], ch: [1.06, 1.06, 0.46]),
         "ZEST": WebChar(m0: [1.08, 0.04, -0.02], m1: [0.04, 1.0, -0.02], m2: [-0.02, 0.02, 0.84], shT: [0.02, 0.008, -0.02], hiT: [0.05, 0.04, -0.02], ch: [1.14, 1.25, 0.46]),
         "P160": plain, "P800": plain, "C200": plain, "VERITA": plain, "PROVIA": plain,
+        "GULAL": WebChar(m0: [0.97, 0.02, -0.01], m1: [0.01, 0.9, 0.0], m2: [0.0, 0.01, 0.78], shT: [0.045, 0.05, 0.0], hiT: [0.15, -0.11, 0.13], ch: [1.2, 0.74, 0.5]),
     ]
     /// no tuning on top of the table: the film's own colour as spektrafilm prints it
     static let plain = WebChar(m0: [1, 0, 0], m1: [0, 1, 0], m2: [0, 0, 1], shT: [0, 0, 0], hiT: [0, 0, 0], ch: [1, 1, 0.5])

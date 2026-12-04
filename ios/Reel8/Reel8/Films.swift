@@ -18,6 +18,7 @@ struct Film: Identifiable, Hashable {
 
 enum Films {
     static let icons: [String: String] = [
+        "GULAL": "sunset.fill",
         "200T": "beach.umbrella", "50D": "cloud", "100D": "snowflake", "250D": "sunset", "500T": "tree",
         "K64": "house", "VELVIA": "mountain.2", "400H": "drop", "P400": "building.columns", "GOLD": "sun.max",
         "EKTAR": "cup.and.saucer", "MOCHA": "mug", "CHAI": "cup.and.heat.waves", "MATCHA": "leaf", "ESPRESSO": "bolt",
@@ -58,7 +59,7 @@ enum Films {
         "P400": 0.58, "GOLD": 0.5, "EKTAR": 0.4, "MOCHA": 0.4, "CHAI": 0.4, "MATCHA": 0.4, "ESPRESSO": 0.4, "CORTADO": 0.4, "BW": 0.53,
         "CINDRA": 0.6, "SOLANE": 0.5, "LAGRA": 0.46, "ROSEL": 0.55, "NOCTAR": 0.6, "UMBRIN": 0.55, "RUBRA": 0.4, "NOIRA": 1.05,
         "PEACH": 0.55, "NEON": 0.62, "SAGE": 0.58, "ZEST": 0.62,
-        "P160": 0.42, "P800": 0.66, "C200": 0.55, "VERITA": 0.48, "PROVIA": 0.36]
+        "P160": 0.42, "P800": 0.66, "C200": 0.55, "VERITA": 0.48, "PROVIA": 0.36, "GULAL": 0.6]
     static let families: [(String, String)] = [("all", "All"), ("classic", "Classic"), ("latte", "Latte"), ("odd", "Odd"), ("bw", "B&W")]
 }
 
