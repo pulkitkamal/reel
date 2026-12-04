@@ -79,3 +79,6 @@ Parked: imported clips and their sound; the aspect ratio true frame.
 - Checked, fine: no crash-prone unwraps on user data; recording stops and saves when the app leaves the screen; save failures tell the user; clips cleaned up on delete.
 - Done after Pulkit's answers: parked code deleted (NewUI.swift, PhotoFrame.swift, roll countdown, film sound; camera whirr stays). VoiceOver: a closer check found only the Shots tiles unlabeled (now labeled); the "about 20" guess was wrong. Sharp: bloom and halation now worked out from a half-size copy, so they match Film and cost less; grain was already the same size on both (it is sized against the saved picture).
 - Still open: privacy file before the App Store; text does not grow with the phone's text-size setting; saved photos only 1152 wide (a bigger job: the screen, clips and photos share one size); grain strength on Sharp is a matter of taste, needs Pulkit's eye.
+
+## 5 Dec: hotspots
+- Pulkit's screen recording (Dune, orange-lit room): flat cream patches on a bright door, changing shape each frame. Cause: the "lamp heart to white" step in web_film.msl (hk) fired on bright coloured surfaces. Now gated by the camera picture's own colourfulness. Not yet installed or seen on the phone. Watch: cores of coloured lights (tail lights, neon) are no longer forced white.

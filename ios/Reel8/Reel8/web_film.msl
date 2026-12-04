@@ -470,6 +470,13 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         float hot = (smoothstep(0.550000011920928955078125, 0.85000002384185791015625, dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625))) * smoothstep(0.300000011920928955078125, 0.5, hh.y)) * smoothstep(0.1500000059604644775390625, 0.5, hh.z);
         g = mix(g, g * mix(float3(0.980000019073486328125, 0.949999988079071044921875, 0.89999997615814208984375), float3(1.0), float3(dm)), float3((hot * v_179.uShoulder) * (1.0 - (v_179.uBw * 0.60000002384185791015625))));
         float hk = (smoothstep(0.3499999940395355224609375, 0.85000002384185791015625, hh.z) * smoothstep(0.25, 0.699999988079071044921875, hh.y)) * v_179.uShoulder;
+        // (5 Dec, Pulkit's recording of an orange-lit room: "look at the hotspots") this step turns the heart of a lamp to
+        // paper white. It also fired on a bright, strongly coloured wall, painting a flat cream patch on it that changed shape
+        // from frame to frame. A blown-out lamp is white to the camera; a lit wall keeps its colour. So the step now only
+        // works where the camera's own picture has lost its colour, and leaves strongly coloured bright areas alone.
+        float clMx = fast::max(cl.x, fast::max(cl.y, cl.z));
+        float clMn = fast::min(cl.x, fast::min(cl.y, cl.z));
+        hk *= 1.0 - smoothstep(0.35, 0.7, (clMx - clMn) / fast::max(clMx, 0.0001));
         g = mix(g, mix(float3(1.03999996185302734375, 1.0, 0.920000016689300537109375), float3(1.0), float3(v_179.uBw)) * dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)), float3(hk * 0.800000011920928955078125));
         g = mix(g, fast::max(g, mix(float3(0.98500001430511474609375, 0.949999988079071044921875, 0.87999999523162841796875), float3(0.959999978542327880859375), float3(v_179.uBw))), float3(hk));
         le = dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
