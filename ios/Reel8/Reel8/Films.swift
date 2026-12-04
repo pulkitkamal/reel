@@ -73,6 +73,9 @@ struct Lens: Equatable, Codable {
     /// (4 Dec, later) a purple edge on bright things. An optional, so lens settings saved before it still load
     var purpleOpt: Float? = nil
     var purple: Float { get { purpleOpt ?? 0 } set { purpleOpt = newValue } }
+    /// one side of the picture a touch softer: below 0 the left, above 0 the right
+    var leanOpt: Float? = nil
+    var lean: Float { get { leanOpt ?? 0 } set { leanOpt = newValue } }
 }
 
 struct Look: Equatable, Codable {

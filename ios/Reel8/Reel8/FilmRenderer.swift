@@ -363,11 +363,11 @@ final class FilmRenderer {
         // pass 2: soften the picture (real small-gauge film is far softer than a phone), and the lens smudge — the web's, line for line
         var Ps = Pt
         // the lens first (4 Dec): bend, colour fringing and soft edges, before anything the film does
-        if s.lens.bend != 0 || s.lens.fringe > 0 || s.lens.soft > 0 || s.lens.purple > 0, gpu.has("lens") {
+        if s.lens.bend != 0 || s.lens.fringe > 0 || s.lens.soft > 0 || s.lens.purple > 0 || s.lens.lean != 0, gpu.has("lens") {
             let LN = gpu.target("LN", pw, ph)
             gpu.bind(0, Ps.tex)
             _ = gpu.use("lens", ["uTex": .tex(0), "uAspect": .f(fpw / fph), "uBend": .f(max(-1, min(1, s.lens.bend))),
-                                 "uFringe": .f(clamp01(s.lens.fringe)), "uSoft": .f(clamp01(s.lens.soft)), "uPurple": .f(clamp01(s.lens.purple))])
+                                 "uFringe": .f(clamp01(s.lens.fringe)), "uSoft": .f(clamp01(s.lens.soft)), "uPurple": .f(clamp01(s.lens.purple)), "uLean": .f(max(-1, min(1, s.lens.lean)))])
             gpu.draw(LN); Ps = LN
         }
         let smOn = s.smAmt > 0 && smudgeTex != nil
