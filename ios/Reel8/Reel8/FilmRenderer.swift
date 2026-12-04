@@ -310,7 +310,9 @@ final class FilmRenderer {
         return ((w - t - e * 0.7) / (h - 2 * e), t, e)
     }
     private func beginFrame(_ s: S) {
-        let pShort = Int(WebData.s8PShort), a = geo(s).a
+        // (4 Dec, Pulkit) the film frame was always Super 8 small (520 on its short side). "Sharp" makes it 1080: about
+        // four times the detail, and far less enlarging, so edges are clean even with the grain taken out.
+        let pShort = UserDefaults.standard.bool(forKey: "sharpPicture") ? 1080 : Int(WebData.s8PShort), a = geo(s).a
         let pw = a >= 1 ? Int((Float(pShort) * a).rounded()) : pShort, ph = a >= 1 ? pShort : Int((Float(pShort) / a).rounded())
         gpu.target("P2", pw, ph); gpu.target("PB", pw, ph)
         FG = (pw, ph, gpu.target("P", pw, ph))

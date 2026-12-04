@@ -18,6 +18,7 @@ struct MoreSheet: View {
     var onDone: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
+    @AppStorage("sharpPicture") private var sharpPicture = false
     @AppStorage("stepPrint") private var stepPrint = 0
     @AppStorage("stepStrength") private var stepStrength = 2
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
@@ -31,7 +32,7 @@ struct MoreSheet: View {
         "Push / pull": "plusminus", "Colour punch": "paintpalette", "Expired film": "hourglass",
         "Bleach bypass": "drop.triangle", "Cross process": "arrow.triangle.swap", "Highlight roll-off": "sun.max.trianglebadge.exclamationmark",
         "Edge outline": "square.dashed", "Colour smear": "paintbrush.pointed", "Print": "photo",
-        "Frame rate": "speedometer", "Shape": "rectangle", "White balance": "sun.min", "Auto exposure": "plusminus.circle",
+        "Frame rate": "speedometer", "Picture": "sparkles.rectangle.stack", "Shape": "rectangle", "White balance": "sun.min", "Auto exposure": "plusminus.circle",
         "Light leak when a clip starts": "bolt", "Film sound": "speaker.wave.2", "Camera whirr": "gearshape.2",
         "Roll countdown (3:20 a cartridge)": "timer", "Photo frame": "photo.on.rectangle", "Films in the strip": "square.stack",
     ]
@@ -345,6 +346,9 @@ struct MoreSheet: View {
                 }
                 divider
                 }
+                // (4 Dec, Pulkit) Film: the small, soft frame the app began with. Sharp: about four times the detail
+                pillRow("Picture", ["Film", "Sharp"], selected: sharpPicture ? 1 : 0) { i in guard !recording else { return }; sharpPicture = i == 1 }
+                divider
                 pillRow("White balance", ["Auto", "Sun", "Cloud", "Lamp"], icons: ["a.circle", "sun.max", "cloud", "lightbulb"], selected: whiteBalance) { i in whiteBalance = i; cam.setWhiteBalance(i) }
                 divider
                 // (4 Dec, Pulkit's idea) smeared, stuttering movement, as in Chungking Express
