@@ -486,7 +486,7 @@ struct FilmHeader: View {
             if let stock {
                 // (4 Dec, Pulkit) the film stock in capitals and a fixed-width face, like the readouts on a camera
                 (Text("Based on ").font(.footnote).foregroundStyle(R8.text.opacity(0.6))
-                 + Text(stock.uppercased()).font(.system(size: 12, weight: .medium, design: .monospaced)).kerning(0.8).foregroundStyle(R8.accent))
+                 + Text(stock.uppercased()).font(.system(size: 10.5, weight: .medium, design: .monospaced)).kerning(0.6).foregroundStyle(R8.accent))
                     .padding(.top, 2)
             }
         }
