@@ -112,8 +112,7 @@ struct ContentView: View {
             full = h / w; fullRatio = full; cam.renderer?.fullRatio = full
             if shape == "Full" { cam.setShape("Full") }
         }
-        // with settings open the picture just fills its box: that view is for judging the look, not the framing
-        cam.renderer?.shotRect = showMore ? nil : fitRect(shape == "Full" ? full : ratio(shape), w, h)
+        cam.renderer?.shotRect = fitRect(shape == "Full" ? full : ratio(shape), w, h)
     }
 
     var body: some View {
@@ -282,7 +281,7 @@ struct ContentView: View {
                     .frame(width: w, height: h)
                     .overlay {
                         // (4 Dec, Pulkit) the true frame of the chosen shape, as a dashed line; the picture outside it is dimmed
-                        if !showMore, let f = fitRect(r, w, h) {
+                        if let f = fitRect(r, w, h) {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .strokeBorder(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
                                 .frame(width: f.width * w, height: f.height * h)

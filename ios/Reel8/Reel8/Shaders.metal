@@ -292,7 +292,7 @@ fragment float4 presentFS(VOut in [[stage_in]], texture2d<float> tex [[texture(0
     // reflected outward, which runs on from the shot with no break at its rounded edge.
     constexpr sampler m(address::mirrored_repeat, filter::linear);
     float3 pic = tex.sample(m, q).rgb;
-    return float4(pic * mix(p.fill.z, 1.0, inside), 1.0);          // fill.z: how bright the picture is outside the shot (0: black)
+    return float4(pic * mix(0.38, 1.0, inside), 1.0);
 }
 
 // ---------- for the web app's own shaders (WebGPU.swift) ----------
