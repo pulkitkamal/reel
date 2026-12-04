@@ -125,6 +125,7 @@ struct Lab: Equatable, Codable {
     var border = false          // the film gate: a rough black edge with round corners (the name stays so saved looks load)
     var edge: Float = 0         // 0...1 VHS edge outline (3 Dec)
     var smear: Float = 0        // 0...1 VHS colour smear (3 Dec)
+    var crt: Float = 0          // 0...1 CRT screen: scanlines and colour stripes (4 Dec)
     var isOff: Bool { self == Lab() }
     init() {}
     /// reads older saved looks too: anything missing keeps its starting value
@@ -140,6 +141,7 @@ struct Lab: Equatable, Codable {
         border = try c.decodeIfPresent(Bool.self, forKey: .border) ?? false
         edge = try c.decodeIfPresent(Float.self, forKey: .edge) ?? 0
         smear = try c.decodeIfPresent(Float.self, forKey: .smear) ?? 0
+        crt = try c.decodeIfPresent(Float.self, forKey: .crt) ?? 0
     }
     /// print films and papers from spektrafilm (tables CC BY-SA 4.0, Andrea Volpato)
     static let prints: [(short: String, about: String, tag: String)] = [

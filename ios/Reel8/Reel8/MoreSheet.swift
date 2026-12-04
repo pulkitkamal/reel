@@ -95,7 +95,8 @@ struct MoreSheet: View {
                Effect(name: "Cross process", key: \.lab.cross, lo: 0, hint: "Shifted colours"),
                Effect(name: "Highlight roll-off", key: \.lab.rolloff, lo: 0, hint: "Gentler bright areas"),
                Effect(name: "Edge outline", key: \.lab.edge, lo: 0, hint: "Like old video tape"),
-               Effect(name: "Colour smear", key: \.lab.smear, lo: 0, hint: "Like old video tape")],
+               Effect(name: "Colour smear", key: \.lab.smear, lo: 0, hint: "Like old video tape"),
+               Effect(name: "CRT screen", key: \.lab.crt, lo: 0, hint: "Lines and stripes of an old TV")],
     ]
 
     @State private var tab: Tab = .look
