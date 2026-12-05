@@ -141,6 +141,40 @@ struct AddFilmButton: View {
 }
 
 /// The distance the viewfinder has slid, kept apart from the screen so a drag redraws only the pieces that move.
+extension Cameras {
+    /// (5 Dec, Pulkit: "the camera can auto populate 10 filter/film in the film gallery for someone who isn't sure what
+    /// to pick") Ten films for a camera: its own films first, then a spread that covers sun, lamps, night, soft colour
+    /// and black and white.
+    static func suggested(_ cam: ReelCamera) -> [String] {
+        let spread = ["250D", "200T", "50D", "500T", "GOLD", "400H", "P400", "BW", "EKTAR", "K64", "C200", "VELVIA", "100D", "MOCHA"]
+        let have = Set(Films.all.map { $0.id })
+        var out: [String] = []
+        for id in cam.films + spread where have.contains(id) && !out.contains(id) { out.append(id) }
+        return Array(out.prefix(MoreSheet.stackMax))
+    }
+}
+
+/// The round "pick for me" button: fills this camera's row with its ten suggested films.
+struct PickForMe: View {
+    @AppStorage("favs") private var favs = ""
+    @AppStorage("cam") private var camID = "reel"
+    @AppStorage("autoFilm") private var autoFilm = false
+    var done: (String) -> Void = { _ in }
+    var body: some View {
+        Button {
+            let cam = Cameras.named(camID)
+            let ten = Cameras.suggested(cam)
+            guard !ten.isEmpty else { return }
+            withAnimation(.snappy(duration: 0.25)) { favs = ten.joined(separator: ",") }
+            Haptics.tick()
+            done(cam.name)
+        } label: {
+            Image(systemName: "wand.and.stars").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
+        }
+        .accessibilityLabel("Pick ten films for me")
+    }
+}
+
 final class CamSlide: ObservableObject { @Published var x: CGFloat = 0 }
 struct SlideX: ViewModifier {
     @ObservedObject var slide: CamSlide

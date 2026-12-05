@@ -617,6 +617,7 @@ struct FilmPicker: View {
                         .modifier(Shake(n: CGFloat(nudge)))
                 }
                 Spacer()
+                PickForMe()                         // (5 Dec) the wand: ten films picked for this camera
                 Button { dismiss() } label: { Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13)) }
                     .accessibilityLabel("Done")
             }

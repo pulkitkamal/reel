@@ -34,9 +34,20 @@ final class Recorder {
     var isPaused: Bool { lock.lock(); defer { lock.unlock() }; return userPaused }
     func pause(_ on: Bool) { lock.lock(); let was = userPaused || held; userPaused = on; if was && !(userPaused || held) { waitVideo = true }; lock.unlock() }
     func hold(_ on: Bool) { lock.lock(); let was = userPaused || held; held = on; if was && !(userPaused || held) { waitVideo = true }; lock.unlock() }
-    static func freeMB() -> Int {
-        let v = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        return Int((v?.volumeAvailableCapacityForImportantUsage ?? Int64.max / 2) / 1_048_576)
+    /// (5 Dec, Pulkit: "the app stutters / freezes when you press video shutter after app restart") Asking the phone how
+    /// much room is left can take a good part of a second, most of all the first time after the app opens. It was asked
+    /// on the screen's own thread at the press of the shutter, and again every few seconds on the picture's thread while
+    /// filming. Now it is asked off to the side and the last answer is kept: reading it costs nothing.
+    private static var roomMB = Int.max / 2
+    private static let roomLock = NSLock()
+    private static let roomQueue = DispatchQueue(label: "reel8.room", qos: .utility)
+    static func freeMB() -> Int { roomLock.lock(); defer { roomLock.unlock() }; return roomMB }
+    static func checkRoom() {
+        roomQueue.async {
+            let v = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+            let mb = Int((v?.volumeAvailableCapacityForImportantUsage ?? Int64.max / 2) / 1_048_576)
+            roomLock.lock(); roomMB = mb; roomLock.unlock()
+        }
     }
 
     /// (4 Dec) Setting up the movie writer takes a moment. It used to run on the screen's own thread while holding the
@@ -101,6 +112,7 @@ final class Recorder {
         guard _rec, let w = writer, let v = vIn, let ad = adaptor, w.status == .writing else { return }
         if userPaused || held { return }
         frames += 1
+        if frames % 48 == 0 { Self.checkRoom() }
         if frames % 48 == 0, !told, Self.freeMB() < 80 { told = true; let f = onLowSpace; DispatchQueue.main.async { f?() } }
         if waitVideo, lastRaw.isValid {                 // filming goes on: the time away, less one film frame, comes out of the clip
             let gap = time - lastRaw - CMTime(value: 1, timescale: CMTimeScale(max(1, soundCfg.fps)))

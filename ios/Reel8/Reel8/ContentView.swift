@@ -246,7 +246,7 @@ struct ContentView: View {
                 look = k.look; fps = k.fps; sharpPicture = k.sharp
             }
             if flashMode == 2 { flashMode = 0 }          // the light is never left on from the last time the app was open
-            push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape); cam.setFPS(fps) }
+            push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape); cam.setFPS(fps); Recorder.checkRoom() }
         .onChange(of: look) { _, l in
             push()
             // saved once the change settles, not on every slider step (that was making the app stutter)
@@ -278,7 +278,7 @@ struct ContentView: View {
         }
         .onReceive(Self.autoClock) { _ in autoPick() }           // Auto film looks at the light every 2 seconds
         .onChange(of: phase) { _, p in
-            if p == .active { cam.start() } else if p == .background { stopIfRecording(); cam.stop() }
+            if p == .active { cam.start(); Recorder.checkRoom() } else if p == .background { stopIfRecording(); cam.stop() }
         }
     }
 
@@ -972,7 +972,7 @@ struct ContentView: View {
             cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) } else { say(cam.clipWasTooShort ? "Too short to keep" : "Could not keep the clip.") } } }
         } else {
             // (5 Dec, audit 2) no room, no clip: say so before starting, not after losing it
-            if Recorder.freeMB() < 200 { say("Not enough space to record. Free some storage."); Haptics.reset(); return }
+            if Recorder.freeMB() < 200 { say("Not enough space to record. Free some storage."); Haptics.reset(); Recorder.checkRoom(); return }
             look.compare = false
             if flashMode == 1 && !cam.torch && cam.isDark { cam.setTorch(true); autoLit = true }     // Auto: lit for this clip
             // (4 Dec) the button answers at once; the movie file is set up off to the side, so the screen never freezes

@@ -15,6 +15,7 @@ struct FilmTray: View {
     @AppStorage("favs") private var favs = ""
     @AppStorage("autoFilm") private var autoFilm = false
     @State private var nudge = 0
+    @State private var pickedFor: String?           // "Picked for Super 8", for a moment after the wand
     static let height: CGFloat = 252
 
     private var currentID: String { Films.all.indices.contains(filmIndex) ? Films.all[filmIndex].id : "" }
@@ -25,12 +26,16 @@ struct FilmTray: View {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Films").font(.title3.weight(.semibold))
-                    (Text("\(mine.count) of \(MoreSheet.stackMax)").foregroundStyle(R8.accent)
-                     + Text(full ? "  Remove one to add another" : "  in this camera's row").foregroundStyle(R8.text.opacity(0.55)))
+                    (Text(pickedFor.map { "Picked for \($0)" } ?? "\(mine.count) of \(MoreSheet.stackMax)").foregroundStyle(R8.accent)
+                     + Text(pickedFor != nil ? "" : full ? "  Remove one first" : "  in the row").foregroundStyle(R8.text.opacity(0.55)))
                         .font(.footnote)
                         .modifier(Shake(n: CGFloat(nudge)))
                 }
                 Spacer()
+                PickForMe { name in
+                    pickedFor = name
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { withAnimation(.easeOut(duration: 0.2)) { pickedFor = nil } }
+                }
                 Button(action: seeAll) {
                     Text("See all").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
                         .padding(.horizontal, 16).frame(height: R8.round).containerGlass(Capsule())
