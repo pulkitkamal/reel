@@ -176,7 +176,7 @@ struct ContentView: View {
                             VStack(spacing: 16) {
                                 if developing { filmRow; developHint; developRow }
                                 else if easy && showTweak { tweakPanel }
-                                else if easy { styleRow; HStack { zoomPills }.frame(height: 44); lookRingRow; lookPillRow }
+                                else if easy { styleRow; lookRingRow; lookPillRow }
                                 else if Self.lookRing { filmRow; controlRow; bottomRow }
                                 else { filmRow; controlRow; bottomRow }
                             }
@@ -480,6 +480,11 @@ struct ContentView: View {
                                                    startPoint: .top, endPoint: .bottom)
                                         .allowsHitTesting(false))
                                 .transition(.opacity)
+                        }
+                    }
+                    .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit: "the extended zoom looks very weird") in Easy the
+                        if easy && !showMore && !developing {             // zoom is a small pill on the foot of the picture, as in Apple's Camera
+                            zoomPills.frame(width: CGFloat(cam.zoomStops.count) * 50 + 8).padding(.bottom, 12).transition(.opacity)
                         }
                     }
                     .overlay(alignment: .topTrailing) {                  // (6 Dec, Pulkit) Easy / Pro on the picture's top right
