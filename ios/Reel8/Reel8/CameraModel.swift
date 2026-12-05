@@ -187,6 +187,15 @@ final class CameraModel: NSObject, ObservableObject,
         }
     }
 
+    /// (5 Dec) Is the scene dark enough to want the light? Judged the way the camera itself judges: how long the shutter
+    /// stays open times how much it has had to boost the picture. A lit room in daytime gives about 3 to 6; a dim room
+    /// in the evening 15 and up. Only asked at the moment of shooting, with the light off, so the light cannot fool it.
+    var isDark: Bool {
+        guard let dev = device, dev.hasTorch else { return false }
+        return Double(dev.iso) * dev.exposureDuration.seconds > 12
+    }
+    var hasLight: Bool { device?.hasTorch ?? false }
+
     func setTorch(_ on: Bool) {
         guard let dev = device, dev.hasTorch, (try? dev.lockForConfiguration()) != nil else { DispatchQueue.main.async { self.torch = false }; return }
         dev.torchMode = on ? .on : .off

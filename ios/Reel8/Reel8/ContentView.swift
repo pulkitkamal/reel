@@ -32,6 +32,19 @@ struct ContentView: View {
     @State private var coverShown = false
     @State private var switching = false
     @State private var showCameras = false
+    // (5 Dec, Pulkit: "if the environment is dark the flash should turn on by itself... how it's there on the camera app")
+    // 0 off, 1 auto, 2 on. Auto decides at the moment of shooting: the light comes on for that photo or that clip only.
+    @AppStorage("flashMode") private var flashMode = 0
+    // (5 Dec, Pulkit: his wife "wasn't quite sure what the middle mode is about") choosing a way of shooting says, at the
+    // foot of the picture on the left, what it is called and what it does, for a few seconds
+    @State private var modeNote: Int?
+    static let modeWords: [(String, String)] = [
+        ("Video", "Press the button to start filming, press again to stop."),
+        ("Step print", "Video with dreamy, stuttering movement that leaves trails."),
+        ("Photo", "Press for one photo. Hold for a night burst."),
+    ]
+    @State private var autoLit = false                   // the light is on because Auto put it on, for the shot in hand
+    @State private var showTray = false                  // (5 Dec) the half-height film tray; the picture stays in view above it
     private var camera: ReelCamera { Cameras.named(camID) }
     static let camGap: CGFloat = 16                     // the space between two cameras' cards while one slides to the next
     private var canSwitchCamera: Bool { !recording && !bursting && !showMore && !switching }
@@ -168,12 +181,18 @@ struct ContentView: View {
             })
         }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
+        .sheet(isPresented: $showTray) {
+            FilmTray(filmIndex: $filmIndex, seeAll: {
+                showTray = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showFilms = true }      // one card goes before the next comes
+            })
+        }
         .sheet(isPresented: $showCameras) { CameraShelf(current: camID) { c in switchTo(c) } }
         .sheet(isPresented: $showRecipes) { RecipesSheet(look: look, film: film, use: useRecipe) }
         // (4 Dec) a recipe link opened the app: ask first, then add it to the list and put it on the camera
         .onOpenURL { url in
             guard let r = RecipeCode.read(url.absoluteString) else { say("That link has no recipe in it."); return }
-            showRecipes = false; showFilms = false
+            showRecipes = false; showFilms = false; showTray = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { gotRecipe = r }
         }
         .alert("Add this recipe?", isPresented: Binding(get: { gotRecipe != nil }, set: { if !$0 { gotRecipe = nil } })) {
@@ -219,6 +238,7 @@ struct ContentView: View {
                 let k = CameraStore.fresh(camera, base: look, films: favs, film: film.id)
                 look = k.look; fps = k.fps; sharpPicture = k.sharp
             }
+            if flashMode == 2 { flashMode = 0 }          // the light is never left on from the last time the app was open
             push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape); cam.setFPS(fps) }
         .onChange(of: look) { _, l in
             push()
@@ -293,7 +313,7 @@ struct ContentView: View {
                 filmStrip.tipAnchor("strip")           // it fades its own ends, and only where more films wait
                 if !recording && !developing {
                     Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
-                    AddFilmButton(inCapsule: true) { showFilms = true; tick() }.tipAnchor("films")
+                    AddFilmButton(inCapsule: true) { showTray = true; tick() }.tipAnchor("films")
                 }
             }
             .padding(.horizontal, 4)
@@ -359,6 +379,22 @@ struct ContentView: View {
                     // (4 Dec) where the two finger tips point: the right side for light, the middle for holding
                     .overlay(alignment: .trailing) { Color.clear.frame(width: 96, height: 200).tipAnchor("light").padding(.trailing, 12) }
                     .overlay { Color.clear.frame(width: 120, height: 120).tipAnchor("hold") }
+                    .overlay(alignment: .bottomLeading) {
+                        if let m = modeNote, !showMore, Self.modeWords.indices.contains(m) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(Self.modeWords[m].0).font(.headline)
+                                Text(Self.modeWords[m].1).font(.footnote).foregroundStyle(.white.opacity(0.85))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.7), radius: 6, y: 1)        // readable on any picture, with nothing behind it
+                            .frame(maxWidth: 240, alignment: .leading)
+                            .padding(16)
+                            .allowsHitTesting(false)
+                            .transition(.opacity)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
                     .overlay(alignment: .bottom) {                       // (4 Dec, Pulkit) the film's name sits on the foot of the picture while settings are open
                         if showMore {
                             FilmHeader(film: film)
@@ -493,8 +529,13 @@ struct ContentView: View {
     }
 
     private var torchButton: some View {
-        Button { cam.setTorch(!cam.torch); tick() } label: {
-            Image(systemName: "bolt").font(R8.iconFont)          // (4 Dec, Pulkit) solid, lit orange when on
+        Button {
+            guard !recording else { say("Stop recording to change the flash."); return }
+            flashMode = (flashMode + 1) % 3
+            cam.setTorch(flashMode == 2); tick()
+            say(flashMode == 0 ? "Flash off" : flashMode == 1 ? "Flash auto" : "Flash on")
+        } label: {
+            Image(systemName: flashMode == 0 ? "bolt.slash" : flashMode == 1 ? "bolt.badge.automatic" : "bolt").font(R8.iconFont)   // off, auto, on: orange while the light is lit
                 .foregroundStyle(cam.torch ? R8.accent : R8.text)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: cam.torch)
@@ -504,7 +545,8 @@ struct ContentView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(GlassPress())
-        .accessibilityLabel(cam.torch ? "Switch the light off" : "Switch the light on")
+        .accessibilityLabel("Flash")
+        .accessibilityValue(flashMode == 0 ? "Off" : flashMode == 1 ? "Auto" : "On")
     }
 
     private var controlRow: some View {
@@ -737,7 +779,12 @@ struct ContentView: View {
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
             if photoMode && !bursting { burstFired = true; startBurst() }
         })
+        .onChange(of: cam.torch) { _, lit in
+            // the light went out by another road (the camera was flipped, say) while the button still said On
+            if !lit && flashMode == 2 && !bursting { flashMode = 0 }
+        }
         .onChange(of: recording) { _, on in
+            if !on && autoLit { autoLit = false; cam.setTorch(false) }       // the clip is over: Auto's light goes off
             UIApplication.shared.isIdleTimerDisabled = on        // (4 Dec) the phone must not dim and lock itself in the middle of a clip
             if on && stepPrint == 0 { withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { breathe = true } }
             else { withAnimation(.easeOut(duration: 0.2)) { breathe = false } }
@@ -814,10 +861,16 @@ struct ContentView: View {
             withAnimation(.easeOut(duration: 0.05)) { flash = true }
             withAnimation(.easeIn(duration: 0.25).delay(0.05)) { flash = false }
             let name = film.name
-            cam.renderer?.takePhoto { img in
-                DispatchQueue.main.async {
-                    guard let img else { say("Could not take the photo."); return }
-                    shots.addPhoto(img, film: name)
+            // Auto, and it is dark: the light comes on, the camera gets a moment to settle to it, the photo is taken, the light goes off
+            let lit = flashMode == 1 && !cam.torch && cam.isDark
+            if lit { cam.setTorch(true) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (lit ? 0.35 : 0)) {
+                cam.renderer?.takePhoto { img in
+                    DispatchQueue.main.async {
+                        if lit { cam.setTorch(false) }
+                        guard let img else { say("Could not take the photo."); return }
+                        shots.addPhoto(img, film: name)
+                    }
                 }
             }
             return
@@ -831,6 +884,7 @@ struct ContentView: View {
             // (5 Dec, audit 2) no room, no clip: say so before starting, not after losing it
             if Recorder.freeMB() < 200 { say("Not enough space to record. Free some storage."); Haptics.reset(); return }
             look.compare = false
+            if flashMode == 1 && !cam.torch && cam.isDark { cam.setTorch(true); autoLit = true }     // Auto: lit for this clip
             // (4 Dec) the button answers at once; the movie file is set up off to the side, so the screen never freezes
             recStart = Date()
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = true }
@@ -883,6 +937,7 @@ struct ContentView: View {
     private var tipWatch: some View {
         Color.clear
             .onChange(of: showFilms) { _, on in if on { markTip("films") } }
+            .onChange(of: showTray) { _, on in if on { markTip("films") } }
             .onChange(of: showMore) { _, on in if on { markTip("settings") } }
             .onChange(of: filmIndex) { _, _ in markTip("strip") }
             .onChange(of: camID) { _, _ in markTip("camera") }
@@ -924,6 +979,8 @@ struct ContentView: View {
             }
             cam.renderer?.step = stepPrint
             tick()
+            withAnimation(.easeOut(duration: 0.2)) { modeNote = m }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { if modeNote == m { withAnimation(.easeOut(duration: 0.4)) { modeNote = nil } } }
             markTip("switch")
             if m == 2 && !tipSeen("burst") { queueTip(after: 0.8) }      // first time in photo: show the night burst
             if m == 1 && !stepIntroSeen { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStepIntro = true } }

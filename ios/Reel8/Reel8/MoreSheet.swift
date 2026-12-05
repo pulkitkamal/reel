@@ -562,7 +562,7 @@ struct FilmPicker: View {
     @State private var nudge = 0
     @State private var shots: [String: UIImage] = FilmPicker.kept
     /// the last pictures, so the wall is full at once the next time it opens
-    private static var kept: [String: UIImage] = [:]
+    static var kept: [String: UIImage] = [:]              // the film tray shows these too
 
     static func group(_ f: Film) -> Int {
         switch f.family {
@@ -573,7 +573,7 @@ struct FilmPicker: View {
         }
     }
     /// real films first, then everyday, latte, black and white, odd
-    private static let films: [Film] = Films.all.enumerated().sorted { (group($0.element), $0.offset) < (group($1.element), $1.offset) }.map { $0.element }
+    static let films: [Film] = Films.all.enumerated().sorted { (group($0.element), $0.offset) < (group($1.element), $1.offset) }.map { $0.element }
     /// two heights only, in a steady pattern: tall beside short, then short beside tall
     static let tall: CGFloat = 230, short: CGFloat = 160
     static func height(row: Int, col: Int) -> CGFloat { (row + col) % 2 == 0 ? tall : short }
@@ -693,7 +693,7 @@ struct FilmPicker: View {
 }
 
 /// a small sideways shake, for "no, it is full"
-private struct Shake: GeometryEffect {
+struct Shake: GeometryEffect {
     var n: CGFloat
     var animatableData: CGFloat { get { n } set { n = newValue } }
     func effectValue(size: CGSize) -> ProjectionTransform {
