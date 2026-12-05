@@ -24,7 +24,7 @@ struct MoreSheet: View {
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
     static let inlineBodyH: CGFloat = 4 * 60 + 22         // (4 Dec) four settings, and the top of a fifth peeking when there is more
     static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .lens: "camera.aperture",
-                                          .camera: "camera", .lab: "flask"]
+                                          .wear: "scribble.variable", .lab: "flask"]
     static let icons: [String: String] = [
         "Grain": "circle.dotted", "Glow": "sun.max", "Halation": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
         "Warmth": "thermometer.medium", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
@@ -61,39 +61,40 @@ struct MoreSheet: View {
         var hint: String? = nil
         var id: String { name }
     }
-    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", lens = "Lens", camera = "Camera", lab = "Lab" }
+    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", lens = "Lens", wear = "Wear", lab = "Lab" }
     /// (4 Dec, Pulkit: "the previous menu was better in terms of control") every slider one tap away again, in five
     /// tabs. Wear's sliders sit in Look. Film sound, roll countdown and photo frame were taken out of the app (4 Dec);
     /// they are in the project's history if they come back.
-    static let shown: [Tab] = [.look, .colour, .lens, .lab, .camera]
+    // (5 Dec, Pulkit agreed the layout) each tab answers one question. Look: how light behaves on the film. Colour: the colours
+    // you want. Lens: what the glass does. Wear: faults and age (it replaces Camera, whose settings went to the picture's
+    // own buttons). Lab: how the film is developed and printed.
+    static let shown: [Tab] = [.look, .colour, .lens, .wear, .lab]
     static let effects: [Tab: [Effect]] = [
         .look: [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Halation", key: \.glow, lo: 0, hint: "Red glow round lights"),      // (4 Dec, Pulkit) its real name; "Glow" read too much like Bloom
                 Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas"), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty"),
-                // (4 Dec, Pulkit) Wear moved into Look: what the film and the projector did to the picture, in one place
-                Effect(name: "Dust and hairs", key: \.dust, lo: -1), Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers"),
-                Effect(name: "Wobble", key: \.wobble, lo: -1, hint: "The picture shakes")],
+                Effect(name: "Highlight roll-off", key: \.lab.rolloff, lo: 0, hint: "Gentler bright areas")],
         .colour: [Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm"),
                   Effect(name: "Cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan"),
                   Effect(name: "Magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta"),
-                  Effect(name: "Yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow")],
-        // (4 Dec, Pulkit) the lens: three new ones, and the two that were always the lens's doing move here from Wear
+                  Effect(name: "Yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow"),
+                  Effect(name: "Colour punch", key: \.lab.punch, lo: -1, left: "Calmer", right: "Deeper")],
         .lens: [Effect(name: "Lens bend", key: \.lens.bend, lo: -1, left: "Pinch", right: "Bulge", hint: "Lines curve in or out"),
                 Effect(name: "Colour fringing", key: \.lens.fringe, lo: 0, hint: "Red and blue edges"),
                 Effect(name: "Purple fringing", key: \.lens.purple, lo: 0, hint: "Purple edge on bright things"),
                 Effect(name: "Soft edges", key: \.lens.soft, lo: 0, hint: "Blurry toward the corners"),
                 Effect(name: "Dark corners", key: \.corners, lo: -1),
                 Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens")],
+        .wear: [Effect(name: "Dust and hairs", key: \.dust, lo: -1), Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers"),
+                Effect(name: "Wobble", key: \.wobble, lo: -1, hint: "The picture shakes"),
+                Effect(name: "Edge outline", key: \.lab.edge, lo: 0, hint: "Like old video tape"),
+                Effect(name: "Colour smear", key: \.lab.smear, lo: 0, hint: "Like old video tape")],
         .lab: [Effect(name: "Push / pull", key: \.lab.push, lo: -1, fmt: { v in
                     let st = Double(v) * 2
                     return abs(st) < 0.05 ? "None" : String(format: st > 0 ? "Push %.1f stop" : "Pull %.1f stop", abs(st)) + (abs(st) > 1.05 ? "s" : "")
                }),
-               Effect(name: "Colour punch", key: \.lab.punch, lo: -1, left: "Calmer", right: "Deeper"),
                Effect(name: "Expired film", key: \.lab.age, lo: 0, hint: "Old, faded stock"),
                Effect(name: "Bleach bypass", key: \.lab.bypass, lo: 0, hint: "Silvery, less colour"),
-               Effect(name: "Cross process", key: \.lab.cross, lo: 0, hint: "Shifted colours"),
-               Effect(name: "Highlight roll-off", key: \.lab.rolloff, lo: 0, hint: "Gentler bright areas"),
-               Effect(name: "Edge outline", key: \.lab.edge, lo: 0, hint: "Like old video tape"),
-               Effect(name: "Colour smear", key: \.lab.smear, lo: 0, hint: "Like old video tape")],
+               Effect(name: "Cross process", key: \.lab.cross, lo: 0, hint: "Shifted colours")],
     ]
 
     @State private var tab: Tab = .look
@@ -130,7 +131,7 @@ struct MoreSheet: View {
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
     /// the sheet fits the tab that is open, so there is never empty space at the bottom
     static func height(_ t: Tab) -> CGFloat {
-        let body: CGFloat = t == .camera ? 5 * rowH + 8 + 36 : t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
+        let body: CGFloat = t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
         return top + headH + 28 + tabsH + 8 + body + 12
     }
     static let height: CGFloat = height(.look)
@@ -173,7 +174,13 @@ struct MoreSheet: View {
     }
 
     @ViewBuilder private var tabContent: some View {
-        if tab == .camera { cameraCard } else if tab == .lab { labRows } else { sliders(Self.effects[tab] ?? []) }
+        switch tab {
+        case .lab: labRows
+        case .wear: VStack(spacing: 0) { sliders(Self.effects[.wear] ?? []); wearSwitches }
+        case .lens: VStack(spacing: 0) { picturePick; divider; sliders(Self.effects[.lens] ?? []) }
+        case .look: VStack(spacing: 0) { sliders(Self.effects[.look] ?? []); stepPick }
+        default: sliders(Self.effects[tab] ?? [])
+        }
     }
     private var fade: some View {
         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
@@ -265,9 +272,9 @@ struct MoreSheet: View {
                 }
                 .padding(.top, 14).padding(.bottom, 6)
             }
-            switchRow("Film frame", $look.lab.border)        // (4 Dec) a soft black frame round the picture, as on scanned film
             ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
-            Text("Prints are spektrafilm's measured print films and papers (Andrea Volpato, CC BY-SA 4.0).")
+            // the credit must stay in sight (CC BY-SA): the films' own line sat on the Camera tab, which is gone (5 Dec)
+            Text("Film colours and prints use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
                 .padding(.vertical, 12)
         }
@@ -317,34 +324,30 @@ struct MoreSheet: View {
         return e.lo < 0 && n > 0 ? "+\(n)" : "\(n)"
     }
 
-    // MARK: - camera: frame rate, shape, switches; the film credit under the card
-    private var cameraCard: some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 0) {
-                // (5 Dec, Pulkit) shape, film speed, white balance and auto exposure left the settings: each has its button on the picture
-                // (4 Dec, Pulkit) Film: the small, soft frame the app began with. Sharp: about four times the detail
-                pillRow("Picture", ["Film", "Sharp"], selected: sharpPicture ? 1 : 0) { i in guard !recording else { return }; sharpPicture = i == 1 }
-                divider
-                // (4 Dec, Pulkit's idea) smeared, stuttering movement, as in Chungking Express
-                // how strong the step print way of shooting is (it is switched on from the camera screen)
-                pillRow("Step print strength", ["Soft", "Hard"], selected: stepStrength - 1) { i in
-                    guard !recording else { return }
-                    stepStrength = i + 1
-                    if stepPrint > 0 { stepPrint = i + 1; cam.renderer?.step = i + 1 }
-                }
-                divider
-                switchRow("Light leak when a clip starts", $look.leak)
-                divider
-                switchRow("Camera whirr", $whirr)
-                // the credit must stay in sight (CC BY-SA): it sat on the More tab, which is gone
-                Text("Film colours use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
-                    .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity).padding(.vertical, 16)
-            }
-            .tint(R8.accent)
-            .padding(.top, inline ? 0 : 8)       // under the picture the five rows fit exactly, so the Camera tab does not scroll by a hair
+    // MARK: - the few settings that are not sliders, each in the tab it belongs to (5 Dec)
+    /// Lens: (4 Dec, Pulkit) Film: the small, soft frame the app began with. Sharp: about four times the detail
+    private var picturePick: some View {
+        pillRow("Picture", ["Film", "Sharp"], selected: sharpPicture ? 1 : 0) { i in guard !recording else { return }; sharpPicture = i == 1 }
+    }
+    /// Look: (4 Dec, Pulkit's idea) smeared, stuttering movement, as in Chungking Express. This is how strong it is;
+    /// it is switched on from the camera screen
+    private var stepPick: some View {
+        pillRow("Step print strength", ["Soft", "Hard"], selected: stepStrength - 1) { i in
+            guard !recording else { return }
+            stepStrength = i + 1
+            if stepPrint > 0 { stepPrint = i + 1; cam.renderer?.step = i + 1 }
         }
+    }
+    /// Wear: what the camera and the film's handling add
+    private var wearSwitches: some View {
+        VStack(spacing: 0) {
+            switchRow("Film frame", $look.lab.border)        // (4 Dec) a soft black frame round the picture, as on scanned film
+            divider
+            switchRow("Light leak when a clip starts", $look.leak)
+            divider
+            switchRow("Camera whirr", $whirr)
+        }
+        .tint(R8.accent).padding(.top, 8)
     }
 
     private var divider: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }

@@ -266,6 +266,11 @@ struct ContentView: View {
             filmFade = 0.4; withAnimation(.easeOut(duration: 0.35)) { filmFade = 0 }     // the new film's look fades in
         }
         .onChange(of: shape) { _, s in cam.setShape(s); UserDefaults.standard.set(s, forKey: "shape") }
+        // another side or phone has other lenses: the zoom comes back inside what this one offers
+        .onChange(of: cam.zoomStops) { _, st in
+            let z = min(st.last ?? 4, max(st.first ?? 1, zoom))
+            if z != zoom { zoomGoal = nil; zoom = z; cam.setZoom(z) }
+        }
         .onChange(of: zoomGoal) { _, g in
             if g != nil { glideClock.tick = { now in glide(now) }; glideClock.start() } else { glideClock.stop() }
         }
@@ -368,7 +373,7 @@ struct ContentView: View {
                             onZoom: { s, end in
                                 if zoomStart == nil { zoomStart = zoom; zoomGoal = nil }
                                 let was = zoom
-                                zoom = min(4, max(1, (zoomStart ?? 1) * s)); zoomHaptic(was, zoom); cam.setZoom(zoom)
+                                zoom = min(zoomMax, max(zoomMin, (zoomStart ?? 1) * s)); zoomHaptic(was, zoom); cam.setZoom(zoom)
                                 if end { withAnimation(.easeOut(duration: 0.25).delay(0.5)) { zoomStart = nil } }
                             },
                             onTap: { p in focusTap(p) },
@@ -788,39 +793,64 @@ struct ContentView: View {
         .frame(height: 44)
     }
 
-    /// Zoom, free flowing: the grey pill sits wherever the zoom is (anywhere from 1× to 4×, no stopping on whole numbers)
-    /// and slides under the finger as you drag along the row; it shows the exact zoom. Tap a number to glide there.
-    /// The numbers stay put; the one the pill covers fades away under it.
+    // (5 Dec, Pulkit: ".5 to telephoto") the zoom row shows the stops this camera has: 0.5x where the phone has the wide
+    // lens, 1x, 2x, and the long lens (3x or 5x) where it has one. Between two stops the pill moves evenly, however far
+    // apart their numbers are, so each lens gets the same room on the row.
+    private var zoomMin: CGFloat { cam.zoomStops.first ?? 1 }
+    private var zoomMax: CGFloat { cam.zoomStops.last ?? 4 }
+    /// where a zoom sits on the row, counted in stops: 0 at the first stop, 1 at the second, and so on
+    private func zoomPlace(_ z: CGFloat) -> CGFloat {
+        let st = cam.zoomStops
+        guard st.count > 1 else { return 0 }
+        if z <= st[0] { return 0 }
+        for i in 1..<st.count where z <= st[i] { return CGFloat(i - 1) + (log(z) - log(st[i - 1])) / (log(st[i]) - log(st[i - 1])) }
+        return CGFloat(st.count - 1)
+    }
+    /// the zoom at a place on the row
+    private func zoomAt(_ u: CGFloat) -> CGFloat {
+        let st = cam.zoomStops
+        guard st.count > 1 else { return st.first ?? 1 }
+        let v = max(0, min(CGFloat(st.count - 1), u)), i = min(st.count - 2, Int(v)), f = v - CGFloat(i)
+        return exp(log(st[i]) + (log(st[i + 1]) - log(st[i])) * f)
+    }
+    private func zoomName(_ z: CGFloat) -> String {
+        abs(z - z.rounded()) < 0.05 ? "\(Int(z.rounded()))×" : String(format: "%.1f×", z)
+    }
+
+    /// Zoom, free flowing: the grey pill sits wherever the zoom is (anywhere from the first stop to the last, no stopping
+    /// on the numbers) and slides under the finger as you drag along the row; it shows the exact zoom. Tap a number to
+    /// glide there. The numbers stay put; the one the pill covers fades away under it.
     private var zoomPills: some View {
         GeometryReader { g in
-            // The pill keeps the same 4 pt inset as every selected pill, at 1× and 4× too: its centre runs from
-            // 4 + half its width at 1× to the far end less the same at 4×; the numbers sit at those same stops.
+            // The pill keeps the same 4 pt inset as every selected pill, at both ends too: its centre runs from
+            // 4 + half its width at the first stop to the far end less the same at the last; the numbers sit at those same stops.
+            let stops = cam.zoomStops
             let pw: CGFloat = 52
-            let first = 4 + pw / 2, last = g.size.width - 4 - pw / 2, slot = (last - first) / 3
-            let cx = { (z: CGFloat) in first + slot * (z - 1) }
-            let at = (zoom - 1)
-            let label = abs(zoom - zoom.rounded()) < 0.05 ? "\(Int(zoom.rounded()))×" : String(format: "%.1f×", zoom)
+            let first = 4 + pw / 2, last = g.size.width - 4 - pw / 2, slot = (last - first) / CGFloat(max(1, stops.count - 1))
+            let at = zoomPlace(zoom)
+            let px = first + slot * at
+            let label = zoomName(zoom)
             let zPress: CGFloat = zoomDrag?.moved == true ? 1 : 0
             ZStack(alignment: .topLeading) {
                 LensBody(press: zPress).frame(width: pw, height: 36)
-                    .position(x: cx(zoom), y: g.size.height / 2).allowsHitTesting(false)
+                    .position(x: px, y: g.size.height / 2).allowsHitTesting(false)
                 ZStack(alignment: .topLeading) {
-                ForEach([1, 2, 3, 4], id: \.self) { n in
-                    Text("\(n)×").font(R8.body).kerning(R8.bodyKern).monospacedDigit()
-                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(n - 1) - at) - 0.4) / 0.4)))))   // fully hidden under the pill, so no ghost number
-                        .scaleEffect(1 + 0.12 * max(0, 1 - abs(abs(CGFloat(n - 1) - at) - 0.8) / 0.6))       // lifts a little as the lens comes near
-                        .offset(y: -2 * max(0, 1 - abs(abs(CGFloat(n - 1) - at) - 0.8) / 0.6))
-                        .position(x: cx(CGFloat(n)), y: g.size.height / 2)
-                        .accessibilityElement().accessibilityLabel("Zoom \(n) times").accessibilityAddTraits(.isButton)
-                        .accessibilityAction { zoomGoal = CGFloat(n) }
+                ForEach(Array(stops.enumerated()), id: \.offset) { i, n in
+                    Text(zoomName(n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit()
+                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(i) - at) - 0.4) / 0.4)))))   // fully hidden under the pill, so no ghost number
+                        .scaleEffect(1 + 0.12 * max(0, 1 - abs(abs(CGFloat(i) - at) - 0.8) / 0.6))       // lifts a little as the lens comes near
+                        .offset(y: -2 * max(0, 1 - abs(abs(CGFloat(i) - at) - 0.8) / 0.6))
+                        .position(x: first + slot * CGFloat(i), y: g.size.height / 2)
+                        .accessibilityElement().accessibilityLabel("Zoom \(zoomName(n))").accessibilityAddTraits(.isButton)
+                        .accessibilityAction { zoomGoal = n }
                 }
                 Text(label).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.accent)
                     .frame(width: pw, height: 36)
-                    .position(x: cx(zoom), y: g.size.height / 2)
+                    .position(x: px, y: g.size.height / 2)
                     .allowsHitTesting(false)
                 }
                 .frame(width: g.size.width, height: g.size.height)
-                .r8Lens(centre: CGPoint(x: cx(zoom), y: g.size.height / 2), half: CGSize(width: pw / 2, height: 18), press: zPress)
+                .r8Lens(centre: CGPoint(x: px, y: g.size.height / 2), half: CGSize(width: pw / 2, height: 18), press: zPress)
             }
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: zPress)
             .frame(width: g.size.width, height: g.size.height)
@@ -834,13 +864,14 @@ struct ContentView: View {
                     d.moved = true; zoomDrag = d
                     zoomGoal = nil
                     let was = zoom
-                    zoom = max(1, min(4, d.z + dx / slot))           // follows the finger: one number's width is 1×
+                    zoom = zoomAt(zoomPlace(d.z) + dx / slot)        // follows the finger: one stop's width is one stop
                     zoomHaptic(was, zoom)
                     cam.setZoom(zoom)
                 }
                 .onEnded { v in
                     if let d = zoomDrag, !d.moved {
-                        zoomGoal = CGFloat(max(1, min(4, Int(((v.location.x - first) / slot).rounded()) + 1))); tick()
+                        let i = max(0, min(stops.count - 1, Int(((v.location.x - first) / slot).rounded())))
+                        zoomGoal = stops[i]; tick()
                     }
                     zoomDrag = nil
                 })
@@ -848,11 +879,8 @@ struct ContentView: View {
         .frame(height: 44)
         .containerGlass(Capsule())
     }
-
-    /// a notch each time the zoom passes 1×, 2×, 3× or 4×
     private func zoomHaptic(_ a: CGFloat, _ b: CGFloat) {
-        for n in 1...4 {
-            let x = CGFloat(n)
+        for x in cam.zoomStops {
             if (a < x && b >= x) || (a > x && b <= x) { Haptics.notch(); return }
         }
     }

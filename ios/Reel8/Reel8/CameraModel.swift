@@ -101,7 +101,7 @@ final class CameraModel: NSObject, ObservableObject,
         session.sessionPreset = .inputPriority
         let isFront = facingFront
         renderer?.mirror = isFront
-        guard let dev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: isFront ? .front : .back),
+        guard let dev = isFront ? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) : backCamera(),
               let input = try? AVCaptureDeviceInput(device: dev), session.canAddInput(input) else {
             session.commitConfiguration(); return
         }
@@ -134,11 +134,27 @@ final class CameraModel: NSObject, ObservableObject,
             if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }   // upright pictures
             if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .off }   // a browser's camera is not steadied either
         }
+        // (5 Dec, Pulkit: "utilising the whole camera module, .5 to telephoto") which screen zooms this camera has a lens for
+        var base: CGFloat = 1, stops: [CGFloat] = [1, 2, 3, 4]
+        if dev.isVirtualDevice {
+            let sw = dev.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat(truncating: $0) }
+            let ultra = dev.constituentDevices.contains { $0.deviceType == .builtInUltraWideCamera }
+            if ultra, let b = sw.first, b > 1 { base = b }
+            var lens: [CGFloat] = (ultra ? [1 / base] : [1]) + sw.map { $0 / base }       // e.g. 0.5, 1, 3
+            lens = lens.map { ($0 * 10).rounded() / 10 }
+            if !lens.contains(1) { lens.append(1) }
+            if !lens.contains(2) { lens.append(2) }                                        // 2x is always offered: the main lens, cropped
+            lens.sort()
+            if lens.count < 4 { lens.append((lens.last ?? 2) * 2) }                        // a last stop past the longest lens
+            stops = Array(lens.prefix(5))
+        }
+        zoomBase = base; zoomTop = stops.last ?? 4
+        let stopsNow = stops
         addCameraControl()
         // (5 Dec, audit 8) flipping the camera or changing the shape sets the camera up again from nothing: the zoom and
         // the exposure lock are put back, where they used to fall to 1x and auto while the screen still showed the old ones
         if (try? dev.lockForConfiguration()) != nil {
-            dev.videoZoomFactor = min(max(1, lastZoom), min(dev.activeFormat.videoMaxZoomFactor, 6))
+            dev.videoZoomFactor = factor(lastZoom, dev)
             if autoExp, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
             else if !autoExp, dev.isExposureModeSupported(.locked) { dev.exposureMode = .locked }
             dev.unlockForConfiguration()
@@ -147,7 +163,7 @@ final class CameraModel: NSObject, ObservableObject,
         renderer?.scaleTo = scaleTo
         setFPS(fps)
         let isHdr = hlg
-        DispatchQueue.main.async { self.hdr = isHdr; self.front = isFront; self.torch = false }
+        DispatchQueue.main.async { self.hdr = isHdr; self.front = isFront; self.torch = false; if self.zoomStops != stopsNow { self.zoomStops = stopsNow } }
     }
 
     /// As the web app: the camera runs at 60 a second when it can, and the film (18 or 24 a second) is made from groups of
@@ -207,8 +223,24 @@ final class CameraModel: NSObject, ObservableObject,
     func setZoom(_ z: CGFloat) {
         lastZoom = z
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
-        dev.videoZoomFactor = min(max(1, z), min(dev.activeFormat.videoMaxZoomFactor, 6))
+        dev.videoZoomFactor = factor(z, dev)
         dev.unlockForConfiguration()
+    }
+    /// The zooms the screen offers, in order: where each lens begins (0.5 for the wide one, 1 for the main one, 3 or 5
+    /// for the long one where the phone has it), 2, and one last stop. A phone or side with one lens has 1, 2, 3, 4.
+    @Published var zoomStops: [CGFloat] = [1, 2, 3, 4]
+    /// the camera's own zoom number that is 1x on the screen: 2 on a phone whose widest lens is the 0.5x one
+    private var zoomBase: CGFloat = 1, zoomTop: CGFloat = 4
+    /// the screen's zoom as the camera's own number, kept inside what the camera can do
+    private func factor(_ z: CGFloat, _ dev: AVCaptureDevice) -> CGFloat {
+        min(max(dev.minAvailableVideoZoomFactor, z * zoomBase), min(dev.activeFormat.videoMaxZoomFactor, dev.maxAvailableVideoZoomFactor, zoomTop * zoomBase))
+    }
+    /// The back camera: all the lenses as one where the phone has them (the phone changes lens by itself as the zoom
+    /// passes each one), and the main lens alone where it has not, or where the joined one lacks the picture size the film needs.
+    private func backCamera() -> AVCaptureDevice? {
+        let kinds: [AVCaptureDevice.DeviceType] = [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera]
+        for k in kinds { if let d = AVCaptureDevice.default(k, for: .video, position: .back), pickFormat(d) != nil { return d } }
+        return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
     }
 
     /// Front or back camera: the camera is set up again from the start.
@@ -301,7 +333,7 @@ final class CameraModel: NSObject, ObservableObject,
     func rampZoom(_ z: CGFloat) {
         lastZoom = z
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
-        dev.ramp(toVideoZoomFactor: min(max(1, z), min(dev.activeFormat.videoMaxZoomFactor, 6)), withRate: 6)
+        dev.ramp(toVideoZoomFactor: factor(z, dev), withRate: 6)
         dev.unlockForConfiguration()
     }
 
