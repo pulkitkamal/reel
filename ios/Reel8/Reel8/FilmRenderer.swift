@@ -57,7 +57,9 @@ final class FilmRenderer {
     var preview: (film: Film, split: Float, left: Bool)?
     func takePhoto(_ done: @escaping (UIImage?) -> Void) { lock.lock(); photoWanted = done; lock.unlock() }
     /// a clip starts: the web's film flare at the start of a roll (when "light leak" is on)
-    func flashLeak() { lock.lock(); flareWanted = true; lock.unlock() }
+    func flashLeak() { lock.lock(); flareWanted = true; gateTurn = Float(Int.random(in: 0...3)); lock.unlock() }
+    /// (5 Dec) which way round the film frame's picture sits: changes with each clip, so its hair is not always in one corner
+    private var gateTurn = Float(Int.random(in: 0...3))
     private var flareWanted = false
     /// the film gate's long scratch and shake (3 Dec, after Pulkit's 8mm overlay): where the scratch is, how long it stays
     private var scratchX: Float = 0.5, scratchLife = 0, scratchK: Float = 0
@@ -585,7 +587,8 @@ final class FilmRenderer {
         U["uFlicker"] = .f(1 + ((R() - 0.5) * 0.03 + dyn.breath) * s.breathAmt)
         // the film frame sits a hair differently on each frame, as film does in its gate; still while the wobble is right down
         let shake: Float = lb.border && s.weaveAmt > 0 ? 0.0012 : 0
-        U["uLab3"] = .v([0, 0, (R() - 0.5) * shake, (R() - 0.5) * shake])
+        // x: the time, for the frame's hair and fluff to stir slowly; y: which way round the frame's picture sits
+        U["uLab3"] = .v([Float(fmod(CACurrentMediaTime(), 600)), gateTurn, (R() - 0.5) * shake, (R() - 0.5) * shake])
         let gm = geo(s)
         U["uOver"] = .f(0)
         U["uSide"] = .f(0)

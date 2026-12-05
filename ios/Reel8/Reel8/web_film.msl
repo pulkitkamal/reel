@@ -702,6 +702,9 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         float gs = gdim.x / 1024.0;                              // screen dots for each dot of the gate picture
         float2 gu = gq / gs;
         float2 gtot = gdim / gs;
+        // which way round the picture sits changes with each clip (uLab3.y: 0 to 3)
+        if (fract(v_179.uLab3.y * 0.5) > 0.25) { gu.x = gtot.x - gu.x; }
+        if (v_179.uLab3.y > 1.5) { gu.y = gtot.y - gu.y; }
         float2 gsz = float2(1024.0, 1472.0);                     // the part of the picture that is used (32 dots of black cut from top and foot)
         float gc = 200.0;                                        // how much of each end is a corner, kept as it is
         float2 gmid = (gsz - float2(2.0 * gc)) / fast::max(gtot - float2(2.0 * gc), float2(1.0));
@@ -709,6 +712,13 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         gi.x = (gu.x < gc) ? gu.x : ((gu.x > gtot.x - gc) ? (gsz.x - (gtot.x - gu.x)) : (gc + (gu.x - gc) * gmid.x));
         gi.y = (gu.y < gc) ? gu.y : ((gu.y > gtot.y - gc) ? (gsz.y - (gtot.y - gu.y)) : (gc + (gu.y - gc) * gmid.y));
         float2 guv = (gi + float2(0.0, 32.0)) / float2(1024.0, 1536.0);
+        // (5 Dec, Pulkit: "the hair and other imperfections are static, I don't think that should be the case") nothing in a
+        // real gate holds still: the hair and fluff stir slowly in the air from the film going by, and tremble a little on
+        // every frame. The picture of the gate is pulled about by a few dots, a slow drift (uLab3.x, the time) plus a
+        // small new nudge each frame (uLab2.w); it only shows at the edge, where there is something to move.
+        float2 gslow = uNoise.sample(uNoiseSmplr, guv * 0.05 + float2(v_179.uLab3.x * 0.0031, v_179.uLab3.x * 0.0023)).xy - float2(0.5);
+        float2 gfast = uNoise.sample(uNoiseSmplr, guv * 0.035 + float2(v_179.uLab2.w * 0.37, v_179.uLab2.w * 0.71)).yz - float2(0.5);
+        guv += (gslow * 7.0 + gfast * 1.6) / float2(1024.0, 1536.0);
         float3 gate = uGate.sample(uGateSmplr, guv).xyz;
         // (5 Dec, Pulkit: "should the frame bleed colour? organically") light from the picture creeps into the black, as it
         // does in the film and in a scanner: only where the picture beside it is bright, in that part's own colour, warmer
