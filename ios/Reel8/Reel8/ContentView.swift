@@ -1234,9 +1234,9 @@ struct ContentView: View {
                                     .symbolEffect(.bounce, value: on)
                                 Text(st.name).font(.subheadline.weight(.semibold))
                             }
-                            .foregroundStyle(on ? Color.black : R8.text)
+                            .foregroundStyle(on ? R8.accent : R8.text)
                             .padding(.horizontal, 12).frame(height: 34)
-                            .background { if on { Capsule().fill(Color.white).matchedGeometryEffect(id: "stylePill", in: modeNS) } }
+                            .background { if on { LensBody(press: 0).matchedGeometryEffect(id: "stylePill", in: modeNS) } }
                             .contentShape(Capsule())
                         }
                         .buttonStyle(GlassPress())
@@ -1291,10 +1291,10 @@ struct ContentView: View {
                 } label: {
                     Text(pro ? "Pro" : "Easy")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(on ? Color.black : R8.text.opacity(0.7))
+                        .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
                         .frame(width: 46, height: 26)
-                        .background {
-                            if on { Capsule().fill(Color.white).matchedGeometryEffect(id: "modePill", in: modeNS) }
+                        .background {                       // (6 Dec, Pulkit: one look for every chosen pill) the app's orange glass
+                            if on { LensBody(press: 0).matchedGeometryEffect(id: "modePill", in: modeNS) }
                         }
                         .contentShape(Capsule())
                 }
