@@ -568,6 +568,8 @@ struct FilmPicker: View {
     @State private var nudge = 0
     @State private var shots: [String: UIImage] = FilmPicker.kept
     @AppStorage("gotFilms") private var got = ""
+    @State private var fetching: Set<String> = []       // (5 Dec, Pulkit: "once i tap get i get no visual response") being fetched now
+    @State private var fetched: Set<String> = []        // just arrived: shows a tick for a moment before it moves up to "In your app"
     /// (5 Dec, Pulkit: "let's not delete them... make the filters downloadable") Fourteen films that each look different
     /// come with the app. The rest are under "More films" with a Get button. For now they are still inside the app, so
     /// Get is instant; later it will fetch them from the cloud. Which fourteen: measured on Pulkit's own recording, no two
@@ -648,10 +650,7 @@ struct FilmPicker: View {
                         HStack(alignment: .bottom) {
                             shelfTitle("More films", "Free. Tap Get to add one to the app")
                             Spacer()
-                            Button {
-                                withAnimation(.snappy(duration: 0.3)) { got = (MoreSheet.favList(got) + more.map { $0.id }).joined(separator: ",") }
-                                Haptics.tick()
-                            } label: {
+                            Button { fetch(more.map { $0.id }) } label: {
                                 Text("Get all").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
                                     .padding(.horizontal, 16).frame(height: R8.round).containerGlass(Capsule())
                             }
@@ -680,6 +679,28 @@ struct FilmPicker: View {
         .onDisappear { cam.renderer?.film = current; cam.holdPicture(false) }           // whatever happens, the camera goes back to its film
     }
 
+    /// Get, with something to see: the button turns to "Getting" with a spinner, then to an orange "Added" with a tick
+    /// and a double tap in the hand, and then the card leaves this shelf and arrives in "In your app". (The films are
+    /// still inside the app, so the wait is for show; when they come from the cloud, the same steps will be real.)
+    private func fetch(_ ids: [String]) {
+        let ids = ids.filter { !fetching.contains($0) && !fetched.contains($0) }
+        guard !ids.isEmpty else { return }
+        Haptics.tick()
+        for (k, id) in ids.enumerated() {
+            let wait = Double(k) * 0.07
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { fetching.insert(id) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.6) { fetching.remove(id); fetched.insert(id); Haptics.tick() }
+        }
+        let end = Double(ids.count - 1) * 0.07 + 0.6 + 0.55
+        DispatchQueue.main.asyncAfter(deadline: .now() + end) {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
+                got = (MoreSheet.favList(got) + ids).joined(separator: ",")
+                fetched.subtract(ids)
+            }
+            Haptics.compare()
+        }
+    }
+
     private func shelfTitle(_ title: String, _ sub: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.headline)
@@ -689,10 +710,7 @@ struct FilmPicker: View {
     }
     /// a film not yet in the app: its picture, its name, and Get
     private func getCard(_ f: Film) -> some View {
-        Button {
-            withAnimation(.snappy(duration: 0.3)) { got = (MoreSheet.favList(got) + [f.id]).joined(separator: ",") }
-            Haptics.tick()
-        } label: {
+        Button { fetch([f.id]) } label: {
             Color(white: 0.1)
                 .frame(maxWidth: .infinity).frame(height: 210)
                 .overlay {
@@ -706,13 +724,18 @@ struct FilmPicker: View {
                         .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
                 }
                 .overlay(alignment: .topTrailing) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.down").font(.system(size: 11, weight: .semibold))
-                        Text("Get").font(.caption.weight(.semibold))
+                    let busy = fetching.contains(f.id), ok = fetched.contains(f.id)
+                    HStack(spacing: 5) {
+                        if busy { ProgressView().controlSize(.mini).tint(R8.text) }
+                        else { Image(systemName: ok ? "checkmark" : "arrow.down").font(.system(size: 11, weight: .bold)).contentTransition(.symbolEffect(.replace)) }
+                        Text(busy ? "Getting" : ok ? "Added" : "Get").font(.caption.weight(.semibold)).contentTransition(.opacity)
                     }
-                    .foregroundStyle(R8.text)
-                    .padding(.horizontal, 10).frame(height: 26)
-                    .background(Capsule().fill(Color.black.opacity(0.55)))
+                    .foregroundStyle(ok ? Color(red: 0.1, green: 0.06, blue: 0.02) : R8.text)
+                    .padding(.horizontal, 10).frame(height: 28)
+                    .background(Capsule().fill(ok ? R8.accent : Color.black.opacity(0.55)))
+                    .scaleEffect(ok ? 1.08 : 1)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.6), value: ok)
+                    .animation(.easeOut(duration: 0.15), value: busy)
                     .padding(8)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
@@ -723,7 +746,6 @@ struct FilmPicker: View {
     }
 
     private func card(_ f: Film, _ h: CGFloat, on: Bool, full: Bool) -> some View {
-        let stock = FilmHeader.split(f.about).stock
         return Button {
             var s = favs
             switch MoreSheet.toggle(f.id, in: &s) {
@@ -740,10 +762,7 @@ struct FilmPicker: View {
                 .overlay(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(f.name.capitalized).font(.subheadline.weight(.semibold))
-                        if let stock {
-                            Text(stock.uppercased()).font(.system(size: 9, weight: .medium, design: .monospaced)).kerning(0.6)
-                                .foregroundStyle(R8.text.opacity(0.75)).lineLimit(1)
-                        }
+                        // (5 Dec, Pulkit: yes) the maker's name of the film it recalls ("PORTRA 400") is no longer printed on the card
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 10).padding(.bottom, 9).padding(.top, 26)
