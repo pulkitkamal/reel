@@ -708,8 +708,22 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         float2 gi;
         gi.x = (gu.x < gc) ? gu.x : ((gu.x > gtot.x - gc) ? (gsz.x - (gtot.x - gu.x)) : (gc + (gu.x - gc) * gmid.x));
         gi.y = (gu.y < gc) ? gu.y : ((gu.y > gtot.y - gc) ? (gsz.y - (gtot.y - gu.y)) : (gc + (gu.y - gc) * gmid.y));
-        float3 gate = uGate.sample(uGateSmplr, (gi + float2(0.0, 32.0)) / float2(1024.0, 1536.0)).xyz;
-        outc = outc * gate + float3(0.012, 0.011, 0.010) * (float3(1.0) - gate);
+        float2 guv = (gi + float2(0.0, 32.0)) / float2(1024.0, 1536.0);
+        float3 gate = uGate.sample(uGateSmplr, guv).xyz;
+        // (5 Dec, Pulkit: "should the frame bleed colour? organically") light from the picture creeps into the black, as it
+        // does in the film and in a scanner: only where the picture beside it is bright, in that part's own colour, warmer
+        // (red spreads furthest), and fading within a few dots. gnear: how much open picture lies close to this spot.
+        float2 gpx = float2(1.0) / float2(1024.0, 1536.0);
+        float gnear = 0.0;
+        for (int gk = 0; gk < 8; gk++)
+        {
+            float ga = float(gk) * 0.78539816;
+            float2 gdir = float2(cos(ga), sin(ga)) * gpx;
+            gnear += uGate.sample(uGateSmplr, guv + gdir * 16.0).y + 0.6 * uGate.sample(uGateSmplr, guv + gdir * 40.0).y;
+        }
+        gnear /= 12.8;
+        float3 gspill = sqrt(fast::max(gw, float3(0.0))) * (gnear * gnear) * 0.6 * float3(1.0, 0.8, 0.62);
+        outc = outc * gate + (float3(0.012, 0.011, 0.010) + gspill) * (float3(1.0) - gate);
     }
     out.oColor = float4(fast::clamp(outc, float3(0.0), float3(1.0)), 1.0);
     return out;
