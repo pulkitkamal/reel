@@ -303,7 +303,7 @@ final class FilmRenderer {
             // left for the buttons and animations. While the phone is hot each film frame is made from one camera
             // picture instead of two or three mixed, which takes about a third of the work away. Moving things lose a
             // little of their smear until it cools. It never changes in the middle of a clip.
-            if !(recorder?.isRecording ?? false) { easy = ProcessInfo.processInfo.thermalState.rawValue >= 2 }
+            if !(recorder?.isRecording ?? false) { easy = ProcessInfo.processInfo.thermalState.rawValue >= 1 }      // from "warm" on, so it seldom reaches hot at all
             let ez = easy && !s.open               // the open-shutter smear is a look someone chose: it stays
             var last = 0; var j = g - 1; while j > 0 && !ez { if shutterWeight(j, g, s.open) > 0 { last = j; break }; j -= 1 }
             let w = ez ? 0 : shutterWeight(k, g, s.open), wk = w > 0 ? w : (MV.parts == 0 ? 1 : 0)
