@@ -163,8 +163,8 @@ struct ContentView: View {
                             VStack(spacing: 16) {
                                 if developing { filmRow; developHint; developRow }
                                 else if easy && showTweak { tweakPanel }
-                                else if easy { modeSwitch; controlRow; lookRingRow; lookPillRow }
-                                else if Self.lookRing { modeSwitch; filmRow; controlRow; bottomRow }
+                                else if easy { controlRow; lookRingRow; lookPillRow }
+                                else if Self.lookRing { filmRow; controlRow; bottomRow }
                                 else { filmRow; controlRow; bottomRow }
                             }
                         }
@@ -458,6 +458,9 @@ struct ContentView: View {
                                         .allowsHitTesting(false))
                                 .transition(.opacity)
                         }
+                    }
+                    .overlay(alignment: .topTrailing) {                  // (6 Dec, Pulkit) Easy / Pro on the picture's top right
+                        if Self.lookRing && !showMore && !developing && !recording { modeSwitch.padding(12).transition(.opacity) }
                     }
                     .overlay(alignment: .topTrailing) {                  // favourite in the top-right corner (4 Dec)
                         if showMore {
@@ -1126,36 +1129,23 @@ struct ContentView: View {
         }
     }
 
-    /// One look as a small lens: a dark ridged barrel, a thin rim, the scene through the glass and a soft reflection.
+    /// One look as a film reel: the scene shows through the reel's round windows, round a hub with the spindle hole.
     private func lookCircle(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), size: CGFloat) -> some View {
-        let glass = size * 0.76
-        let ridge = size * 0.07
-        let r = (size - ridge) / 2
-        let step = 2 * .pi * r / 28                      // 28 ridges round the barrel
-        return ZStack {
-            Circle().fill(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.06)], startPoint: .top, endPoint: .bottom))
-            Circle().stroke(Color.white.opacity(0.22), style: StrokeStyle(lineWidth: ridge, dash: [1.3, step - 1.3]))
-                .frame(width: size - ridge, height: size - ridge)
-            Circle().fill(Color.black).frame(width: glass + 4, height: glass + 4)
-            ZStack {
-                LinearGradient(colors: item.colours, startPoint: .top, endPoint: .bottom)
-                if let f = item.recipe?.film, let im = FilmPicker.kept[f] {
-                    Image(uiImage: im).resizable().scaledToFill()
-                }
-                if item.recipe == nil {
-                    Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(.white.opacity(0.85))
-                }
-                RadialGradient(colors: [.white.opacity(0.22), .clear], center: UnitPoint(x: 0.3, y: 0.25),
-                               startRadius: 0, endRadius: glass * 0.55)           // the light on the glass
-                Circle().trim(from: 0.58, to: 0.78)
-                    .stroke(Color.white.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                    .frame(width: glass * 0.78, height: glass * 0.78)
+        ZStack {
+            LinearGradient(colors: item.colours, startPoint: .top, endPoint: .bottom)
+            if let f = item.recipe?.film, let im = FilmPicker.kept[f] {
+                Image(uiImage: im).resizable().scaledToFill()
             }
-            .frame(width: glass, height: glass)
-            .clipShape(Circle())
-            Circle().strokeBorder(Color.white.opacity(0.28), lineWidth: 1).frame(width: glass + 4, height: glass + 4)
+            ReelFace().fill(Color(white: 0.11), style: FillStyle(eoFill: true))        // the reel, with its windows cut out
+            ReelFace().stroke(Color.white.opacity(0.16), lineWidth: 0.8)                // every edge picked out, as on metal
+            Circle().fill(Color(white: 0.05)).frame(width: size * 0.09, height: size * 0.09)   // the spindle hole
+            if item.recipe == nil {
+                Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(.white.opacity(0.9))
+                    .padding(6).background(Circle().fill(Color(white: 0.11)))
+            }
         }
         .frame(width: size, height: size)
+        .clipShape(Circle())
         .compositingGroup()
     }
 
@@ -1172,7 +1162,7 @@ struct ContentView: View {
                     Text(pro ? "Pro" : "Easy")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(on ? Color.black : R8.text.opacity(0.7))
-                        .frame(width: 58, height: 28)
+                        .frame(width: 46, height: 26)
                         .background {
                             if on { Capsule().fill(Color.white).matchedGeometryEffect(id: "modePill", in: modeNS) }
                         }
@@ -1185,9 +1175,7 @@ struct ContentView: View {
         }
         .padding(3)
         .containerGlass(Capsule())
-        .opacity(recording ? 0.35 : 1)
         .disabled(recording)
-        .frame(maxWidth: .infinity)
     }
 
     /// The circles slide under a fixed ring; the one that stops under it is put on.
@@ -1790,4 +1778,21 @@ extension R8 {
     static let iconTab = Font.system(size: 17, weight: .semibold)
     static let iconRow = Font.system(size: 15, weight: .bold)
     static let iconSmall = Font.system(size: 13, weight: .bold)
+}
+
+
+/// A film reel's face: the disc, less five round windows and a ring of air round the hub.
+struct ReelFace: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let c = CGPoint(x: rect.midX, y: rect.midY), r = min(rect.width, rect.height) / 2
+        p.addEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+        let hole = r * 0.27, orbit = r * 0.56
+        for i in 0..<5 {
+            let a = Double(i) * 2 * .pi / 5 - .pi / 2
+            let h = CGPoint(x: c.x + orbit * cos(a), y: c.y + orbit * sin(a))
+            p.addEllipse(in: CGRect(x: h.x - hole, y: h.y - hole, width: 2 * hole, height: 2 * hole))
+        }
+        return p
+    }
 }
