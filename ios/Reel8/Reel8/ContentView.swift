@@ -41,6 +41,7 @@ struct ContentView: View {
     @State private var focusAt: CGPoint?                 // (5 Dec) where the picture was tapped to focus, as a share of it
     @State private var modeNote: Int?
     @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
+    @State private var fpsWord = false                          // "fps" beside the speed, for two seconds after a tap
     @State private var quickBump = [0, 0, 0]                    // each quick control hops when it is tapped
     @State private var paused = false                        // (5 Dec) a clip is paused
     @State private var pausedTotal: TimeInterval = 0
@@ -395,14 +396,14 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .bottomTrailing) {              // (5 Dec, Pulkit) the flash, at the picture's bottom right, nearest the thumb
-                        if !showMore && !developing { torchButton.padding(12).transition(.opacity) }
+                        if !showMore && !developing {
+                            VStack(alignment: .trailing, spacing: 8) { quickControls; torchButton }.padding(12).transition(.opacity)
+                        }
                     }
                     .overlay(alignment: .topLeading) {                  // (5 Dec, Pulkit) "small film type text written on top left. bit faded."
                         if !showMore && !developing && !recording { filmLabel.padding(.leading, 16).padding(.top, 14).transition(.opacity) }
                     }
-                    .overlay(alignment: .topTrailing) {
-                        if !showMore && !developing { quickControls.padding(12).transition(.opacity) }
-                    }
+
                     .overlay(alignment: .bottomLeading) {
                         if !showMore && !developing { shapeButton.padding(12).transition(.opacity) }
                     }
@@ -602,16 +603,35 @@ struct ContentView: View {
     /// the exposure lock. Each hops when tapped and its sign changes with a small flourish; the one that is not at
     /// its everyday setting is orange. While filming only the lock stays: the other two cannot change mid-clip.
     private var quickControls: some View {
-        HStack(spacing: 8) {
+        // (later, Pulkit: "will not be accessible by one hand. maybe stack them vertically above flash") they stand in a
+        // column on the picture's right edge, over the flash, where the thumb already is
+        VStack(alignment: .trailing, spacing: 8) {
             if !recording {
-                quick(0, label: "Film speed", value: "\(fps) frames a second") {
-                    let n = fps == 18 ? 24 : 18
-                    fps = n; cam.setFPS(n); say("\(n) frames a second")
-                } content: {
-                    Text("\(fps)").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(R8.text)
-                        .contentTransition(.numericText(value: Double(fps)))
+                // (Pulkit: "the fps animation was made by you earlier, it was pretty good, i want same animation again") the
+                // film-speed button as it was on 4 Dec: the number rolls to the next speed, and the button stretches into a
+                // pill that says "fps" for two seconds, then draws back to a circle
+                Button {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { fps = fps == 18 ? 24 : 18; fpsWord = true }
+                    cam.setFPS(fps); tick()
+                    let now = fps
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                        if fps == now { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { fpsWord = false } }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text("\(fps)").font(.system(size: 17, weight: .semibold).width(.condensed))
+                            .contentTransition(.numericText(value: Double(fps)))
+                        if fpsWord { Text("fps").font(.subheadline.weight(.medium)).transition(.opacity) }
+                    }
+                    .foregroundStyle(R8.text)
+                    .padding(.horizontal, fpsWord ? 14 : 0)
+                    .frame(minWidth: R8.round).frame(height: R8.round)
+                    .barGlass(Capsule())
+                    .contentShape(Capsule())
                 }
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                .buttonStyle(GlassPress())
+                .accessibilityLabel("Film speed \(fps) frames a second. Press for the next speed")
+                .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
                 quick(1, label: "Colour of the light", value: ["Auto", "Sun", "Cloud", "Lamp"][min(max(whiteBalance, 0), 3)]) {
                     whiteBalance = (whiteBalance + 1) % 4
                     cam.setWhiteBalance(whiteBalance)
@@ -621,7 +641,7 @@ struct ContentView: View {
                         .foregroundStyle(whiteBalance == 0 ? R8.text : R8.accent)
                         .contentTransition(.symbolEffect(.replace))
                 }
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
             }
             quick(2, label: "Exposure lock", value: look.autoExposure ? "Off" : "On") {
                 look.autoExposure.toggle()
