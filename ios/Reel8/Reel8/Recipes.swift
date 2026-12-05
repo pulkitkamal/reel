@@ -9,6 +9,7 @@ struct Recipe: Codable, Identifiable, Equatable {
     var name: String
     var film: String                 // the film's id, e.g. "NEON"
     var vals: [String: Int]          // only the sliders that are not at their start, in hundredths (see RecipeCode)
+    var cam: String? = nil           // (5 Dec) the camera it was made on (Cameras ids); nil for recipes saved before cameras
 }
 
 /// Turns a look into a short list of numbers and back. Saved this way (not as the whole Look) so recipes keep loading
@@ -53,11 +54,11 @@ enum RecipeCode {
     // MARK: links
 
     static let page = "https://pulkitkamal.github.io/reel/r/"
-    private struct Packed: Codable { var v = 1; var n: String; var f: String; var k: [String: Int] }
+    private struct Packed: Codable { var v = 1; var n: String; var f: String; var k: [String: Int]; var c: String? = nil }
 
     private static func pack(_ r: Recipe) -> String? {
         let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
-        guard let d = try? enc.encode(Packed(n: r.name, f: r.film, k: r.vals)) else { return nil }
+        guard let d = try? enc.encode(Packed(n: r.name, f: r.film, k: r.vals, c: r.cam)) else { return nil }
         return d.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
 
@@ -83,7 +84,8 @@ enum RecipeCode {
         // (5 Dec, audit 11) the numbers are tidied once here, the same way using the recipe tidies them (kept in range, a value
         // at its starting point dropped), so a recipe from a link no longer shows as "changed" straight after it is used
         let tidy = values(apply(p.k.filter { known.contains($0.key) }, to: Look()))
-        return Recipe(name: name.isEmpty ? "Recipe" : name, film: String(p.f.prefix(24)), vals: tidy)
+        let cam = p.c.flatMap { c in Cameras.usable.contains { $0.id == c } ? c : nil }      // only a camera this app has
+        return Recipe(name: name.isEmpty ? "Recipe" : name, film: String(p.f.prefix(24)), vals: tidy, cam: cam)
     }
 
     static func clean(_ s: String) -> String {
@@ -143,7 +145,8 @@ struct RecipesSheet: View {
 
     private var nowVals: [String: Int] { RecipeCode.values(look) }
     private var active: Recipe? { recipes.first { $0.id.uuidString == nowID } }
-    private func changed(_ r: Recipe) -> Bool { r.film != film.id || r.vals != nowVals }
+    @AppStorage("cam") private var camID = "reel"
+    private func changed(_ r: Recipe) -> Bool { r.film != film.id || r.vals != nowVals || (r.cam != nil && r.cam != camID) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -303,7 +306,7 @@ struct RecipesSheet: View {
 
     private func saveNew() {
         let n = RecipeCode.clean(newName)
-        let r = Recipe(name: n.isEmpty ? "\(film.name.capitalized) recipe" : n, film: film.id, vals: nowVals)
+        let r = Recipe(name: n.isEmpty ? "\(film.name.capitalized) recipe" : n, film: film.id, vals: nowVals, cam: camID)
         recipes.insert(r, at: 0); RecipeBox.save(recipes)
         nowID = r.id.uuidString
         Haptics.tick(); flash("Saved \(r.name)")
@@ -311,7 +314,7 @@ struct RecipesSheet: View {
 
     private func update(_ r: Recipe) {
         guard let i = recipes.firstIndex(where: { $0.id == r.id }) else { return }
-        recipes[i].film = film.id; recipes[i].vals = nowVals
+        recipes[i].film = film.id; recipes[i].vals = nowVals; recipes[i].cam = camID
         RecipeBox.save(recipes)
         Haptics.tick(); flash("Saved changes to \(r.name)")
     }

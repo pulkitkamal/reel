@@ -94,7 +94,8 @@ final class CameraModel: NSObject, ObservableObject,
         // So the app sets up its own sound session, the same kind the camera would set up, with haptics allowed.
         session.automaticallyConfiguresApplicationAudioSession = false
         let audio = AVAudioSession.sharedInstance()
-        try? audio.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+        // (5 Dec, audit 6) .mixWithOthers: opening the app no longer stops the music that is playing
+        try? audio.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .allowBluetoothA2DP, .mixWithOthers])
         try? audio.setAllowHapticsAndSystemSoundsDuringRecording(true)
         try? audio.setActive(true)
         session.sessionPreset = .inputPriority
@@ -134,6 +135,14 @@ final class CameraModel: NSObject, ObservableObject,
             if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .off }   // a browser's camera is not steadied either
         }
         addCameraControl()
+        // (5 Dec, audit 8) flipping the camera or changing the shape sets the camera up again from nothing: the zoom and
+        // the exposure lock are put back, where they used to fall to 1x and auto while the screen still showed the old ones
+        if (try? dev.lockForConfiguration()) != nil {
+            dev.videoZoomFactor = min(max(1, lastZoom), min(dev.activeFormat.videoMaxZoomFactor, 6))
+            if autoExp, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+            else if !autoExp, dev.isExposureModeSupported(.locked) { dev.exposureMode = .locked }
+            dev.unlockForConfiguration()
+        }
         session.commitConfiguration()
         renderer?.scaleTo = scaleTo
         setFPS(fps)
@@ -156,7 +165,9 @@ final class CameraModel: NSObject, ObservableObject,
         dev.unlockForConfiguration()
     }
 
+    private var lastZoom: CGFloat = 1, autoExp = true        // what the screen shows, kept to be put back after a set-up
     func setZoom(_ z: CGFloat) {
+        lastZoom = z
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         dev.videoZoomFactor = min(max(1, z), min(dev.activeFormat.videoMaxZoomFactor, 6))
         dev.unlockForConfiguration()
@@ -223,6 +234,7 @@ final class CameraModel: NSObject, ObservableObject,
 
     /// Auto exposure on: the phone keeps adjusting. Off: the exposure stays where it is now.
     func setAutoExposure(_ on: Bool) {
+        autoExp = on
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         if on, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
         else if !on, dev.isExposureModeSupported(.locked) { dev.exposureMode = .locked }
@@ -231,6 +243,7 @@ final class CameraModel: NSObject, ObservableObject,
 
     /// Zoom smoothly to a step (1×, 2×, 3×), like the iPhone camera.
     func rampZoom(_ z: CGFloat) {
+        lastZoom = z
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         dev.ramp(toVideoZoomFactor: min(max(1, z), min(dev.activeFormat.videoMaxZoomFactor, 6)), withRate: 6)
         dev.unlockForConfiguration()

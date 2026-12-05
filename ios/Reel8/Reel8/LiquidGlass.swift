@@ -316,5 +316,4 @@ extension View {
 
 extension R8 {
     /// (4 Dec, from Pulkit's editor: "Glass: how light 6%") the pills read as dark grey, not pure black, on the black screen
-    static let pillGrey = Color(white: 0.06)
 }

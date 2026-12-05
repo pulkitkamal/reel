@@ -47,7 +47,7 @@ struct ContentView: View {
     @State private var showTray = false                  // (5 Dec) the half-height film tray; the picture stays in view above it
     private var camera: ReelCamera { Cameras.named(camID) }
     static let camGap: CGFloat = 16                     // the space between two cameras' cards while one slides to the next
-    private var canSwitchCamera: Bool { !recording && !bursting && !showMore && !switching }
+    private var canSwitchCamera: Bool { !recording && !bursting && !showMore && !switching && !developing }   // (audit E) not while developing a photo
     @State private var photoMode = false
     @State private var zoom: CGFloat = 1
     @State private var zoomStart: CGFloat?
@@ -76,8 +76,6 @@ struct ContentView: View {
     @State private var slideBase: Float = 0
     @State private var toast: String?
     @State private var flash = false
-    @State private var fpsWord = false            // "fps" beside the speed, for two seconds after a tap
-    @State private var filmsWord = true           // the word beside the films icon, for its first five seconds
     // (4 Dec) developing a photo brought in from the library: it sits where the camera's picture was
     @State private var developing = false
     @State private var developRatio: CGFloat = 4.0 / 3.0
@@ -485,13 +483,6 @@ struct ContentView: View {
         if !v.contains(filmIndex) { v.append(filmIndex); v.sort() }
         return v
     }
-    private func step(_ d: Int) {
-        guard !recording else { say("Stop recording to change film."); return }
-        let v = visibleFilms, at = v.firstIndex(of: filmIndex) ?? 0
-        withAnimation(.snappy) { filmIndex = v[(at + d + v.count) % v.count] }
-        tick()
-    }
-
     /// The strip, as the Camera app's modes: drag it and let go, it settles on the film in the middle. Tap the film in use for its settings.
     private var filmStrip: some View {
         let vis = visibleFilms
@@ -499,33 +490,6 @@ struct ContentView: View {
                      index: Binding(get: { vis.firstIndex(of: filmIndex) ?? 0 }, set: { i in if vis.indices.contains(i) { filmIndex = vis[i] } }),
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true } })
-    }
-
-    // MARK: - zoom, video or photo, shape
-    /// (4 Dec, Pulkit) the film speed, under the flash. Tap: the next speed, and for two seconds it says "fps" beside the number.
-    private var fpsButton: some View {
-        Button {
-            guard !recording else { return }
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { fps = fps == 18 ? 24 : 18; fpsWord = true }
-            cam.setFPS(fps); tick()
-            let now = fps
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                if fps == now { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { fpsWord = false } }
-            }
-        } label: {
-            HStack(spacing: 5) {
-                Text("\(fps)").font(.system(size: 17, weight: .semibold).width(.condensed))     // (4 Dec, Pulkit) a condensed face
-                    .contentTransition(.numericText(value: Double(fps)))
-                if fpsWord { Text("fps").font(.subheadline.weight(.medium)).transition(.opacity) }
-            }
-            .foregroundStyle(R8.text)
-            .padding(.horizontal, fpsWord ? 14 : 0)
-            .frame(minWidth: R8.round).frame(height: R8.round)
-            .barGlass(Capsule())
-            .contentShape(Capsule())
-        }
-        .buttonStyle(GlassPress())
-        .accessibilityLabel("Film speed \(fps) frames a second. Press for the next speed")
     }
 
     private var torchButton: some View {
@@ -571,33 +535,9 @@ struct ContentView: View {
             }
             .padding(4).frame(width: 140, height: 44).containerGlass(Capsule())
             .tipAnchor("switch")
-            // shapeButton        // taken off the screen for now (3 Dec); kept in the code, just in case
             zoomPills                       // on the right, taking the rest of the row
         }
         .frame(height: 44)
-    }
-
-    /// The picture's shape, at the end of the row under the films. Tap for the next shape.
-    private var shapeButton: some View {
-        Button(action: nextShape) {
-            HStack(spacing: 8) {
-                RoundedRectangle(cornerRadius: 2).strokeBorder(R8.accent, lineWidth: 1)
-                    .frame(width: 10, height: 10 * ratio(shape))
-                Text(shape).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.text)
-                    .contentTransition(.numericText())
-            }
-            .padding(.horizontal, 24).frame(height: 44).containerGlass(Capsule())
-        }
-        .buttonStyle(GlassPress())
-        .accessibilityLabel("Picture shape \(shape). Next shape")
-    }
-
-    /// Tap the shape for the next one: 1:1, 4:3, 16:9, then round again.
-    private func nextShape() {
-        guard !recording else { say("Stop recording to change the shape."); return }
-        let order = Self.shapes.map(\.0), i = order.firstIndex(of: shape) ?? 1
-        withAnimation(.snappy(duration: 0.3)) { shape = order[(i + 1) % order.count] }
-        tick()
     }
 
     /// Zoom, free flowing: the grey pill sits wherever the zoom is (anywhere from 1× to 4×, no stopping on whole numbers)
@@ -792,7 +732,8 @@ struct ContentView: View {
         }
         .onChange(of: recording) { _, on in
             if on { showTray = false }                  // (5 Dec, audit) the tray could change the film in the middle of a clip
-            if !on && autoLit { autoLit = false; cam.setTorch(false) }       // the clip is over: Auto's light goes off
+            if !on && autoLit { autoLit = false; cam.setTorch(false) }
+            if !on { cam.renderer?.turnGate() }          // (audit F) the film frame turns between clips, never as one starts       // the clip is over: Auto's light goes off
             UIApplication.shared.isIdleTimerDisabled = on        // (4 Dec) the phone must not dim and lock itself in the middle of a clip
             if on && stepPrint == 0 { withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { breathe = true } }
             else { withAnimation(.easeOut(duration: 0.2)) { breathe = false } }
@@ -946,6 +887,11 @@ struct ContentView: View {
     private var tipWatch: some View {
         Color.clear
             .onChange(of: showFilms) { _, on in if on { markTip("films") } }
+            // (audit 7) the camera, the film drawing and the microphone rest while Shots is open (battery, heat)
+            .onChange(of: showShots) { _, on in
+                guard !recording else { return }
+                if on { if flashMode == 2 { flashMode = 0; cam.setTorch(false) }; cam.stop() } else { cam.start() }
+            }
             .onChange(of: showTray) { _, on in if on { markTip("films") } }
             .onChange(of: showMore) { _, on in if on { markTip("settings") } }
             .onChange(of: filmIndex) { _, _ in markTip("strip") }
@@ -1002,17 +948,6 @@ struct ContentView: View {
         .accessibilityLabel(m == 0 ? "Video" : m == 1 ? "Step print" : "Photo")
     }
 
-    private func modeButton(video: Bool) -> some View {
-        let on = video != photoMode
-        return Button { guard !recording else { return }; withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { photoMode = !video }; tick() } label: {
-            Image(systemName: video ? "play.rectangle" : "camera").font(.system(size: 13))
-                .foregroundStyle(on ? R8.accent : R8.text)
-                .frame(width: 44, height: 36)
-        }
-        .buttonStyle(GlassPress())
-        .accessibilityLabel(video ? "Video" : "Photo")
-    }
-
 
     private func tick() { Haptics.tick() }
 
@@ -1064,6 +999,8 @@ struct ContentView: View {
     /// Puts a saved recipe on the camera: its film and every slider. Exposure and contrast stay where they are.
     @discardableResult private func useRecipe(_ r: Recipe) -> Bool {
         guard !recording else { say("Stop recording to use a recipe."); return false }
+        // (audit G) a recipe made on another camera brings that camera with it: its picture size and film speed come too
+        if let c = r.cam, c != camID, let its = Cameras.usable.first(where: { $0.id == c }) { setCamera(its) }
         if let i = Films.all.firstIndex(where: { $0.id == r.film }), i != filmIndex { withAnimation(.snappy) { filmIndex = i } }
         withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = RecipeCode.apply(r.vals, to: look) }
         UserDefaults.standard.set(r.id.uuidString, forKey: "recipeNow")

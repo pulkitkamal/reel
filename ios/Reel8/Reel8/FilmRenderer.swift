@@ -57,8 +57,10 @@ final class FilmRenderer {
     var preview: (film: Film, split: Float, left: Bool)?
     func takePhoto(_ done: @escaping (UIImage?) -> Void) { lock.lock(); photoWanted = done; lock.unlock() }
     /// a clip starts: the web's film flare at the start of a roll (when "light leak" is on)
-    func flashLeak() { lock.lock(); flareWanted = true; gateTurn = Float(Int.random(in: 0...3)); lock.unlock() }
-    /// (5 Dec) which way round the film frame's picture sits: changes with each clip, so its hair is not always in one corner
+    func flashLeak() { lock.lock(); flareWanted = true; lock.unlock() }
+    /// (5 Dec) which way round the film frame's picture sits: changes after each clip, so its hair is not always in one
+    /// corner. It turns once a clip has ended, never as one starts, where the hair was seen to jump.
+    func turnGate() { lock.lock(); gateTurn = Float(Int.random(in: 0...3)); lock.unlock() }
     private var gateTurn = Float(Int.random(in: 0...3))
     private var flareWanted = false
     /// the film gate's long scratch and shake (3 Dec, after Pulkit's 8mm overlay): where the scratch is, how long it stays

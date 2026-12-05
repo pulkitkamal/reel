@@ -40,7 +40,7 @@ final class Shots: ObservableObject {
         for f in files {
             let d = (try? f.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
             let i = info[f.lastPathComponent]
-            var s = Shot(url: f, isPhoto: f.pathExtension == "jpg", thumb: nil, secs: 0,
+            let s = Shot(url: f, isPhoto: f.pathExtension == "jpg", thumb: nil, secs: 0,
                          film: i?.film ?? "", fps: i?.fps ?? 18, date: d, saved: i?.saved ?? false)
             out.append(s)
         }
@@ -107,10 +107,37 @@ final class Shots: ObservableObject {
     }
 
     func addPhoto(_ im: UIImage, film: String) {
-        let u = Self.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 10)).jpg")
-        guard let data = im.jpegData(compressionQuality: 0.92), (try? data.write(to: u)) != nil else { return }
-        list.insert(Shot(url: u, isPhoto: true, thumb: Self.small(im), secs: 0, film: film, fps: 0, date: Date()), at: 0)
+        // (5 Dec, audit small) hundredths of a second and never a name already taken: two quick photos shared one name, and the second replaced the first
+        var u = Self.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 100)).jpg")
+        var n = 1
+        while FileManager.default.fileExists(atPath: u.path) || list.contains(where: { $0.url == u }) {
+            u = Self.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 100))-\(n).jpg"); n += 1
+        }
+        let now = Date()
+        list.insert(Shot(url: u, isPhoto: true, thumb: Self.small(im), secs: 0, film: film, fps: 0, date: now), at: 0)
         saveInfo()
+        // (audit 9, 13) the file is written off to the side, so a photo no longer hitches the screen, and it carries
+        // when it was taken, the app and the film, as a camera's photo should
+        DispatchQueue.global(qos: .userInitiated).async {
+            if !Self.writeJPEG(im, to: u, date: now, film: film), let data = im.jpegData(compressionQuality: 0.92) { try? data.write(to: u) }
+        }
+    }
+
+    /// A JPEG with its details: the date taken, "Reel 8" as the camera's software, and the film in the description.
+    static func writeJPEG(_ im: UIImage, to url: URL, date: Date, film: String) -> Bool {
+        guard im.imageOrientation == .up, let cg = im.cgImage, let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.jpeg" as CFString, 1, nil) else { return false }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        let when = f.string(from: date)
+        let props: [CFString: Any] = [
+            kCGImageDestinationLossyCompressionQuality: 0.92,
+            kCGImagePropertyOrientation: 1,
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: when, kCGImagePropertyExifDateTimeDigitized: when,
+                                             kCGImagePropertyExifUserComment: "Film: \(film)"] as [CFString: Any],
+            kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFSoftware: "Reel 8", kCGImagePropertyTIFFDateTime: when,
+                                             kCGImagePropertyTIFFImageDescription: "Shot on Reel 8, film: \(film)"] as [CFString: Any],
+        ]
+        CGImageDestinationAddImage(dest, cg, props as CFDictionary)
+        return CGImageDestinationFinalize(dest)
     }
 
     func save(_ s: Shot, done: @escaping (Bool) -> Void) {
@@ -120,7 +147,8 @@ final class Shots: ObservableObject {
                 done(ok)
             }
         }
-        if s.isPhoto, let im = UIImage(contentsOfFile: s.url.path) { Recorder.saveToPhotos(image: im, done: finish) }
+        // (audit 9) the photo's own file goes to Photos, untouched: before, it was opened and compressed a second time
+        if s.isPhoto { Recorder.saveToPhotos(photo: s.url, done: finish) }
         else { Recorder.saveToPhotos(video: s.url, done: finish) }
     }
 

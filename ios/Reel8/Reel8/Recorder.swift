@@ -130,6 +130,15 @@ final class Recorder {
         }
     }
 
+    static func saveToPhotos(photo: URL, done: @escaping (Bool) -> Void) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
+            guard st == .authorized || st == .limited else { done(false); return }
+            PHPhotoLibrary.shared().performChanges({
+                PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: photo, options: nil)
+            }) { ok, _ in done(ok) }
+        }
+    }
+
     static func saveToPhotos(image: UIImage, done: @escaping (Bool) -> Void) {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
             guard st == .authorized || st == .limited else { done(false); return }

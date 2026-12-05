@@ -100,3 +100,18 @@ brand names, privacy file, signing.
 ## Leftovers (harmless, to clear in one go)
 ContentView: step(_:), fpsButton, fpsWord, filmsWord, modeButton, shapeButton. RoundAction's glyph and onBlack no longer
 do anything. AddFilmButton's round form, R8.pillGrey, ZoomDial.swift. Xcode warning: Shots.swift "variable 's' was never mutated".
+
+## Fixed 5 Dec, later (built; not each tried on the phone)
+- E: no camera change by swipe while developing a photo.
+- F: the film frame turns after a clip ends, not as one starts.
+- G: a recipe keeps the camera it was made on and brings it back when used (old recipes have none and change no camera).
+- 6: music keeps playing when the app opens (.mixWithOthers). Side effect to watch: music may sound thinner while the app
+  is open, and it is picked up by the microphone into clips.
+- 7: the camera rests while Shots is open (not during a recording).
+- 8: zoom and exposure lock are put back after the camera is flipped or the shape changes.
+- 9: a photo's file carries its date, "Reel 8" and the film; Save to Photos sends that file itself, not a re-compressed copy.
+- 13: photos are written off the main thread. Two quick photos can no longer share one file name.
+- Leftovers removed: step(_:), fpsButton, fpsWord, filmsWord, shapeButton, nextShape, modeButton, R8.pillGrey, ZoomDial.swift;
+  the Shots.swift warning.
+Left: 10 developed photos 1152 wide, 12 iCloud backup (his choice), 4 thumbnails in memory, H Shots during filming, I the
+frame picture's terms, the missing features, the before-selling list.
