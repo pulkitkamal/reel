@@ -80,7 +80,10 @@ enum RecipeCode {
         guard let d = Data(base64Encoded: b), let p = try? JSONDecoder().decode(Packed.self, from: d) else { return nil }
         let known = Set(floats.map { $0.key } + ["pr", "bd"])
         let name = clean(p.n)
-        return Recipe(name: name.isEmpty ? "Recipe" : name, film: String(p.f.prefix(24)), vals: p.k.filter { known.contains($0.key) })
+        // (5 Dec, audit 11) the numbers are tidied once here, the same way using the recipe tidies them (kept in range, a value
+        // at its starting point dropped), so a recipe from a link no longer shows as "changed" straight after it is used
+        let tidy = values(apply(p.k.filter { known.contains($0.key) }, to: Look()))
+        return Recipe(name: name.isEmpty ? "Recipe" : name, film: String(p.f.prefix(24)), vals: tidy)
     }
 
     static func clean(_ s: String) -> String {

@@ -232,6 +232,15 @@ struct ContentView: View {
         .onChange(of: zoomGoal) { _, g in
             if g != nil { glideClock.tick = { now in glide(now) }; glideClock.start() } else { glideClock.stop() }
         }
+        .onAppear {
+            // (5 Dec, audit 2) space nearly gone mid-clip: stop while the clip can still be kept
+            cam.recorder.onLowSpace = { if recording { stopIfRecording(); Haptics.recStop(); say("Storage nearly full. Clip saved.") } }
+            cam.recorder.onFail = {
+                guard recording else { return }
+                recording = false; cam.stopRecording { _ in }
+                say("Recording stopped. The clip could not be kept.")
+            }
+        }
         .onChange(of: phase) { _, p in
             if p == .active { cam.start() } else if p == .background { stopIfRecording(); cam.stop() }
         }
@@ -291,7 +300,9 @@ struct ContentView: View {
                             onSlide: slid,
                             onSlideEnd: hideReadout,
                             onSwipe: { d in stepCamera(d) },                      // (5 Dec) a sideways swipe is the next camera; films change on their row
-                            onHold: { on in look.compare = on; Haptics.compare(); readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
+                            onHold: { on in
+                                if on && recording { return }             // (5 Dec, audit 3) a resting finger no longer films "without the effects" into the clip
+                                look.compare = on; Haptics.compare(); readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
                             onZoom: { s, end in
                                 if zoomStart == nil { zoomStart = zoom; zoomGoal = nil }
                                 let was = zoom
@@ -806,6 +817,9 @@ struct ContentView: View {
             let name = film.name, f = fps
             cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) } else { say(cam.clipWasTooShort ? "Too short to keep" : "Could not keep the clip.") } } }
         } else {
+            // (5 Dec, audit 2) no room, no clip: say so before starting, not after losing it
+            if Recorder.freeMB() < 200 { say("Not enough space to record. Free some storage."); Haptics.reset(); return }
+            look.compare = false
             // (4 Dec) the button answers at once; the movie file is set up off to the side, so the screen never freezes
             recStart = Date()
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = true }
@@ -872,7 +886,11 @@ struct ContentView: View {
         guard recording else { return }
         recording = false
         let name = film.name, f = fps
-        cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) } } }
+        // (5 Dec, audit 1) ask iOS for a moment to finish the movie file: without it, leaving the app mid-clip could break the clip
+        var bg = UIBackgroundTaskIdentifier.invalid
+        let end = { if bg != .invalid { UIApplication.shared.endBackgroundTask(bg); bg = .invalid } }
+        bg = UIApplication.shared.beginBackgroundTask(withName: "Finish clip") { end() }
+        cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) }; end() } }
     }
 
     private var deniedCard: some View {

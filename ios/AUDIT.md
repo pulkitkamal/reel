@@ -56,3 +56,11 @@ Tips, ShutterFX, Damage, the .msl picture programs (too long to read line by lin
 ## Waiting to be seen on the phone (changed, not yet run)
 - New film frame and the hotspot fix both edit web_film.msl, which is only compiled on the phone. If either has a
   mistake the camera picture goes blank ("web shader film did not load" in Xcode).
+
+## Fixed 5 Dec (built, not yet tried on the phone case by case)
+- 1: background time is asked for while a clip is finished on leaving the app.
+- 2: no recording under 200 MB free; under 80 MB mid-clip it stops and keeps the clip; a failed file now says so.
+- 3: hold-to-compare is ignored while recording.
+- 4 (part): photo thumbnails are made off the main thread, read small from the file. Still open: all thumbnails stay in memory.
+- 5: a clip that cannot be opened at launch (no length, no picture, not playable) is removed.
+- 11: a recipe's numbers are tidied when its link is read.

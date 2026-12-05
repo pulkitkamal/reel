@@ -20,6 +20,15 @@ final class Recorder {
     private var soundCfg = (whirr: false, fps: 18)
     private var stripe: SoundStripe?            // the camera whirr on the clip's sound (made from the first buffer's rate)
     var isRecording: Bool { lock.lock(); defer { lock.unlock() }; return _rec }
+    // (5 Dec, audit 2) a full phone used to lose the whole clip without a word. Now the recorder says when space is nearly
+    // gone, while the clip can still be finished and kept, and says so if the movie file fails anyway.
+    var onLowSpace: (() -> Void)?
+    var onFail: (() -> Void)?
+    private var frames = 0, told = false
+    static func freeMB() -> Int {
+        let v = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return Int((v?.volumeAvailableCapacityForImportantUsage ?? Int64.max / 2) / 1_048_576)
+    }
 
     /// (4 Dec) Setting up the movie writer takes a moment. It used to run on the screen's own thread while holding the
     /// lock the picture needs for every frame, so the whole screen froze for a second when a clip began. Now it is set up
@@ -56,7 +65,7 @@ final class Recorder {
         let cfg = (whirr: d.bool(forKey: "whirr"), fps: fps)
         lock.lock()
         writer = w; vIn = v; aIn = a; adaptor = ad; url = u; started = false; _rec = true
-        firstT = .invalid; lastT = .invalid
+        firstT = .invalid; lastT = .invalid; frames = 0; told = false
         soundCfg = cfg; stripe = nil
         lock.unlock()
         return true
@@ -78,7 +87,10 @@ final class Recorder {
 
     func appendVideo(_ pb: CVPixelBuffer, time: CMTime) {
         lock.lock(); defer { lock.unlock() }
+        if _rec, let w = writer, w.status == .failed, !told { told = true; let f = onFail; DispatchQueue.main.async { f?() } }
         guard _rec, let w = writer, let v = vIn, let ad = adaptor, w.status == .writing else { return }
+        frames += 1
+        if frames % 48 == 0, !told, Self.freeMB() < 80 { told = true; let f = onLowSpace; DispatchQueue.main.async { f?() } }
         if !started { w.startSession(atSourceTime: time); started = true; firstT = time }
         if v.isReadyForMoreMediaData, ad.append(pb, withPresentationTime: time) { lastT = time }
     }

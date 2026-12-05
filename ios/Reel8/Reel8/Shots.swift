@@ -1,4 +1,5 @@
 import UIKit
+import ImageIO
 import AVFoundation
 
 /// One photo or clip taken in the app.
@@ -41,11 +42,27 @@ final class Shots: ObservableObject {
             let i = info[f.lastPathComponent]
             var s = Shot(url: f, isPhoto: f.pathExtension == "jpg", thumb: nil, secs: 0,
                          film: i?.film ?? "", fps: i?.fps ?? 18, date: d, saved: i?.saved ?? false)
-            if s.isPhoto { s.thumb = UIImage(contentsOfFile: f.path).map { Self.small($0) } }
             out.append(s)
         }
         list = out.sorted { $0.date > $1.date }
-        for s in list where !s.isPhoto { makeThumb(s) }
+        for s in list where !s.isPhoto { makeThumb(s, atLaunch: true) }
+        // (5 Dec, audit 4) photos' small pictures are made off to the side, newest first, and read at small size straight
+        // from the file. Before, every photo was opened in full on the main thread before the app could show anything.
+        let photos = list.filter { $0.isPhoto }
+        DispatchQueue.global(qos: .userInitiated).async {
+            for s in photos {
+                guard let t = Self.smallFromFile(s.url) else { continue }
+                DispatchQueue.main.async { if let i = self.list.firstIndex(where: { $0.id == s.id }) { self.list[i].thumb = t } }
+            }
+        }
+    }
+
+    /// A small picture read from the file without opening the whole photo.
+    static func smallFromFile(_ url: URL) -> UIImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let opt: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                    kCGImageSourceThumbnailMaxPixelSize: 640]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, opt as CFDictionary).map { UIImage(cgImage: $0) }
     }
 
     private func saveInfo() {
@@ -59,13 +76,22 @@ final class Shots: ObservableObject {
         return UIGraphicsImageRenderer(size: CGSize(width: w, height: h)).image { _ in im.draw(in: CGRect(x: 0, y: 0, width: w, height: h)) }
     }
 
-    private func makeThumb(_ s: Shot) {
+    private func makeThumb(_ s: Shot, atLaunch: Bool = false) {
         let a = AVURLAsset(url: s.url)
         let g = AVAssetImageGenerator(asset: a); g.appliesPreferredTrackTransform = true
         g.maximumSize = CGSize(width: 480, height: 640)
         Task {
             let secs = (try? await a.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
             let cg = try? await g.image(at: CMTime(value: 1, timescale: 10)).image
+            // (5 Dec, audit 5) a clip cut off by a crash or a force-quit cannot be opened at all: it has no length and no
+            // picture. Found at launch, it is removed, where it used to sit in Shots as a blank 0:00 tile for ever.
+            if atLaunch, cg == nil, !(secs.isFinite && secs > 0), (try? await a.load(.isPlayable)) != true {
+                await MainActor.run {
+                    try? FileManager.default.removeItem(at: s.url)
+                    self.list.removeAll { $0.id == s.id }; self.saveInfo()
+                }
+                return
+            }
             await MainActor.run {
                 if let i = self.list.firstIndex(where: { $0.id == s.id }) {
                     self.list[i].secs = secs.isFinite ? secs : 0
