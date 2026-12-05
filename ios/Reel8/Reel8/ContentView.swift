@@ -155,7 +155,8 @@ struct ContentView: View {
         }
         .preferredColorScheme(.dark)
         .modifier(CaptureButton { shutterTap() })            // the volume buttons and Camera Control's press take the shot
-        .fullScreenCover(isPresented: $showShots) {
+        // (5 Dec, Pulkit: "go back by swiping... or the shots can open as a card") Shots is a card now: pull it down to close
+        .sheet(isPresented: $showShots) {
             ShotsGallery(shots: shots, say: say, filmName: film.name, importPhoto: { photo, done in
                 // (4 Dec) bring in your own photo: it takes the camera's place, to be developed with any film and every slider
                 guard !recording, let r = cam.beginDevelop(photo) else { done(false); return }

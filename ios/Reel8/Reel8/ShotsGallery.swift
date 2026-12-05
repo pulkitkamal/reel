@@ -297,7 +297,16 @@ struct ShotsGallery: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $open) { id in ShotPager(shots: shots, start: id, say: tell) }
+            // (5 Dec) and a swipe in from the left edge closes it, the way Back works everywhere on the phone
+            .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { v in
+                if v.startLocation.x < 30 && v.translation.width > 70 && abs(v.translation.height) < 70 && !selecting { dismiss() }
+            })
         }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
+        .presentationBackground(.black)
+        .interactiveDismissDisabled(open != nil || selecting)     // an open shot has its own pull-down; choosing shots should not close by accident
         .onChange(of: picked1) { _, item in
             guard let item else { return }
             importing = true
@@ -476,4 +485,14 @@ private struct ShotPage: View {
         .onChange(of: active) { _, a in if a { player?.play() } else { player?.pause() } }
         .onDisappear { player?.pause() }
     }
+}
+
+/// (5 Dec) With the navigation bar hidden, iOS switches off its own swipe-from-the-left-edge Back. This turns it on
+/// again, so an open shot goes back to Shots the way every Apple screen does.
+extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
+    override open func viewDidLoad() {
+        super.viewDidLoad()
+        interactivePopGestureRecognizer?.delegate = self
+    }
+    public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
 }
