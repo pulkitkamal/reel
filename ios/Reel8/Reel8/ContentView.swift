@@ -1221,39 +1221,18 @@ struct ContentView: View {
         if st.id == "step" && !stepIntroSeen { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStepIntro = true } }
     }
 
-    /// (6 Dec, Pulkit: "icons next to burst, step...") Easy's ways of shooting, each a sign and a word; the white pill slides to the one on.
+    /// (6 Dec, Pulkit: "visual consistency") Easy's ways of shooting are drawn by the film row's own strip: the same type,
+    /// the same 44 glass capsule, the same orange lens with the sign beside the name, the same swipe and ticks.
     private var styleRow: some View {
-        ScrollViewReader { pr in
-            ScrollView(.horizontal) {
-                HStack(spacing: 2) {
-                    ForEach(Self.styles, id: \.id) { st in
-                        let on = easyStyle == st.id
-                        Button { pickStyle(st); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { pr.scrollTo(st.id, anchor: .center) } } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: st.icon).font(R8.iconSmall)
-                                    .symbolEffect(.bounce, value: on)
-                                Text(st.name).font(.subheadline.weight(.semibold))
-                            }
-                            .foregroundStyle(on ? R8.accent : R8.text)
-                            .padding(.horizontal, 12).frame(height: 34)
-                            .background { if on { LensBody(press: 0).matchedGeometryEffect(id: "stylePill", in: modeNS) } }
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(GlassPress())
-                        .id(st.id)
-                        .accessibilityLabel(st.name)
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                    }
-                }
-                .padding(4)
-            }
-            .scrollIndicators(.hidden)
+        FilmScrubber(names: Self.styles.map { $0.name.lowercased() }, icons: Self.styles.map { $0.icon },
+                     index: Binding(get: { Self.styles.firstIndex { $0.id == easyStyle } ?? 0 },
+                                    set: { i in if Self.styles.indices.contains(i) { pickStyle(Self.styles[i]) } }),
+                     locked: recording || bursting,
+                     onLocked: { say("Stop recording to change how you shoot.") })
+            .padding(.horizontal, 4)
+            .frame(height: R8.round)
             .containerGlass(Capsule())
-            .onAppear { applyStyle(easyStyle); pr.scrollTo(easyStyle, anchor: .center) }
-        }
-        .frame(height: 42)
-        .opacity(recording || bursting ? 0.4 : 1)
-        .allowsHitTesting(!(recording || bursting))
+            .onAppear { applyStyle(easyStyle) }
     }
 
     /// (6 Dec, Pulkit) The camera, on the picture's bottom left in Pro, with its full name. A tap lists the cameras.
@@ -1267,7 +1246,7 @@ struct ContentView: View {
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: "movieclapper").font(R8.iconSmall)
-                Text(camera.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(camera.name).font(R8.body).kerning(R8.bodyKern).lineLimit(1)
                     .contentTransition(.opacity).animation(.easeOut(duration: 0.25), value: camID)
             }
             .foregroundStyle(R8.text)
@@ -1280,31 +1259,31 @@ struct ContentView: View {
         .accessibilityLabel("Camera: \(camera.name). Change camera")
     }
 
-    /// Easy or Pro: one small switch above the buttons. The pill slides across; the screen below changes with it.
+    /// Easy or pro, built as the shooting switch is: a 44 glass capsule, the orange lens under the one in use, footnote type.
     private var modeSwitch: some View {
-        HStack(spacing: 0) {
-            ForEach([false, true], id: \.self) { pro in
-                let on = proMode == pro
-                Button {
-                    guard !recording, proMode != pro else { return }
-                    swipeMode(pro ? 1 : -1)
-                } label: {
-                    Text(pro ? "Pro" : "Easy")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
-                        .frame(width: 46, height: 26)
-                        .background {                       // (6 Dec, Pulkit: one look for every chosen pill) the app's orange glass
-                            if on { LensBody(press: 0).matchedGeometryEffect(id: "modePill", in: modeNS) }
-                        }
-                        .contentShape(Capsule())
+        let seg: CGFloat = 56, at = CGFloat(proMode ? 1 : 0)
+        return ZStack(alignment: .leading) {
+            LensBody(press: 0).frame(width: seg, height: 36).offset(x: at * seg)
+            HStack(spacing: 0) {
+                ForEach([false, true], id: \.self) { pro in
+                    Button {
+                        guard !recording, proMode != pro else { return }
+                        swipeMode(pro ? 1 : -1)
+                    } label: {
+                        Text(pro ? "pro" : "easy").font(R8.body).kerning(R8.bodyKern)
+                            .foregroundStyle(proMode == pro ? R8.accent : R8.text)
+                            .frame(width: seg, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(GlassPress())
+                    .accessibilityLabel(pro ? "Pro: films, camera and every setting" : "Easy: looks and ways of shooting")
+                    .accessibilityAddTraits(proMode == pro ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(pro ? "Pro: films, camera and every setting" : "Easy: looks only")
-                .accessibilityAddTraits(on ? .isSelected : [])
             }
+            .r8Lens(centre: CGPoint(x: seg / 2 + at * seg, y: 18), half: CGSize(width: seg / 2, height: 18), press: 0)
         }
-        .padding(3)
-        .containerGlass(Capsule())
+        .padding(4).frame(width: seg * 2 + 8, height: R8.round).containerGlass(Capsule())
+        .animation(.spring(response: 0.35, dampingFraction: 0.75), value: proMode)
         .disabled(recording)
     }
 
@@ -1396,7 +1375,7 @@ struct ContentView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(R8.accent)
-                    Text(lookNowName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(lookNowName).font(R8.body).kerning(R8.bodyKern).lineLimit(1)
                         .contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: lookNowName)
                 }
                 .foregroundStyle(R8.text)
