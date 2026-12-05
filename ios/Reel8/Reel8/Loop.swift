@@ -17,7 +17,8 @@ enum Boomerang {
         reader.add(out)
         let size = track.naturalSize
         let w = Int(size.width), h = Int(size.height)
-        let dest = FileManager.default.temporaryDirectory.appendingPathComponent("loop-\(UUID().uuidString).mov")
+        // (6 Dec, audit) kept beside the other clips: the phone empties its temporary folder by itself
+        let dest = Shots.folder.appendingPathComponent("reel8-loop-\(Int(Date().timeIntervalSince1970 * 100)).mov")
         guard w > 0, h > 0, let writer = try? AVAssetWriter(outputURL: dest, fileType: .mov) else { return nil }
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h])
         input.expectsMediaDataInRealTime = false
@@ -51,14 +52,14 @@ enum Boomerang {
                                                   options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.92]) { kept.append(d) }
             }
         }
-        guard kept.count > 2, times.count == kept.count else { writer.cancelWriting(); return nil }
+        guard kept.count > 2, times.count == kept.count else { writer.cancelWriting(); try? FileManager.default.removeItem(at: dest); return nil }
         let span = CMTimeSubtract(times.last!, times.first!)
         step = CMTimeMultiplyByRatio(span, multiplier: 1, divisor: Int32(kept.count - 1))
         if !step.isValid || step.seconds <= 0 { step = CMTime(value: 1, timescale: 24) }
         // forward, back, forward, back: each turn without repeating the frame it turns on
         let fwd = Array(0..<(kept.count - 1)), back = Array((1..<kept.count).reversed())
         let order = fwd + back + fwd + back
-        guard let pool = ad.pixelBufferPool else { writer.cancelWriting(); return nil }
+        guard let pool = ad.pixelBufferPool else { writer.cancelWriting(); try? FileManager.default.removeItem(at: dest); return nil }
         for i in order {
             let ok: Bool = autoreleasepool {
                 guard let img = CIImage(data: kept[i]) else { return true }
@@ -68,12 +69,14 @@ enum Boomerang {
                 ctx.render(img, to: pb, bounds: CGRect(x: 0, y: 0, width: w, height: h), colorSpace: cs)
                 return put(pb)
             }
-            if !ok { writer.cancelWriting(); return nil }
+            if !ok { writer.cancelWriting(); try? FileManager.default.removeItem(at: dest); return nil }
         }
         input.markAsFinished()
         let sem = DispatchSemaphore(value: 0)
         writer.finishWriting { sem.signal() }
         sem.wait()
-        return writer.status == .completed ? dest : nil
+        guard writer.status == .completed else { try? FileManager.default.removeItem(at: dest); return nil }
+        try? FileManager.default.removeItem(at: url)            // the plain clip is not kept twice: the loop takes its place
+        return dest
     }
 }
