@@ -24,6 +24,63 @@ struct ShotsGallery: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { withAnimation { if note == s { note = nil } } }
     }
     private var chosen: [Shot] { shots.list.filter { picked.contains($0.id) } }
+
+    // (5 Dec, Pulkit: "filter by, sort by, date of shoot, type of film used") one button, one menu
+    @State private var oldestFirst = false
+    @State private var kind = 0                     // 0 all, 1 photos, 2 clips
+    @State private var when = 0                     // 0 any time, 1 today, 2 the last 7 days, 3 this month
+    @State private var filmPick = ""                // "" every film
+    private var filtering: Bool { kind != 0 || when != 0 || !filmPick.isEmpty }
+    private var filmsUsed: [String] {
+        var seen = Set<String>(), out: [String] = []
+        for s in shots.list { let k = s.film.lowercased(); if !k.isEmpty && seen.insert(k).inserted { out.append(k) } }
+        return out.sorted()
+    }
+    private var shown: [Shot] {
+        let cal = Calendar.current, now = Date()
+        let list = shots.list.filter { s in
+            if kind == 1 && !s.isPhoto { return false }
+            if kind == 2 && s.isPhoto { return false }
+            if !filmPick.isEmpty && s.film.lowercased() != filmPick { return false }
+            switch when {
+            case 1: return cal.isDateInToday(s.date)
+            case 2: return s.date > now.addingTimeInterval(-7 * 86400)
+            case 3: return cal.isDate(s.date, equalTo: now, toGranularity: .month)
+            default: return true
+            }
+        }
+        return oldestFirst ? list.sorted { $0.date < $1.date } : list.sorted { $0.date > $1.date }
+    }
+    private func clearFilters() { withAnimation(.snappy(duration: 0.2)) { kind = 0; when = 0; filmPick = "" } }
+    private var filterMenu: some View {
+        Menu {
+            Picker("Sort by", selection: $oldestFirst) {
+                Label("Newest first", systemImage: "arrow.down").tag(false)
+                Label("Oldest first", systemImage: "arrow.up").tag(true)
+            }
+            Picker("Show", selection: $kind) {
+                Text("Photos and clips").tag(0); Text("Photos only").tag(1); Text("Clips only").tag(2)
+            }
+            Menu(when == 0 ? "Date: any time" : ["", "Date: today", "Date: last 7 days", "Date: this month"][when]) {
+                Picker("Date", selection: $when) {
+                    Text("Any time").tag(0); Text("Today").tag(1); Text("Last 7 days").tag(2); Text("This month").tag(3)
+                }
+            }
+            Menu(filmPick.isEmpty ? "Film: all" : "Film: \(filmPick.capitalized)") {
+                Picker("Film", selection: $filmPick) {
+                    Text("All films").tag("")
+                    ForEach(filmsUsed, id: \.self) { f in Text(f.capitalized).tag(f) }
+                }
+            }
+            if filtering { Button(role: .destructive) { clearFilters() } label: { Label("Show everything", systemImage: "xmark") } }
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease").resizable().scaledToFit()
+                .foregroundStyle(filtering || oldestFirst ? R8.accent : R8.text)
+                .modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
+        }
+        .padding(.trailing, 2)
+        .accessibilityLabel(filtering ? "Sort and filter, some shots hidden" : "Sort and filter")
+    }
     private func stopSelecting() { withAnimation(.snappy(duration: 0.2)) { selecting = false; picked = [] } }
     private func pill(_ title: String, _ icon: String, tint: Color = R8.text) -> some View {
         VStack(spacing: 4) {
@@ -80,6 +137,9 @@ struct ShotsGallery: View {
         .accessibilityValue(selecting ? (on ? "Chosen" : "Not chosen") : (s.saved ? "Saved to Photos" : ""))
         .contextMenu {                                   // hold a tile: share, save or delete without opening it (3 Dec)
             ShareLink(item: s.url) { Label("Share", systemImage: "square.and.arrow.up") }
+            if !selecting {                              // (5 Dec) and start choosing several, from this one
+                Button { withAnimation(.snappy(duration: 0.2)) { selecting = true; picked = [s.id] } } label: { Label("Select", systemImage: "checkmark.circle") }
+            }
             if !s.saved {
                 Button { shots.save(s) { ok in tell(ok ? "Saved to Photos" : "Allow Photos in Settings to save.") } } label: {
                     Label("Save to Photos", systemImage: "square.and.arrow.down")
@@ -101,19 +161,19 @@ struct ShotsGallery: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Shots").font(.title2.weight(.semibold))
                         Text(selecting ? (picked.isEmpty ? "Tap the shots you want" : "\(picked.count) selected")
-                                       : (shots.list.isEmpty ? "Nothing yet" : shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots"))
+                                       : (shots.list.isEmpty ? "Nothing yet" : filtering ? "\(shown.count) of \(shots.list.count) shots" : shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots"))
                             .font(.footnote).foregroundStyle(selecting && !picked.isEmpty ? R8.accent : R8.text.opacity(0.55))
                     }
                     Spacer()
                     if selecting {
                         Button {
-                            withAnimation(.snappy(duration: 0.15)) { picked = picked.count == shots.list.count ? [] : Set(shots.list.map { $0.id }) }
+                            withAnimation(.snappy(duration: 0.15)) { picked = picked.count == shown.count ? [] : Set(shown.map { $0.id }) }
                         } label: {
-                            Image(systemName: picked.count == shots.list.count ? "checklist.unchecked" : "checklist.checked").resizable().scaledToFit()
+                            Image(systemName: picked.count == shown.count ? "checklist.unchecked" : "checklist.checked").resizable().scaledToFit()
                                 .foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 18, onBlack: true))
                         }
                         .padding(.trailing, 2)
-                        .accessibilityLabel(picked.count == shots.list.count ? "Select none" : "Select all")
+                        .accessibilityLabel(picked.count == shown.count ? "Select none" : "Select all")
                         Button { stopSelecting() } label: { Image(systemName: "xmark").resizable().scaledToFit().foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 14, onBlack: true)) }
                             .accessibilityLabel("Stop selecting")
                     } else {
@@ -128,6 +188,7 @@ struct ShotsGallery: View {
                         .disabled(importing)
                         .padding(.trailing, 2)
                         .accessibilityLabel("Bring in a photo from your library")
+                        if !shots.list.isEmpty { filterMenu }
                         if !shots.list.isEmpty {
                             Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { Image(systemName: "checkmark.circle").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 20, onBlack: true)) }
                                 .padding(.trailing, 2)
@@ -161,8 +222,19 @@ struct ShotsGallery: View {
                             .buttonStyle(GlassPress()).padding(.top, 18)
                         }
                         .padding(.horizontal, R8.side).padding(.top, 14)
+                    } else if shown.isEmpty {
+                        VStack(spacing: 0) {                         // the filter hides everything: say so, and offer the way back
+                            Text("No shots match").font(.headline).padding(.top, 80)
+                            Text("Try another film, date or type.").font(.subheadline).foregroundStyle(R8.text.opacity(0.55)).padding(.top, 6)
+                            Button { clearFilters() } label: {
+                                Text("Show everything").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
+                                    .padding(.horizontal, 20).frame(height: R8.round).containerGlass(Capsule())
+                            }
+                            .buttonStyle(GlassPress()).padding(.top, 18)
+                        }
+                        .frame(maxWidth: .infinity)
                     } else {
-                        let cols = masonry(shots.list)
+                        let cols = masonry(shown)
                         HStack(alignment: .top, spacing: 8) {
                             ForEach(0..<2, id: \.self) { c in
                                 LazyVStack(spacing: 8) {
@@ -257,7 +329,28 @@ struct ShotPager: View {
     let say: (String) -> Void
     @State private var asking = false
     @State private var chrome = true                     // tap the shot to hide everything else, full screen
+    // (5 Dec, Pulkit: as in Apple's Photos) pull the shot down and it shrinks away, back to Shots
+    @State private var pull: CGFloat = 0
+    @State private var pulling: Bool?                    // nil until a drag shows which way it is going
     @Environment(\.dismiss) private var dismiss
+    private var pullK: CGFloat { min(1, pull / 320) }
+    private var pullDown: some Gesture {
+        DragGesture(minimumDistance: 14)
+            .onChanged { v in
+                if pulling == nil { pulling = v.translation.height > 0 && v.translation.height > abs(v.translation.width) * 1.5 }
+                if pulling == true { pull = max(0, v.translation.height) }
+            }
+            .onEnded { v in
+                let go = pulling == true && (pull > 110 || v.predictedEndTranslation.height > 380)
+                pulling = nil
+                guard go else { withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { pull = 0 }; return }
+                withAnimation(.easeIn(duration: 0.16)) { pull = 900 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                    var t = Transaction(); t.disablesAnimations = true
+                    withTransaction(t) { dismiss() }
+                }
+            }
+    }
 
     init(shots: Shots, start: UUID, say: @escaping (String) -> Void) {
         self.shots = shots; self._current = State(initialValue: start); self.say = say
@@ -322,15 +415,17 @@ struct ShotPager: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if chrome { header.transition(.opacity) }
+            if chrome { header.opacity(1 - Double(pullK) * 2).transition(.opacity) }
             TabView(selection: $current) {
                 ForEach(shots.list) { s in
                     ShotPage(shot: s, active: s.id == current).tag(s.id)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            .scaleEffect(1 - 0.4 * pullK).offset(y: pull * 0.9).opacity(pull > 600 ? 0 : 1)
             .onTapGesture { withAnimation(.easeInOut(duration: 0.25)) { chrome.toggle() } }    // tap the shot: just the shot
-            .overlay(alignment: .bottom) { if chrome { actions.transition(.opacity) } }
+            .simultaneousGesture(pullDown)
+            .overlay(alignment: .bottom) { if chrome { actions.opacity(1 - Double(pullK) * 2).transition(.opacity) } }
         }
         .foregroundStyle(R8.text)
         .background(Color.black.ignoresSafeArea())
