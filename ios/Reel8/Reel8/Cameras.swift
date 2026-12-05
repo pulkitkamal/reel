@@ -36,7 +36,7 @@ enum Cameras {
         //   dark corners: no measured difference found, left as they are.
         ReelCamera(id: "16mm", name: "16mm", about: "Sharper and steadier. Looks like cinema.", icon: "movieclapper",
                vals: ["gr": -44, "du": -44, "wo": -60, "fl": -90], sharp: true, fps: 24,
-               films: ["250D", "500T", "VERITA", "BW"]),
+               films: ["VERITA", "500T", "EKTAR", "BW"]),
         // Plastic camera (Holga 120N: one plastic lens, 60mm, marked f/8, on 56 mm film). A stills camera, so nothing moves:
         //   wobble and flicker off (-100). The frame is about ten times wider than Super 8: grain and dust nearly gone (-90).
         //   dark corners: the 60mm lens across a 79 mm diagonal loses 1 stop by geometry alone (cos^4 of 33 degrees), and the
@@ -146,7 +146,7 @@ extension Cameras {
     /// to pick") Ten films for a camera: its own films first, then a spread that covers sun, lamps, night, soft colour
     /// and black and white.
     static func suggested(_ cam: ReelCamera) -> [String] {
-        let spread = ["250D", "200T", "50D", "500T", "GOLD", "400H", "P400", "BW", "EKTAR", "K64", "C200", "VELVIA", "100D", "MOCHA"]
+        let spread = ["200T", "50D", "500T", "GOLD", "400H", "P400", "BW", "EKTAR", "K64", "C200", "VELVIA", "100D", "MOCHA"]
         let have = Set(Films.all.map { $0.id })
         var out: [String] = []
         for id in cam.films + spread where have.contains(id) && !out.contains(id) { out.append(id) }

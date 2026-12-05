@@ -6,16 +6,16 @@ import Foundation
 /// Names are our own; the stocks they recall are named only in the description.
 enum PhoneFilms {
     static let films: [Film] = [
-        Film(id: "PEACH", name: "peach", about: "Soft and peachy, kind to skin. In the spirit of Portra 400", family: "classic"),
-        Film(id: "NEON", name: "neon", about: "Cool night, red glow round every light. In the spirit of CineStill 800T", family: "classic"),
-        Film(id: "SAGE", name: "sage", about: "Everyday snaps, green in the shadows. In the spirit of Superia 400", family: "classic"),
-        Film(id: "ZEST", name: "zest", about: "Cheap, punchy and warm. In the spirit of Ultramax 400", family: "classic"),
+        Film(id: "PEACH", name: "peach", about: "Soft and peachy, kind to skin", family: "classic"),
+        Film(id: "NEON", name: "neon", about: "Cool night, red glow round every light", family: "classic"),
+        Film(id: "SAGE", name: "sage", about: "Everyday snaps, green in the shadows", family: "classic"),
+        Film(id: "ZEST", name: "zest", about: "Cheap, punchy and warm", family: "classic"),
         // five more made straight from spektrafilm's measured films (3 Dec, Lab): each its own table, nothing added on top
-        Film(id: "P160", name: "linen", about: "Fine and gentle, true skin. In the spirit of Portra 160", family: "classic"),
-        Film(id: "P800", name: "ember", about: "Warm low light, at home at night. In the spirit of Portra 800", family: "classic"),
-        Film(id: "C200", name: "kiwi", about: "Everyday snaps, fresh greens. In the spirit of Fujicolor C200", family: "classic"),
-        Film(id: "VERITA", name: "dune", about: "Clean cinema daylight. In the spirit of Vision Verita 200D", family: "classic"),
-        Film(id: "PROVIA", name: "clara", about: "Clear slide film, true blue skies. In the spirit of Provia 100F", family: "classic"),
+        Film(id: "P160", name: "linen", about: "Fine and gentle, true skin", family: "classic"),
+        Film(id: "P800", name: "ember", about: "Warm low light, at home at night", family: "classic"),
+        Film(id: "C200", name: "kiwi", about: "Everyday snaps, fresh greens", family: "classic"),
+        Film(id: "VERITA", name: "dune", about: "Clean cinema daylight", family: "classic"),
+        Film(id: "PROVIA", name: "clara", about: "Clear slide film, true blue skies", family: "classic"),
         // (4 Dec) made from Pulkit's own Lightroom edit of a dusk photo (16 Mar 2019): the recipe was read from the photo's
         // saved settings and fitted to its edited preview. Warm and a little dark, a violet-pink cast in the bright parts
         // (his highlight tone: hue 278), yellow-green in the shadows (hue 94), colour pulled back, grain.

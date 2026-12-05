@@ -108,7 +108,7 @@ struct MoreSheet: View {
     // (4 Dec, Pulkit) "My films": the starred films ARE the strip, ten at most
     // (5 Dec, Pulkit: "for my testing sake give me all the filters. no capping") the row has no limit while testing; it was 10
     static let stackMax = 99
-    static let starter = ["C200", "P160", "P800", "EKTAR", "MOCHA", "200T", "250D", "BW", "NEON", "VERITA"]
+    static let starter = ["C200", "P160", "P800", "EKTAR", "MOCHA", "200T", "K64", "BW", "NEON", "VERITA"]
     enum StackChange { case added, removed, full, last }
     /// stars or un-stars a film; refuses an eleventh, and refuses to empty the strip
     static func toggle(_ id: String, in favs: inout String) -> StackChange {
@@ -574,7 +574,7 @@ struct FilmPicker: View {
     /// come with the app. The rest are under "More films" with a Get button. For now they are still inside the app, so
     /// Get is instant; later it will fetch them from the cloud. Which fourteen: measured on Pulkit's own recording, no two
     /// of them are more than about 75% alike.
-    static let core: Set<String> = ["250D", "200T", "K64", "BW", "GOLD", "EKTAR", "VELVIA", "400H", "ROSEL", "CHAI", "LAGRA", "NOCTAR", "ESPRESSO", "CINDRA"]
+    static let core: Set<String> = ["200T", "K64", "BW", "GOLD", "EKTAR", "VELVIA", "400H", "ROSEL", "CHAI", "LAGRA", "NOCTAR", "ESPRESSO", "CINDRA"]
     /// in the app: the fourteen, anything fetched with Get, and anything already in a film row (so nothing in use disappears)
     static func owned(got: String, favs: String) -> Set<String> { core.union(got.split(separator: ",").map(String.init)).union(MoreSheet.favList(favs)) }
     /// the last pictures, so the wall is full at once the next time it opens
@@ -602,9 +602,12 @@ struct FilmPicker: View {
         case "latte": return 2
         case "bw": return 3
         case "odd": return 4
-        default: return f.about.contains("In the spirit of") ? 0 : 1
+        // (5 Dec, Pulkit: brand names "out completely") the films modelled on real ones are listed here by our own ids: their
+        // descriptions no longer name the film they recall
+        default: return Self.modelled.contains(f.id) ? 0 : 1
         }
     }
+    static let modelled: Set<String> = ["BW", "NOIRA", "PEACH", "NEON", "SAGE", "ZEST", "P160", "P800", "C200", "VERITA", "PROVIA"]
     /// real films first, then everyday, latte, black and white, odd
     static let films: [Film] = Films.all.enumerated().sorted { (group($0.element), $0.offset) < (group($1.element), $1.offset) }.map { $0.element }
     /// two heights only, in a steady pattern: tall beside short, then short beside tall

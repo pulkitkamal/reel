@@ -32,7 +32,7 @@ enum Films {
         Film(id: "200T", name: "islands", about: "Teal shadows, warm light", family: "classic"),
         Film(id: "50D", name: "clario50", about: "Airy, pale and soft", family: "classic"),
         Film(id: "100D", name: "silvia200", about: "Cold silver-blue morning", family: "classic"),
-        Film(id: "250D", name: "velo", about: "Low sun. Amber and deep", family: "classic"),
+        // (5 Dec, Pulkit: "remove velo, completely") velo (250D) is gone from the app. Its colour data stays, because dune and gulal are built on it.
         Film(id: "500T", name: "laurel", about: "Dark and moody. Green shadows", family: "classic"),
         Film(id: "K64", name: "crème", about: "Creamy and yellowed. Old home movies", family: "classic"),
         Film(id: "VELVIA", name: "verda", about: "Deep greens and blues. Landscapes", family: "classic"),
@@ -45,7 +45,7 @@ enum Films {
         Film(id: "MATCHA", name: "matcha", about: "Latte with a cool sky and teal shadows", family: "latte"),
         Film(id: "ESPRESSO", name: "espresso", about: "Latte, almost colourless. Deep blacks", family: "latte"),
         Film(id: "CORTADO", name: "cortado", about: "Latte, milky and soft", family: "latte"),
-        Film(id: "BW", name: "grafit", about: "Soft black and white. In the spirit of HP5", family: "bw"),
+        Film(id: "BW", name: "grafit", about: "Soft black and white", family: "bw"),
         Film(id: "CINDRA", name: "cindra", about: "Silver and hard. Drained colour", family: "odd"),
         Film(id: "SOLANE", name: "solane", about: "Seventies sun. Faded and golden", family: "odd"),
         Film(id: "LAGRA", name: "lagra", about: "Cross-processed. Teal and yellow", family: "odd"),
@@ -53,7 +53,7 @@ enum Films {
         Film(id: "NOCTAR", name: "noctar", about: "Blue night. Glowing lights", family: "odd"),
         Film(id: "UMBRIN", name: "umbrin", about: "Brown and white. Old album", family: "bw"),
         Film(id: "RUBRA", name: "rubra", about: "Loud colour. Deep reds and blues", family: "odd"),
-        Film(id: "NOIRA", name: "noira", about: "Hard black and white, heavy grain. In the spirit of Tri-X", family: "bw"),
+        Film(id: "NOIRA", name: "noira", about: "Hard black and white, heavy grain", family: "bw"),
     ]
     static let grain: [String: Float] = ["50D": 0.32, "100D": 0.37, "200T": 0.48, "250D": 0.52, "500T": 0.56, "K64": 0.4, "VELVIA": 0.38, "400H": 0.58,
         "P400": 0.58, "GOLD": 0.5, "EKTAR": 0.4, "MOCHA": 0.4, "CHAI": 0.4, "MATCHA": 0.4, "ESPRESSO": 0.4, "CORTADO": 0.4, "BW": 0.53,
@@ -144,10 +144,10 @@ struct Lab: Equatable, Codable {
     /// print films and papers from spektrafilm (tables CC BY-SA 4.0, Andrea Volpato)
     static let prints: [(short: String, about: String, tag: String)] = [
         ("Own", "The print this film is made with", ""),
-        ("Cinema", "Kodak 2383 cinema print film", "c"),
-        ("Premier", "Kodak 2393, richer cinema print", "cp"),
-        ("Soft", "Kodak Portra Endura paper, soft and kind to skin", "sp"),
-        ("Bright", "Fujifilm Crystal Archive paper, bright and clean", "bp"),
+        ("Cinema", "Cinema print film, deep and rich", "c"),
+        ("Premier", "A richer cinema print", "cp"),
+        ("Soft", "Soft paper, kind to skin", "sp"),
+        ("Bright", "Bright, clean paper", "bp"),
     ]
     /// which real negative each film is printed from (films not listed have no print choice)
     static let negative: [String: String] = [
