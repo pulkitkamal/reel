@@ -41,6 +41,7 @@ struct ContentView: View {
     @State private var focusAt: CGPoint?                 // (5 Dec) where the picture was tapped to focus, as a share of it
     @State private var modeNote: Int?
     @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
+    @State private var shapeWord = false                        // "shape" beside the picture's shape, the same way
     @State private var fpsWord = false                          // "fps" beside the speed, for two seconds after a tap
     @State private var quickBump = [0, 0, 0]                    // each quick control hops when it is tapped
     @State private var paused = false                        // (5 Dec) a clip is paused
@@ -548,15 +549,25 @@ struct ContentView: View {
             let all = Self.shapes.map { $0.0 }
             let i = all.firstIndex(of: shape) ?? 1
             let next = all[(i + 1) % all.count]
-            turnPicture(wait: 0.12) { shape = next }
+            turnPicture(wait: 0.12) { withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { shape = next } }
             tick()
-            say("Shape \(next)")
+            // (5 Dec, Pulkit: "same treatment to 1:1") as the film-speed button: the numbers roll to the next shape and the
+            // button stretches into a pill that says "shape" for two seconds, then draws back to a circle
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { shapeWord = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                if shape == next { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { shapeWord = false } }
+            }
         } label: {
-            Text(shape).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(R8.text)
-                .contentTransition(.numericText())
-                .frame(width: R8.round, height: R8.round)
-                .barGlass(Circle())
-                .contentShape(Circle())
+            HStack(spacing: 5) {
+                Text(shape).font(.system(size: 17, weight: .semibold).width(.condensed))
+                    .contentTransition(.numericText())
+                if shapeWord { Text("shape").font(.subheadline.weight(.medium)).transition(.opacity) }
+            }
+            .foregroundStyle(R8.text)
+            .padding(.horizontal, shapeWord ? 14 : 0)
+            .frame(minWidth: R8.round).frame(height: R8.round)
+            .barGlass(Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel("Picture shape")
