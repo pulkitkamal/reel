@@ -175,12 +175,18 @@ final class CameraModel: NSObject, ObservableObject,
     /// As the web app: the camera runs at 60 a second when it can, and the film (18 or 24 a second) is made from groups of
     /// two or three camera pictures, mixed while the shutter is open (FilmRenderer, the web's camFrame). If 60 is not on offer,
     /// the camera runs at 30 and the film takes the newest picture each time.
+    static let rateFromFilm = true          // false: back to 60 a second
     func setFPS(_ fps: Int) {
         self.fps = fps
         renderer?.fps = fps
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         let ranges = dev.activeFormat.videoSupportedFrameRateRanges
-        let rate = ranges.contains { $0.maxFrameRate >= 60 } ? 60 : ranges.contains { $0.maxFrameRate >= 30 } ? 30 : fps
+        // (6 Dec, lag and heat) The camera ran at 60 pictures a second whatever the film's speed, and every picture costs the
+        // chip and the battery. The film needs twice its own speed to mix two pictures into each frame (FilmRenderer's
+        // rateFits: 1.9 times or more), so the camera now runs at exactly that: 36 for 18, 48 for 24. 40% fewer pictures at 18.
+        let twice = Double(fps * 2)
+        let fits = Self.rateFromFilm && ranges.contains { $0.minFrameRate <= twice && twice <= $0.maxFrameRate }
+        let rate = fits ? fps * 2 : ranges.contains { $0.maxFrameRate >= 60 } ? 60 : ranges.contains { $0.maxFrameRate >= 30 } ? 30 : fps
         let t = CMTime(value: 1, timescale: CMTimeScale(rate))
         dev.activeVideoMinFrameDuration = t
         dev.activeVideoMaxFrameDuration = t
@@ -345,7 +351,7 @@ final class CameraModel: NSObject, ObservableObject,
 
     func startRecording(fps: Int, done: @escaping (Bool) -> Void) {
         guard let r = renderer else { done(false); return }
-        recorder.start(width: r.W, height: r.H, fps: fps, done: done)
+        recorder.start(width: r.fullSize.0, height: r.fullSize.1, fps: fps, done: done)     // full size: the screen may be drawn smaller
     }
 
     func stopRecording(_ done: @escaping (URL?) -> Void) { recorder.stop(done) }

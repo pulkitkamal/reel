@@ -35,6 +35,8 @@ final class FilmRenderer {
     private var fullScreen: MTLTexture
     private var smallScreen: MTLTexture?
     private var fullW = 1152, fullH = 1536
+    /// the size clips and photos are made at, whatever size the screen is drawn at
+    var fullSize: (Int, Int) { (fullW, fullH) }
     private func useSize(small: Bool) {
         if !small {
             if screen !== fullScreen { screen = fullScreen; W = fullW; H = fullH; gpu.screen = screen }

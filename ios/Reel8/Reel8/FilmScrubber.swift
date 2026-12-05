@@ -212,8 +212,10 @@ private struct StripDrawing: View, Animatable {
             .position(x: mid, y: size.height / 2)
         ZStack {
             lens                                 // the glass pill, behind the names
-            // The names: cream outside the pill (fading with distance), orange inside it; then all of them seen through the
-            // lens, which enlarges them a touch inside and bends what crosses its rim, as the Camera app's mode lens does.
+            // The names: cream outside the pill (fading with distance), orange inside it.
+            // (6 Dec, Pulkit: the stray tiny "sage" on the pill's edge) the lens used to bend everything near its rim, so the
+            // next film's name was pulled, squeezed, into the pill's edge. Now only what is inside the pill goes through the
+            // lens; the names outside it stay plain and whole.
             ZStack {
                 ZStack {
                     ForEach(0..<n, id: \.self) { i in
@@ -236,10 +238,10 @@ private struct StripDrawing: View, Animatable {
                 }
                 .frame(width: size.width, height: size.height)
                 .mask(pill.fill(.black))
+                .layerEffect(ShaderLibrary.r8Lens(.float4(Float(mid), Float(size.height / 2), Float(pw / 2), Float(h / 2)), .float(9), .float(Float(press))),
+                             maxSampleOffset: CGSize(width: 24, height: 24))
             }
             .frame(width: size.width, height: size.height)
-            .layerEffect(ShaderLibrary.r8Lens(.float4(Float(mid), Float(size.height / 2), Float(pw / 2), Float(h / 2)), .float(9), .float(Float(press))),
-                         maxSampleOffset: CGSize(width: 24, height: 24))
             .allowsHitTesting(false)
         }
     }

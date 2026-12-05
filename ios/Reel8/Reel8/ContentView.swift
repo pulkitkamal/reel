@@ -1158,20 +1158,24 @@ struct ContentView: View {
         }
     }
 
-    /// One look as a film reel: the scene shows through the reel's round windows, round a hub with the spindle hole.
+    /// (6 Dec, Pulkit: "5 small circles... not okay") One look: the scene fills the whole circle. The reel is only hinted:
+    /// a thin dark rim, and the small hub at the centre with its three key slots, as on a real reel's spindle.
     private func lookCircle(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), size: CGFloat) -> some View {
-        ZStack {
+        let hub = size * 0.26
+        return ZStack {
             LinearGradient(colors: item.colours, startPoint: .top, endPoint: .bottom)
             if let f = item.recipe?.film, let im = FilmPicker.kept[f] {
                 Image(uiImage: im).resizable().scaledToFill()
             }
-            ReelFace().fill(Color(white: 0.11), style: FillStyle(eoFill: true))        // the reel, with its windows cut out
-            ReelFace().stroke(Color.white.opacity(0.16), lineWidth: 0.8)                // every edge picked out, as on metal
-            Circle().fill(Color(white: 0.05)).frame(width: size * 0.09, height: size * 0.09)   // the spindle hole
             if item.recipe == nil {
-                Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(.white.opacity(0.9))
-                    .padding(6).background(Circle().fill(Color(white: 0.11)))
+                Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(R8.text)
+            } else {
+                ReelHub().fill(Color(white: 0.1), style: FillStyle(eoFill: true))
+                    .frame(width: hub, height: hub)
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75))
             }
+            Circle().strokeBorder(Color(white: 0.1), lineWidth: size * 0.05)          // the reel's rim
+            Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75)
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
@@ -1907,17 +1911,20 @@ extension R8 {
 }
 
 
-/// A film reel's face: the disc, less five round windows and a ring of air round the hub.
-struct ReelFace: Shape {
+/// A reel's hub: a small disc with the spindle hole and three key slots round it.
+struct ReelHub: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         let c = CGPoint(x: rect.midX, y: rect.midY), r = min(rect.width, rect.height) / 2
         p.addEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-        let hole = r * 0.27, orbit = r * 0.56
-        for i in 0..<5 {
-            let a = Double(i) * 2 * .pi / 5 - .pi / 2
-            let h = CGPoint(x: c.x + orbit * cos(a), y: c.y + orbit * sin(a))
-            p.addEllipse(in: CGRect(x: h.x - hole, y: h.y - hole, width: 2 * hole, height: 2 * hole))
+        let hole = r * 0.34
+        p.addEllipse(in: CGRect(x: c.x - hole, y: c.y - hole, width: 2 * hole, height: 2 * hole))
+        for i in 0..<3 {                                   // the key slots, joined to nothing so they read as notches
+            let a = Double(i) * 2 * .pi / 3 - .pi / 2
+            let m = CGPoint(x: c.x + r * 0.62 * cos(a), y: c.y + r * 0.62 * sin(a))
+            let w = r * 0.18, h = r * 0.34
+            p.addRoundedRect(in: CGRect(x: m.x - w / 2, y: m.y - h / 2, width: w, height: h), cornerSize: CGSize(width: w / 2, height: w / 2),
+                             transform: CGAffineTransform(translationX: m.x, y: m.y).rotated(by: a + .pi / 2).translatedBy(x: -m.x, y: -m.y))
         }
         return p
     }
