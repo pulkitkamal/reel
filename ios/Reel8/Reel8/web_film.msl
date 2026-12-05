@@ -216,7 +216,7 @@ float3 labFx(float3 g, float4 A, float4 B)
     return g;
 }
 
-fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[buffer(0)]], texture2d<float> uP [[texture(1)]], texture2d<float> uGlow [[texture(2)]], texture2d<float> uHalo [[texture(3)]], texture2d<float> uNoise [[texture(4)]], texture2d<float> uDustTex [[texture(5)]], texture2d<float> uFlare [[texture(6)]], texture2d<float> uLut [[texture(7)]], texture2d<float> uGrainTex [[texture(8)]], sampler uPSmplr [[sampler(1)]], sampler uGlowSmplr [[sampler(2)]], sampler uHaloSmplr [[sampler(3)]], sampler uNoiseSmplr [[sampler(4)]], sampler uDustTexSmplr [[sampler(5)]], sampler uFlareSmplr [[sampler(6)]], sampler uLutSmplr [[sampler(7)]], sampler uGrainTexSmplr [[sampler(8)]])
+fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[buffer(0)]], texture2d<float> uP [[texture(1)]], texture2d<float> uGlow [[texture(2)]], texture2d<float> uHalo [[texture(3)]], texture2d<float> uNoise [[texture(4)]], texture2d<float> uDustTex [[texture(5)]], texture2d<float> uFlare [[texture(6)]], texture2d<float> uLut [[texture(7)]], texture2d<float> uGrainTex [[texture(8)]], texture2d<float> uGate [[texture(9)]], sampler uPSmplr [[sampler(1)]], sampler uGlowSmplr [[sampler(2)]], sampler uHaloSmplr [[sampler(3)]], sampler uNoiseSmplr [[sampler(4)]], sampler uDustTexSmplr [[sampler(5)]], sampler uFlareSmplr [[sampler(6)]], sampler uLutSmplr [[sampler(7)]], sampler uGrainTexSmplr [[sampler(8)]], sampler uGateSmplr [[sampler(9)]])
 {
     fs_film_out out = {};
     float W = v_179.uOut.x;
@@ -689,29 +689,27 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         base = mix(base, float3(1.0, 0.9700000286102294921875, 0.89999997615814208984375) * v_179.uFlicker, float3(1.0 - smoothstep(-2.0, 2.0, dh)));
         outc = mix(base, g, float3(inside));
     }
-    // the film frame (4 Dec, rebuilt; Pulkit: the first one was "too mechanical. in reality it's not, there are blur, colour
-    // leaking"): no sprocket hole, no hard line. The edge wanders and is out of focus, more in some places than others;
-    // the lens leaves a thin blue rim toward the corners; and bright parts of the picture spill a little light into the black.
+    // the film frame (5 Dec, third time; Pulkit: the drawn ones "look fake"). Now a picture of a real-looking empty gate
+    // (gate_s8.png, 1024 x 1536, white where the picture shows, black around it, with its own fluff, hair and warm rim).
+    // Its four corners keep their size and only the straight sides stretch, so one picture fits every shape; for a wide
+    // picture it is turned on its side. It sits a hair differently each frame (uLab3.zw).
     if (v_179.uLab2.z > 0.5)
     {
-        float2 c0 = float2(W, H) * 0.5;
-        float2 hf = c0 - float2(0.032 * m);
-        float rc = 0.055 * m;
-        float2 Pg = P + v_179.uLab3.zw * m;                                                        // the frame sits a hair differently each frame
-        float2 qd = abs(Pg - c0) - (hf - float2(rc));
-        float gd = length(fast::max(qd, float2(0.0))) + fast::min(fast::max(qd.x, qd.y), 0.0) - rc;
-        float2 nq = Pg / m;
-        float n1 = uNoise.sample(uNoiseSmplr, nq * 0.009 + float2(0.17, 0.61)).x;                // slow waves along the edge
-        float n2 = uNoise.sample(uNoiseSmplr, nq * 0.04 + float2(0.43, 0.07)).z;                 // smaller wobbles
-        float nb = uNoise.sample(uNoiseSmplr, nq * 0.006 + float2(0.71, 0.23)).y;                // how far out of focus the edge is here
-        gd += (n1 - 0.5) * 0.032 * m + (n2 - 0.5) * 0.010 * m;
-        float soft = (0.004 + 0.010 * fast::clamp((nb - 0.5) * 3.0 + 0.5, 0.0, 1.0)) * m;
-        float2 dv = (Pg - c0) / (0.5 * m);
-        float ca = 0.0011 * m * (0.3 + dot(dv, dv));                                             // red and blue part ways toward the corners
-        float3 gk = float3(smoothstep(-soft, soft, gd + ca), smoothstep(-soft, soft, gd), smoothstep(-soft, soft, gd - ca));
-        outc *= 1.0 - 0.18 * exp(-fast::max(-gd, 0.0) / (0.03 * m));                            // light falls off just inside the frame
-        float3 spill = sqrt(fast::max(gw, float3(0.0))) * exp(-fast::max(gd, 0.0) / (0.022 * m)) * 0.45 * float3(1.0, 0.86, 0.72);
-        outc = mix(outc, float3(0.012, 0.011, 0.010) + spill, gk);
+        float2 Pg = P + v_179.uLab3.zw * m;
+        bool wide = W > H;
+        float2 gq = wide ? float2(Pg.y, Pg.x) : Pg;
+        float2 gdim = wide ? float2(H, W) : float2(W, H);
+        float gs = gdim.x / 1024.0;                              // screen dots for each dot of the gate picture
+        float2 gu = gq / gs;
+        float2 gtot = gdim / gs;
+        float2 gsz = float2(1024.0, 1472.0);                     // the part of the picture that is used (32 dots of black cut from top and foot)
+        float gc = 200.0;                                        // how much of each end is a corner, kept as it is
+        float2 gmid = (gsz - float2(2.0 * gc)) / fast::max(gtot - float2(2.0 * gc), float2(1.0));
+        float2 gi;
+        gi.x = (gu.x < gc) ? gu.x : ((gu.x > gtot.x - gc) ? (gsz.x - (gtot.x - gu.x)) : (gc + (gu.x - gc) * gmid.x));
+        gi.y = (gu.y < gc) ? gu.y : ((gu.y > gtot.y - gc) ? (gsz.y - (gtot.y - gu.y)) : (gc + (gu.y - gc) * gmid.y));
+        float3 gate = uGate.sample(uGateSmplr, (gi + float2(0.0, 32.0)) / float2(1024.0, 1536.0)).xyz;
+        outc = outc * gate + float3(0.012, 0.011, 0.010) * (float3(1.0) - gate);
     }
     out.oColor = float4(fast::clamp(outc, float3(0.0), float3(1.0)), 1.0);
     return out;

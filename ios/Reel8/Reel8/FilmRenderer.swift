@@ -40,6 +40,7 @@ final class FilmRenderer {
         return t
     }
     private let noiseTex: MTLTexture, grainTex: MTLTexture, dustTex: MTLTexture
+    private var gateTex: MTLTexture?
     private var smudgeTex: MTLTexture?                // the web's SMUDGE_IMG: how thick the grease is from place to place
 
     weak var layer: CAMetalLayer?
@@ -101,6 +102,9 @@ final class FilmRenderer {
         }
         guard let n = pic("noise_512", mips: false), let gr = pic("grain_1024", mips: false), let du = pic("dust_atlas", mips: true) else { return nil }
         noiseTex = n; grainTex = gr; dustTex = du
+        let gt = pic("gate_s8", mips: false)                  // (5 Dec) the film frame's picture; without it the frame stays off
+        gateTex = gt
+        if let gt { gpu.register(gt, .clamp) }
         gpu.register(n, .wrap); gpu.register(gr, .wrap); gpu.register(du, .mip)
         if let sm = pic("smudge_dirt", mips: false) { gpu.register(sm, .clamp); smudgeTex = sm }
         gpu.register(screen, .clamp)
@@ -502,7 +506,7 @@ final class FilmRenderer {
         cb = nb; gpu.cb = nb
         // the film itself
         gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(7, HB2.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex); gpu.bind(4, noiseTex)
-        gpu.bind(5, lt ?? noiseTex); gpu.bind(6, grainTex)
+        gpu.bind(5, lt ?? noiseTex); gpu.bind(6, grainTex); gpu.bind(8, gateTex ?? noiseTex)
         let GM = Self.GM, gpx = Float(min(W, H)) / 1080
         let stG = st.grain * WebData.s8GrainMul
         let D = damage
@@ -517,6 +521,7 @@ final class FilmRenderer {
         U["uHalE"] = .f(1)
         U["uShoulder"] = .f(WebData.lookShoulder)
         U["uNoise"] = .tex(2)
+        U["uGate"] = .tex(8)
         U["uDustTex"] = .tex(3)
         U["uFlare"] = .tex(4)
         U["uFl"] = .f(0)
@@ -567,7 +572,7 @@ final class FilmRenderer {
         let lb = s.lab, stops = lb.push * 2
         U["uGrain"] = .f(stG * s.grainAmt * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
-        U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
+        U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
         // (4 Dec) on the Sharp frame the outline and the smear were measured in its smaller dots, so both came out about half
         // as wide as on Film. They now grow with the frame, and look the same on both.
         let labK = max(1, Float(min(pw, ph)) / 520)
