@@ -137,6 +137,7 @@ struct ContentView: View {
                     } else {
                         GlassGroup(spacing: 0) {                 // one group, as Apple asks, so the glass is drawn together
                             VStack(spacing: 16) {
+                                filmRow
                                 if developing { developHint; developRow } else { controlRow; bottomRow }
                             }
                         }
@@ -288,6 +289,26 @@ struct ContentView: View {
         }
     }
 
+    /// (5 Dec) one row at the thumb, under the picture: the camera, its films, and a plus to add more films to it
+    private var filmRow: some View {
+        HStack(spacing: 6) {
+            if !developing {
+                CameraButton(camera: camera) {
+                    guard !recording else { say("Stop recording to change camera."); return }
+                    showCameras = true; tick()
+                }
+                .tipAnchor("camera")
+            }
+            filmStrip.tipAnchor("strip")
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
+                                             .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                                     startPoint: .leading, endPoint: .trailing)
+                    .padding(.vertical, -16))      // taller than the row: the pill swells when pressed and must not be cut
+            if !recording && !developing { AddFilmButton { showFilms = true; tick() }.tipAnchor("films") }
+        }
+        .frame(height: R8.round)
+    }
+
     // MARK: - the picture
     private var viewfinder: some View {
         GeometryReader { g in
@@ -328,33 +349,8 @@ struct ContentView: View {
                     }
                     .animation(.easeOut(duration: 0.2), value: dialShown)
                     .overlay(alignment: .top) { finderControls.padding(12) }         // 18 fps and the torch in the top corners
-                    .overlay(alignment: .bottom) {                 // a soft blur and darkening rising from the foot, behind the films
-                        // a plain dark fade (3 Dec): a live blur here re-blurred the moving picture every frame and made the app lag
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: 0.5),
-                                               .init(color: .black.opacity(0.7), location: 1)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 120)
-                        .opacity(showMore ? 0 : 1)                 // (4 Dec) not under the film's name: two fades stacked looked muddy
-                        .allowsHitTesting(false)
-                    }
-                    .overlay(alignment: .bottom) {
-                        // (5 Dec) one row at the thumb: the camera, its films, and a plus to add more films to it
-                        HStack(spacing: 6) {
-                            if !developing {
-                                CameraButton(camera: camera) {
-                                    guard !recording else { say("Stop recording to change camera."); return }
-                                    showCameras = true; tick()
-                                }
-                                .tipAnchor("camera")
-                            }
-                            filmStrip.tipAnchor("strip")
-                                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
-                                                             .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
-                                                     startPoint: .leading, endPoint: .trailing)
-                                    .padding(.vertical, -16))      // taller than the row: the pill swells when pressed and must not be cut
-                            if !recording && !developing { AddFilmButton { showFilms = true; tick() }.tipAnchor("films") }
-                        }
-                        .padding(.horizontal, 12).padding(.bottom, 12).opacity(showMore ? 0 : 1)
-                    }
+                    // (5 Dec, Pulkit) the camera and film row left the picture: it sits under it now, above the zoom row,
+                    // and the dark fade that stood behind it went with it. The picture is clear to its foot.
                     // (4 Dec) where the two finger tips point: the right side for light, the middle for holding
                     .overlay(alignment: .trailing) { Color.clear.frame(width: 96, height: 200).tipAnchor("light").padding(.trailing, 12) }
                     .overlay { Color.clear.frame(width: 120, height: 120).tipAnchor("hold") }
