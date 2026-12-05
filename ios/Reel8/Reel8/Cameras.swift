@@ -158,7 +158,6 @@ extension Cameras {
 struct PickForMe: View {
     @AppStorage("favs") private var favs = ""
     @AppStorage("cam") private var camID = "reel"
-    @AppStorage("autoFilm") private var autoFilm = false
     var done: (String) -> Void = { _ in }
     var body: some View {
         Button {

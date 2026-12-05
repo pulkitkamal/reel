@@ -13,7 +13,6 @@ struct FilmTray: View {
     @State private var pics: [String: UIImage] = FilmPicker.kept
     @State private var busy = false                 // the small pictures are being made: films cannot be changed for those seconds
     @AppStorage("favs") private var favs = ""
-    @AppStorage("autoFilm") private var autoFilm = false
     @State private var nudge = 0
     @State private var pickedFor: String?           // "Picked for Super 8", for a moment after the wand
     static let height: CGFloat = 252
@@ -109,7 +108,6 @@ struct FilmTray: View {
         return Button {
             guard let i = Films.all.firstIndex(where: { $0.id == f.id }), i != filmIndex else { return }
             Haptics.tick()
-            autoFilm = false                                // a film chosen by hand: Auto steps aside
             filmIndex = i                                   // the picture above shows this film straight away
         } label: {
             VStack(spacing: 6) {

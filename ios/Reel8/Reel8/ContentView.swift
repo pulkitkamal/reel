@@ -40,8 +40,6 @@ struct ContentView: View {
     // foot of the picture on the left, what it is called and what it does, for a few seconds
     @State private var focusAt: CGPoint?                 // (5 Dec) where the picture was tapped to focus, as a share of it
     @State private var modeNote: Int?
-    @AppStorage("autoFilm") private var autoFilm = false     // (5 Dec) Auto: the camera picks the film from the light
-    @State private var autoWant = -1                         // the film Auto would pick; it changes only once this has held twice
     @State private var paused = false                        // (5 Dec) a clip is paused
     @State private var pausedTotal: TimeInterval = 0
     @State private var pauseBegan: Date?
@@ -231,7 +229,6 @@ struct ContentView: View {
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
             cam.onFilmPicked = { i in                                     // Camera Control: slide along the side button for films
                 guard !recording, Films.all.indices.contains(i), i != filmIndex else { return }
-                autoFilm = false
                 withAnimation(.snappy) { filmIndex = i }; tick()
             }
             cam.showFilm(filmIndex)
@@ -276,7 +273,6 @@ struct ContentView: View {
                 say("Recording stopped. The clip could not be kept.")
             }
         }
-        .onReceive(Self.autoClock) { _ in autoPick() }           // Auto film looks at the light every 2 seconds
         .onChange(of: phase) { _, p in
             if p == .active { cam.start(); Recorder.checkRoom() } else if p == .background { stopIfRecording(); cam.stop() }
         }
@@ -530,13 +526,10 @@ struct ContentView: View {
     /// The strip, as the Camera app's modes: drag it and let go, it settles on the film in the middle. Tap the film in use for its settings.
     private var filmStrip: some View {
         let vis = visibleFilms
-        // (5 Dec, Pulkit: "auto choose filters if someone's confused") "Auto" is the first name in the row
-        return FilmScrubber(names: ["Auto"] + vis.map { Films.all[$0].name }, icons: ["wand.and.stars"] + vis.map { Films.all[$0].icon },
-                     index: Binding(get: { autoFilm ? 0 : (vis.firstIndex(of: filmIndex) ?? 0) + 1 },
-                                    set: { i in
-                                        if i == 0 { autoFilm = true; autoWant = -1; autoPick(now: true) }
-                                        else if vis.indices.contains(i - 1) { autoFilm = false; filmIndex = vis[i - 1] }
-                                    }),
+        // (5 Dec, Pulkit: "the auto button automatically changes the filter by itself... people won't like it") the "Auto"
+        // name that changed the film by the light is gone. The wand in the film tray fills the row with ten films instead.
+        return FilmScrubber(names: vis.map { Films.all[$0].name }, icons: vis.map { Films.all[$0].icon },
+                     index: Binding(get: { vis.firstIndex(of: filmIndex) ?? 0 }, set: { i in if vis.indices.contains(i) { filmIndex = vis[i] } }),
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true } })
     }
@@ -564,29 +557,6 @@ struct ContentView: View {
         .accessibilityValue(shape)
     }
 
-    /// Auto film. It reads the light, never the subject: how dark it is and whether the light is warm (lamps) or cool
-    /// (shade). Each kind of light has films in order of liking; the first one in this camera's row wins, and if the row
-    /// has none of them, the first of all. A film must be the pick twice running (2 seconds apart) before the picture
-    /// changes, so it does not flicker between two films, and it never changes during a clip.
-    private static let autoClock = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
-    private static let autoLists: [[String]] = [
-        ["500T", "NOCTAR", "NOIRA", "ESPRESSO", "BW"],            // 0 dark
-        ["200T", "500T", "MOCHA", "CHAI", "EKTAR"],               // 1 indoors, warm lamps
-        ["400H", "100D", "P400", "MATCHA", "250D"],               // 2 outdoors, cool: shade, cloud
-        ["50D", "GOLD", "250D", "VELVIA", "K64", "100D"],         // 3 outdoors, bright
-        ["250D", "400H", "P400", "200T", "EKTAR"],                // 4 indoors by daylight
-    ]
-    private func autoPick(now: Bool = false) {
-        guard autoFilm, launched, !recording, !showMore, !developing, !showTray, !showFilms, !showShots, !switching, !bursting,
-              let l = cam.light else { return }
-        let kind = l.work > 12 ? 0 : (l.kelvin < 3800 && l.work > 0.5) ? 1 : l.work <= 0.5 ? (l.kelvin > 6500 ? 2 : 3) : 4
-        let row = Set(visibleFilms.map { Films.all[$0].id }), list = Self.autoLists[kind]
-        guard let id = list.first(where: { row.contains($0) }) ?? list.first, let i = Films.all.firstIndex(where: { $0.id == id }) else { return }
-        if i == autoWant || now {
-            if i != filmIndex { withAnimation(.snappy) { filmIndex = i } }
-        }
-        autoWant = i
-    }
     private func pauseTap() {
         guard recording else { return }
         paused.toggle()
@@ -599,7 +569,7 @@ struct ContentView: View {
     private var filmLabel: some View {
         // (later, Pulkit: "Plastic cam / kiwi c200") the camera, then the film's name and type
         let type = film.id.lowercased() == film.name.lowercased() ? "" : " \(film.id.lowercased())"
-        return Text(camera.name + " / " + film.name + type + (autoFilm ? " · auto" : ""))
+        return Text(camera.name + " / " + film.name + type)
             .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.6))
             .shadow(color: .black.opacity(0.6), radius: 4, y: 1)
             .lineLimit(1)
@@ -1150,7 +1120,6 @@ struct ContentView: View {
         guard !recording else { say("Stop recording to use a recipe."); return false }
         // (audit G) a recipe made on another camera brings that camera with it: its picture size and film speed come too
         if let c = r.cam, c != camID, let its = Cameras.usable.first(where: { $0.id == c }) { setCamera(its) }
-        autoFilm = false
         if let i = Films.all.firstIndex(where: { $0.id == r.film }), i != filmIndex { withAnimation(.snappy) { filmIndex = i } }
         withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = RecipeCode.apply(r.vals, to: look) }
         UserDefaults.standard.set(r.id.uuidString, forKey: "recipeNow")

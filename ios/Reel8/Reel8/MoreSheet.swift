@@ -687,7 +687,9 @@ struct FilmPicker: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
-                .opacity(!on && full ? 0.45 : 1)
+                // (5 Dec, Pulkit's wife: "all the films look the same") with the row full, every other film was dimmed to
+                // under half: on this screen, made for comparing films, that turned them all into one dark brown. They
+                // stay at full strength now; the line under the title and the shake still say the row is full.
                 .contentShape(Rectangle())
         }
         .buttonStyle(GlassPress())
