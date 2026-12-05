@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import AVKit
 
 /// Reel 8, laid out as Pulkit's design (3 Dec): film speed and torch on top, the picture, a strip of films,
