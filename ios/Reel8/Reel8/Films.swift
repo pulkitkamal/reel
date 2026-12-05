@@ -45,7 +45,7 @@ enum Films {
         Film(id: "MOCHA", name: "mocha", about: "Latte, darker. Chocolate browns", family: "latte"),
         Film(id: "CHAI", name: "chai", about: "Bold, warm and golden", family: "latte"),
         Film(id: "MATCHA", name: "matcha", about: "Latte with a cool sky and teal shadows", family: "latte"),
-        Film(id: "ESPRESSO", name: "espresso", about: "Deep red-brown. Hard contrast", family: "latte"),
+        Film(id: "ESPRESSO", name: "espresso", about: "Deep wine red. Hard contrast", family: "latte"),
         Film(id: "CORTADO", name: "cortado", about: "Latte, milky and soft", family: "latte"),
         Film(id: "BW", name: "grafit", about: "Soft black and white", family: "bw"),
         Film(id: "CINDRA", name: "cindra", about: "Faded green. Soft and washed", family: "odd"),
