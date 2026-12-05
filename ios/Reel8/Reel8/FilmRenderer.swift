@@ -638,7 +638,7 @@ final class FilmRenderer {
         }
         var target0: (CVPixelBuffer, CVMetalTexture)?
         if let rec = recorder, rec.isRecording, let target = rec.makeTarget(cache: cache),
-           let t = CVMetalTextureGetTexture(target.1), let blit = cb.makeBlitCommandEncoder() {
+           let t = CVMetalTextureGetTexture(target.1), t.width == screen.width, t.height == screen.height, let blit = cb.makeBlitCommandEncoder() {
             blit.copy(from: screen, to: t); blit.endEncoding(); target0 = target
         }
         var snap: MTLTexture?

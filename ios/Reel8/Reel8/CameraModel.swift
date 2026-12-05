@@ -207,11 +207,23 @@ final class CameraModel: NSObject, ObservableObject,
     }
 
     func flip() {
+        // (5 Dec) allowed while filming: the clip waits for the moment the camera needs to turn, then goes straight on
+        let rec = recorder.isRecording
+        if rec { recorder.hold(true) }
         videoQueue.async {
             self.facingFront.toggle()
             self.configure()
             if !self.session.isRunning { self.session.startRunning() }
+            if rec { self.recorder.hold(false) }
         }
+    }
+    func pauseRecording(_ on: Bool) { recorder.pause(on) }
+    /// (5 Dec, Auto film) What the light is like: how hard the camera is working to see (ISO x shutter time: small in
+    /// sun, large in the dark) and the colour of the light in kelvin (low for lamps, high for shade).
+    var light: (work: Double, kelvin: Double)? {
+        guard let dev = device else { return nil }
+        let k = Double(dev.temperatureAndTintValues(for: dev.deviceWhiteBalanceGains).temperature)
+        return (Double(dev.iso) * dev.exposureDuration.seconds, k)
     }
 
     /// (5 Dec) Is the scene dark enough to want the light? Judged the way the camera itself judges: how long the shutter

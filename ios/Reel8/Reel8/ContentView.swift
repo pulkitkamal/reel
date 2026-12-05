@@ -39,6 +39,11 @@ struct ContentView: View {
     // foot of the picture on the left, what it is called and what it does, for a few seconds
     @State private var focusAt: CGPoint?                 // (5 Dec) where the picture was tapped to focus, as a share of it
     @State private var modeNote: Int?
+    @AppStorage("autoFilm") private var autoFilm = false     // (5 Dec) Auto: the camera picks the film from the light
+    @State private var autoWant = -1                         // the film Auto would pick; it changes only once this has held twice
+    @State private var paused = false                        // (5 Dec) a clip is paused
+    @State private var pausedTotal: TimeInterval = 0
+    @State private var pauseBegan: Date?
     static let modeWords: [(String, String)] = [
         ("Video", "Press the button to start filming, press again to stop."),
         ("Step print", "Video with dreamy, stuttering movement that leaves trails."),
@@ -224,6 +229,7 @@ struct ContentView: View {
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
             cam.onFilmPicked = { i in                                     // Camera Control: slide along the side button for films
                 guard !recording, Films.all.indices.contains(i), i != filmIndex else { return }
+                autoFilm = false
                 withAnimation(.snappy) { filmIndex = i }; tick()
             }
             cam.showFilm(filmIndex)
@@ -268,6 +274,7 @@ struct ContentView: View {
                 say("Recording stopped. The clip could not be kept.")
             }
         }
+        .onReceive(Self.autoClock) { _ in autoPick() }           // Auto film looks at the light every 2 seconds
         .onChange(of: phase) { _, p in
             if p == .active { cam.start() } else if p == .background { stopIfRecording(); cam.stop() }
         }
@@ -389,6 +396,9 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottomTrailing) {              // (5 Dec, Pulkit) the flash, at the picture's bottom right, nearest the thumb
                         if !showMore && !developing { torchButton.padding(12).transition(.opacity) }
+                    }
+                    .overlay(alignment: .topLeading) {                  // (5 Dec, Pulkit) "small film type text written on top left. bit faded."
+                        if !showMore && !developing { filmLabel.padding(.leading, 16).padding(.top, 14).transition(.opacity) }
                     }
                     .overlay(alignment: .bottomLeading) {
                         if !showMore && !developing { shapeButton.padding(12).transition(.opacity) }
@@ -516,8 +526,13 @@ struct ContentView: View {
     /// The strip, as the Camera app's modes: drag it and let go, it settles on the film in the middle. Tap the film in use for its settings.
     private var filmStrip: some View {
         let vis = visibleFilms
-        return FilmScrubber(names: vis.map { Films.all[$0].name }, icons: vis.map { Films.all[$0].icon },
-                     index: Binding(get: { vis.firstIndex(of: filmIndex) ?? 0 }, set: { i in if vis.indices.contains(i) { filmIndex = vis[i] } }),
+        // (5 Dec, Pulkit: "auto choose filters if someone's confused") "Auto" is the first name in the row
+        return FilmScrubber(names: ["Auto"] + vis.map { Films.all[$0].name }, icons: ["wand.and.stars"] + vis.map { Films.all[$0].icon },
+                     index: Binding(get: { autoFilm ? 0 : (vis.firstIndex(of: filmIndex) ?? 0) + 1 },
+                                    set: { i in
+                                        if i == 0 { autoFilm = true; autoWant = -1; autoPick(now: true) }
+                                        else if vis.indices.contains(i - 1) { autoFilm = false; filmIndex = vis[i - 1] }
+                                    }),
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true } })
     }
@@ -542,6 +557,50 @@ struct ContentView: View {
         .buttonStyle(GlassPress())
         .accessibilityLabel("Picture shape")
         .accessibilityValue(shape)
+    }
+
+    /// Auto film. It reads the light, never the subject: how dark it is and whether the light is warm (lamps) or cool
+    /// (shade). Each kind of light has films in order of liking; the first one in this camera's row wins, and if the row
+    /// has none of them, the first of all. A film must be the pick twice running (2 seconds apart) before the picture
+    /// changes, so it does not flicker between two films, and it never changes during a clip.
+    private static let autoClock = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
+    private static let autoLists: [[String]] = [
+        ["500T", "NOCTAR", "NOIRA", "ESPRESSO", "BW"],            // 0 dark
+        ["200T", "500T", "MOCHA", "CHAI", "EKTAR"],               // 1 indoors, warm lamps
+        ["400H", "100D", "P400", "MATCHA", "250D"],               // 2 outdoors, cool: shade, cloud
+        ["50D", "GOLD", "250D", "VELVIA", "K64", "100D"],         // 3 outdoors, bright
+        ["250D", "400H", "P400", "200T", "EKTAR"],                // 4 indoors by daylight
+    ]
+    private func autoPick(now: Bool = false) {
+        guard autoFilm, launched, !recording, !showMore, !developing, !showTray, !showFilms, !showShots, !switching, !bursting,
+              let l = cam.light else { return }
+        let kind = l.work > 12 ? 0 : (l.kelvin < 3800 && l.work > 0.5) ? 1 : l.work <= 0.5 ? (l.kelvin > 6500 ? 2 : 3) : 4
+        let row = Set(visibleFilms.map { Films.all[$0].id }), list = Self.autoLists[kind]
+        guard let id = list.first(where: { row.contains($0) }) ?? list.first, let i = Films.all.firstIndex(where: { $0.id == id }) else { return }
+        if i == autoWant || now {
+            if i != filmIndex { withAnimation(.snappy) { filmIndex = i } }
+        }
+        autoWant = i
+    }
+    private func pauseTap() {
+        guard recording else { return }
+        paused.toggle()
+        cam.pauseRecording(paused)
+        if paused { pauseBegan = Date() } else if let b = pauseBegan { pausedTotal += Date().timeIntervalSince(b); pauseBegan = nil }
+        tick()
+        say(paused ? "Paused" : "Recording")
+    }
+    /// the film in use, small and faint in the picture's top left: its name and its type ("velo · 250D")
+    private var filmLabel: some View {
+        let type = film.id.lowercased() == film.name.lowercased() ? "" : " · \(film.id)"
+        return Text((autoFilm ? "Auto · " : "") + film.name + type)
+            .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.6))
+            .shadow(color: .black.opacity(0.6), radius: 4, y: 1)
+            .lineLimit(1)
+            .contentTransition(.opacity)
+            .animation(.easeOut(duration: 0.25), value: film.id)
+            .allowsHitTesting(false)
+            .accessibilityLabel("Film: \(film.name)")
     }
 
     private var torchButton: some View {
@@ -721,12 +780,16 @@ struct ContentView: View {
     private var bottomRow: some View {
         HStack(spacing: 40) {
             Button {
-                // (5 Dec, audit H) not while filming: the clip went on recording behind the card
-                guard !recording else { say("Stop recording to open Shots."); return }
+                // (5 Dec) while filming this is the pause button: Shots cannot open then (the clip went on behind the card)
+                guard !recording else { pauseTap(); return }
                 showShots = true
             } label: {
                 Group {
-                    if let first = shots.list.first, let t = first.thumb {
+                    if recording {
+                        Image(systemName: paused ? "play" : "pause").font(R8.iconFont).foregroundStyle(paused ? R8.accent : R8.text)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    else if let first = shots.list.first, let t = first.thumb {
                         Image(uiImage: t).resizable().scaledToFill()
                             .id(first.id)                                                    // a new shot pops in
                             .transition(.scale(scale: 0.3).combined(with: .opacity))
@@ -737,10 +800,10 @@ struct ContentView: View {
                 .frame(width: 44, height: 44).clipShape(Circle()).containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
-            .accessibilityLabel("Open clips and photos")
+            .accessibilityLabel(recording ? (paused ? "Go on recording" : "Pause recording") : "Open clips and photos")
             shutter
             Button {
-                guard !recording else { return }; cam.flip(); tick()
+                cam.flip(); tick()                       // (5 Dec) also while filming: the clip carries on with the other camera
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { flipTurns += 1 }
             } label: {
                 Image(systemName: "arrow.triangle.2.circlepath").font(R8.iconFont).foregroundStyle(R8.text)
@@ -787,6 +850,7 @@ struct ContentView: View {
             if !lit && flashMode == 2 && !bursting { flashMode = 0 }
         }
         .onChange(of: recording) { _, on in
+            paused = false; pausedTotal = 0; pauseBegan = nil       // every clip starts and ends unpaused
             if on { showTray = false }                  // (5 Dec, audit) the tray could change the film in the middle of a clip
             if !on && autoLit { autoLit = false; cam.setTorch(false) }
             if !on { cam.renderer?.turnGate() }          // (audit F) the film frame turns between clips, never as one starts       // the clip is over: Auto's light goes off
@@ -799,15 +863,16 @@ struct ContentView: View {
 
     private var recBadge: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let s = Int(ctx.date.timeIntervalSince(recStart))
+            let s = max(0, Int((pauseBegan ?? ctx.date).timeIntervalSince(recStart) - pausedTotal))     // the clip's own length: paused time is not in it
             HStack(spacing: 6) {
+                if paused { Image(systemName: "pause.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.white) } else {
                 Circle().fill(.white).frame(width: 6, height: 6)
-                    .phaseAnimator([1.0, 0.25]) { dot, a in dot.opacity(a) } animation: { _ in .easeInOut(duration: 0.6) }
+                    .phaseAnimator([1.0, 0.25]) { dot, a in dot.opacity(a) } animation: { _ in .easeInOut(duration: 0.6) } }
                 Text(String(format: "%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60))
                     .font(.system(size: 13, weight: .semibold).monospacedDigit()).foregroundStyle(.white)
                     .contentTransition(.numericText())
             }
-            .padding(.horizontal, 10).padding(.vertical, 5).background(Color.red, in: Capsule())
+            .padding(.horizontal, 10).padding(.vertical, 5).background(paused ? Color(white: 0.3) : Color.red, in: Capsule())
         }
         .allowsHitTesting(false)
     }
@@ -1066,6 +1131,7 @@ struct ContentView: View {
         guard !recording else { say("Stop recording to use a recipe."); return false }
         // (audit G) a recipe made on another camera brings that camera with it: its picture size and film speed come too
         if let c = r.cam, c != camID, let its = Cameras.usable.first(where: { $0.id == c }) { setCamera(its) }
+        autoFilm = false
         if let i = Films.all.firstIndex(where: { $0.id == r.film }), i != filmIndex { withAnimation(.snappy) { filmIndex = i } }
         withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = RecipeCode.apply(r.vals, to: look) }
         UserDefaults.standard.set(r.id.uuidString, forKey: "recipeNow")

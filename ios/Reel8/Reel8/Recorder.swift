@@ -25,6 +25,15 @@ final class Recorder {
     var onLowSpace: (() -> Void)?
     var onFail: (() -> Void)?
     private var frames = 0, told = false
+    // (5 Dec, Pulkit: "while shooting videos, i'd like to be able to shift front and back cam, have a pause button")
+    // A pause leaves nothing in the clip: no pictures and no sound are written, and when filming goes on, the time that
+    // passed is taken out of every later picture and sound, so the clip runs straight on. Turning to the other camera
+    // uses the same thing for the moment the camera needs (held).
+    private var userPaused = false, held = false, waitVideo = false
+    private var offset = CMTime.zero, lastRaw = CMTime.invalid, audioEnd = CMTime.invalid
+    var isPaused: Bool { lock.lock(); defer { lock.unlock() }; return userPaused }
+    func pause(_ on: Bool) { lock.lock(); let was = userPaused || held; userPaused = on; if was && !(userPaused || held) { waitVideo = true }; lock.unlock() }
+    func hold(_ on: Bool) { lock.lock(); let was = userPaused || held; held = on; if was && !(userPaused || held) { waitVideo = true }; lock.unlock() }
     static func freeMB() -> Int {
         let v = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         return Int((v?.volumeAvailableCapacityForImportantUsage ?? Int64.max / 2) / 1_048_576)
@@ -66,6 +75,7 @@ final class Recorder {
         lock.lock()
         writer = w; vIn = v; aIn = a; adaptor = ad; url = u; started = false; _rec = true
         firstT = .invalid; lastT = .invalid; frames = 0; told = false
+        userPaused = false; held = false; waitVideo = false; offset = .zero; lastRaw = .invalid; audioEnd = .invalid
         soundCfg = cfg; stripe = nil
         lock.unlock()
         return true
@@ -89,20 +99,49 @@ final class Recorder {
         lock.lock(); defer { lock.unlock() }
         if _rec, let w = writer, w.status == .failed, !told { told = true; let f = onFail; DispatchQueue.main.async { f?() } }
         guard _rec, let w = writer, let v = vIn, let ad = adaptor, w.status == .writing else { return }
+        if userPaused || held { return }
         frames += 1
         if frames % 48 == 0, !told, Self.freeMB() < 80 { told = true; let f = onLowSpace; DispatchQueue.main.async { f?() } }
-        if !started { w.startSession(atSourceTime: time); started = true; firstT = time }
-        if v.isReadyForMoreMediaData, ad.append(pb, withPresentationTime: time) { lastT = time }
+        if waitVideo, lastRaw.isValid {                 // filming goes on: the time away, less one film frame, comes out of the clip
+            let gap = time - lastRaw - CMTime(value: 1, timescale: CMTimeScale(max(1, soundCfg.fps)))
+            if gap > .zero { offset = offset + gap }
+        }
+        waitVideo = false
+        lastRaw = time
+        let t = time - offset
+        if !started { w.startSession(atSourceTime: t); started = true; firstT = t }
+        if lastT.isValid, t <= lastT { return }         // never a picture at or before the one already written
+        if v.isReadyForMoreMediaData, ad.append(pb, withPresentationTime: t) { lastT = t }
     }
 
     func appendAudio(_ sb: CMSampleBuffer) {
         lock.lock(); defer { lock.unlock() }
-        guard _rec, started, let w = writer, let a = aIn, w.status == .writing, a.isReadyForMoreMediaData else { return }
+        guard _rec, started, !userPaused, !held, !waitVideo, let w = writer, let a = aIn, w.status == .writing, a.isReadyForMoreMediaData else { return }
         if stripe == nil, let fd = CMSampleBufferGetFormatDescription(sb), let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee {
             stripe = SoundStripe(rate: asbd.mSampleRate, whirr: soundCfg.whirr, fps: soundCfg.fps)
         }
         stripe?.process(sb)
-        a.append(sb)
+        var out = sb
+        if offset != .zero {                            // after a pause: the sound is moved back by the same time as the pictures
+            var n: CMItemCount = 0
+            CMSampleBufferGetSampleTimingInfoArray(sb, entryCount: 0, arrayToFill: nil, entriesNeededOut: &n)
+            guard n > 0 else { return }
+            var info = [CMSampleTimingInfo](repeating: CMSampleTimingInfo(), count: n)
+            CMSampleBufferGetSampleTimingInfoArray(sb, entryCount: n, arrayToFill: &info, entriesNeededOut: &n)
+            for i in 0..<n {
+                info[i].presentationTimeStamp = info[i].presentationTimeStamp - offset
+                if info[i].decodeTimeStamp.isValid { info[i].decodeTimeStamp = info[i].decodeTimeStamp - offset }
+            }
+            var copy: CMSampleBuffer?
+            CMSampleBufferCreateCopyWithNewTiming(allocator: nil, sampleBuffer: sb, sampleTimingEntryCount: n, sampleTimingArray: &info, sampleBufferOut: &copy)
+            guard let copy else { return }
+            out = copy
+        }
+        let at = CMSampleBufferGetPresentationTimeStamp(out)
+        if audioEnd.isValid, at < audioEnd { return }   // never sound that overlaps what is already written
+        let d = CMSampleBufferGetDuration(out)
+        audioEnd = d.isValid ? at + d : at
+        a.append(out)
     }
 
     /// Stops. done(the clip's file) when it is written, nil if nothing was recorded.
