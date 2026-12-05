@@ -179,6 +179,28 @@ final class CameraModel: NSObject, ObservableObject,
             if autoExp, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
         }
         dev.unlockForConfiguration()
+        // (5 Dec, Pulkit: "day time exposure is crazy") A tap used to move the brightness reading to that spot and leave it
+        // there for good. Tap something in shade, even by accident, and every later shot in daylight was judged from that
+        // dark spot and came out far too bright. Now the reading goes back to the middle of the picture six seconds after
+        // the last tap, as the iPhone's own camera lets go after a while.
+        focusToken += 1
+        let mine = focusToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            guard let self, self.focusToken == mine else { return }
+            self.centreMetering()
+        }
+    }
+    private var focusToken = 0
+    /// focus and brightness are judged from the middle of the picture again
+    func centreMetering() {
+        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+        let mid = CGPoint(x: 0.5, y: 0.5)
+        if dev.isFocusPointOfInterestSupported { dev.focusPointOfInterest = mid; if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus } }
+        if dev.isExposurePointOfInterestSupported {
+            dev.exposurePointOfInterest = mid
+            if autoExp, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+        }
+        dev.unlockForConfiguration()
     }
 
     private var lastZoom: CGFloat = 1, autoExp = true        // what the screen shows, kept to be put back after a set-up
