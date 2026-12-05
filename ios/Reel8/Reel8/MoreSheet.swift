@@ -106,7 +106,8 @@ struct MoreSheet: View {
     private var starred: Bool { Self.favList(favs).contains(film.id) }
     static func favList(_ s: String) -> [String] { s.split(separator: ",").map(String.init) }
     // (4 Dec, Pulkit) "My films": the starred films ARE the strip, ten at most
-    static let stackMax = 10
+    // (5 Dec, Pulkit: "for my testing sake give me all the filters. no capping") the row has no limit while testing; it was 10
+    static let stackMax = 99
     static let starter = ["C200", "P160", "P800", "EKTAR", "MOCHA", "200T", "250D", "BW", "NEON", "VERITA"]
     enum StackChange { case added, removed, full, last }
     /// stars or un-stars a film; refuses an eleventh, and refuses to empty the strip
@@ -566,6 +567,14 @@ struct FilmPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var nudge = 0
     @State private var shots: [String: UIImage] = FilmPicker.kept
+    @AppStorage("gotFilms") private var got = ""
+    /// (5 Dec, Pulkit: "let's not delete them... make the filters downloadable") Fourteen films that each look different
+    /// come with the app. The rest are under "More films" with a Get button. For now they are still inside the app, so
+    /// Get is instant; later it will fetch them from the cloud. Which fourteen: measured on Pulkit's own recording, no two
+    /// of them are more than about 75% alike.
+    static let core: Set<String> = ["250D", "200T", "K64", "BW", "GOLD", "EKTAR", "VELVIA", "400H", "ROSEL", "CHAI", "LAGRA", "NOCTAR", "ESPRESSO", "CINDRA"]
+    /// in the app: the fourteen, anything fetched with Get, and anything already in a film row (so nothing in use disappears)
+    static func owned(got: String, favs: String) -> Set<String> { core.union(got.split(separator: ",").map(String.init)).union(MoreSheet.favList(favs)) }
     /// the last pictures, so the wall is full at once the next time it opens
     /// (5 Dec, Pulkit's screenshot: the tray's cards were empty) They are now also kept on the phone, so the tray has
     /// pictures from the first moment of every launch, not only after the wall had been opened in that sitting.
@@ -611,8 +620,8 @@ struct FilmPicker: View {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("My films").font(.title2.weight(.semibold))
-                    (Text("\(mine.count) of \(MoreSheet.stackMax)").foregroundStyle(R8.accent)
-                     + Text(full ? "  Remove one to add another" : "  in your film strip").foregroundStyle(R8.text.opacity(0.55)))
+                    (Text("\(mine.count)").foregroundStyle(R8.accent)
+                     + Text("  in your film row").foregroundStyle(R8.text.opacity(0.55)))
                         .font(.footnote)
                         .modifier(Shake(n: CGFloat(nudge)))
                 }
@@ -622,23 +631,45 @@ struct FilmPicker: View {
                     .accessibilityLabel("Done")
             }
             .padding(.horizontal, R8.side).padding(.top, 26).padding(.bottom, 2)
+            // (5 Dec, Pulkit: "the filters scroll should be horizontal") two shelves, each scrolling sideways
+            let have = Self.owned(got: got, favs: favs)
+            let inApp = Self.films.filter { have.contains($0.id) }, more = Self.films.filter { !have.contains($0.id) }
             ScrollView {
-                HStack(alignment: .top, spacing: 8) {
-                    ForEach(0..<2, id: \.self) { c in
-                        LazyVStack(spacing: 8) {
-                            ForEach(Self.columns[c], id: \.film.id) { e in card(e.film, e.h, on: mine.contains(e.film.id), full: full) }
+                VStack(alignment: .leading, spacing: 10) {
+                    shelfTitle("In your app", "\(inApp.count) films. Tap one to add it to your row")
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(spacing: 8) {
+                            ForEach(inApp, id: \.id) { f in card(f, 210, on: mine.contains(f.id), full: full).frame(width: 150) }
                         }
+                        .padding(.horizontal, R8.side)
+                    }
+                    .frame(height: 210)
+                    if !more.isEmpty {
+                        HStack(alignment: .bottom) {
+                            shelfTitle("More films", "Free. Tap Get to add one to the app")
+                            Spacer()
+                            Button {
+                                withAnimation(.snappy(duration: 0.3)) { got = (MoreSheet.favList(got) + more.map { $0.id }).joined(separator: ",") }
+                                Haptics.tick()
+                            } label: {
+                                Text("Get all").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
+                                    .padding(.horizontal, 16).frame(height: R8.round).containerGlass(Capsule())
+                            }
+                            .buttonStyle(GlassPress())
+                            .padding(.trailing, R8.side)
+                        }
+                        .padding(.top, 14)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(spacing: 8) {
+                                ForEach(more, id: \.id) { f in getCard(f).frame(width: 150) }
+                            }
+                            .padding(.horizontal, R8.side)
+                        }
+                        .frame(height: 210)
                     }
                 }
-                .padding(.horizontal, R8.side).padding(.top, 14).padding(.bottom, 48)
+                .padding(.top, 14).padding(.bottom, 48)
             }
-            // (4 Dec, Pulkit) the pictures fade into black at the top and the foot, never cut off hard
-            .mask(VStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 56)
-            })
-            .ignoresSafeArea(edges: .bottom)
         }
         .foregroundStyle(R8.text)
         .background(Color.black.ignoresSafeArea())
@@ -647,6 +678,48 @@ struct FilmPicker: View {
         .presentationDragIndicator(.visible)
         .task { await shoot() }
         .onDisappear { cam.renderer?.film = current; cam.holdPicture(false) }           // whatever happens, the camera goes back to its film
+    }
+
+    private func shelfTitle(_ title: String, _ sub: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.headline)
+            Text(sub).font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+        }
+        .padding(.horizontal, R8.side)
+    }
+    /// a film not yet in the app: its picture, its name, and Get
+    private func getCard(_ f: Film) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.3)) { got = (MoreSheet.favList(got) + [f.id]).joined(separator: ",") }
+            Haptics.tick()
+        } label: {
+            Color(white: 0.1)
+                .frame(maxWidth: .infinity).frame(height: 210)
+                .overlay {
+                    if let im = shots[f.id] { Image(uiImage: im).resizable().scaledToFill().transition(.opacity) }
+                    else { Image(systemName: f.icon).font(.system(size: 22)).foregroundStyle(R8.text.opacity(0.25)) }
+                }
+                .overlay(alignment: .bottom) {
+                    Text(f.name.capitalized).font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10).padding(.bottom, 9).padding(.top, 26)
+                        .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
+                }
+                .overlay(alignment: .topTrailing) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.down").font(.system(size: 11, weight: .semibold))
+                        Text("Get").font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(R8.text)
+                    .padding(.horizontal, 10).frame(height: 26)
+                    .background(Capsule().fill(Color.black.opacity(0.55)))
+                    .padding(8)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Get \(f.name)")
     }
 
     private func card(_ f: Film, _ h: CGFloat, on: Bool, full: Bool) -> some View {

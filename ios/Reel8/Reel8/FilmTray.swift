@@ -13,6 +13,7 @@ struct FilmTray: View {
     @State private var pics: [String: UIImage] = FilmPicker.kept
     @State private var busy = false                 // the small pictures are being made: films cannot be changed for those seconds
     @AppStorage("favs") private var favs = ""
+    @AppStorage("gotFilms") private var got = ""
     @State private var nudge = 0
     @State private var pickedFor: String?           // "Picked for Super 8", for a moment after the wand
     static let height: CGFloat = 252
@@ -25,8 +26,8 @@ struct FilmTray: View {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Films").font(.title3.weight(.semibold))
-                    (Text(pickedFor.map { "Picked for \($0)" } ?? "\(mine.count) of \(MoreSheet.stackMax)").foregroundStyle(R8.accent)
-                     + Text(pickedFor != nil ? "" : full ? "  Remove one first" : "  in the row").foregroundStyle(R8.text.opacity(0.55)))
+                    (Text(pickedFor.map { "Picked for \($0)" } ?? "\(mine.count)").foregroundStyle(R8.accent)
+                     + Text(pickedFor != nil ? "" : "  in the row").foregroundStyle(R8.text.opacity(0.55)))
                         .font(.footnote)
                         .modifier(Shake(n: CGFloat(nudge)))
                 }
@@ -51,7 +52,7 @@ struct FilmTray: View {
             ScrollViewReader { reader in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 8) {        // all laid out at once, so it can open on the film in use
-                        ForEach(FilmPicker.films, id: \.id) { f in
+                        ForEach(FilmPicker.films.filter { FilmPicker.owned(got: got, favs: favs).contains($0.id) }, id: \.id) { f in      // the films in the app; the rest are under See all
                             card(f, on: mine.contains(f.id), full: full).id(f.id)
                         }
                     }

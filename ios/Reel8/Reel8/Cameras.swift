@@ -150,7 +150,7 @@ extension Cameras {
         let have = Set(Films.all.map { $0.id })
         var out: [String] = []
         for id in cam.films + spread where have.contains(id) && !out.contains(id) { out.append(id) }
-        return Array(out.prefix(MoreSheet.stackMax))
+        return Array(out.prefix(10))
     }
 }
 
