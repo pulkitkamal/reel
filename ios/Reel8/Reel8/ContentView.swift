@@ -507,7 +507,8 @@ struct ContentView: View {
                     }
                     .foregroundStyle(.white).padding(.vertical, 14).frame(width: 48)
                     .glass(Capsule(), interactive: false)
-                    .padding(.horizontal, 12).padding(.bottom, 96)
+                    // (audit 4) on the right it stands clear of the column of buttons there, which it used to overlap
+                    .padding(.leading, 12).padding(.trailing, 12 + R8.round + 10).padding(.bottom, 96)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .leading : .trailing)
                     .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: left ? .leading : .trailing)))
                     .allowsHitTesting(false)

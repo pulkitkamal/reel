@@ -10,6 +10,10 @@ enum Insta {
 
     /// done(false): Instagram is not on this phone, or the shot could not be read
     static func send(_ shot: Shot, to place: Place, done: @escaping (Bool) -> Void) {
+        // (audit 4) ask first whether Instagram is on the phone: before, the shot replaced whatever the person had copied
+        // even when there was no Instagram to take it
+        guard let probe = URL(string: place == .reel ? "instagram-reels://share" : "instagram-stories://share"),
+              UIApplication.shared.canOpenURL(probe) else { done(false); return }
         DispatchQueue.global(qos: .userInitiated).async {
             var item: [String: Any] = ["com.instagram.sharedSticker.appID": appID]
             if shot.isPhoto {

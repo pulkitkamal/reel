@@ -123,3 +123,27 @@ frame picture's terms, the missing features, the before-selling list.
   are kept in shots.json, so launch no longer opens every clip.
 - New: tap the picture to focus and set exposure there.
 Left for their own sessions: bigger photos (10), landscape, the phone's other lenses. Before-selling list untouched.
+
+# Fourth audit, 5 Dec 2026 (after the film grid, lenses, settings tabs, upright sliders, Instagram)
+Read from the code; none of it seen on the phone.
+
+## Found and fixed in this pass
+- J. The small film pictures in the store and the tray were saved before the films were re-tuned, so they showed the
+  old colours. They are made afresh now (FilmThumbs3), and the old ones are removed.
+- K. With all lenses joined, the phone also changes lens by itself when something comes close or the light drops: the
+  picture could jump with nobody touching the zoom. The lens now changes only when the zoom does.
+- L. Instagram: the shot replaced whatever was on the clipboard even when Instagram was not installed. The app now asks
+  first (Info.plist lists the two Instagram links), and says so if it is missing.
+- M. The upright light slider on the right could overlap the column of buttons there. It now stands to their left.
+
+## Needs Pulkit's call
+- N. A new user's first ten films (MoreSheet.starter) and each camera's own films are not the 13 of the grid.
+- O. The film row and the store list films in their old order, not in the grid's order (cool to pink, soft to bold).
+- P. On a phone with a 3x long lens the zoom now ends at 3x; it ended at 4x before.
+- Q. Sending a shot to Instagram replaces what the person had copied (Instagram's own method; cleared after 5 minutes).
+- R. The 21 films outside the grid are untuned; several pairs are near-identical (linen/ember, latte/mocha, grafit/noira).
+- Still true: the film row has no limit (99) for testing; it should go back to about 10 before release. The wand has no undo.
+
+## Waiting to be seen on the phone
+Film grid second pass; 0.5x to long lens; five settings tabs; upright sliders; green in the halation; icon thickness;
+Instagram story and reel.

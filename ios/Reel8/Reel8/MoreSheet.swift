@@ -576,7 +576,8 @@ struct FilmPicker: View {
         return d
     }()
     private static let keptDir: URL = {
-        let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("FilmThumbs2", isDirectory: true)       // "2": velo and sona changed on 5 Dec, so the pictures saved before that are not used
+        let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("FilmThumbs3", isDirectory: true)       // "3": the film set was re-tuned on 5 Dec (audit 4), so the small pictures saved before that showed the old colours
+        try? FileManager.default.removeItem(at: u.deletingLastPathComponent().appendingPathComponent("FilmThumbs2", isDirectory: true))   // the old ones are no use to anyone
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }()

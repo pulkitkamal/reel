@@ -148,6 +148,12 @@ final class CameraModel: NSObject, ObservableObject,
             if lens.count < 4 { lens.append((lens.last ?? 2) * 2) }                        // a last stop past the longest lens
             stops = Array(lens.prefix(5))
         }
+        // (audit 4) left to itself the phone also changes lens when something comes close or the light drops, so the
+        // picture could jump with nobody touching the zoom. Here the lens changes only when the zoom does.
+        if dev.isVirtualDevice, dev.primaryConstituentDeviceSwitchingBehavior != .unsupported, (try? dev.lockForConfiguration()) != nil {
+            dev.setPrimaryConstituentDeviceSwitchingBehavior(.restricted, restrictedSwitchingBehaviorConditions: [.videoZoomChanged])
+            dev.unlockForConfiguration()
+        }
         zoomBase = base; zoomTop = stops.last ?? 4
         let stopsNow = stops
         addCameraControl()
