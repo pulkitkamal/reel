@@ -481,25 +481,37 @@ struct ContentView: View {
                     }
                     .modifier(SlideX(slide: slide))
                     .frame(width: full, height: h, alignment: .leading)
-                if let r = readout {
+                if let r = readout, let v = r.level {
+                    // (5 Dec, Pulkit: "i'd like the brightness and contrast sliders to be actual vertical sliders") an upright
+                    // slider at the side being dragged: contrast on the left, light on the right. It fills from its middle,
+                    // up for more and down for less, follows the finger, and fades away a moment after letting go.
+                    let k = CGFloat(max(-1, min(1, v))), th: CGFloat = 168, left = r.label == "Contrast"
+                    VStack(spacing: 10) {
+                        Image(systemName: left ? "circle.lefthalf.filled" : "sun.max").font(R8.iconRow).foregroundStyle(.white.opacity(0.85))
+                        ZStack(alignment: .top) {
+                            Capsule().fill(Color.white.opacity(0.22)).frame(width: 4, height: th)
+                            Capsule().fill(R8.accent).frame(width: 4, height: max(4, abs(k) * th / 2))
+                                .offset(y: k >= 0 ? th / 2 - abs(k) * th / 2 : th / 2)
+                            Capsule().fill(Color.white.opacity(0.7)).frame(width: 10, height: 2).offset(y: th / 2 - 1)
+                            Circle().fill(Color.white).frame(width: 14, height: 14).offset(y: th / 2 - k * th / 2 - 7)
+                        }
+                        .frame(width: 14, height: th)
+                        .animation(.interactiveSpring(response: 0.18, dampingFraction: 0.9), value: k)
+                        Text(r.value).font(.system(size: 13, weight: .semibold).monospacedDigit())
+                            .contentTransition(.numericText()).frame(width: 40)
+                    }
+                    .foregroundStyle(.white).padding(.vertical, 14).frame(width: 48)
+                    .glass(Capsule(), interactive: false)
+                    .padding(.horizontal, 12).padding(.bottom, 96)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .leading : .trailing)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: left ? .leading : .trailing)))
+                    .allowsHitTesting(false)
+                    .accessibilityElement().accessibilityLabel(r.label).accessibilityValue(r.value)
+                } else if let r = readout {
                     VStack(spacing: 1) {
                         Text(r.label).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.7))
                         Text(r.value).font(.system(size: 17, weight: .semibold).monospacedDigit())
                             .contentTransition(.numericText())
-                        // (5 Dec, Pulkit: "i'd like to see a progress slider for those on screen that fades out") a bar under the
-                        // number: it fills from the middle, right for more and left for less, and fades away with the readout
-                        if let v = r.level {
-                            let k = CGFloat(max(-1, min(1, v))), w: CGFloat = 132
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Color.white.opacity(0.22)).frame(width: w, height: 4)
-                                Capsule().fill(R8.accent).frame(width: max(4, abs(k) * w / 2), height: 4)
-                                    .offset(x: k >= 0 ? w / 2 : w / 2 - abs(k) * w / 2)
-                                Capsule().fill(Color.white).frame(width: 2, height: 10).offset(x: w / 2 - 1)
-                            }
-                            .frame(width: w, height: 10)
-                            .padding(.top, 6).padding(.bottom, 2)
-                            .animation(.interactiveSpring(response: 0.18, dampingFraction: 0.9), value: k)
-                        }
                     }
                     .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 8)
                     .glass(RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false)

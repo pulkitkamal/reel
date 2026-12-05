@@ -321,20 +321,9 @@ struct MoreSheet: View {
     private var cameraCard: some View {
         VStack(spacing: 12) {
             VStack(spacing: 0) {
-                // (4 Dec) frame rate left the settings: the number on the picture does it
-                if !developing {                 // a photo being developed keeps its own shape
-                pillRow("Shape", ["1:1", "4:3", "16:9"], selected: ["1:1", "4:3", "16:9"].firstIndex(of: shape) ?? 1) { i in
-                    guard !recording else { return }; shape = ["1:1", "4:3", "16:9"][i]
-                }
-                divider
-                }
+                // (5 Dec, Pulkit) shape, film speed, white balance and auto exposure left the settings: each has its button on the picture
                 // (4 Dec, Pulkit) Film: the small, soft frame the app began with. Sharp: about four times the detail
                 pillRow("Picture", ["Film", "Sharp"], selected: sharpPicture ? 1 : 0) { i in guard !recording else { return }; sharpPicture = i == 1 }
-                divider
-                // (5 Dec) the film speed is back here: the number left the picture when cameras came in (each camera sets its own)
-                pillRow("Film speed", ["18", "24"], selected: fps == 24 ? 1 : 0) { i in guard !recording else { return }; fps = i == 1 ? 24 : 18 }
-                divider
-                pillRow("White balance", ["Auto", "Sun", "Cloud", "Lamp"], icons: ["a.circle", "sun.max", "cloud", "lightbulb"], selected: whiteBalance) { i in whiteBalance = i; cam.setWhiteBalance(i) }
                 divider
                 // (4 Dec, Pulkit's idea) smeared, stuttering movement, as in Chungking Express
                 // how strong the step print way of shooting is (it is switched on from the camera screen)
@@ -343,8 +332,6 @@ struct MoreSheet: View {
                     stepStrength = i + 1
                     if stepPrint > 0 { stepPrint = i + 1; cam.renderer?.step = i + 1 }
                 }
-                divider
-                switchRow("Auto exposure", $look.autoExposure)
                 divider
                 switchRow("Light leak when a clip starts", $look.leak)
                 divider
