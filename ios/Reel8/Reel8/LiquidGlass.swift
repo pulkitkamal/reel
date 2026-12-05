@@ -306,7 +306,7 @@ extension View {
     @ViewBuilder func clearGlass<S: InsettableShape>(_ shape: S) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            self.glassEffect(R8.clearTint > 0 ? Glass.clear.tint(Color.black.opacity(R8.clearTint)).interactive() : Glass.clear.interactive(), in: shape)
+            self.glassEffect(Glass.clear.tint(Color.black.opacity(R8.clearTint)).interactive(), in: shape)
         } else {
             self.background(LiquidGlass(shape: shape, strength: 0.8))
         }
@@ -329,5 +329,5 @@ extension R8 {
     /// (4 Dec, from Pulkit's editor: "Glass: how light 6%") the pills read as dark grey, not pure black, on the black screen
     static let pillGrey = Color(white: 0.06)
     /// how dark the see-through glass is: 0 is fully clear, 0.3 is close to the old frosted look
-    static let clearTint: Double = 0          // (5 Dec, Pulkit: "more?") fully clear: Apple's clear glass with nothing added
+    static let clearTint: Double = 0.16
 }
