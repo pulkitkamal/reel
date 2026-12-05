@@ -28,6 +28,27 @@ final class FilmRenderer {
     private let ingestPSO: MTLRenderPipelineState
     private let presentPSO: MTLRenderPipelineState
     private var screen: MTLTexture
+    // (6 Dec, lag hunt) The screen alone is drawn smaller: 3/4 across and down, a little over half the dots, in the last
+    // and most costly pass. The film frame is 520 dots on its short side, so this costs no detail on the screen; the
+    // grain is sized by the picture's width, so it looks the same. Clips and photos are always made at full size.
+    static let previewScale: Float = 0.75
+    private var fullScreen: MTLTexture
+    private var smallScreen: MTLTexture?
+    private var fullW = 1152, fullH = 1536
+    private func useSize(small: Bool) {
+        if !small {
+            if screen !== fullScreen { screen = fullScreen; W = fullW; H = fullH; gpu.screen = screen }
+            return
+        }
+        let w = max(2, Int((Float(fullW) * Self.previewScale / 2).rounded()) * 2), h = max(2, Int((Float(fullH) * Self.previewScale / 2).rounded()) * 2)
+        if smallScreen?.width != w || smallScreen?.height != h {
+            let sd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
+            sd.usage = [.renderTarget, .shaderRead]; sd.storageMode = .private
+            guard let t = device.makeTexture(descriptor: sd) else { useSize(small: false); return }
+            gpu.register(t, .clamp); smallScreen = t
+        }
+        if let t = smallScreen, screen !== t { screen = t; W = w; H = h; gpu.screen = t }
+    }
     private let aeTex: MTLTexture                     // 16 x 16, read back by the CPU (the web's AE target + readPixels)
     private var sfLut: [String: MTLTexture] = [:]
     private var texLoader: MTKTextureLoader?
@@ -104,7 +125,8 @@ final class FilmRenderer {
         fxPSO = pso("presentVS", "styleFS", .bgra8Unorm)
         let sd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: W, height: H, mipmapped: false)
         sd.usage = [.renderTarget, .shaderRead]; sd.storageMode = .private
-        screen = dev.makeTexture(descriptor: sd)!
+        let first = dev.makeTexture(descriptor: sd)!
+        screen = first; fullScreen = first
         let ad = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 16, height: 16, mipmapped: false)
         ad.usage = [.renderTarget, .shaderRead]; ad.storageMode = .shared
         aeTex = dev.makeTexture(descriptor: ad)!
@@ -252,8 +274,10 @@ final class FilmRenderer {
         if let ws, ws.0 != W || ws.1 != H, !(recorder?.isRecording ?? false) {
             let sd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: ws.0, height: ws.1, mipmapped: false)
             sd.usage = [.renderTarget, .shaderRead]; sd.storageMode = .private
-            if let t = device.makeTexture(descriptor: sd) { screen = t; gpu.register(t, .clamp); gpu.screen = t; W = ws.0; H = ws.1; MV.curF = -1; MV.done = true }
+            if let t = device.makeTexture(descriptor: sd) { fullScreen = t; screen = t; gpu.register(t, .clamp); gpu.screen = t; W = ws.0; H = ws.1; fullW = ws.0; fullH = ws.1; smallScreen = nil; MV.curF = -1; MV.done = true }
         }
+        lock.lock(); let photoDue = photoWanted != nil; lock.unlock()
+        useSize(small: Self.previewScale < 1 && !(recorder?.isRecording ?? false) && !photoDue)
         if fw && s.burn { let u = R(); startFilmFlare(u < 0.2 ? 1 : u < 0.65 ? 0.55 : 0.22) }
         guard let cb = queue.makeCommandBuffer() else { return }
         gpu.cb = cb
@@ -679,7 +703,7 @@ final class FilmRenderer {
 
     private func finish(cb: MTLCommandBuffer, keep: (CVMetalTexture?, CVMetalTexture?), time: CMTime) {
         applyStyle(cb)
-        lock.lock(); let photo = photoWanted; photoWanted = nil; lock.unlock()
+        lock.lock(); let photo = screen === fullScreen ? photoWanted : nil; if photo != nil { photoWanted = nil }; lock.unlock()
         if !quiet, let layer, let drawable = layer.nextDrawable() {
             let rp = MTLRenderPassDescriptor()
             rp.colorAttachments[0].texture = drawable.texture; rp.colorAttachments[0].loadAction = .dontCare; rp.colorAttachments[0].storeAction = .store
