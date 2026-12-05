@@ -44,6 +44,7 @@ struct ContentView: View {
     @State private var shapeWord = false                        // "shape" beside the picture's shape, the same way
     @State private var fpsWord = false                          // "fps" beside the speed, for two seconds after a tap
     @State private var quickBump = [0, 0, 0]                    // each quick control hops when it is tapped
+    @State private var testing = false                        // a test sheet is being made
     @State private var paused = false                        // (5 Dec) a clip is paused
     @State private var pausedTotal: TimeInterval = 0
     @State private var pauseBegan: Date?
@@ -402,7 +403,7 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .topLeading) {                  // (5 Dec, Pulkit) "small film type text written on top left. bit faded."
-                        if !showMore && !developing && !recording { filmLabel.padding(.leading, 16).padding(.top, 14).transition(.opacity) }
+                        if !showMore && !developing && !recording { filmLabel.padding(.leading, 16).padding(.top, 6).transition(.opacity) }
                     }
 
                     .overlay(alignment: .bottomLeading) {
@@ -589,6 +590,24 @@ struct ContentView: View {
         .accessibilityValue(shape)
     }
 
+    /// every film on the picture the camera sees now, as one image in Shots and in Photos (see TestSheet)
+    private func makeTestSheet() {
+        guard !recording, !developing, !testing else { return }
+        testing = true
+        Haptics.compare()
+        say("Making the test sheet. Hold still")
+        let title = "\(camera.name), \(photoMode ? "photo" : "video"), \(shape)"
+        Task {
+            let sheet = await TestSheet.make(cam: cam, current: film, title: title)
+            await MainActor.run {
+                testing = false
+                cam.renderer?.film = film
+                guard let sheet else { say("Could not make the test sheet."); return }
+                shots.addPhoto(sheet, film: "test sheet")
+                Recorder.saveToPhotos(image: sheet) { ok in DispatchQueue.main.async { say(ok ? "Test sheet saved to Shots and Photos" : "Test sheet saved to Shots") } }
+            }
+        }
+    }
     private func pauseTap() {
         guard recording else { return }
         paused.toggle()
@@ -607,7 +626,9 @@ struct ContentView: View {
             .lineLimit(1).truncationMode(.tail).frame(maxWidth: 176, alignment: .leading)      // the quick controls are to its right
             .contentTransition(.opacity)
             .animation(.easeOut(duration: 0.25), value: film.id)
-            .allowsHitTesting(false)
+            .padding(.vertical, 8).padding(.trailing, 8)
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: 0.8) { makeTestSheet() }      // (5 Dec) press and hold: the test sheet
             .accessibilityLabel("Film: \(film.name)")
     }
 
