@@ -19,6 +19,7 @@ struct FilmScrubber: View {
     @State private var dragFrom: CGFloat?
     @State private var lastTick = -1
     @State private var atEdge = false
+    @GestureState private var touching = false    // a finger is on the strip; goes back to false by itself, even if the swipe is taken away
 
     static let accent = R8.accent
     private static let font = UIFont.preferredFont(forTextStyle: .footnote)        // Apple's footnote style, San Francisco
@@ -100,7 +101,7 @@ struct FilmScrubber: View {
             let c = centres(t, fp), at = place(c, t, fp, g.size.width), shift = at.shift
             // the names fade only at an end where more films are waiting out of sight
             let moreLeft = shift < -2, moreRight = shift + at.total > g.size.width + 2
-            let pressing = dragFrom != nil
+            let pressing = touching
             let spacing = t.isEmpty ? 60 : t.reduce(0, +) / CGFloat(t.count) + Self.gap + Self.pillPad
 
             StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, size: g.size)
@@ -108,7 +109,10 @@ struct FilmScrubber: View {
             .mask(LinearGradient(stops: [.init(color: moreLeft ? .clear : .black, location: 0), .init(color: .black, location: 0.12),
                                          .init(color: .black, location: 0.88), .init(color: moreRight ? .clear : .black, location: 1)],
                                  startPoint: .leading, endPoint: .trailing)
-                .padding(.vertical, -16))                             // taller than the row: the lens swells when pressed
+                .padding(.vertical, -16)                              // taller than the row: the lens swells when pressed
+                // (5 Dec, Pulkit: "velo pill is getting cut off") and wider at an end with nothing waiting: the first film's
+                // lens rests at the very edge, and its swell was sliced flat there
+                .padding(.leading, moreLeft ? 0 : -16).padding(.trailing, moreRight ? 0 : -16))
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: pressing)
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .local) { pt in
@@ -120,6 +124,7 @@ struct FilmScrubber: View {
                 index = i
             }
             .gesture(DragGesture(minimumDistance: 4)
+                .updating($touching) { _, on, _ in on = true }
                 .onChanged { v in
                     guard !locked, n > 0 else { return }
                     if dragFrom == nil { dragFrom = fp; lastTick = Int(fp.rounded()); Haptics.prepare() }
@@ -142,6 +147,18 @@ struct FilmScrubber: View {
                     withAnimation(Self.snap) { f = CGFloat(target) }
                     index = target
                 })
+            // a swipe taken away half-way (a sheet opening, a call) never ends properly: the lens stayed swollen and
+            // the strip stopped between two films. When the finger is gone, it settles on the nearest film.
+            .onChange(of: touching) { _, on in
+                guard !on else { return }
+                DispatchQueue.main.async {
+                    guard dragFrom != nil, n > 0 else { return }
+                    let target = Int(max(0, min(CGFloat(n - 1), f)).rounded())
+                    dragFrom = nil; atEdge = false
+                    withAnimation(Self.snap) { f = CGFloat(target) }
+                    index = target
+                }
+            }
             .onAppear { f = CGFloat(index) }
             .onChange(of: index) { _, i in
                 guard dragFrom == nil else { return }
