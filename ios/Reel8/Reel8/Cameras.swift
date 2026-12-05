@@ -159,16 +159,32 @@ struct PickForMe: View {
     @AppStorage("favs") private var favs = ""
     @AppStorage("cam") private var camID = "reel"
     var done: (String) -> Void = { _ in }
+    @State private var working = false
+    @State private var sparks = 0
     var body: some View {
         Button {
+            guard !working else { return }
             let cam = Cameras.named(camID)
             let ten = Cameras.suggested(cam)
             guard !ten.isEmpty else { return }
-            withAnimation(.snappy(duration: 0.25)) { favs = ten.joined(separator: ",") }
-            Haptics.tick()
-            done(cam.name)
+            // (5 Dec, Pulkit: "i want some animation to be added to show work was done") the wand lights up and sparkles,
+            // and the films go into the row one after another, each with a small tick, so the picking can be watched
+            working = true; sparks += 1
+            for (i, _) in ten.enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15 + Double(i) * 0.09) {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) { favs = ten.prefix(i + 1).joined(separator: ",") }
+                    Haptics.tick()
+                    if i == ten.count - 1 {
+                        sparks += 1
+                        withAnimation(.easeOut(duration: 0.3)) { working = false }
+                        done(cam.name)
+                    }
+                }
+            }
         } label: {
-            Image(systemName: "wand.and.stars").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
+            Image(systemName: "wand.and.stars").foregroundStyle(working ? R8.accent : R8.text)
+                .symbolEffect(.bounce, value: sparks)
+                .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
         }
         .accessibilityLabel("Pick ten films for me")
     }

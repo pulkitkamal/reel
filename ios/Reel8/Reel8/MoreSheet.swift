@@ -584,7 +584,7 @@ struct FilmPicker: View {
         return d
     }()
     private static let keptDir: URL = {
-        let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("FilmThumbs", isDirectory: true)
+        let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("FilmThumbs2", isDirectory: true)       // "2": velo and sona changed on 5 Dec, so the pictures saved before that are not used
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }()
