@@ -167,7 +167,10 @@ extension View {
     func containerGlass<S: InsettableShape>(_ shape: S) -> some View {
         // Apple's plain Liquid Glass, as the Camera app's buttons (no tint, no drawn light); the drawn Figma pill before iOS 26
         Group {
-            if R8.realGlass { self.background { ZStack { Color.clear.glass(shape, tint: R8.backPillColour); shape.inset(by: 1).fill(R8.pillGrey).allowsHitTesting(false) } } } else { self.background(BackPill(shape: shape)) }   // glass behind, so a selected pill on it can swell past its edge without being cut
+            if R8.realGlass { self.background { ZStack { Color.clear.glass(shape, tint: R8.backPillColour); shape.fill(R8.pillGrey).allowsHitTesting(false)
+                // (5 Dec, Pulkit) the glass lights only its top and bottom rim, so on black a 44 circle read as 42 wide. A faint
+                // even line all the way round shows the whole shape: a circle looks like a circle.
+                shape.strokeBorder(Color.white.opacity(0.13), lineWidth: 1).allowsHitTesting(false) } } } else { self.background(BackPill(shape: shape)) }   // glass behind, so a selected pill on it can swell past its edge without being cut
         }
     }
 }
