@@ -40,6 +40,8 @@ struct ContentView: View {
     // foot of the picture on the left, what it is called and what it does, for a few seconds
     @State private var focusAt: CGPoint?                 // (5 Dec) where the picture was tapped to focus, as a share of it
     @State private var modeNote: Int?
+    @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
+    @State private var quickBump = [0, 0, 0]                    // each quick control hops when it is tapped
     @State private var paused = false                        // (5 Dec) a clip is paused
     @State private var pausedTotal: TimeInterval = 0
     @State private var pauseBegan: Date?
@@ -396,7 +398,10 @@ struct ContentView: View {
                         if !showMore && !developing { torchButton.padding(12).transition(.opacity) }
                     }
                     .overlay(alignment: .topLeading) {                  // (5 Dec, Pulkit) "small film type text written on top left. bit faded."
-                        if !showMore && !developing { filmLabel.padding(.leading, 16).padding(.top, 14).transition(.opacity) }
+                        if !showMore && !developing && !recording { filmLabel.padding(.leading, 16).padding(.top, 14).transition(.opacity) }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if !showMore && !developing { quickControls.padding(12).transition(.opacity) }
                     }
                     .overlay(alignment: .bottomLeading) {
                         if !showMore && !developing { shapeButton.padding(12).transition(.opacity) }
@@ -572,7 +577,7 @@ struct ContentView: View {
         return Text(camera.name + " / " + film.name + type)
             .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.6))
             .shadow(color: .black.opacity(0.6), radius: 4, y: 1)
-            .lineLimit(1)
+            .lineLimit(1).truncationMode(.tail).frame(maxWidth: 176, alignment: .leading)      // the quick controls are to its right
             .contentTransition(.opacity)
             .animation(.easeOut(duration: 0.25), value: film.id)
             .allowsHitTesting(false)
@@ -590,6 +595,63 @@ struct ContentView: View {
                 withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) { turn = false }
             }
         }
+    }
+
+    /// (5 Dec, Pulkit: yes to quick controls, "remember to give them animations") Three settings people change from shot
+    /// to shot, brought out of the settings card onto the picture's top right: film speed, the colour of the light, and
+    /// the exposure lock. Each hops when tapped and its sign changes with a small flourish; the one that is not at
+    /// its everyday setting is orange. While filming only the lock stays: the other two cannot change mid-clip.
+    private var quickControls: some View {
+        HStack(spacing: 8) {
+            if !recording {
+                quick(0, label: "Film speed", value: "\(fps) frames a second") {
+                    let n = fps == 18 ? 24 : 18
+                    fps = n; cam.setFPS(n); say("\(n) frames a second")
+                } content: {
+                    Text("\(fps)").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(R8.text)
+                        .contentTransition(.numericText(value: Double(fps)))
+                }
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                quick(1, label: "Colour of the light", value: ["Auto", "Sun", "Cloud", "Lamp"][min(max(whiteBalance, 0), 3)]) {
+                    whiteBalance = (whiteBalance + 1) % 4
+                    cam.setWhiteBalance(whiteBalance)
+                    say(["Light: auto", "Light: sun", "Light: cloud", "Light: lamp"][whiteBalance])
+                } content: {
+                    Image(systemName: ["thermometer.sun", "sun.max", "cloud", "lightbulb"][min(max(whiteBalance, 0), 3)]).font(R8.iconFont)
+                        .foregroundStyle(whiteBalance == 0 ? R8.text : R8.accent)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+            quick(2, label: "Exposure lock", value: look.autoExposure ? "Off" : "On") {
+                look.autoExposure.toggle()
+                say(look.autoExposure ? "Exposure: auto" : "Exposure locked")
+            } content: {
+                Image(systemName: look.autoExposure ? "lock.open" : "lock").font(R8.iconFont)
+                    .foregroundStyle(look.autoExposure ? R8.text : R8.accent)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: recording)
+    }
+    private func quick<C: View>(_ i: Int, label: String, value: String, action: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.6)) { action() }
+            quickBump[i] += 1
+            tick()
+        } label: {
+            content()
+                .frame(width: R8.round, height: R8.round)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .keyframeAnimator(initialValue: CGFloat(1), trigger: quickBump[i]) { v, k in v.scaleEffect(k) } keyframes: { _ in
+            SpringKeyframe(1.14, duration: 0.14, spring: .snappy)
+            SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
+        }
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
     }
 
     private var torchButton: some View {

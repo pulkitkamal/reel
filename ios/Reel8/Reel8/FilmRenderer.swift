@@ -473,7 +473,14 @@ final class FilmRenderer {
         let HE = HC; blur2(HS, HA, HE, stp(sig * 0.6))
         gpu.bind(0, HB.tex); gpu.bind(1, HD.tex); gpu.bind(2, HF2.tex); gpu.bind(3, HE.tex)
         _ = gpu.use("hmix", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3)]); gpu.draw(HA)
-        let HB2 = HA
+        // (5 Dec, Pulkit on halation: "looks blocky or smeared, not a soft glow") The red edge is worked out on a small
+        // copy of the picture (a quarter of its width or less), where the edge is only a dot or two thick. Laid straight
+        // back over the full picture, those dots showed as steps and blocks. It is now first carried up to twice that
+        // size through a gentle blur, so it reaches the picture as a smooth glow. Two light passes; the look's
+        // strength and colour are untouched.
+        let HU1 = gpu.target("HU1", gpw, gph, true), HU2 = gpu.target("HU2", gpw, gph, true)
+        blur(HA, HU1, [1 / Float(gpw), 0]); blur(HU1, HU2, [0, 1 / Float(gph)])
+        let HB2 = HU2
         // film movement, flare and damage that carry from frame to frame
         dyn.breath += (R() - 0.5) * 0.006; dyn.breath *= 0.94
         damage.roll(WebData.s8Dmg * s.dmgAmt); rollFilmFlare()
