@@ -141,7 +141,7 @@ struct StepIntro: View {
                 .padding(.top, 16)
                 Button(action: done) {
                     Text("Got it").font(.body.weight(.semibold)).foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
-                        .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(R8.accent))
+                        .frame(maxWidth: .infinity).frame(height: R8.round).background(Capsule().fill(R8.accent))
                 }
                 .buttonStyle(GlassPress())
                 .padding(.top, 18)

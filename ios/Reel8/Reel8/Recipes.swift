@@ -118,7 +118,7 @@ struct FinderRecipes: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: "bookmark").resizable().scaledToFit().foregroundStyle(R8.text)
+            Image(systemName: "bookmark").foregroundStyle(R8.text)
                 .modifier(RoundAction(fill: RoundAction.grey, glyph: 15))
         }
         .buttonStyle(GlassPress())
@@ -154,7 +154,7 @@ struct RecipesSheet: View {
                 }
                 Spacer()
                 Button { dismiss() } label: {
-                    Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                    Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
                         .modifier(RoundAction(fill: R8.accent, glyph: 13))
                 }
                 .accessibilityLabel("Done")
@@ -174,7 +174,7 @@ struct RecipesSheet: View {
                     }
                     Button { paste() } label: {
                         Label("Paste a recipe link", systemImage: "doc.on.clipboard").font(.subheadline.weight(.medium))
-                            .frame(maxWidth: .infinity).frame(height: 48)
+                            .frame(maxWidth: .infinity).frame(height: R8.round)
                             .containerGlass(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
                     }
                     .buttonStyle(GlassPress())

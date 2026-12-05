@@ -74,7 +74,7 @@ struct ShotsGallery: View {
             }
             if filtering { Button(role: .destructive) { clearFilters() } label: { Label("Show everything", systemImage: "xmark") } }
         } label: {
-            Image(systemName: "line.3.horizontal.decrease").resizable().scaledToFit()
+            Image(systemName: "line.3.horizontal.decrease")
                 .foregroundStyle(filtering || oldestFirst ? R8.accent : R8.text)
                 .modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
         }
@@ -160,7 +160,7 @@ struct ShotsGallery: View {
         NavigationStack {
             VStack(spacing: 0) {
                 HStack(alignment: .center) {                  // (4 Dec) round buttons sit level with the title block
-                    Button { dismiss() } label: { Image(systemName: "chevron.left").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true)) }
+                    Button { dismiss() } label: { Image(systemName: "chevron.left").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true)) }
                         .accessibilityLabel("Back")
                         .padding(.trailing, 6)
                     VStack(alignment: .leading, spacing: 3) {
@@ -174,19 +174,19 @@ struct ShotsGallery: View {
                         Button {
                             withAnimation(.snappy(duration: 0.15)) { picked = picked.count == shown.count ? [] : Set(shown.map { $0.id }) }
                         } label: {
-                            Image(systemName: picked.count == shown.count ? "checklist.unchecked" : "checklist.checked").resizable().scaledToFit()
+                            Image(systemName: picked.count == shown.count ? "checklist.unchecked" : "checklist.checked")
                                 .foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 18, onBlack: true))
                         }
                         .padding(.trailing, 2)
                         .accessibilityLabel(picked.count == shown.count ? "Select none" : "Select all")
-                        Button { stopSelecting() } label: { Image(systemName: "xmark").resizable().scaledToFit().foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 14, onBlack: true)) }
+                        Button { stopSelecting() } label: { Image(systemName: "xmark").foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 14, onBlack: true)) }
                             .accessibilityLabel("Stop selecting")
                     } else {
                         // (4 Dec) bring in a photo from your library; it gets the film that is chosen on the camera
                         PhotosPicker(selection: $picked1, matching: .images) {
                             Group {
                                 if importing { ProgressView().tint(R8.text) }
-                                else { Image(systemName: "plus").resizable().scaledToFit().foregroundStyle(R8.text) }
+                                else { Image(systemName: "plus").foregroundStyle(R8.text) }
                             }
                             .modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
                         }
@@ -195,7 +195,7 @@ struct ShotsGallery: View {
                         .accessibilityLabel("Bring in a photo from your library")
                         if !shots.list.isEmpty { filterMenu }
                         if !shots.list.isEmpty {
-                            Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { Image(systemName: "checkmark.circle").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 20, onBlack: true)) }
+                            Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { Image(systemName: "checkmark.circle").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 20, onBlack: true)) }
                                 .padding(.trailing, 2)
                                 .accessibilityLabel("Select shots")
                         }
@@ -388,7 +388,7 @@ struct ShotPager: View {
         let film = Films.all.first { $0.name.lowercased() == (shot?.film ?? "").lowercased() }
         let stock = film.flatMap { FilmHeader.split($0.about).stock }
         return HStack(alignment: .center) {
-            Button { dismiss() } label: { Image(systemName: "chevron.left").resizable().scaledToFit().foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true)) }
+            Button { dismiss() } label: { Image(systemName: "chevron.left").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true)) }
             .accessibilityLabel("Back")
             .padding(.trailing, 6)
             VStack(alignment: .leading, spacing: 3) {

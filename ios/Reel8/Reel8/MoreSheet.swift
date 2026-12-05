@@ -510,13 +510,13 @@ struct FinderActions: View {
     var body: some View {
         HStack(spacing: 10) {
             Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = fresh?() ?? look.resetEffects() }; Haptics.reset() } label: {
-                Image(systemName: "arrow.counterclockwise").resizable().scaledToFit().foregroundStyle(R8.text)
+                Image(systemName: "arrow.counterclockwise").foregroundStyle(R8.text)
                     .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Reset every effect")
             Button(action: onDone) {
-                Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
                     .modifier(RoundAction(fill: R8.accent, glyph: 13))
             }
             .buttonStyle(GlassPress())
@@ -541,7 +541,7 @@ struct FinderStar: View {
             default: withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { favs = f }; Haptics.tick()
             }
         } label: {
-            Image(systemName: starred ? "star.fill" : "star").resizable().scaledToFit()
+            Image(systemName: starred ? "star.fill" : "star")
                 .contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: starred)
                 .foregroundStyle(starred ? R8.accent : R8.text)
                 .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
@@ -595,7 +595,7 @@ struct FilmPicker: View {
                         .modifier(Shake(n: CGFloat(nudge)))
                 }
                 Spacer()
-                Button { dismiss() } label: { Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13)) }
+                Button { dismiss() } label: { Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13)) }
                     .accessibilityLabel("Done")
             }
             .padding(.horizontal, R8.side).padding(.top, 26).padding(.bottom, 2)
@@ -711,8 +711,10 @@ struct RoundAction: ViewModifier {
     /// on a picture it stays the solid grey disc, which does not melt into dark pictures
     var onBlack = false
     func body(content: Content) -> some View {
-        content.fontWeight(.semibold)
-            .frame(width: glyph, height: glyph)
+        // (5 Dec, Pulkit: "same width and height universally... pills and icon consistency") every round button is the same
+        // 44 circle with its icon at one type size (R8.iconFont). Before, each icon was stretched to fit a box of its own
+        // size, so a chevron, a plus and a ticked circle all came out different. `glyph` is no longer used.
+        content.font(R8.iconFont)
             .frame(width: R8.round, height: R8.round)
             .contentShape(Circle())
             .background {
@@ -730,7 +732,7 @@ struct RoundAction: ViewModifier {
 private struct ActionPill: ViewModifier {
     func body(content: Content) -> some View {
         content.font(.subheadline.weight(.medium)).labelStyle(.titleAndIcon)
-            .padding(.horizontal, 14).frame(height: 36)
+            .padding(.horizontal, 16).frame(height: R8.round)
             .background(Capsule().fill(Color.white.opacity(0.1)))
     }
 }
@@ -753,11 +755,11 @@ struct ConfirmPanel: View {
                 HStack(spacing: 8) {
                     Button(action: cancel) {
                         Text("Keep").font(.body.weight(.medium)).foregroundStyle(R8.text)
-                            .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(Color.white.opacity(0.1)))
+                            .frame(maxWidth: .infinity).frame(height: R8.round).background(Capsule().fill(Color.white.opacity(0.1)))
                     }
                     Button(action: confirm) {
                         Text(action).font(.body.weight(.semibold)).foregroundStyle(Color(red: 0.1, green: 0.02, blue: 0.01))
-                            .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(Color(red: 1, green: 0.42, blue: 0.38)))
+                            .frame(maxWidth: .infinity).frame(height: R8.round).background(Capsule().fill(Color(red: 1, green: 0.42, blue: 0.38)))
                     }
                 }
                 .buttonStyle(GlassPress())
