@@ -21,14 +21,31 @@ enum Cameras {
     static let all: [ReelCamera] = [
         ReelCamera(id: "reel", name: "Reel 8", about: "The app's own look. Your settings, as you left them.", icon: "camera.aperture",
                vals: nil, sharp: false, fps: 18, films: []),
+        // (5 Dec, Pulkit: "no guess work") How these numbers were set. With every slider at 0 the app already draws Super 8: its
+        // grain, wobble, flicker, dust and dark corners were matched to Super 8 earlier (the s8 numbers in WebData). So Super 8
+        // changes nothing, and the other two are worked out from it by the size of the real film frame:
+        //   Super 8 frame 5.79 x 4.01 mm (Kodak), 16mm 10.3 x 7.5 mm (Arri 16SR3 manual), plastic camera 56 x 56 mm (Holga 120N).
         ReelCamera(id: "super8", name: "Super 8", about: "Soft, grainy and wobbly. Home movies.", icon: "film",
-               vals: ["gr": 35, "wo": 40, "fl": 30, "du": 25, "co": 30, "gl": 25, "bd": 1], sharp: false, fps: 18,
+               vals: ["bd": 1], sharp: false, fps: 18,
                films: ["K64", "200T", "50D", "500T"]),
+        // 16mm. The frame is 1.78 times wider, so the same film is enlarged 0.56 times as much:
+        //   grain 0.56 of Super 8 (grain seen goes with enlargement) -> -44; dust specks 0.56 the size -> -44.
+        //   wobble: a registration pin holds the film; the professional limit is 0.1% of the picture's height (Anton Wilson,
+        //   American Cinematographer, Nov 1975). The app's own wobble is about 0.1% as an average, so 0.4 of it -> -60.
+        //   flicker: a crystal motor keeps each frame's exposure time the same -> nearly none, -90.
+        //   dark corners: no measured difference found, left as they are.
         ReelCamera(id: "16mm", name: "16mm", about: "Sharper and steadier. Looks like cinema.", icon: "movieclapper",
-               vals: ["gr": -25, "wo": -60, "fl": -50, "du": -40, "co": -10, "gl": 15], sharp: true, fps: 24,
+               vals: ["gr": -44, "du": -44, "wo": -60, "fl": -90], sharp: true, fps: 24,
                films: ["250D", "500T", "VERITA", "BW"]),
-        ReelCamera(id: "plastic", name: "Plastic cam", about: "Blurry edges, dark corners, colour at the rims.", icon: "camera.macro",
-               vals: ["ls": 55, "co": 70, "lb": 25, "lf": 45, "lp": 30, "sm": 20, "gr": 10, "wo": -80, "fl": -80, "du": -60, "bl": 30],
+        // Plastic camera (Holga 120N: one plastic lens, 60mm, marked f/8, on 56 mm film). A stills camera, so nothing moves:
+        //   wobble and flicker off (-100). The frame is about ten times wider than Super 8: grain and dust nearly gone (-90).
+        //   dark corners: the 60mm lens across a 79 mm diagonal loses 1 stop by geometry alone (cos^4 of 33 degrees), and the
+        //   barrel cuts more ("close to black", "almost a circle" in users' reports) -> about 2.5 stops, +40.
+        //   soft edges: a single lens focuses on a curved surface (radius about 1.49 x 60 mm); at the corner that is a blur of
+        //   about 0.9% of the half diagonal -> 25. colour at the rims: about 0.2% of the picture's height -> 10.
+        //   lines bow inward a little, as with any single lens whose opening sits behind it -> -10 (direction known, amount estimated).
+        ReelCamera(id: "plastic", name: "Plastic cam", about: "Dark corners and soft edges from one plastic lens.", icon: "camera.macro",
+               vals: ["gr": -90, "du": -90, "wo": -100, "fl": -100, "co": 40, "ls": 25, "lf": 10, "lb": -10],
                sharp: false, fps: 24, films: ["C200", "GOLD", "ZEST", "P400"]),
         ReelCamera(id: "vcr", name: "VCR", about: "Tape lines and a date stamp.", icon: "tv", vals: nil, sharp: false, fps: 24, films: [], soon: true),
     ]
@@ -46,6 +63,10 @@ enum Cameras {
 enum CameraStore {
     struct Kept { var look: Look; var films: String; var film: String; var fps: Int; var sharp: Bool }
     private static let d = UserDefaults.standard
+    /// raised whenever the cameras' starting looks change, so a camera saved with older numbers takes the new ones (its films stay)
+    static let presets = 2
+    static func isCurrent(_ id: String) -> Bool { d.integer(forKey: "camPreset." + id) == presets }
+    static func markCurrent(_ id: String) { d.set(presets, forKey: "camPreset." + id) }
 
     static func keep(_ id: String, _ k: Kept) {
         if let data = try? JSONEncoder().encode(k.look) { d.set(data, forKey: "camLook." + id) }
@@ -58,6 +79,11 @@ enum CameraStore {
     static func load(_ c: ReelCamera, base: Look, films: String, film: String) -> Kept {
         if let data = d.data(forKey: "camLook." + c.id), var l = try? JSONDecoder().decode(Look.self, from: data) {
             l.compare = false; l.ev = base.ev; l.contrast = base.contrast
+            let savedFilms = d.string(forKey: "camFilms." + c.id) ?? films, savedFilm = d.string(forKey: "camFilm." + c.id) ?? film
+            if c.vals != nil && !isCurrent(c.id) {          // saved with older starting numbers: the new look, its own films
+                var f = fresh(c, base: base, films: films, film: film); f.films = savedFilms; f.film = savedFilm
+                markCurrent(c.id); return f
+            }
             return Kept(look: l, films: d.string(forKey: "camFilms." + c.id) ?? films, film: d.string(forKey: "camFilm." + c.id) ?? film,
                         fps: d.integer(forKey: "camFps." + c.id) == 24 ? 24 : 18, sharp: d.bool(forKey: "camSharp." + c.id))
         }
@@ -66,6 +92,7 @@ enum CameraStore {
 
     /// The camera as it comes, before anyone has changed it.
     static func fresh(_ c: ReelCamera, base: Look, films: String, film: String) -> Kept {
+        markCurrent(c.id)
         guard let v = c.vals else { return Kept(look: base, films: films, film: film, fps: c.fps, sharp: c.sharp) }
         let known = c.films.filter { id in Films.all.contains { $0.id == id } }
         return Kept(look: RecipeCode.apply(v, to: base), films: known.isEmpty ? films : known.joined(separator: ","),

@@ -206,6 +206,11 @@ struct ContentView: View {
             let mine = MoreSheet.favList(favs).filter { id in Films.all.contains { $0.id == id } }
             if mine.isEmpty { favs = MoreSheet.starter.joined(separator: ",") }
             else if mine.count > MoreSheet.stackMax || mine.count != MoreSheet.favList(favs).count { favs = mine.prefix(MoreSheet.stackMax).joined(separator: ",") }
+            // (5 Dec) the camera in use, if it was set up with older starting numbers, takes the new ones (films stay)
+            if camera.vals != nil && !CameraStore.isCurrent(camID) {
+                let k = CameraStore.fresh(camera, base: look, films: favs, film: film.id)
+                look = k.look; fps = k.fps; sharpPicture = k.sharp
+            }
             push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape); cam.setFPS(fps) }
         .onChange(of: look) { _, l in
             push()
