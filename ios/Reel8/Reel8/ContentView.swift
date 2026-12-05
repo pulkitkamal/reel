@@ -996,10 +996,10 @@ struct ContentView: View {
                     .opacity(recording && stepPrint > 0 ? 0 : 1)                // step print draws its own turning square
                     .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
                     .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)
-                    .scaleEffect(breathe ? 0.94 : 1)                            // video: the square breathes
+                    .scaleEffect(breathe && !paused ? 0.94 : 1)                 // video: the square breathes; (5 Dec, Pulkit) still while paused, as is the ring round it
                     .frame(width: 80, height: 80)
                     .overlay {
-                        ShutterFX(recording: recording, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
+                        ShutterFX(recording: recording && !paused, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
                                   burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse)
                     }
                     .containerGlass(Circle())
