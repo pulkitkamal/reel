@@ -162,8 +162,9 @@ struct ContentView: View {
                         GlassGroup(spacing: 0) {                 // one group, as Apple asks, so the glass is drawn together
                             VStack(spacing: 16) {
                                 if developing { filmRow; developHint; developRow }
-                                else if Self.lookRing && showTweak { tweakPanel }
-                                else if Self.lookRing { controlRow; lookRingRow; lookPillRow }
+                                else if easy && showTweak { tweakPanel }
+                                else if easy { modeSwitch; controlRow; lookRingRow; lookPillRow }
+                                else if Self.lookRing { modeSwitch; filmRow; controlRow; bottomRow }
                                 else { filmRow; controlRow; bottomRow }
                             }
                         }
@@ -385,7 +386,7 @@ struct ContentView: View {
                             },
                             onTap: { p in focusTap(p) },
                             onHDrag: { dx, ended in camDragged(dx, ended) },
-                            onEdge: recording || developing || showMore ? nil : { dx, ended in
+                            onEdge: recording || developing || showMore || easy ? nil : { dx, ended in
                                 if ended {
                                     let open = dx > 70
                                     withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { vibesOpen = open; vibePull = 0 }
@@ -1091,6 +1092,10 @@ struct ContentView: View {
     //   3 everything: "All settings" opens the settings as before (camera, film, lens, wear, lab).
     // The camera button, the film row and the drawer leave the main screen. Set lookRing to false and the screen is as it was.
     static let lookRing = true
+    // (6 Dec, Pulkit: "B lens and easy pro toggle") Easy: the lenses round the shutter. Pro: the film row, camera and every setting.
+    @AppStorage("proMode") private var proMode = false
+    @Namespace private var modeNS
+    private var easy: Bool { Self.lookRing && !proMode }
     @State private var showTweak = false
     @State private var lookCentre: String?                // the circle under the ring, while swiping
     @State private var lookToken = 0                       // the look is put on only once the swiping has stopped
@@ -1121,19 +1126,68 @@ struct ContentView: View {
         }
     }
 
-    /// One circle: the scene in that look's film where the app has a picture of it, its two colours where not.
+    /// One look as a small lens: a dark ridged barrel, a thin rim, the scene through the glass and a soft reflection.
     private func lookCircle(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), size: CGFloat) -> some View {
-        ZStack {
-            LinearGradient(colors: item.colours, startPoint: .top, endPoint: .bottom)
-            if let f = item.recipe?.film, let im = FilmPicker.kept[f] {
-                Image(uiImage: im).resizable().scaledToFill()
+        let glass = size * 0.76
+        let ridge = size * 0.07
+        let r = (size - ridge) / 2
+        let step = 2 * .pi * r / 28                      // 28 ridges round the barrel
+        return ZStack {
+            Circle().fill(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.06)], startPoint: .top, endPoint: .bottom))
+            Circle().stroke(Color.white.opacity(0.22), style: StrokeStyle(lineWidth: ridge, dash: [1.3, step - 1.3]))
+                .frame(width: size - ridge, height: size - ridge)
+            Circle().fill(Color.black).frame(width: glass + 4, height: glass + 4)
+            ZStack {
+                LinearGradient(colors: item.colours, startPoint: .top, endPoint: .bottom)
+                if let f = item.recipe?.film, let im = FilmPicker.kept[f] {
+                    Image(uiImage: im).resizable().scaledToFill()
+                }
+                if item.recipe == nil {
+                    Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(.white.opacity(0.85))
+                }
+                RadialGradient(colors: [.white.opacity(0.22), .clear], center: UnitPoint(x: 0.3, y: 0.25),
+                               startRadius: 0, endRadius: glass * 0.55)           // the light on the glass
+                Circle().trim(from: 0.58, to: 0.78)
+                    .stroke(Color.white.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    .frame(width: glass * 0.78, height: glass * 0.78)
             }
-            if item.recipe == nil {
-                Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(.white.opacity(0.85))
-            }
+            .frame(width: glass, height: glass)
+            .clipShape(Circle())
+            Circle().strokeBorder(Color.white.opacity(0.28), lineWidth: 1).frame(width: glass + 4, height: glass + 4)
         }
         .frame(width: size, height: size)
-        .clipShape(Circle())
+        .compositingGroup()
+    }
+
+    /// Easy or Pro: one small switch above the buttons. The pill slides across; the screen below changes with it.
+    private var modeSwitch: some View {
+        HStack(spacing: 0) {
+            ForEach([false, true], id: \.self) { pro in
+                let on = proMode == pro
+                Button {
+                    guard !recording, proMode != pro else { return }
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { proMode = pro; showTweak = false }
+                    tick()
+                } label: {
+                    Text(pro ? "Pro" : "Easy")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(on ? Color.black : R8.text.opacity(0.7))
+                        .frame(width: 58, height: 28)
+                        .background {
+                            if on { Capsule().fill(Color.white).matchedGeometryEffect(id: "modePill", in: modeNS) }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(pro ? "Pro: films, camera and every setting" : "Easy: looks only")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .containerGlass(Capsule())
+        .opacity(recording ? 0.35 : 1)
+        .disabled(recording)
+        .frame(maxWidth: .infinity)
     }
 
     /// The circles slide under a fixed ring; the one that stops under it is put on.
@@ -1171,7 +1225,7 @@ struct ContentView: View {
         }
         .frame(height: 84)
         .onAppear {
-            if lookCentre == nil { lookCentre = lookNowID }
+            lookCentre = lookNowID                            // back from Pro: the lens under the ring is the one that is on
             for t in ["strip", "camera", "films", "settings"] { markTip(t) }       // their buttons are not on this screen
         }
         .onChange(of: lookCentre) { _, id in
