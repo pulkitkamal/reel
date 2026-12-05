@@ -10,8 +10,9 @@ struct Tip {
     let kind: Int
 
     static let all: [String: Tip] = [
-        "strip": Tip(title: "Your films", text: "Swipe to change film.", kind: 0),
-        "films": Tip(title: "More films", text: "Tap here to choose which films sit in your strip.", kind: 0),
+        "strip": Tip(title: "Your films", text: "Slide this row to change film.", kind: 0),
+        "camera": Tip(title: "Cameras", text: "Tap here for another camera, or swipe the picture sideways.", kind: 0),
+        "films": Tip(title: "More films", text: "Tap here to add films to this camera.", kind: 0),
         "settings": Tip(title: "Settings", text: "Tap here to change the film's look and the camera.", kind: 0),
         "switch": Tip(title: "Three ways to shoot", text: "Video, step print, or photo.", kind: 0),
         "light": Tip(title: "Light and contrast", text: "Slide up or down here for light. The left side of the picture does contrast.", kind: 1),
@@ -19,7 +20,7 @@ struct Tip {
         "burst": Tip(title: "Night burst", text: "Hold the shutter. Eight flashes become a loop you can share.", kind: 0),
     ]
     /// shown one after another, with a pause between; "burst" waits for the first switch to photo
-    static let general = ["strip", "films", "settings", "switch", "light", "hold"]
+    static let general = ["strip", "camera", "films", "settings", "switch", "light", "hold"]
 }
 
 struct TipAnchorKey: PreferenceKey {

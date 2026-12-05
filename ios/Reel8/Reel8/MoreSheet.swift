@@ -325,6 +325,9 @@ struct MoreSheet: View {
                 // (4 Dec, Pulkit) Film: the small, soft frame the app began with. Sharp: about four times the detail
                 pillRow("Picture", ["Film", "Sharp"], selected: sharpPicture ? 1 : 0) { i in guard !recording else { return }; sharpPicture = i == 1 }
                 divider
+                // (5 Dec) the film speed is back here: the number left the picture when cameras came in (each camera sets its own)
+                pillRow("Film speed", ["18", "24"], selected: fps == 24 ? 1 : 0) { i in guard !recording else { return }; fps = i == 1 ? 24 : 18 }
+                divider
                 pillRow("White balance", ["Auto", "Sun", "Cloud", "Lamp"], icons: ["a.circle", "sun.max", "cloud", "lightbulb"], selected: whiteBalance) { i in whiteBalance = i; cam.setWhiteBalance(i) }
                 divider
                 // (4 Dec, Pulkit's idea) smeared, stuttering movement, as in Chungking Express
@@ -500,11 +503,13 @@ struct FilmHeader: View {
 /// (4 Dec, Pulkit) Reset and Done side by side at the foot of the picture, on the right
 struct FinderActions: View {
     @Binding var look: Look
+    /// what Reset goes back to: the camera as it comes (nil: every effect to zero)
+    var fresh: (() -> Look)? = nil
     var onDone: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
-            Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = look.resetEffects() }; Haptics.reset() } label: {
+            Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = fresh?() ?? look.resetEffects() }; Haptics.reset() } label: {
                 Image(systemName: "arrow.counterclockwise").resizable().scaledToFit().foregroundStyle(R8.text)
                     .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
             }

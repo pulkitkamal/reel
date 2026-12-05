@@ -82,3 +82,11 @@ Parked: imported clips and their sound; the aspect ratio true frame.
 
 ## 5 Dec: hotspots
 - Pulkit's screen recording (Dune, orange-lit room): flat cream patches on a bright door, changing shape each frame. Cause: the "lamp heart to white" step in web_film.msl (hk) fired on bright coloured surfaces. Now gated by the camera picture's own colourfulness. Not yet installed or seen on the phone. Watch: cores of coloured lights (tail lights, neon) are no longer forced white.
+
+## 5 Dec: cameras (first build)
+- Cameras.swift: Reel 8 (the app's own, keeps the user's settings), Super 8, 16mm, Plastic cam; VCR shown as "coming later".
+- Each camera keeps its own look, films, film speed and Film/Sharp (CameraStore). The one in use lives in the usual keys.
+- Main screen: camera button at the left of the film row, plus at the right (opens the film wall). Films button and the 18/24 button are gone; film speed is in Settings > Camera.
+- Swipe the picture sideways: the viewfinder slides to the next camera (a dark card with its name), then comes alive. Films change on their row only.
+- The picture is 22 pt narrower so the next camera's card peeks in at the right.
+- Not done: VCR effects; preset numbers are first guesses, untuned; recipes do not yet record the camera; the film wall still says "My films".

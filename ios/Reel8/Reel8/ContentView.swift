@@ -20,7 +20,15 @@ struct ContentView: View {
         let s = UserDefaults.standard.string(forKey: "shape") ?? "4:3"
         return s == "Full" ? "4:3" : s
     }()
-    @State private var fps = 18
+    @AppStorage("fpsNow") private var fps = 18          // (5 Dec) kept between launches: each camera sets its own
+    // (5 Dec) cameras: the one in use, the viewfinder's slide while swiping to the next, the shelf
+    @AppStorage("cam") private var camID = "reel"
+    @AppStorage("sharpPicture") private var sharpPicture = false
+    @State private var camDrag: CGFloat = 0
+    @State private var showCameras = false
+    private var camera: ReelCamera { Cameras.named(camID) }
+    static let peek: CGFloat = 14                       // how much of the next camera's card shows at the right
+    private var canSwitchCamera: Bool { !recording && !bursting && !showMore }
     @State private var photoMode = false
     @State private var zoom: CGFloat = 1
     @State private var zoomStart: CGFloat?
@@ -152,6 +160,7 @@ struct ContentView: View {
             })
         }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
+        .sheet(isPresented: $showCameras) { CameraShelf(current: camID) { c in setCamera(c); filmFade = 1; withAnimation(.easeOut(duration: 0.4)) { filmFade = 0 } } }
         .sheet(isPresented: $showRecipes) { RecipesSheet(look: look, film: film, use: useRecipe) }
         // (4 Dec) a recipe link opened the app: ask first, then add it to the list and put it on the camera
         .onOpenURL { url in
@@ -197,7 +206,7 @@ struct ContentView: View {
             let mine = MoreSheet.favList(favs).filter { id in Films.all.contains { $0.id == id } }
             if mine.isEmpty { favs = MoreSheet.starter.joined(separator: ",") }
             else if mine.count > MoreSheet.stackMax || mine.count != MoreSheet.favList(favs).count { favs = mine.prefix(MoreSheet.stackMax).joined(separator: ",") }
-            push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape) }
+            push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape); cam.setFPS(fps) }
         .onChange(of: look) { _, l in
             push()
             // saved once the change settles, not on every slider step (that was making the app stutter)
@@ -252,32 +261,8 @@ struct ContentView: View {
                 Spacer()
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 8) {      // (4 Dec, Pulkit) the flash sits under the Films button, top right
-                // (4 Dec, Pulkit) the film wall, one tap from the camera: it was buried in settings, and it is what we will sell
-                if !showMore && !recording && !developing {
-                    Button { showFilms = true; tick() } label: {
-                        // (4 Dec, Pulkit) Liquid Glass; the word "Films" shows for five seconds, then it settles into just the icon
-                        HStack(spacing: 8) {
-                            Image(systemName: "film.stack").font(.system(size: 16, weight: .semibold))
-                            if filmsWord { Text("Films").font(.subheadline.weight(.medium)).transition(.opacity) }
-                        }
-                        .foregroundStyle(R8.text)
-                        .padding(.horizontal, filmsWord ? 14 : 0)
-                        .frame(minWidth: R8.round).frame(height: R8.round)
-                        .barGlass(Capsule())
-                        .contentShape(Capsule())
-                        .onAppear {
-                            filmsWord = true
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { filmsWord = false } }
-                        }
-                    }
-                    .buttonStyle(GlassPress())
-                    .accessibilityLabel("Choose films")
-                    .tipAnchor("films")
-                    .transition(.opacity)
-                } else { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred
-                if !showMore && !developing { torchButton; fpsButton }
-                }
+                // (5 Dec) the Films button became the plus on the film row, and the film speed moved to settings: only the light is here
+                if !showMore && !developing { torchButton } else { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred
             }
         }
     }
@@ -288,14 +273,19 @@ struct ContentView: View {
             let r = ratio(shape)
             // One fixed viewfinder for every shape (3 Dec): 4:3's width (the full width) and 16:9's height (all the room there is).
             // The picture fills it, so there are never bars; the clip itself keeps the chosen shape.
-            let w = g.size.width, h = g.size.height
+            // (5 Dec) the picture is a little narrower, so the next camera's card peeks in at the right
+            let full = g.size.width, w = full - Self.peek - 8, h = g.size.height
             let _ = r
             ZStack {
+                CameraCard(camera: Cameras.next(after: camID, by: 1)).frame(width: w, height: h)
+                    .offset(x: w + 8 + camDrag).frame(width: full, height: h, alignment: .leading)
+                CameraCard(camera: Cameras.next(after: camID, by: -1)).frame(width: w, height: h)
+                    .offset(x: -(w + 8) + camDrag).frame(width: full, height: h, alignment: .leading)
                 PreviewView(renderer: cam.renderer,
                             onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
                             onSlide: slid,
                             onSlideEnd: hideReadout,
-                            onSwipe: { d in step(d) },
+                            onSwipe: { d in stepCamera(d) },                      // (5 Dec) a sideways swipe is the next camera; films change on their row
                             onHold: { on in look.compare = on; Haptics.compare(); readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
                             onZoom: { s, end in
                                 if zoomStart == nil { zoomStart = zoom; zoomGoal = nil }
@@ -303,7 +293,8 @@ struct ContentView: View {
                                 zoom = min(4, max(1, (zoomStart ?? 1) * s)); zoomHaptic(was, zoom); cam.setZoom(zoom)
                                 if end { withAnimation(.easeOut(duration: 0.25).delay(0.5)) { zoomStart = nil } }
                             },
-                            onTap: { })
+                            onTap: { },
+                            onHDrag: { dx, ended in camDragged(dx, ended) })
                     .frame(width: w, height: h)
                     // developing a photo: all of it shows, at its own shape, black around it
                     .onChange(of: "\(developing) \(Int(w)) \(Int(h)) \(developRatio)") { _, _ in
@@ -323,7 +314,22 @@ struct ContentView: View {
                         .allowsHitTesting(false)
                     }
                     .overlay(alignment: .bottom) {
-                        filmStrip.tipAnchor("strip").padding(.horizontal, 12).padding(.bottom, 12).opacity(showMore ? 0 : 1)   // the films at the foot, no bar
+                        // (5 Dec) one row at the thumb: the camera, its films, and a plus to add more films to it
+                        HStack(spacing: 6) {
+                            if !developing {
+                                CameraButton(camera: camera) {
+                                    guard !recording else { say("Stop recording to change camera."); return }
+                                    showCameras = true; tick()
+                                }
+                                .tipAnchor("camera")
+                            }
+                            filmStrip.tipAnchor("strip")
+                                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
+                                                             .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                                                     startPoint: .leading, endPoint: .trailing))
+                            if !recording && !developing { AddFilmButton { showFilms = true; tick() }.tipAnchor("films") }
+                        }
+                        .padding(.horizontal, 12).padding(.bottom, 12).opacity(showMore ? 0 : 1)
                     }
                     // (4 Dec) where the two finger tips point: the right side for light, the middle for holding
                     .overlay(alignment: .trailing) { Color.clear.frame(width: 96, height: 200).tipAnchor("light").padding(.trailing, 12) }
@@ -354,6 +360,7 @@ struct ContentView: View {
                     .overlay(alignment: .bottomTrailing) {               // favourite, reset, done up the right side (4 Dec)
                         if showMore {
                             FinderActions(look: $look,
+                                          fresh: { camera.vals == nil ? look.resetEffects() : CameraStore.fresh(camera, base: look, films: favs, film: film.id).look },
                                           onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
                                 .padding(.trailing, 14).padding(.bottom, 16)
                                 .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
@@ -362,6 +369,8 @@ struct ContentView: View {
                     .overlay(Color.black.opacity(launched ? filmFade : 1).allowsHitTesting(false))   // fades up on opening, dips on a film change
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
+                    .offset(x: camDrag)
+                    .frame(width: full, height: h, alignment: .leading)
                 if let r = readout {
                     VStack(spacing: 1) {
                         Text(r.label).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.7))
@@ -845,6 +854,7 @@ struct ContentView: View {
             .onChange(of: showFilms) { _, on in if on { markTip("films") } }
             .onChange(of: showMore) { _, on in if on { markTip("settings") } }
             .onChange(of: filmIndex) { _, _ in markTip("strip") }
+            .onChange(of: camID) { _, _ in markTip("camera") }
             .onChange(of: bursting) { _, on in if on { markTip("burst") } }
             .onAppear {
                 if tipStep >= 3 && tipsSeen.isEmpty { tipsSeen = "strip,light,hold" }    // the three old tips were read
@@ -904,6 +914,40 @@ struct ContentView: View {
 
 
     private func tick() { Haptics.tick() }
+
+    // MARK: - cameras (5 Dec)
+    /// The camera in use puts away what it had (its look, films, film speed and picture size) and the new one brings its own.
+    private func setCamera(_ c: ReelCamera) {
+        guard c.id != camID, !recording else { return }
+        var mine = look; mine.compare = false
+        CameraStore.keep(camID, .init(look: mine, films: favs, film: film.id, fps: fps, sharp: sharpPicture))
+        let k = CameraStore.load(c, base: mine, films: favs, film: film.id)
+        camID = c.id
+        favs = k.films; sharpPicture = k.sharp
+        if let i = Films.all.firstIndex(where: { $0.id == k.film }) { filmIndex = i }
+        look = k.look
+        fps = k.fps; cam.setFPS(k.fps)
+        UserDefaults.standard.set("", forKey: "recipeNow")
+    }
+    /// the picture follows the finger sideways; let go short of a swipe and it springs back
+    private func camDragged(_ dx: CGFloat, _ ended: Bool) {
+        guard canSwitchCamera else { return }
+        if ended { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { camDrag = 0 } } else { camDrag = dx }
+    }
+    /// A sideways swipe: the viewfinder slides off, the next camera's card slides in and comes alive.
+    private func stepCamera(_ d: Int) {
+        guard canSwitchCamera else { if recording { say("Stop recording to change camera.") }; return }
+        let next = Cameras.next(after: camID, by: d)
+        let cardW = UIScreen.main.bounds.width - 24 - Self.peek - 8
+        withAnimation(.easeOut(duration: 0.22)) { camDrag = -CGFloat(d) * (cardW + 8) }
+        tick()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { camDrag = 0; filmFade = 1 }
+            setCamera(next)
+            withAnimation(.easeOut(duration: 0.4)) { filmFade = 0 }
+        }
+    }
     /// Puts a saved recipe on the camera: its film and every slider. Exposure and contrast stay where they are.
     @discardableResult private func useRecipe(_ r: Recipe) -> Bool {
         guard !recording else { say("Stop recording to use a recipe."); return false }
