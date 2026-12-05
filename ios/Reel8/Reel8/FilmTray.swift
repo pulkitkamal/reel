@@ -35,14 +35,16 @@ struct FilmTray: View {
             .padding(.horizontal, R8.side + 4)
             ScrollViewReader { reader in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 8) {
+                    HStack(alignment: .top, spacing: 8) {        // all laid out at once, so it can open on the film in use
                         ForEach(FilmPicker.films, id: \.id) { f in
                             card(f, on: mine.contains(f.id), full: full).id(f.id)
                         }
                     }
                     .padding(.horizontal, R8.side + 4)
                 }
-                .onAppear { reader.scrollTo(currentID, anchor: .center) }
+                // (5 Dec) a moment later, once the cards are laid out: asked at once, it did nothing and the tray opened
+                // on the first films, not on the one in use
+                .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { reader.scrollTo(currentID, anchor: .center) } }
             }
             .frame(height: 142)
             Spacer(minLength: 0)

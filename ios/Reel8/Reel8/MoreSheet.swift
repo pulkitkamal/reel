@@ -562,7 +562,19 @@ struct FilmPicker: View {
     @State private var nudge = 0
     @State private var shots: [String: UIImage] = FilmPicker.kept
     /// the last pictures, so the wall is full at once the next time it opens
-    static var kept: [String: UIImage] = [:]              // the film tray shows these too
+    /// (5 Dec, Pulkit's screenshot: the tray's cards were empty) They are now also kept on the phone, so the tray has
+    /// pictures from the first moment of every launch, not only after the wall had been opened in that sitting.
+    static var kept: [String: UIImage] = {                // the film tray shows these too
+        var d: [String: UIImage] = [:]
+        for f in Films.all { if let im = UIImage(contentsOfFile: keptFile(f.id).path) { d[f.id] = im } }
+        return d
+    }()
+    private static let keptDir: URL = {
+        let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("FilmThumbs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }()
+    private static func keptFile(_ id: String) -> URL { keptDir.appendingPathComponent(id + ".jpg") }
 
     static func group(_ f: Film) -> Int {
         switch f.family {
@@ -686,6 +698,8 @@ struct FilmPicker: View {
             if let small = await im?.byPreparingThumbnail(ofSize: CGSize(width: 360, height: 640)) {
                 withAnimation(.easeOut(duration: 0.2)) { shots[f.id] = small }
                 Self.kept[f.id] = small
+                let file = Self.keptFile(f.id)
+                DispatchQueue.global(qos: .utility).async { if let d = small.jpegData(compressionQuality: 0.8) { try? d.write(to: file) } }
             }
         }
         r.film = current
