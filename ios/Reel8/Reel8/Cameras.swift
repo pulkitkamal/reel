@@ -260,7 +260,7 @@ struct CameraShelf: View {
             Haptics.tick(); pick(c); dismiss()
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: c.icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(on ? R8.accent : R8.text)
+                Image(systemName: c.icon).font(R8.iconFont).foregroundStyle(on ? R8.accent : R8.text)
                 Text(c.name).font(.headline)
                 Text(c.about).font(.caption).foregroundStyle(R8.text.opacity(0.6)).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)

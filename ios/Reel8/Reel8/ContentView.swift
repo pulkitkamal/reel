@@ -1351,10 +1351,12 @@ extension R8 {
     /// (5 Dec) the icon in every round button: one type size and one weight, so every line is the same thickness. Only
     /// plain line icons are used (no circled, no filled ones), which keeps their sizes close without stretching any.
     static let iconFont = Font.system(size: 17, weight: .semibold)
-    // (5 Dec, Pulkit: "use apple's iconography?" yes) Apple's symbols everywhere, in three sizes only and never thin:
-    // 17 semibold on a round button, 17 medium in a tab or a chip with a word under it, 15 medium beside a setting's
-    // name, 13 semibold inside a small glass pill. Plain line symbols; filled only to show "on" (the star).
-    static let iconTab = Font.system(size: 17, weight: .medium)
-    static let iconRow = Font.system(size: 15, weight: .medium)
-    static let iconSmall = Font.system(size: 13, weight: .semibold)
+    // (5 Dec, Pulkit: "use apple's iconography?" yes) Apple's symbols everywhere, in three sizes only and never thin.
+    // (5 Dec, Pulkit: "the icons on the main screen don't look consistently thick") a symbol's line gets thinner as the
+    // symbol gets smaller, and the tabs were a step lighter than the buttons, so the main screen showed three line
+    // thicknesses at once. Now every icon is drawn to the same line: 17 semibold on a button or a tab, and the smaller
+    // sizes a step bolder (15 and 13 bold) so their lines come out as thick as the big ones.
+    static let iconTab = Font.system(size: 17, weight: .semibold)
+    static let iconRow = Font.system(size: 15, weight: .bold)
+    static let iconSmall = Font.system(size: 13, weight: .bold)
 }

@@ -82,7 +82,7 @@ struct FilmScrubber: View {
     func iconX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat { c[i] - (t[i] + iconRoom * share(i, f)) / 2 + 8 }
     func icon(_ i: Int) -> some View {
         Image(systemName: icons.indices.contains(i) ? icons[i] : "film")
-            .font(.system(size: 13, weight: .semibold))
+            .font(R8.iconSmall)
             .foregroundStyle(R8.accent)
             .frame(width: 16, height: 20)
             .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
