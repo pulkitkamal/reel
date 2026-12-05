@@ -166,6 +166,10 @@ struct RecipesSheet: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
+                    // (5 Dec) vibes: whole looks the app comes with. One tap sets the camera, the film and every slider
+                    Text("Vibes").font(.footnote.weight(.semibold)).foregroundStyle(R8.text.opacity(0.55)).padding(.horizontal, 4)
+                    VibeGrid(nowID: nowID) { v in if use(v.recipe) { Haptics.tick(); dismiss() } }
+                        .padding(.bottom, 14)
                     nowCard
                     if let note { Text(note).font(.footnote).foregroundStyle(R8.accent).padding(.horizontal, 4).transition(.opacity) }
                     if recipes.isEmpty {
