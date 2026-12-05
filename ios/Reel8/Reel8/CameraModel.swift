@@ -222,7 +222,13 @@ final class CameraModel: NSObject, ObservableObject,
     /// sun, large in the dark) and the colour of the light in kelvin (low for lamps, high for shade).
     var light: (work: Double, kelvin: Double)? {
         guard let dev = device else { return nil }
-        let k = Double(dev.temperatureAndTintValues(for: dev.deviceWhiteBalanceGains).temperature)
+        // (5 Dec, the app stopped dead here on the phone) while the camera is still settling its colour, its numbers can be
+        // outside what this question accepts, and asking with them ends the app. They are brought inside the limits first.
+        var g = dev.deviceWhiteBalanceGains
+        let top = dev.maxWhiteBalanceGain
+        guard top >= 1, g.redGain.isFinite, g.greenGain.isFinite, g.blueGain.isFinite else { return nil }
+        g.redGain = min(max(1, g.redGain), top); g.greenGain = min(max(1, g.greenGain), top); g.blueGain = min(max(1, g.blueGain), top)
+        let k = Double(dev.temperatureAndTintValues(for: g).temperature)
         return (Double(dev.iso) * dev.exposureDuration.seconds, k)
     }
 
