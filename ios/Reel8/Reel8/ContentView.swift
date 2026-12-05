@@ -37,6 +37,7 @@ struct ContentView: View {
     @AppStorage("flashMode") private var flashMode = 0
     // (5 Dec, Pulkit: his wife "wasn't quite sure what the middle mode is about") choosing a way of shooting says, at the
     // foot of the picture on the left, what it is called and what it does, for a few seconds
+    @State private var focusAt: CGPoint?                 // (5 Dec) where the picture was tapped to focus, as a share of it
     @State private var modeNote: Int?
     static let modeWords: [(String, String)] = [
         ("Video", "Press the button to start filming, press again to stop."),
@@ -360,7 +361,7 @@ struct ContentView: View {
                                 zoom = min(4, max(1, (zoomStart ?? 1) * s)); zoomHaptic(was, zoom); cam.setZoom(zoom)
                                 if end { withAnimation(.easeOut(duration: 0.25).delay(0.5)) { zoomStart = nil } }
                             },
-                            onTap: { },
+                            onTap: { p in focusTap(p) },
                             onHDrag: { dx, ended in camDragged(dx, ended) })
                     .frame(width: w, height: h)
                     // developing a photo: all of it shows, at its own shape, black around it
@@ -377,6 +378,15 @@ struct ContentView: View {
                     // (4 Dec) where the two finger tips point: the right side for light, the middle for holding
                     .overlay(alignment: .trailing) { Color.clear.frame(width: 96, height: 200).tipAnchor("light").padding(.trailing, 12) }
                     .overlay { Color.clear.frame(width: 120, height: 120).tipAnchor("hold") }
+                    .overlay {                                   // a square where you tapped, for a moment: the camera focuses there
+                        if let f = focusAt {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(R8.accent, lineWidth: 1.5)
+                                .frame(width: 72, height: 72)
+                                .position(x: f.x * w, y: f.y * h)
+                                .transition(.scale(scale: 1.35).combined(with: .opacity))
+                                .allowsHitTesting(false)
+                        }
+                    }
                     .overlay(alignment: .bottomLeading) {
                         if let m = modeNote, !showMore, Self.modeWords.indices.contains(m) {
                             VStack(alignment: .leading, spacing: 3) {
@@ -668,7 +678,11 @@ struct ContentView: View {
 
     private var bottomRow: some View {
         HStack(spacing: 40) {
-            Button { showShots = true } label: {
+            Button {
+                // (5 Dec, audit H) not while filming: the clip went on recording behind the card
+                guard !recording else { say("Stop recording to open Shots."); return }
+                showShots = true
+            } label: {
                 Group {
                     if let first = shots.list.first, let t = first.thumb {
                         Image(uiImage: t).resizable().scaledToFill()
@@ -890,7 +904,8 @@ struct ContentView: View {
             // (audit 7) the camera, the film drawing and the microphone rest while Shots is open (battery, heat)
             .onChange(of: showShots) { _, on in
                 guard !recording else { return }
-                if on { if flashMode == 2 { flashMode = 0; cam.setTorch(false) }; cam.stop() } else { cam.start() }
+                if on { if flashMode == 2 { flashMode = 0; cam.setTorch(false) }; cam.stop() }
+                else { cam.start(); if let first = shots.list.first { shots.wantThumb(first) } }
             }
             .onChange(of: showTray) { _, on in if on { markTip("films") } }
             .onChange(of: showMore) { _, on in if on { markTip("settings") } }
@@ -964,6 +979,14 @@ struct ContentView: View {
         look = k.look
         fps = k.fps; cam.setFPS(k.fps)
         UserDefaults.standard.set("", forKey: "recipeNow")
+    }
+    /// (5 Dec) tap the picture to focus and set the exposure there, as every camera does
+    private func focusTap(_ p: CGPoint) {
+        guard !developing, !showMore, !switching else { return }
+        cam.focus(at: p)
+        tick()
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) { focusAt = p }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if focusAt == p { withAnimation(.easeOut(duration: 0.3)) { focusAt = nil } } }
     }
     /// the picture follows the finger sideways; let go short of a swipe and it springs back
     private func camDragged(_ dx: CGFloat, _ ended: Bool) {

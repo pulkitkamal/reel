@@ -165,6 +165,22 @@ final class CameraModel: NSObject, ObservableObject,
         dev.unlockForConfiguration()
     }
 
+    /// (5 Dec) Tap the picture: the camera focuses there and judges its exposure there. p is a share of the picture
+    /// (0...1 from its top left). The camera's own grid lies on its side, hence the turn; the front camera is mirrored.
+    func focus(at p: CGPoint) {
+        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+        let q = facingFront ? CGPoint(x: p.y, y: p.x) : CGPoint(x: p.y, y: 1 - p.x)
+        if dev.isFocusPointOfInterestSupported {
+            dev.focusPointOfInterest = q
+            if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus }
+        }
+        if dev.isExposurePointOfInterestSupported {
+            dev.exposurePointOfInterest = q
+            if autoExp, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+        }
+        dev.unlockForConfiguration()
+    }
+
     private var lastZoom: CGFloat = 1, autoExp = true        // what the screen shows, kept to be put back after a set-up
     func setZoom(_ z: CGFloat) {
         lastZoom = z

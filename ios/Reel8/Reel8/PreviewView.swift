@@ -15,7 +15,7 @@ final class PreviewUIView: UIView {
     var onSwipe: ((Int) -> Void)?               // +1 next film, -1 the one before
     var onHold: ((Bool) -> Void)?
     var onZoom: ((CGFloat, Bool) -> Void)?      // scale since the pinch began, and whether it has ended
-    var onTap: (() -> Void)?
+    var onTap: ((CGPoint) -> Void)?             // where, as a share of the picture's width and height (0...1)
     var onHDrag: ((CGFloat, Bool) -> Void)?   // sideways drag: how far, and whether the finger is off
     private var t0: TimeInterval = 0
 
@@ -116,7 +116,9 @@ final class PreviewUIView: UIView {
                 if !cancelled && abs(dx) > 50 && fingers == 0 { onSwipe?(dx < 0 ? 1 : -1) }
             }
         default:
-            if !cancelled, fingers == 0, let t = touches.first, t.timestamp - t0 < 0.4, hypot(p.x - start.x, p.y - start.y) < 10 { onTap?() }
+            if !cancelled, fingers == 0, let t = touches.first, t.timestamp - t0 < 0.4, hypot(p.x - start.x, p.y - start.y) < 10 {
+                onTap?(CGPoint(x: startInView.x / max(bounds.width, 1), y: startInView.y / max(bounds.height, 1)))
+            }
         }
         if fingers == 0 { mode = 0; two = false }
     }
@@ -130,7 +132,7 @@ struct PreviewView: UIViewRepresentable {
     var onSwipe: (Int) -> Void
     var onHold: (Bool) -> Void
     var onZoom: (CGFloat, Bool) -> Void
-    var onTap: () -> Void = {}
+    var onTap: (CGPoint) -> Void = { _ in }
     var onHDrag: (CGFloat, Bool) -> Void = { _, _ in }
 
     func makeUIView(context: Context) -> PreviewUIView {

@@ -26,6 +26,7 @@ struct ShotsGallery: View {
     private var chosen: [Shot] { shots.list.filter { picked.contains($0.id) } }
 
     // (5 Dec, Pulkit: "filter by, sort by, date of shoot, type of film used") one button, one menu
+    @State private var space = ""                   // (5 Dec, audit 12) how much room the shots take, beside their count
     @State private var oldestFirst = false
     @State private var kind = 0                     // 0 all, 1 photos, 2 clips
     @State private var when = 0                     // 0 any time, 1 today, 2 the last 7 days, 3 this month
@@ -107,6 +108,7 @@ struct ShotsGallery: View {
         } label: {
             Color(white: 0.1).frame(maxWidth: .infinity).frame(height: h)
                 .overlay { if let t = s.thumb { Image(uiImage: t).resizable().scaledToFill() } }
+                .onAppear { shots.wantThumb(s) }            // its small picture is fetched as it comes onto the screen
                 .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
                 .overlay(alignment: .bottomTrailing) {
                     if !s.isPhoto {
@@ -166,7 +168,7 @@ struct ShotsGallery: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Shots").font(.title2.weight(.semibold))
                         Text(selecting ? (picked.isEmpty ? "Tap the shots you want" : "\(picked.count) selected")
-                                       : (shots.list.isEmpty ? "Nothing yet" : filtering ? "\(shown.count) of \(shots.list.count) shots" : shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots"))
+                                       : (shots.list.isEmpty ? "Nothing yet" : filtering ? "\(shown.count) of \(shots.list.count) shots" : (shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots") + (space.isEmpty ? "" : " · \(space)")))
                             .font(.footnote).foregroundStyle(selecting && !picked.isEmpty ? R8.accent : R8.text.opacity(0.55))
                     }
                     Spacer()
@@ -312,6 +314,7 @@ struct ShotsGallery: View {
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
         .presentationBackground(.black)
+        .task(id: shots.list.count) { shots.space { space = $0 } }
         .interactiveDismissDisabled(open != nil || selecting)     // an open shot has its own pull-down; choosing shots should not close by accident
         .onChange(of: picked1) { _, item in
             guard let item else { return }

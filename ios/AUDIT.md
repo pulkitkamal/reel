@@ -115,3 +115,11 @@ do anything. AddFilmButton's round form, R8.pillGrey, ZoomDial.swift. Xcode warn
   the Shots.swift warning.
 Left: 10 developed photos 1152 wide, 12 iCloud backup (his choice), 4 thumbnails in memory, H Shots during filming, I the
 frame picture's terms, the missing features, the before-selling list.
+
+## Fixed 5 Dec, third pass (built; not each tried on the phone)
+- H: Shots does not open while filming.
+- 12 (part): Shots shows how much room the shots take, beside their count. They are still backed up to iCloud (safer).
+- 4: small pictures are held in a store of at most 160, with copies in the phone's cache folder; a shot's length and shape
+  are kept in shots.json, so launch no longer opens every clip.
+- New: tap the picture to focus and set exposure there.
+Left for their own sessions: bigger photos (10), landscape, the phone's other lenses. Before-selling list untouched.

@@ -7,13 +7,17 @@ struct Shot: Identifiable, Equatable {
     let id = UUID()
     let url: URL
     let isPhoto: Bool
-    var thumb: UIImage?
     var secs: Double
     var film: String
     var fps: Int
     var date: Date
     var saved = false
-    var aspect: CGFloat { guard let t = thumb, t.size.height > 0 else { return 0.75 }; return t.size.width / t.size.height }
+    /// (5 Dec, audit 4) The small picture is no longer kept inside every shot for good. It lives in a store that holds the
+    /// recent ones and lets the rest go when memory is wanted; a copy on disk brings any of them back at once.
+    var thumb: UIImage? { Shots.thumbs.object(forKey: url as NSURL) }
+    var ratio: CGFloat = 0.75           // width over height, kept so the shot's shape is known without its picture
+    var stamp = 0                       // goes up when its small picture arrives, so the screen draws it
+    var aspect: CGFloat { ratio }
 }
 
 /// Your shots, kept in the app until you delete them (like the web's "Your shots").
@@ -27,7 +31,66 @@ final class Shots: ObservableObject {
     }()
 
     private static let infoURL = folder.appendingPathComponent("shots.json")
-    private struct Info: Codable { var file: String; var film: String; var fps: Int; var saved: Bool }
+    private struct Info: Codable { var file: String; var film: String; var fps: Int; var saved: Bool; var secs: Double?; var ratio: Double? }
+
+    /// the small pictures in memory: at most 160, fewer when the phone is short of memory
+    static let thumbs: NSCache<NSURL, UIImage> = { let c = NSCache<NSURL, UIImage>(); c.countLimit = 160; return c }()
+    /// and on disk, in the phone's own cache folder (not backed up; iOS may clear it, and they are simply made again)
+    private static let thumbDir: URL = {
+        let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("ShotThumbs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }()
+    private static func thumbFile(_ url: URL) -> URL { thumbDir.appendingPathComponent(url.lastPathComponent + ".jpg") }
+    private var asked: Set<URL> = []
+    private var saveQueued = false
+
+    /// Called as a shot comes onto the screen: its small picture is fetched from memory, or from disk, or made.
+    func wantThumb(_ s: Shot) {
+        if Self.thumbs.object(forKey: s.url as NSURL) != nil || asked.contains(s.url) { return }
+        asked.insert(s.url)
+        DispatchQueue.global(qos: .userInitiated).async {
+            if let t = UIImage(contentsOfFile: Self.thumbFile(s.url).path) {
+                DispatchQueue.main.async { self.setThumb(t, s, store: false) }
+            } else if s.isPhoto {
+                let t = Self.smallFromFile(s.url)
+                DispatchQueue.main.async { if let t { self.setThumb(t, s) } else { self.asked.remove(s.url) } }
+            } else {
+                DispatchQueue.main.async { self.makeThumb(s) }          // a clip: its first frame is read (it stays "asked" until that is done)
+            }
+        }
+    }
+    private func setThumb(_ t: UIImage, _ s: Shot, secs: Double? = nil, store: Bool = true) {
+        Self.thumbs.setObject(t, forKey: s.url as NSURL)
+        asked.remove(s.url)
+        if let i = list.firstIndex(where: { $0.id == s.id }) {
+            if t.size.height > 0 { list[i].ratio = t.size.width / t.size.height }
+            if let secs { list[i].secs = secs }
+            list[i].stamp += 1
+        }
+        if store {
+            let file = Self.thumbFile(s.url)
+            DispatchQueue.global(qos: .utility).async { if let d = t.jpegData(compressionQuality: 0.8) { try? d.write(to: file) } }
+            saveInfoSoon()
+        }
+    }
+    /// many small pictures can arrive together: the list is written once, a moment later
+    private func saveInfoSoon() {
+        guard !saveQueued else { return }
+        saveQueued = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.saveQueued = false; self.saveInfo() }
+    }
+    /// How much room the shots take on the phone, worked out off to the side.
+    func space(_ done: @escaping (String) -> Void) {
+        let urls = list.map { $0.url }
+        DispatchQueue.global(qos: .utility).async {
+            var n: Int64 = 0
+            for u in urls { n += Int64((try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+            let f = ByteCountFormatter(); f.countStyle = .file; f.allowedUnits = [.useMB, .useGB]
+            let text = f.string(fromByteCount: n)
+            DispatchQueue.main.async { done(text) }
+        }
+    }
 
     init() { load() }
 
@@ -40,21 +103,15 @@ final class Shots: ObservableObject {
         for f in files {
             let d = (try? f.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
             let i = info[f.lastPathComponent]
-            let s = Shot(url: f, isPhoto: f.pathExtension == "jpg", thumb: nil, secs: 0,
+            var s = Shot(url: f, isPhoto: f.pathExtension == "jpg", secs: i?.secs ?? 0,
                          film: i?.film ?? "", fps: i?.fps ?? 18, date: d, saved: i?.saved ?? false)
+            if let r = i?.ratio, r > 0 { s.ratio = CGFloat(r) }
             out.append(s)
         }
         list = out.sorted { $0.date > $1.date }
-        for s in list where !s.isPhoto { makeThumb(s, atLaunch: true) }
-        // (5 Dec, audit 4) photos' small pictures are made off to the side, newest first, and read at small size straight
-        // from the file. Before, every photo was opened in full on the main thread before the app could show anything.
-        let photos = list.filter { $0.isPhoto }
-        DispatchQueue.global(qos: .userInitiated).async {
-            for s in photos {
-                guard let t = Self.smallFromFile(s.url) else { continue }
-                DispatchQueue.main.async { if let i = self.list.firstIndex(where: { $0.id == s.id }) { self.list[i].thumb = t } }
-            }
-        }
+        // only clips whose length is not yet on record are opened at launch (new ones, and one cut off by a crash)
+        for s in list where !s.isPhoto && (info[s.url.lastPathComponent]?.secs ?? 0) <= 0 { makeThumb(s, atLaunch: true) }
+        if let first = list.first { wantThumb(first) }          // the Shots button on the camera screen shows it
     }
 
     /// A small picture read from the file without opening the whole photo.
@@ -67,7 +124,7 @@ final class Shots: ObservableObject {
 
     private func saveInfo() {
         var d: [String: Info] = [:]
-        for s in list { d[s.url.lastPathComponent] = Info(file: s.url.lastPathComponent, film: s.film, fps: s.fps, saved: s.saved) }
+        for s in list { d[s.url.lastPathComponent] = Info(file: s.url.lastPathComponent, film: s.film, fps: s.fps, saved: s.saved, secs: s.secs, ratio: Double(s.ratio)) }
         if let data = try? JSONEncoder().encode(d) { try? data.write(to: Self.infoURL) }
     }
 
@@ -93,16 +150,14 @@ final class Shots: ObservableObject {
                 return
             }
             await MainActor.run {
-                if let i = self.list.firstIndex(where: { $0.id == s.id }) {
-                    self.list[i].secs = secs.isFinite ? secs : 0
-                    if let cg { self.list[i].thumb = UIImage(cgImage: cg) }
-                }
+                if let cg { self.setThumb(UIImage(cgImage: cg), s, secs: secs.isFinite ? secs : 0) }
+                else { self.asked.remove(s.url); if let i = self.list.firstIndex(where: { $0.id == s.id }) { self.list[i].secs = secs.isFinite ? secs : 0 } }
             }
         }
     }
 
     func addClip(_ url: URL, film: String, fps: Int) {
-        let s = Shot(url: url, isPhoto: false, thumb: nil, secs: 0, film: film, fps: fps, date: Date())
+        let s = Shot(url: url, isPhoto: false, secs: 0, film: film, fps: fps, date: Date())
         list.insert(s, at: 0); saveInfo(); makeThumb(s)
     }
 
@@ -114,7 +169,9 @@ final class Shots: ObservableObject {
             u = Self.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 100))-\(n).jpg"); n += 1
         }
         let now = Date()
-        list.insert(Shot(url: u, isPhoto: true, thumb: Self.small(im), secs: 0, film: film, fps: 0, date: now), at: 0)
+        let s = Shot(url: u, isPhoto: true, secs: 0, film: film, fps: 0, date: now)
+        list.insert(s, at: 0)
+        setThumb(Self.small(im), s)
         saveInfo()
         // (audit 9, 13) the file is written off to the side, so a photo no longer hitches the screen, and it carries
         // when it was taken, the app and the film, as a camera's photo should
@@ -154,6 +211,7 @@ final class Shots: ObservableObject {
 
     func delete(_ s: Shot) {
         try? FileManager.default.removeItem(at: s.url)
+        try? FileManager.default.removeItem(at: Self.thumbFile(s.url)); Self.thumbs.removeObject(forKey: s.url as NSURL)
         if !s.isPhoto { try? FileManager.default.removeItem(at: Burst.gifURL(for: s.url)) }     // a burst's GIF goes with it
         list.removeAll { $0.id == s.id }
         saveInfo()
