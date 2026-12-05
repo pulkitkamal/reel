@@ -266,19 +266,7 @@ struct ContentView: View {
                 if developing && !showMore {
                     Text("Your photo").font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
                         .padding(.horizontal, 14).frame(height: R8.round).barGlass(Capsule())
-                } else if !showMore && !recording && !developing {
-                    // (4 Dec, Pulkit: "settings are hard to find") a button for them, top left, the twin of Films on the right
-                    Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true }; tick() } label: {
-                        Image(systemName: "slider.horizontal.3").font(R8.iconFont)
-                            .foregroundStyle(R8.text)
-                            .frame(width: R8.round, height: R8.round)
-                            .barGlass(Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(GlassPress())
-                    .accessibilityLabel("Settings")
-                    .tipAnchor("settings")
-                    .transition(.opacity)
+                // (5 Dec) the settings button moved down to the film row, beside the films it changes
                 } else { Color.clear.frame(width: 44, height: 44) }      // keeps the timer centred
                 Spacer()
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
@@ -299,15 +287,33 @@ struct ContentView: View {
                 }
                 .tipAnchor("camera")
             }
-            filmStrip.tipAnchor("strip")
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
-                                             .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
-                                     startPoint: .leading, endPoint: .trailing)
-                    .padding(.vertical, -16))      // taller than the row: the pill swells when pressed and must not be cut
-                .padding(.horizontal, 4)
-                .frame(height: R8.round)
-                .containerGlass(Capsule())         // the films sit in a glass capsule, as the zoom numbers do
-            if !recording && !developing { AddFilmButton { showFilms = true; tick() }.tipAnchor("films") }
+            // (5 Dec, Pulkit agreed) the row reads left to right as one thought: the camera, its films (with the plus that adds
+            // to them inside the same capsule), then the button that fine-tunes the film you picked
+            HStack(spacing: 0) {
+                filmStrip.tipAnchor("strip")
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
+                                                 .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                                         startPoint: .leading, endPoint: .trailing)
+                        .padding(.vertical, -16))      // taller than the row: the pill swells when pressed and must not be cut
+                if !recording && !developing {
+                    Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
+                    AddFilmButton(inCapsule: true) { showFilms = true; tick() }.tipAnchor("films")
+                }
+            }
+            .padding(.horizontal, 4)
+            .frame(height: R8.round)
+            .containerGlass(Capsule())             // the films sit in a glass capsule, as the zoom numbers do
+            if !recording && !developing {
+                Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true }; tick() } label: {
+                    Image(systemName: "slider.horizontal.3").font(R8.iconFont).foregroundStyle(R8.text)
+                        .frame(width: R8.round, height: R8.round)
+                        .barGlass(Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(GlassPress())
+                .accessibilityLabel("Settings")
+                .tipAnchor("settings")
+            }
         }
         .frame(height: R8.round)
     }

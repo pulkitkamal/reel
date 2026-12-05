@@ -119,13 +119,21 @@ struct CameraButton: View {
 
 /// The plus at the right end of the film row: opens the film wall, to add films to this camera.
 struct AddFilmButton: View {
+    /// inside the films' capsule: the plus alone, no glass of its own (the capsule is its glass)
+    var inCapsule = false
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: "plus").font(R8.iconFont).foregroundStyle(R8.text)
-                .frame(width: R8.round, height: R8.round)
-                .barGlass(Circle())
-                .contentShape(Circle())
+            if inCapsule {
+                Image(systemName: "plus").font(R8.iconFont).foregroundStyle(R8.text)
+                    .frame(width: 40, height: 36)
+                    .contentShape(Rectangle())
+            } else {
+                Image(systemName: "plus").font(R8.iconFont).foregroundStyle(R8.text)
+                    .frame(width: R8.round, height: R8.round)
+                    .barGlass(Circle())
+                    .contentShape(Circle())
+            }
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel("Add films to this camera")
