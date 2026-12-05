@@ -232,6 +232,13 @@ final class CameraModel: NSObject, ObservableObject,
     }
 
     private var lastZoom: CGFloat = 1, autoExp = true        // what the screen shows, kept to be put back after a set-up
+    /// glide to a zoom on the camera's own ramp (smooth, and no lock on every screen refresh)
+    func rampZoom(_ z: CGFloat) {
+        lastZoom = z
+        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+        dev.ramp(toVideoZoomFactor: factor(z, dev), withRate: 10)
+        dev.unlockForConfiguration()
+    }
     func setZoom(_ z: CGFloat) {
         lastZoom = z
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
@@ -366,13 +373,13 @@ final class CameraModel: NSObject, ObservableObject,
     /// (4 Dec, Pulkit: "i'd like to be able to develop my film") A photo from the library takes the camera's place and
     /// stays there, so it can be seen through any film and edited with every slider, until endDevelop.
     /// Gives back the photo's shape (height over width), nil if it could not be opened.
-    private var developWas: (mirror: Bool, step: Int)?
+    private var developWas: (mirror: Bool, step: Int, fx: Int)?
     func beginDevelop(_ image: UIImage) -> CGFloat? {
         guard let r = renderer, !recorder.isRecording, let pb = PhotoImport.pixelBuffer(from: image) else { return nil }
         let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
         let size = PhotoImport.frameSize(width: w, height: h)
-        if developWas == nil { developWas = (r.mirror, r.step) }
-        r.mirror = false; r.step = 0
+        if developWas == nil { developWas = (r.mirror, r.step, r.fxStyle) }
+        r.mirror = false; r.step = 0; r.fxStyle = 0      // (6 Dec, audit) no Split or Echo on a photo being developed
         r.setShape(width: size.0, height: size.1)
         holdLock.lock(); holding = true; held = pb; holdLock.unlock()
         return CGFloat(h) / CGFloat(w)
@@ -381,7 +388,7 @@ final class CameraModel: NSObject, ObservableObject,
         guard let r = renderer, let was = developWas else { return }
         developWas = nil
         holdPicture(false)
-        r.mirror = was.mirror; r.step = was.step
+        r.mirror = was.mirror; r.step = was.step; r.fxStyle = was.fx
         r.shotRect = nil
         r.setShape(lastShape)
     }

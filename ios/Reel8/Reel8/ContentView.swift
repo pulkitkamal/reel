@@ -257,6 +257,7 @@ struct ContentView: View {
             }
             cam.showFilm(filmIndex)
             cam.setWhiteBalance(UserDefaults.standard.integer(forKey: "whiteBalance")); cam.renderer?.step = UserDefaults.standard.integer(forKey: "stepPrint")
+            if easy { applyStyle(easyStyle) }                 // (6 Dec, audit) Split or Echo comes back on at launch too
             // "My films" (4 Dec): a starter ten the first time; an older, longer list of stars is cut to ten
             let mine = MoreSheet.favList(favs).filter { id in Films.all.contains { $0.id == id } }
             if mine.isEmpty { favs = MoreSheet.starter.joined(separator: ",") }
@@ -291,7 +292,13 @@ struct ContentView: View {
             if z != zoom { zoomGoal = nil; zoom = z; cam.setZoom(z) }
         }
         .onChange(of: zoomGoal) { _, g in
-            if g != nil { glideClock.tick = { now in glide(now) }; glideClock.start() } else { glideClock.stop() }
+            // (6 Dec, night audit) a tapped zoom used to glide by changing `zoom` on every screen refresh, which rebuilt the
+            // whole camera screen up to 120 times a second and locked the camera for each step. Now the camera glides by
+            // itself (its own smooth ramp) and the pill springs there in one animation: one rebuild instead of about sixty.
+            guard let g else { return }
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { zoom = g }
+            cam.rampZoom(g)
+            zoomGoal = nil
         }
         .onAppear {
             // (5 Dec, audit 2) space nearly gone mid-clip: stop while the clip can still be kept
