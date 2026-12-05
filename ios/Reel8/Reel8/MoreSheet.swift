@@ -146,12 +146,16 @@ struct MoreSheet: View {
                 ScrollView(.vertical) { tabContent.padding(.horizontal, 11).padding(.bottom, 14) }
                     .mask(fade)                                     // the fade first: put on after the widening, it cut the knob at the margin
                     .padding(.horizontal, -11)                      // the scroll view reaches into the margin, so a knob at the far end is whole
-                    .floatingBar { tabBar }
-                    .frame(height: bodyH)
+                    // (5 Dec, Pulkit: "the entire sliders can be merged with the bottom pane, making it one section") the
+                    // settings and their tabs are one glass card now: the settings scroll inside it, above a thin line
+                    // and the row of tabs. Before, the settings lay loose on black and the tabs floated in a bar of their own.
+                    .frame(height: bodyH - Self.barH - 1)
                     .scrollBounceBehavior(.basedOnSize)
                     // (4 Dec, Pulkit: "scroll comes over the nos.") no scroll bar: it sat on top of the values. The fade at the
                     // foot and the row peeking through it say there is more below
                     .scrollIndicators(.hidden)
+                Rectangle().fill(R8.text.opacity(0.1)).frame(height: 1).padding(.horizontal, -19)
+                tabBar
             } else { tabContent }
             if !inline { Spacer(minLength: 0) }
         }
@@ -159,7 +163,9 @@ struct MoreSheet: View {
         // name on the picture, and every value ends under its tick button
         .padding(.horizontal, inline ? 19 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 4 : 0)
         .foregroundStyle(R8.text)
-        .background(Color.black)
+        .background {
+            if inline { Color.clear.containerGlass(RoundedRectangle(cornerRadius: 30, style: .continuous)) } else { Color.black }
+        }
         .preferredColorScheme(.dark)
         .presentationDetents([.height(Self.height(tab))])
         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: tab)
@@ -170,7 +176,7 @@ struct MoreSheet: View {
     }
     private var fade: some View {
         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
-                               .init(color: .black, location: inline ? 1 : 0.95), .init(color: .clear, location: 1)],
+                               .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
 
@@ -236,12 +242,11 @@ struct MoreSheet: View {
                     HStack(spacing: 0) { ForEach(main, id: \.self) { t in tabItem(t) } }
                         .padding(.horizontal, 4)
                 }
-                .frame(width: g.size.width, height: Self.barH, alignment: .leading)
-                .barGlass(Capsule())
+                .frame(width: g.size.width, height: Self.barH, alignment: .leading)       // no glass of its own: it is the card's last row
             }
             .frame(height: Self.barH)
         }
-        .padding(.horizontal, -19).padding(.bottom, 2)            // out to the picture's edges
+        .padding(.horizontal, -15)                               // to the card's edges, less the 4 the lens keeps from them
     }
 
     // MARK: - the Lab: darkroom choices for people who want them. All off to start
