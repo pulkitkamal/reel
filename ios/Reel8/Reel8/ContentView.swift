@@ -106,6 +106,7 @@ struct ContentView: View {
     @State private var breathe = false
     // micro-interactions (3 Dec)
     @State private var shutterDip = false          // the shutter dips under the thumb for a photo
+    @State private var turn = false                 // (5 Dec) the picture ducks away for a change of shape or of camera
     @State private var filmFade: Double = 0        // a soft dip as the picture changes to a new film
     @State private var launched = false            // the picture fades up and the controls rise in when the app opens
     @State private var flipTurns: Double = 0       // the flip icon turns round
@@ -452,7 +453,9 @@ struct ContentView: View {
                                 .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
                         }
                     }
-                    .overlay(Color.black.opacity(launched ? filmFade : 1).allowsHitTesting(false))   // fades up on opening, dips on a film change
+                    .overlay(Color.black.opacity(launched ? filmFade : 1).allowsHitTesting(false))
+                    .overlay(Color.black.opacity(turn ? 1 : 0).allowsHitTesting(false))
+                    .scaleEffect(turn ? 0.94 : 1)   // fades up on opening, dips on a film change
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     // (5 Dec, Pulkit: "glass outline treatment to the vf... similar outline we have universally") the rim of
                     // light that the glass capsules have, drawn as a hairline on the picture's edge: bright at the top left and
@@ -545,9 +548,10 @@ struct ContentView: View {
             guard !recording else { say("Stop recording to change the shape."); return }
             let all = Self.shapes.map { $0.0 }
             let i = all.firstIndex(of: shape) ?? 1
-            shape = all[(i + 1) % all.count]
+            let next = all[(i + 1) % all.count]
+            turnPicture(wait: 0.12) { shape = next }
             tick()
-            say("Shape \(shape)")
+            say("Shape \(next)")
         } label: {
             Text(shape).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(R8.text)
                 .contentTransition(.numericText())
@@ -593,8 +597,9 @@ struct ContentView: View {
     }
     /// the film in use, small and faint in the picture's top left: its name and its type ("velo · 250D")
     private var filmLabel: some View {
-        let type = film.id.lowercased() == film.name.lowercased() ? "" : " · \(film.id)"
-        return Text((autoFilm ? "Auto · " : "") + film.name + type)
+        // (later, Pulkit: "Plastic cam / kiwi c200") the camera, then the film's name and type
+        let type = film.id.lowercased() == film.name.lowercased() ? "" : " \(film.id.lowercased())"
+        return Text(camera.name + " / " + film.name + type + (autoFilm ? " · auto" : ""))
             .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.6))
             .shadow(color: .black.opacity(0.6), radius: 4, y: 1)
             .lineLimit(1)
@@ -602,6 +607,19 @@ struct ContentView: View {
             .animation(.easeOut(duration: 0.25), value: film.id)
             .allowsHitTesting(false)
             .accessibilityLabel("Film: \(film.name)")
+    }
+
+    /// (5 Dec, Pulkit: "Changing the shape should animate, where now it just jumps" and, for the camera flip, "use same
+    /// animation") One move for both: the picture darkens and draws back a little, the change is made while it is
+    /// dark, and it comes forward again with a small spring. `wait` is how long the change needs behind the dark.
+    private func turnPicture(wait: Double, _ change: @escaping () -> Void) {
+        withAnimation(.easeIn(duration: 0.14)) { turn = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            change()
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) { turn = false }
+            }
+        }
     }
 
     private var torchButton: some View {
@@ -804,7 +822,7 @@ struct ContentView: View {
             .accessibilityLabel(recording ? (paused ? "Go on recording" : "Pause recording") : "Open clips and photos")
             shutter
             Button {
-                cam.flip(); tick()                       // (5 Dec) also while filming: the clip carries on with the other camera
+                turnPicture(wait: 0.45) { cam.flip() }; tick()                       // (5 Dec) also while filming: the clip carries on with the other camera
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { flipTurns += 1 }
             } label: {
                 Image(systemName: "arrow.triangle.2.circlepath").font(R8.iconFont).foregroundStyle(R8.text)
