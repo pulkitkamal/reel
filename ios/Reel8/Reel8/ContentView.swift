@@ -374,7 +374,7 @@ struct ContentView: View {
                             onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
                             onSlide: slid,
                             onSlideEnd: hideReadout,
-                            onSwipe: { d in stepCamera(d) },                      // (5 Dec) a sideways swipe is the next camera; films change on their row
+                            onSwipe: { d in if Self.lookRing { swipeMode(d) } else { stepCamera(d) } },   // (6 Dec, Pulkit) the swipe is Easy / Pro now                      // (5 Dec) a sideways swipe is the next camera; films change on their row
                             onHold: { on in
                                 if on && recording { return }             // (5 Dec, audit 3) a resting finger no longer films "without the effects" into the clip
                                 look.compare = on; Haptics.compare(); readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
@@ -419,7 +419,10 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottomTrailing) {              // (5 Dec, Pulkit) the flash, at the picture's bottom right, nearest the thumb
                         if !showMore && !developing {
-                            VStack(alignment: .trailing, spacing: 8) { quickControls; torchButton }.padding(12).transition(.opacity)
+                            VStack(alignment: .trailing, spacing: 8) {
+                                if Self.lookRing { shapeButton }            // (6 Dec, Pulkit) the shape stands above the film speed
+                                quickControls; torchButton
+                            }.padding(12).transition(.opacity)
                         }
                     }
                     .overlay(alignment: .topLeading) {                  // (5 Dec, Pulkit) "small film type text written on top left. bit faded."
@@ -427,7 +430,10 @@ struct ContentView: View {
                     }
 
                     .overlay(alignment: .bottomLeading) {
-                        if !showMore && !developing { shapeButton.padding(12).transition(.opacity) }
+                        if !showMore && !developing {
+                            if !Self.lookRing { shapeButton.padding(12).transition(.opacity) }
+                            else if !easy { camButton.padding(12).transition(.opacity) }   // Pro only: the camera, by its full name
+                        }
                     }
                     .overlay(alignment: .bottomLeading) {
                         if let m = modeNote, !showMore, Self.modeWords.indices.contains(m) {
@@ -1149,6 +1155,39 @@ struct ContentView: View {
         .compositingGroup()
     }
 
+    /// A sideways swipe on the picture: left for Pro, right for Easy. The switch on the picture shows which.
+    private func swipeMode(_ d: Int) {
+        guard !recording, !bursting, !developing, !showMore else { return }
+        let pro = d > 0
+        guard pro != proMode else { Haptics.tick(); return }
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { proMode = pro; showTweak = false }
+        tick()
+    }
+
+    /// (6 Dec, Pulkit) The camera, on the picture's bottom left in Pro, with its full name. A tap lists the cameras.
+    private var camButton: some View {
+        Menu {
+            ForEach(Cameras.usable) { c in
+                Button { switchTo(c); tick() } label: {
+                    if c.id == camID { Label(c.name, systemImage: "checkmark") } else { Text(c.name) }
+                }
+            }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: "movieclapper").font(R8.iconSmall)
+                Text(camera.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    .contentTransition(.opacity).animation(.easeOut(duration: 0.25), value: camID)
+            }
+            .foregroundStyle(R8.text)
+            .padding(.horizontal, 14).frame(height: R8.round)
+            .barGlass(Capsule())
+            .contentShape(Capsule())
+        }
+        .menuOrder(.fixed)
+        .disabled(recording)
+        .accessibilityLabel("Camera: \(camera.name). Change camera")
+    }
+
     /// Easy or Pro: one small switch above the buttons. The pill slides across; the screen below changes with it.
     private var modeSwitch: some View {
         HStack(spacing: 0) {
@@ -1681,7 +1720,7 @@ struct ContentView: View {
     }
     /// the picture follows the finger sideways; let go short of a swipe and it springs back
     private func camDragged(_ dx: CGFloat, _ ended: Bool) {
-        guard canSwitchCamera else { return }
+        guard canSwitchCamera, !Self.lookRing else { return }          // the swipe changes Easy / Pro, not the camera: nothing to follow
         if ended { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { slide.x = 0 } } else { slide.x = dx }
     }
     /// A sideways swipe: the viewfinder slides off and the next camera's card slides into its place, in one movement.
