@@ -619,72 +619,215 @@ struct FilmPicker: View {
         return cols
     }()
 
+    // (5 Dec, Pulkit: "revamp the UI... if this is our cash cow, it should be well designed", then four rounds of drawings;
+    // he chose the fourth) The screen is "Films", in two tabs so each has one job and room to breathe. Yours: the films in
+    // the app as large cards, two across, a star to put one in the camera's row. Discover: the store, with one featured
+    // pack and a roomy list of films to get. Under every film sit three small bars of its own colours (shadows, middle,
+    // bright parts), taken from its picture, so films can be told apart at a glance. 20 at the sides, 14 to 16 corners.
+    @State private var tab = 0
+    @Namespace private var segNS
+    @State private var swatches: [String: [Color]] = [:]
+    @AppStorage("cam") private var camID = "reel"
+    private static let dim = R8.text.opacity(0.55)
+    static let nightPack = ["NOCTAR", "NEON", "500T", "P800"]
+
     var body: some View {
-        let mine = MoreSheet.favList(favs), full = mine.count >= MoreSheet.stackMax
+        let mine = MoreSheet.favList(favs)
+        let have = Self.owned(got: got, favs: favs)
+        let inApp = Self.films.filter { have.contains($0.id) }, more = Self.films.filter { !have.contains($0.id) }
         VStack(spacing: 0) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("My films").font(.title2.weight(.semibold))
-                    (Text("\(mine.count)").foregroundStyle(R8.accent)
-                     + Text("  in your film row").foregroundStyle(R8.text.opacity(0.55)))
-                        .font(.footnote)
-                        .modifier(Shake(n: CGFloat(nudge)))
-                }
+            HStack(alignment: .center, spacing: 10) {
+                Text("Films").font(.system(size: 28, weight: .semibold))
                 Spacer()
-                PickForMe()                         // (5 Dec) the wand: ten films picked for this camera
+                if tab == 0 { PickForMe().transition(.scale(scale: 0.6).combined(with: .opacity)) }
                 Button { dismiss() } label: { Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13)) }
                     .accessibilityLabel("Done")
             }
-            .padding(.horizontal, R8.side).padding(.top, 26).padding(.bottom, 2)
-            // (5 Dec, Pulkit: "the filters scroll should be horizontal") two shelves, each scrolling sideways
-            let have = Self.owned(got: got, favs: favs)
-            let inApp = Self.films.filter { have.contains($0.id) }, more = Self.films.filter { !have.contains($0.id) }
+            .padding(.horizontal, 20).padding(.top, 26)
+            segmented.padding(.horizontal, 20).padding(.top, 20)
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    shelfTitle("In your app", "\(inApp.count) films. Tap one to add it to your row")
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 8) {
-                            ForEach(inApp, id: \.id) { f in card(f, 210, on: mine.contains(f.id), full: full).frame(width: 150) }
-                        }
-                        .padding(.horizontal, R8.side)
-                    }
-                    .frame(height: 210)
-                    if !more.isEmpty {
-                        HStack(alignment: .bottom) {
-                            shelfTitle("More films", "Free. Tap Get to add one to the app")
-                            Spacer()
-                            Button { fetch(more.map { $0.id }) } label: {
-                                Text("Get all").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
-                                    .padding(.horizontal, 16).frame(height: R8.round).containerGlass(Capsule())
-                            }
-                            .buttonStyle(GlassPress())
-                            .padding(.trailing, R8.side)
-                        }
-                        .padding(.top, 14)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            LazyHStack(spacing: 8) {
-                                ForEach(more, id: \.id) { f in getCard(f).frame(width: 150) }
-                            }
-                            .padding(.horizontal, R8.side)
-                        }
-                        .frame(height: 210)
-                    }
+                Group {
+                    if tab == 0 { yours(inApp, mine) } else { discover(more, have) }
                 }
-                .padding(.top, 14).padding(.bottom, 48)
+                .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 56)
             }
+            .scrollIndicators(.hidden)
         }
         .foregroundStyle(R8.text)
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
+        .onAppear { for (id, im) in shots where swatches[id] == nil { swatches[id] = Self.swatch(im) } }
         .task { await shoot() }
         .onDisappear { cam.renderer?.film = current; cam.holdPicture(false) }           // whatever happens, the camera goes back to its film
     }
 
+    /// Yours / Discover: the orange pill slides from one to the other
+    private var segmented: some View {
+        HStack(spacing: 0) {
+            ForEach(0..<2, id: \.self) { i in
+                Button {
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) { tab = i }
+                    Haptics.tick()
+                } label: {
+                    Text(i == 0 ? "Yours" : "Discover").font(.subheadline.weight(tab == i ? .semibold : .regular))
+                        .foregroundStyle(tab == i ? R8.accent : Self.dim)
+                        .frame(maxWidth: .infinity).frame(height: 36)
+                        .background { if tab == i { Capsule().fill(R8.selectedPillColour).matchedGeometryEffect(id: "seg", in: segNS) } }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(tab == i ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .containerGlass(Capsule())
+    }
+
+    // MARK: Yours
+    private func yours(_ inApp: [Film], _ mine: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("\(inApp.count) films. Starred ones are in your \(Cameras.named(camID).name) row")
+                .font(.footnote).foregroundStyle(Self.dim)
+                .modifier(Shake(n: CGFloat(nudge)))
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], spacing: 24) {
+                ForEach(inApp, id: \.id) { f in ownCard(f, on: mine.contains(f.id)) }
+            }
+        }
+        .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .opacity))
+    }
+    private func picture(_ f: Film) -> some View {
+        Color(white: 0.1).overlay {
+            if let im = shots[f.id] { Image(uiImage: im).resizable().scaledToFill().transition(.opacity) }
+            else { Image(systemName: f.icon).font(.system(size: 22)).foregroundStyle(R8.text.opacity(0.25)) }
+        }
+    }
+    private func mood(_ f: Film) -> String {
+        var w = FilmHeader.split(f.about).words
+        while w.hasSuffix(".") { w.removeLast() }
+        return w
+    }
+    private func bars(_ id: String) -> some View {
+        let c = swatches[id] ?? []
+        return HStack(spacing: 4) {
+            ForEach(0..<3, id: \.self) { i in
+                Capsule().fill(c.indices.contains(i) ? c[i] : Color(white: 0.16)).frame(width: 16, height: 5)
+            }
+        }
+        .animation(.easeOut(duration: 0.3), value: c.count)
+        .accessibilityHidden(true)
+    }
+    private func ownCard(_ f: Film, on: Bool) -> some View {
+        Button {
+            var s = favs
+            switch MoreSheet.toggle(f.id, in: &s) {
+            case .full, .last: Haptics.edge(); withAnimation(.linear(duration: 0.35)) { nudge += 1 }
+            default: withAnimation(.spring(response: 0.32, dampingFraction: 0.6)) { favs = s }; Haptics.tick()
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                picture(f).aspectRatio(0.8, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: on ? "star.fill" : "star").font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(on ? Color(red: 0.1, green: 0.06, blue: 0.02) : .white)
+                            .symbolEffect(.bounce, value: on)
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(on ? R8.accent : Color.black.opacity(0.45)))
+                            .overlay(Circle().strokeBorder(Color.white.opacity(on ? 0 : 0.28), lineWidth: 0.5))
+                            .scaleEffect(on ? 1.06 : 1)
+                            .padding(8)
+                    }
+                bars(f.id).padding(.top, 10)
+                Text(f.name.capitalized).font(.subheadline.weight(.semibold)).padding(.top, 8)
+                Text(mood(f)).font(.caption).foregroundStyle(Self.dim).lineLimit(1).padding(.top, 2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel(f.name)
+        .accessibilityValue(on ? "In your row" : "Not in your row")
+    }
+
+    // MARK: Discover
+    private func discover(_ more: [Film], _ have: Set<String>) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            packCard(have)
+            if more.isEmpty {
+                Text("You have every film. More are on the way.").font(.footnote).foregroundStyle(Self.dim).padding(.top, 28)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("More films, free").font(.footnote).foregroundStyle(Self.dim)
+                    Spacer()
+                    Button { fetch(more.map { $0.id }) } label: { Text("Get all").font(.footnote.weight(.semibold)).foregroundStyle(R8.accent).frame(height: 44) }
+                }
+                .padding(.top, 20)
+                ForEach(more, id: \.id) { f in
+                    Button { fetch([f.id]) } label: {
+                        HStack(spacing: 14) {
+                            picture(f).frame(width: 48, height: 60).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(f.name.capitalized).font(.subheadline.weight(.semibold))
+                                Text(mood(f)).font(.caption).foregroundStyle(Self.dim).lineLimit(1)
+                                bars(f.id).padding(.top, 3)
+                            }
+                            Spacer(minLength: 8)
+                            getPill(busy: fetching.contains(f.id), ok: fetched.contains(f.id))
+                        }
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(GlassPress())
+                    .accessibilityLabel("Get \(f.name)")
+                }
+            }
+        }
+        .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+    }
+    /// The featured pack: four films for the dark, shown as one strip of their four pictures. Get brings in the ones not yet in the app.
+    private func packCard(_ have: Set<String>) -> some View {
+        let films = Self.nightPack.compactMap { id in Films.all.first { $0.id == id } }
+        let missing = films.map { $0.id }.filter { !have.contains($0) }
+        let busy = missing.contains { fetching.contains($0) }, ok = missing.isEmpty || missing.allSatisfy { fetched.contains($0) }
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) { ForEach(films, id: \.id) { f in picture(f).frame(maxWidth: .infinity).frame(height: 132).clipped() } }
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Night pack").font(.subheadline.weight(.semibold))
+                    Text("\(films.count) films for city lights").font(.caption).foregroundStyle(Self.dim)
+                }
+                Spacer(minLength: 8)
+                Button { fetch(missing) } label: { getPill(busy: busy, ok: ok, solid: true) }
+                    .buttonStyle(GlassPress())
+                    .disabled(missing.isEmpty)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 14)
+        }
+        .background(Color(white: 0.08))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+    /// Get, Getting (with a spinner), then an orange Added with a tick
+    private func getPill(busy: Bool, ok: Bool, solid: Bool = false) -> some View {
+        HStack(spacing: 5) {
+            if busy { ProgressView().controlSize(.mini).tint(solid ? .black : R8.text) }
+            else if ok { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)) }
+            Text(busy ? "Getting" : ok ? "Added" : "Get").font(.footnote.weight(.semibold)).contentTransition(.opacity)
+        }
+        .foregroundStyle(ok ? Color(red: 0.1, green: 0.06, blue: 0.02) : solid ? Color(white: 0.08) : R8.text)
+        .padding(.horizontal, 16).frame(height: 32)
+        .background(Capsule().fill(ok ? R8.accent : solid ? R8.text : Color.clear))
+        .overlay(Capsule().strokeBorder(R8.text.opacity(ok || solid ? 0 : 0.28), lineWidth: 0.5))
+        .scaleEffect(ok ? 1.06 : 1)
+        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: ok)
+        .animation(.easeOut(duration: 0.15), value: busy)
+    }
+
     /// Get, with something to see: the button turns to "Getting" with a spinner, then to an orange "Added" with a tick
-    /// and a double tap in the hand, and then the card leaves this shelf and arrives in "In your app". (The films are
-    /// still inside the app, so the wait is for show; when they come from the cloud, the same steps will be real.)
+    /// and a tap in the hand, and then the film leaves the list and arrives in Yours. (The films are still inside
+    /// the app, so the wait is for show; when they come from the cloud, the same steps will be real.)
     private func fetch(_ ids: [String]) {
         let ids = ids.filter { !fetching.contains($0) && !fetched.contains($0) }
         guard !ids.isEmpty else { return }
@@ -704,92 +847,31 @@ struct FilmPicker: View {
         }
     }
 
-    private func shelfTitle(_ title: String, _ sub: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.headline)
-            Text(sub).font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+    /// Three colours that sum up a film's picture: its dark parts, its middle and its bright parts.
+    static func swatch(_ im: UIImage) -> [Color] {
+        guard let cg = im.cgImage else { return [] }
+        let w = 12, h = 16
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: Bool = px.withUnsafeMutableBytes { buf in
+            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            ctx.interpolationQuality = .medium
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
         }
-        .padding(.horizontal, R8.side)
-    }
-    /// a film not yet in the app: its picture, its name, and Get
-    private func getCard(_ f: Film) -> some View {
-        Button { fetch([f.id]) } label: {
-            Color(white: 0.1)
-                .frame(maxWidth: .infinity).frame(height: 210)
-                .overlay {
-                    if let im = shots[f.id] { Image(uiImage: im).resizable().scaledToFill().transition(.opacity) }
-                    else { Image(systemName: f.icon).font(.system(size: 22)).foregroundStyle(R8.text.opacity(0.25)) }
-                }
-                .overlay(alignment: .bottom) {
-                    Text(f.name.capitalized).font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 10).padding(.bottom, 9).padding(.top, 26)
-                        .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
-                }
-                .overlay(alignment: .topTrailing) {
-                    let busy = fetching.contains(f.id), ok = fetched.contains(f.id)
-                    HStack(spacing: 5) {
-                        if busy { ProgressView().controlSize(.mini).tint(R8.text) }
-                        else { Image(systemName: ok ? "checkmark" : "arrow.down").font(.system(size: 11, weight: .bold)).contentTransition(.symbolEffect(.replace)) }
-                        Text(busy ? "Getting" : ok ? "Added" : "Get").font(.caption.weight(.semibold)).contentTransition(.opacity)
-                    }
-                    .foregroundStyle(ok ? Color(red: 0.1, green: 0.06, blue: 0.02) : R8.text)
-                    .padding(.horizontal, 10).frame(height: 28)
-                    .background(Capsule().fill(ok ? R8.accent : Color.black.opacity(0.55)))
-                    .scaleEffect(ok ? 1.08 : 1)
-                    .animation(.spring(response: 0.3, dampingFraction: 0.6), value: ok)
-                    .animation(.easeOut(duration: 0.15), value: busy)
-                    .padding(8)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
-                .contentShape(Rectangle())
+        guard drawn else { return [] }
+        var all: [[Double]] = []
+        for i in 0..<(w * h) {
+            let r = Double(px[i * 4]) / 255, g = Double(px[i * 4 + 1]) / 255, b = Double(px[i * 4 + 2]) / 255
+            all.append([0.299 * r + 0.587 * g + 0.114 * b, r, g, b])
         }
-        .buttonStyle(GlassPress())
-        .accessibilityLabel("Get \(f.name)")
-    }
-
-    private func card(_ f: Film, _ h: CGFloat, on: Bool, full: Bool) -> some View {
-        return Button {
-            var s = favs
-            switch MoreSheet.toggle(f.id, in: &s) {
-            case .full, .last: Haptics.edge(); withAnimation(.linear(duration: 0.35)) { nudge += 1 }
-            default: withAnimation(.snappy(duration: 0.2)) { favs = s }; Haptics.tick()
-            }
-        } label: {
-            Color(white: 0.1)
-                .frame(maxWidth: .infinity).frame(height: h)
-                .overlay {
-                    if let im = shots[f.id] { Image(uiImage: im).resizable().scaledToFill().transition(.opacity) }
-                    else { Image(systemName: f.icon).font(.system(size: 22)).foregroundStyle(R8.text.opacity(0.25)) }
-                }
-                .overlay(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(f.name.capitalized).font(.subheadline.weight(.semibold))
-                        // (5 Dec, Pulkit: yes) the maker's name of the film it recalls ("PORTRA 400") is no longer printed on the card
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10).padding(.bottom, 9).padding(.top, 26)
-                    .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
-                }
-                .overlay(alignment: .topTrailing) {                 // a star only on the films in the strip; the rest stay clean
-                    if on {
-                        Image(systemName: "star.fill").font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
-                            .frame(width: 26, height: 26)
-                            .background(Circle().fill(R8.accent))
-                            .padding(8)
-                            .transition(.scale.combined(with: .opacity))
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
-                // (5 Dec, Pulkit's wife: "all the films look the same") with the row full, every other film was dimmed to
-                // under half: on this screen, made for comparing films, that turned them all into one dark brown. They
-                // stay at full strength now; the line under the title and the shake still say the row is full.
-                .contentShape(Rectangle())
+        all.sort { $0[0] < $1[0] }
+        let n = all.count
+        func mean(_ lo: Int, _ hi: Int) -> Color {
+            let part = all[lo..<max(lo + 1, hi)], k = Double(part.count)
+            return Color(red: part.reduce(0) { $0 + $1[1] } / k, green: part.reduce(0) { $0 + $1[2] } / k, blue: part.reduce(0) { $0 + $1[3] } / k)
         }
-        .buttonStyle(GlassPress())
-        .accessibilityLabel(f.name)
-        .accessibilityValue(on ? "In My films" : "Not in My films")
+        return [mean(n / 12, n / 3), mean(n * 5 / 12, n * 7 / 12), mean(n * 2 / 3, n * 11 / 12)]
     }
 
     /// One small picture per film: the camera is switched to each film in turn for a moment (the wall covers the
@@ -804,7 +886,7 @@ struct FilmPicker: View {
             try? await Task.sleep(nanoseconds: 160_000_000)                 // a few frames, so the film has settled
             let im: UIImage? = await withCheckedContinuation { c in r.takePhoto { c.resume(returning: $0) } }
             if let small = await im?.byPreparingThumbnail(ofSize: CGSize(width: 360, height: 640)) {
-                withAnimation(.easeOut(duration: 0.2)) { shots[f.id] = small }
+                withAnimation(.easeOut(duration: 0.2)) { shots[f.id] = small; swatches[f.id] = Self.swatch(small) }
                 Self.keep(f.id, small)
             }
         }
