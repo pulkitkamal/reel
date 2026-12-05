@@ -147,7 +147,12 @@ struct ShotsGallery: View {
             }
             Button(role: .destructive) { withAnimation(.snappy) { shots.delete(s) } } label: { Label("Delete", systemImage: "trash") }
         } preview: {
-            if let t = s.thumb { Image(uiImage: t).resizable().scaledToFit().frame(maxWidth: 320) }
+            // (5 Dec, Pulkit: "no extra bars on the preview") the preview is given the shot's own shape exactly, so iOS
+            // has nothing to pad it out with
+            if let t = s.thumb, t.size.width > 0 {
+                let w: CGFloat = 320, h = w * t.size.height / t.size.width
+                Image(uiImage: t).resizable().frame(width: w, height: h)
+            }
         }
     }
 
