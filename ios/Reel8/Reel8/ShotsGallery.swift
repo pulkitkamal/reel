@@ -85,7 +85,7 @@ struct ShotsGallery: View {
     private func stopSelecting() { withAnimation(.snappy(duration: 0.2)) { selecting = false; picked = [] } }
     private func pill(_ title: String, _ icon: String, tint: Color = R8.text) -> some View {
         VStack(spacing: 4) {
-            Image(systemName: icon).font(.system(size: 18)).frame(height: 22)
+            Image(systemName: icon).font(R8.iconTab).frame(height: 22)
             Text(title).font(.system(size: 10.5))
         }
         .foregroundStyle(tint)
@@ -388,7 +388,7 @@ struct ShotPager: View {
     // the shot with rounded corners, and Share / Save / Delete in words under it.
     private func pill(_ title: String, _ icon: String, tint: Color = R8.text) -> some View {
         VStack(spacing: 4) {
-            Image(systemName: icon).font(.system(size: 18)).frame(height: 22)
+            Image(systemName: icon).font(R8.iconTab).frame(height: 22)
             Text(title).font(.system(size: 10.5))
         }
         .foregroundStyle(tint)

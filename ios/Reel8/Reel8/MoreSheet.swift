@@ -37,7 +37,7 @@ struct MoreSheet: View {
         "Films in the strip": "square.stack",
     ]
     private func icon(_ name: String) -> some View {
-        Image(systemName: Self.icons[name] ?? "slider.horizontal.3").font(.system(size: 15))
+        Image(systemName: Self.icons[name] ?? "slider.horizontal.3").font(R8.iconRow)
             .foregroundStyle(R8.text.opacity(0.7)).frame(width: 22)
     }
     private func named(_ name: String) -> some View {
@@ -193,7 +193,7 @@ struct MoreSheet: View {
                 let on = tab == t
                 Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { tab = t }; tick() } label: {
                     VStack(spacing: 5) {
-                        Image(systemName: Self.tabIcons[t] ?? "circle").font(.system(size: 18))
+                        Image(systemName: Self.tabIcons[t] ?? "circle").font(R8.iconTab)
                             .symbolEffect(.bounce, value: on)
                             .frame(height: 22)
                         Text(t.rawValue).font(.caption.weight(on ? .semibold : .regular))
@@ -216,7 +216,7 @@ struct MoreSheet: View {
         let on = tab == t
         return Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { tab = t }; tick() } label: {
             VStack(spacing: 4) {
-                Image(systemName: Self.tabIcons[t] ?? "circle").font(.system(size: 18))
+                Image(systemName: Self.tabIcons[t] ?? "circle").font(R8.iconTab)
                     .symbolEffect(.bounce, value: on)
                     .frame(height: 22)
                 Text(t.rawValue).font(.system(size: 10.5, weight: on ? .semibold : .regular))

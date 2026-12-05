@@ -1144,7 +1144,7 @@ struct ContentView: View {
             if m == 2 && !tipSeen("burst") { queueTip(after: 0.8) }      // first time in photo: show the night burst
             if m == 1 && !stepIntroSeen { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStepIntro = true } }
         } label: {
-            Image(systemName: m == 0 ? "play.rectangle" : m == 1 ? "square.stack.3d.forward.dottedline" : "camera").font(.system(size: 13))
+            Image(systemName: m == 0 ? "play.rectangle" : m == 1 ? "square.stack.3d.forward.dottedline" : "camera").font(R8.iconSmall)
                 .foregroundStyle(on ? R8.accent : R8.text)
                 .frame(width: 44, height: 36)
         }
@@ -1268,4 +1268,10 @@ extension R8 {
     /// (5 Dec) the icon in every round button: one type size and one weight, so every line is the same thickness. Only
     /// plain line icons are used (no circled, no filled ones), which keeps their sizes close without stretching any.
     static let iconFont = Font.system(size: 17, weight: .semibold)
+    // (5 Dec, Pulkit: "use apple's iconography?" yes) Apple's symbols everywhere, in three sizes only and never thin:
+    // 17 semibold on a round button, 17 medium in a tab or a chip with a word under it, 15 medium beside a setting's
+    // name, 13 semibold inside a small glass pill. Plain line symbols; filled only to show "on" (the star).
+    static let iconTab = Font.system(size: 17, weight: .medium)
+    static let iconRow = Font.system(size: 15, weight: .medium)
+    static let iconSmall = Font.system(size: 13, weight: .semibold)
 }

@@ -17,15 +17,17 @@ struct Film: Identifiable, Hashable {
 }
 
 enum Films {
+    // (5 Dec) one family for every film: sky, light, weather and growing things, with cups for the coffee films. The odd
+    // ones went (a carrot, a beach umbrella, a party popper, a desk lamp, a person in a circle, a lightning bolt that read as flash).
     static let icons: [String: String] = [
         "GULAL": "sunset",
-        "200T": "beach.umbrella", "50D": "cloud", "100D": "snowflake", "250D": "sunset", "500T": "tree",
-        "K64": "house", "VELVIA": "mountain.2", "400H": "drop", "P400": "building.columns", "GOLD": "sun.max",
-        "EKTAR": "cup.and.saucer", "MOCHA": "mug", "CHAI": "cup.and.heat.waves", "MATCHA": "leaf", "ESPRESSO": "bolt",
-        "CORTADO": "drop.halffull", "BW": "circle.lefthalf.filled", "CINDRA": "diamond", "SOLANE": "sun.horizon",
-        "LAGRA": "flask", "ROSEL": "camera.macro", "NOCTAR": "moon", "UMBRIN": "photo", "RUBRA": "flame", "NOIRA": "moon.stars",
-        "PEACH": "sun.haze", "NEON": "lightbulb.max", "SAGE": "laurel.leading", "ZEST": "party.popper",
-        "P160": "person.crop.circle", "P800": "lamp.desk", "C200": "carrot", "VERITA": "film", "PROVIA": "sun.min",
+        "200T": "water.waves", "50D": "cloud", "100D": "snowflake", "250D": "sunset", "500T": "tree",
+        "K64": "sunrise", "VELVIA": "mountain.2", "400H": "drop", "P400": "building.columns", "GOLD": "sun.max",
+        "EKTAR": "cup.and.saucer", "MOCHA": "mug", "CHAI": "cup.and.heat.waves", "MATCHA": "leaf", "ESPRESSO": "cloud.fog",
+        "CORTADO": "cloud.sun", "BW": "camera.filters", "CINDRA": "sparkle", "SOLANE": "sun.horizon",
+        "LAGRA": "shuffle", "ROSEL": "camera.macro", "NOCTAR": "moon", "UMBRIN": "hourglass", "RUBRA": "flame", "NOIRA": "moon.stars",
+        "PEACH": "sun.haze", "NEON": "lightbulb.max", "SAGE": "laurel.leading", "ZEST": "sparkles",
+        "P160": "wind", "P800": "fireplace", "C200": "bird", "VERITA": "sun.dust", "PROVIA": "sun.min",
     ]
     static let all: [Film] = web + PhoneFilms.films     // the web's films, then the iPhone's own (3 Dec)
     static let web: [Film] = [
