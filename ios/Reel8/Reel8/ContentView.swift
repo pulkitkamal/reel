@@ -161,8 +161,10 @@ struct ContentView: View {
                     } else {
                         GlassGroup(spacing: 0) {                 // one group, as Apple asks, so the glass is drawn together
                             VStack(spacing: 16) {
-                                filmRow
-                                if developing { developHint; developRow } else { controlRow; bottomRow }
+                                if developing { filmRow; developHint; developRow }
+                                else if Self.lookRing && showTweak { tweakPanel }
+                                else if Self.lookRing { controlRow; lookRingRow; lookPillRow }
+                                else { filmRow; controlRow; bottomRow }
                             }
                         }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -1080,41 +1082,278 @@ struct ContentView: View {
         .frame(maxWidth: .infinity)
     }
 
+    // MARK: - looks round the shutter (6 Dec)
+    // Pulkit: "keep the fair night, blue hour, sun haze as circular thumbnails, like Instagram. I want casual shooting to be
+    // accessible as well as tweaking to be there in a couple of taps." Knowing the camera and the film "feels like a LOT
+    // to people": the screen asks for one choice. Three depths, each a tap deeper:
+    //   1 shoot: swipe the circles; the one under the ring is on; press the ring.
+    //   2 tweak: tap the name under the shutter for four sliders, and "Save as mine".
+    //   3 everything: "All settings" opens the settings as before (camera, film, lens, wear, lab).
+    // The camera button, the film row and the drawer leave the main screen. Set lookRing to false and the screen is as it was.
+    static let lookRing = true
+    @State private var showTweak = false
+    @State private var lookCentre: String?                // the circle under the ring, while swiping
+    @State private var lookToken = 0                       // the look is put on only once the swiping has stopped
+    @State private var namingLook = false
+    @State private var newLookName = ""
+    @State private var savedLooks: [Recipe] = RecipeBox.load()
+    private static let mineKey = "mine"
+    /// every circle: "Mine" first (whatever was set by hand), then the app's looks, then the person's own saved looks
+    private var ringItems: [(id: String, name: String, recipe: Recipe?, colours: [Color])] {
+        [(Self.mineKey, "Mine", nil, [Color(white: 0.3), Color(white: 0.55)])]
+        + Vibes.all.map { ($0.id.uuidString, $0.recipe.name, $0.recipe, $0.colours) }
+        + savedLooks.map { ($0.id.uuidString, $0.name, $0, [Color(white: 0.35), Color(white: 0.6)]) }
+    }
+    private var lookNowID: String { ringItems.contains { $0.id == recipeNow } ? recipeNow : Self.mineKey }
+    private var lookNowName: String { ringItems.first { $0.id == lookNowID }?.name ?? "Mine" }
+
+    private func putOnLook(_ id: String) {
+        guard id != lookNowID, !recording else { return }
+        if lookNowID == Self.mineKey {                     // leaving your own settings: keep them for the way back
+            let mine = Recipe(id: Self.mineID, name: "Mine", film: film.id, vals: RecipeCode.values(look), cam: camID)
+            if let d = try? JSONEncoder().encode(mine) { UserDefaults.standard.set(d, forKey: "mineLook") }
+        }
+        if id == Self.mineKey {
+            if let d = UserDefaults.standard.data(forKey: "mineLook"), let r = try? JSONDecoder().decode(Recipe.self, from: d) { useRecipe(r) }
+            recipeNow = ""
+        } else if let r = ringItems.first(where: { $0.id == id })?.recipe {
+            useRecipe(r)
+        }
+    }
+
+    /// One circle: the scene in that look's film where the app has a picture of it, its two colours where not.
+    private func lookCircle(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), size: CGFloat) -> some View {
+        ZStack {
+            LinearGradient(colors: item.colours, startPoint: .top, endPoint: .bottom)
+            if let f = item.recipe?.film, let im = FilmPicker.kept[f] {
+                Image(uiImage: im).resizable().scaledToFill()
+            }
+            if item.recipe == nil {
+                Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(.white.opacity(0.85))
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+    }
+
+    /// The circles slide under a fixed ring; the one that stops under it is put on.
+    private var lookRingRow: some View {
+        GeometryReader { g in
+            let item: CGFloat = 58, gap: CGFloat = 14
+            ZStack {
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: gap) {
+                        ForEach(ringItems, id: \.id) { it in
+                            let on = it.id == (lookCentre ?? lookNowID)
+                            lookCircle(it, size: item)
+                                .scaleEffect(on ? 1 : 0.78)
+                                .opacity(on ? 1 : 0.85)
+                                .animation(.spring(response: 0.3, dampingFraction: 0.8), value: on)
+                                .id(it.id)
+                                .onTapGesture { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
+                                .accessibilityElement().accessibilityLabel(it.name).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                                .accessibilityAction { lookCentre = it.id }
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollIndicators(.hidden)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollPosition(id: $lookCentre, anchor: .center)
+                .contentMargins(.horizontal, (g.size.width - item) / 2, for: .scrollContent)
+                .scrollDisabled(recording || bursting)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
+                                             .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                                     startPoint: .leading, endPoint: .trailing))
+                ringShutter
+            }
+            .frame(width: g.size.width, height: g.size.height)
+        }
+        .frame(height: 84)
+        .onAppear {
+            if lookCentre == nil { lookCentre = lookNowID }
+            for t in ["strip", "camera", "films", "settings"] { markTip(t) }       // their buttons are not on this screen
+        }
+        .onChange(of: lookCentre) { _, id in
+            guard let id, id != lookNowID else { return }
+            Haptics.tick()
+            lookToken += 1
+            let t = lookToken
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if t == lookToken, lookCentre == id { putOnLook(id) } }   // only once it has come to rest
+        }
+        .onChange(of: recipeNow) { _, _ in if lookCentre != lookNowID { lookCentre = lookNowID } }
+        .onChange(of: recording) { _, on in if on, lookCentre != lookNowID { lookCentre = lookNowID } }
+    }
+
+    /// The shutter as a ring over the circle that is on, so the look shows through it. Filming: the orange square, as before.
+    private var ringShutter: some View {
+        Button(action: shutterTap) {
+            ZStack {
+                Circle().strokeBorder(burstFlash ? R8.accent : Color.white, lineWidth: 4).frame(width: 78, height: 78)
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(R8.accent)
+                    .frame(width: 30, height: 30)
+                    .opacity(recording && stepPrint == 0 ? 1 : 0)
+                    .scaleEffect(recording ? (breathe && !paused ? 0.94 : 1) : 0.3)
+                    .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
+                Circle().fill(Color.white.opacity(0.001)).frame(width: 74, height: 74)       // the whole ring takes the press
+            }
+            .scaleEffect(shutterDip ? 0.9 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)
+            .frame(width: 84, height: 84)
+            .overlay {
+                ShutterFX(recording: recording && !paused, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
+                          burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse)
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .tipAnchor("burst")
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+            if photoMode && !bursting { burstFired = true; startBurst() }
+        })
+        .accessibilityLabel(recording ? "Stop" : photoMode ? "Take photo" : "Record")
+    }
+
+    /// Shots, the look's name (tap for the four sliders), turn the camera round.
+    private var lookPillRow: some View {
+        HStack(spacing: 12) {
+            shotsButton
+            Button {
+                guard !recording else { return }
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }; tick()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(R8.accent)
+                    Text(lookNowName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        .contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: lookNowName)
+                }
+                .foregroundStyle(R8.text)
+                .padding(.horizontal, 18).frame(maxWidth: .infinity).frame(height: R8.round)
+                .containerGlass(Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel("\(lookNowName). Change the look")
+            flipButton
+        }
+        .frame(height: R8.round)
+    }
+
+    /// Depth 2: four sliders that matter, Reset, Save as mine, and the way to every setting.
+    private var tweakPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(lookNowName).font(.headline)
+                Spacer()
+                Button("Reset") {
+                    if let r = ringItems.first(where: { $0.id == lookNowID })?.recipe { useRecipe(r) }
+                    else if let d = UserDefaults.standard.data(forKey: "mineLook"), let r = try? JSONDecoder().decode(Recipe.self, from: d) { useRecipe(r); recipeNow = "" }
+                    tick()
+                }
+                .font(.subheadline.weight(.medium)).foregroundStyle(R8.accent).disabled(recording)
+                Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showTweak = false }; tick() } label: {
+                    Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                        .modifier(RoundAction(fill: R8.accent, glyph: 13))
+                }
+                .buttonStyle(GlassPress()).accessibilityLabel("Done").padding(.leading, 8)
+            }
+            tweakSlider("Warmth", value: $look.filter, range: -1...1, left: "Cool", right: "Warm")
+            tweakSlider("Grain", value: $look.grain, range: -1...1, left: "Less", right: "More")
+            tweakSlider("Glow", value: $look.glow, range: 0...1, left: "None", right: "Strong")
+            tweakSlider("Fade", value: $look.lab.age, range: 0...1, left: "None", right: "Faded")
+            HStack(spacing: 10) {
+                Button { newLookName = ""; namingLook = true } label: {
+                    Label("Save as mine", systemImage: "bookmark").font(.subheadline.weight(.medium))
+                        .frame(maxWidth: .infinity).frame(height: R8.round)
+                        .containerGlass(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
+                }
+                .buttonStyle(GlassPress())
+                Button {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = false; showMore = true }; tick()
+                } label: {
+                    HStack(spacing: 4) { Text("All settings"); Image(systemName: "chevron.right").font(R8.iconSmall) }
+                        .font(.subheadline.weight(.medium))
+                        .frame(maxWidth: .infinity).frame(height: R8.round)
+                        .containerGlass(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
+                }
+                .buttonStyle(GlassPress())
+            }
+            .padding(.top, 4)
+        }
+        .foregroundStyle(R8.text)
+        .padding(16)
+        .containerGlass(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .alert("Name your look", isPresented: $namingLook) {
+            TextField("Name", text: $newLookName)
+            Button("Save") { saveLook() }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+    private func tweakSlider(_ name: String, value: Binding<Float>, range: ClosedRange<Float>, left: String, right: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(name).font(.subheadline.weight(.medium))
+                Spacer()
+                Text(value.wrappedValue <= range.lowerBound + 0.02 ? left : value.wrappedValue >= range.upperBound - 0.02 ? right : "\(Int(((value.wrappedValue - range.lowerBound) / (range.upperBound - range.lowerBound) * 100).rounded()))")
+                    .font(.footnote.monospacedDigit()).foregroundStyle(R8.text.opacity(0.55))
+            }
+            Slider(value: value, in: range).tint(R8.accent)
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private func saveLook() {
+        let name = RecipeCode.clean(newLookName)
+        guard !name.isEmpty else { return }
+        let r = Recipe(name: name, film: film.id, vals: RecipeCode.values(look), cam: camID)
+        var all = RecipeBox.load(); all.insert(r, at: 0); RecipeBox.save(Array(all.prefix(RecipeBox.most)))
+        savedLooks = RecipeBox.load()
+        recipeNow = r.id.uuidString
+        lookCentre = recipeNow
+        say("Saved. It is with the circles now")
+    }
+
+    private var shotsButton: some View {
+        Button {
+            // (5 Dec) while filming this is the pause button: Shots cannot open then (the clip went on behind the card)
+            guard !recording else { pauseTap(); return }
+            showShots = true
+        } label: {
+            Group {
+                if recording {
+                    Image(systemName: paused ? "play" : "pause").font(R8.iconFont).foregroundStyle(paused ? R8.accent : R8.text)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                else if let first = shots.list.first, let t = first.thumb {
+                    Image(uiImage: t).resizable().scaledToFill()
+                        .id(first.id)                                                    // a new shot pops in
+                        .transition(.scale(scale: 0.3).combined(with: .opacity))
+                }
+                else { Circle().strokeBorder(R8.text, lineWidth: 1.5).frame(width: 20, height: 20) }
+            }
+            .animation(.spring(response: 0.4, dampingFraction: 0.55), value: shots.list.first?.id)
+            .frame(width: 44, height: 44).clipShape(Circle()).containerGlass(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel(recording ? (paused ? "Go on recording" : "Pause recording") : "Open clips and photos")
+    }
+    private var flipButton: some View {
+        Button {
+            turnPicture(wait: 0.45) { cam.flip() }; tick()                       // (5 Dec) also while filming: the clip carries on with the other camera
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { flipTurns += 1 }
+        } label: {
+            Image(systemName: "arrow.triangle.2.circlepath").font(R8.iconFont).foregroundStyle(R8.text)
+                .rotationEffect(.degrees(flipTurns * 180))
+                .frame(width: 44, height: 44).containerGlass(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Turn to the other camera")
+    }
+
     private var bottomRow: some View {
         HStack(spacing: 40) {
-            Button {
-                // (5 Dec) while filming this is the pause button: Shots cannot open then (the clip went on behind the card)
-                guard !recording else { pauseTap(); return }
-                showShots = true
-            } label: {
-                Group {
-                    if recording {
-                        Image(systemName: paused ? "play" : "pause").font(R8.iconFont).foregroundStyle(paused ? R8.accent : R8.text)
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    else if let first = shots.list.first, let t = first.thumb {
-                        Image(uiImage: t).resizable().scaledToFill()
-                            .id(first.id)                                                    // a new shot pops in
-                            .transition(.scale(scale: 0.3).combined(with: .opacity))
-                    }
-                    else { Circle().strokeBorder(R8.text, lineWidth: 1.5).frame(width: 20, height: 20) }
-                }
-                .animation(.spring(response: 0.4, dampingFraction: 0.55), value: shots.list.first?.id)
-                .frame(width: 44, height: 44).clipShape(Circle()).containerGlass(Circle())
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel(recording ? (paused ? "Go on recording" : "Pause recording") : "Open clips and photos")
+            shotsButton
             shutter
-            Button {
-                turnPicture(wait: 0.45) { cam.flip() }; tick()                       // (5 Dec) also while filming: the clip carries on with the other camera
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { flipTurns += 1 }
-            } label: {
-                Image(systemName: "arrow.triangle.2.circlepath").font(R8.iconFont).foregroundStyle(R8.text)
-                    .rotationEffect(.degrees(flipTurns * 180))
-                    .frame(width: 44, height: 44).containerGlass(Circle())
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel("Turn to the other camera")
+            flipButton
         }
         .frame(height: 80)
         .frame(maxWidth: .infinity)
