@@ -139,6 +139,11 @@ struct ShotsGallery: View {
         .accessibilityValue(selecting ? (on ? "Chosen" : "Not chosen") : (s.saved ? "Saved to Photos" : ""))
         .contextMenu {                                   // hold a tile: share, save or delete without opening it (3 Dec)
             ShareLink(item: s.url) { Label("Share", systemImage: "square.and.arrow.up") }
+            // (5 Dec) straight to Instagram: a story for any shot, a reel for a clip. A post goes through Share above
+            Button { Insta.send(s, to: .story) { ok in if !ok { tell("Could not open Instagram.") } } } label: { Label("Instagram story", systemImage: "circle.dashed") }
+            if !s.isPhoto {
+                Button { Insta.send(s, to: .reel) { ok in if !ok { tell("Could not open Instagram.") } } } label: { Label("Instagram reel", systemImage: "play.rectangle") }
+            }
             if !selecting {                              // (5 Dec) and start choosing several, from this one
                 Button { withAnimation(.snappy(duration: 0.2)) { selecting = true; picked = [s.id] } } label: { Label("Select", systemImage: "checkmark.circle") }
             }
