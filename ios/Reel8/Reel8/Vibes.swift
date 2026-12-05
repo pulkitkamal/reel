@@ -9,6 +9,7 @@ struct Vibe: Identifiable {
     let recipe: Recipe
     let about: String
     let colours: [Color]
+    let icon: String
     var id: UUID { recipe.id }
 }
 
@@ -16,10 +17,11 @@ enum Vibes {
     private static func make(_ n: Int, _ name: String, film: String, cam: String, _ vals: [String: Int], _ about: String, _ a: Color, _ b: Color) -> Vibe {
         // a fixed id each, so the app can tell which vibe is on after a restart
         Vibe(recipe: Recipe(id: UUID(uuidString: "5EE18000-0000-4000-8000-00000000000\(n)") ?? UUID(), name: name, film: film, vals: vals, cam: cam),
-             about: about, colours: [a, b])
+             about: about, colours: [a, b], icon: icons[n - 1])
     }
     // A vibe's numbers replace the camera's own, so the 16mm ones carry 16mm's steadiness with them (wobble -60,
     // flicker -90, dust -44) and count their grain from 16mm's -44: -34 is a little more grain than plain 16mm.
+    private static let icons = ["moon.stars", "car", "tv", "sunset", "sparkles"]
     static let all: [Vibe] = [
         // deep blue everywhere, the warm things kept warm, a little soft
         make(1, "Blue hour", film: "200T", cam: "16mm",

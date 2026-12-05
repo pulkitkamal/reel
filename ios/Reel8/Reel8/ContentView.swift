@@ -324,10 +324,11 @@ struct ContentView: View {
             // (5 Dec, Pulkit agreed) the row reads left to right as one thought: the camera, its films (with the plus that adds
             // to them inside the same capsule), then the button that fine-tunes the film you picked
             HStack(spacing: 0) {
-                filmStrip.tipAnchor("strip")           // it fades its own ends, and only where more films wait
+                if Self.vibeRow { vibeStrip.tipAnchor("strip") } else { filmStrip.tipAnchor("strip") }   // it fades its own ends, and only where more wait
                 if !recording && !developing {
                     Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
-                    AddFilmButton(inCapsule: true) { showTray = true; tick() }.tipAnchor("films")
+                    // with vibes, the plus opens all the vibes and your saved recipes; with films, the film tray as before
+                    AddFilmButton(inCapsule: true) { if Self.vibeRow { showRecipes = true } else { showTray = true }; tick() }.tipAnchor("films")
                 }
             }
             .padding(.horizontal, 4)
@@ -449,6 +450,13 @@ struct ContentView: View {
                         if showMore {
                             HStack(spacing: 10) {
                                 FinderRecipes { showRecipes = true; tick() }
+                                // with vibes on the main row, the films are reached from here (5 Dec)
+                                if Self.vibeRow {
+                                    Button { showTray = true; tick() } label: {
+                                        Image(systemName: "film").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 15))
+                                    }
+                                    .buttonStyle(GlassPress()).accessibilityLabel("Films")
+                                }
                                 FinderStar(film: film, say: say)
                             }
                             .padding(12).transition(.opacity)
@@ -576,6 +584,38 @@ struct ContentView: View {
         v.sort { Films.rank(Films.all[$0].id) < Films.rank(Films.all[$1].id) }       // the grid's order (5 Dec), not the order the films were made in
         return v
     }
+    // (5 Dec, Pulkit picked A: "we should be selling vibe") the row under the picture shows vibes, not films. Films are
+    // still there, inside the settings. Pulkit: "let's keep the existing state as a backup, just in case if we want to
+    // revert": the film row is kept whole below; set vibeRow to false and the app is as it was.
+    static let vibeRow = true
+    @AppStorage("recipeNow") private var recipeNow = ""
+    /// the row's first place: whatever was set by hand (camera, film, sliders), kept when a vibe is picked so it can come back
+    private static let mineID = UUID(uuidString: "5EE18000-0000-4000-8000-0000000000FF") ?? UUID()
+    private var vibeIndex: Int {                         // 0 is "Mine"; then the vibes in order
+        if let i = Vibes.all.firstIndex(where: { $0.id.uuidString == recipeNow }) { return i + 1 }
+        return 0
+    }
+    private var vibeStrip: some View {
+        FilmScrubber(names: ["Mine"] + Vibes.all.map { $0.recipe.name },
+                     icons: ["slider.horizontal.3"] + Vibes.all.map { $0.icon },
+                     index: Binding(get: { vibeIndex }, set: { i in pickVibe(i) }),
+                     locked: recording,
+                     onLocked: { say("Stop recording to change vibe.") },
+                     onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true } })
+    }
+    private func pickVibe(_ i: Int) {
+        guard i != vibeIndex, !recording else { return }
+        if vibeIndex == 0 {                              // leaving your own settings: keep them for the way back
+            let mine = Recipe(id: Self.mineID, name: "Mine", film: film.id, vals: RecipeCode.values(look), cam: camID)
+            if let d = try? JSONEncoder().encode(mine) { UserDefaults.standard.set(d, forKey: "mineLook") }
+        }
+        if i == 0 {
+            if let d = UserDefaults.standard.data(forKey: "mineLook"), let r = try? JSONDecoder().decode(Recipe.self, from: d) { useRecipe(r) }
+            recipeNow = ""
+        } else if Vibes.all.indices.contains(i - 1) {
+            useRecipe(Vibes.all[i - 1].recipe)
+        }
+    }
     /// The strip, as the Camera app's modes: drag it and let go, it settles on the film in the middle. Tap the film in use for its settings.
     private var filmStrip: some View {
         let vis = visibleFilms
@@ -650,7 +690,8 @@ struct ContentView: View {
     private var filmLabel: some View {
         // (later, Pulkit: "Plastic cam / kiwi c200") the camera, then the film's name and type
         let type = film.id.lowercased() == film.name.lowercased() ? "" : " \(film.id.lowercased())"
-        return Text(camera.name + " / " + film.name + type)
+        let vibe = Self.vibeRow ? Vibes.all.first { $0.id.uuidString == recipeNow } : nil       // a vibe in use shows its own name
+        return Text(vibe.map { $0.recipe.name + " / " + film.name } ?? (camera.name + " / " + film.name + type))
             .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.6))
             .shadow(color: .black.opacity(0.6), radius: 4, y: 1)
             .lineLimit(1).truncationMode(.tail).frame(maxWidth: 176, alignment: .leading)      // the quick controls are to its right
