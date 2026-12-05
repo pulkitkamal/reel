@@ -126,7 +126,7 @@ struct ContentView: View {
     @Namespace private var zoomNS
     private var dialShown: Bool { zoomStart != nil || zoomDrag?.moved == true }
 
-    struct Readout: Equatable { let label: String; let value: String }
+    struct Readout: Equatable { let label: String; let value: String; var level: Double? = nil }     // level: -1...1, drawn as a bar that fills from its middle
     private var film: Film { Films.all[min(max(filmIndex, 0), Films.all.count - 1)] }
     private static let orange = R8.accent
     private static let shapes: [(String, CGFloat)] = [("1:1", 1), ("4:3", 4.0 / 3.0), ("16:9", 16.0 / 9.0)]   // height over width, upright
@@ -484,6 +484,21 @@ struct ContentView: View {
                     VStack(spacing: 1) {
                         Text(r.label).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.7))
                         Text(r.value).font(.system(size: 17, weight: .semibold).monospacedDigit())
+                            .contentTransition(.numericText())
+                        // (5 Dec, Pulkit: "i'd like to see a progress slider for those on screen that fades out") a bar under the
+                        // number: it fills from the middle, right for more and left for less, and fades away with the readout
+                        if let v = r.level {
+                            let k = CGFloat(max(-1, min(1, v))), w: CGFloat = 132
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.white.opacity(0.22)).frame(width: w, height: 4)
+                                Capsule().fill(R8.accent).frame(width: max(4, abs(k) * w / 2), height: 4)
+                                    .offset(x: k >= 0 ? w / 2 : w / 2 - abs(k) * w / 2)
+                                Capsule().fill(Color.white).frame(width: 2, height: 10).offset(x: w / 2 - 1)
+                            }
+                            .frame(width: w, height: 10)
+                            .padding(.top, 6).padding(.bottom, 2)
+                            .animation(.interactiveSpring(response: 0.18, dampingFraction: 0.9), value: k)
+                        }
                     }
                     .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 8)
                     .glass(RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false)
@@ -501,10 +516,10 @@ struct ContentView: View {
         if s == .contrast {
             look.contrast = (max(-1, min(1, slideBase + d * 2)) * 20).rounded() / 20
             let n = Int((look.contrast * 100).rounded())
-            readout = Readout(label: "Contrast", value: n > 0 ? "+\(n)" : n < 0 ? "−\(-n)" : "0")
+            readout = Readout(label: "Contrast", value: n > 0 ? "+\(n)" : n < 0 ? "−\(-n)" : "0", level: Double(look.contrast))
         } else {
             look.ev = (max(-2, min(2, slideBase + d * 4)) * 10).rounded() / 10
-            readout = Readout(label: "Light", value: look.ev > 0 ? String(format: "+%.1f", look.ev) : look.ev < 0 ? String(format: "−%.1f", -look.ev) : "0.0")
+            readout = Readout(label: "Light", value: look.ev > 0 ? String(format: "+%.1f", look.ev) : look.ev < 0 ? String(format: "−%.1f", -look.ev) : "0.0", level: Double(look.ev) / 2)
         }
     }
     /// light: a tick every half stop; contrast: every 0.1; a firmer notch through zero; a soft bump at the ends
@@ -518,7 +533,7 @@ struct ContentView: View {
     private func show(_ a: String, _ b: String) { readout = Readout(label: a, value: b); hideReadout() }
     private func hideReadout() {
         let r = readout
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { if readout == r && !look.compare { withAnimation { readout = nil } } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { if readout == r && !look.compare { withAnimation(.easeOut(duration: 0.45)) { readout = nil } } }
     }
 
     // MARK: - the films
@@ -648,9 +663,16 @@ struct ContentView: View {
                     cam.setWhiteBalance(whiteBalance)
                     say(["Light: auto", "Light: sun", "Light: cloud", "Light: lamp"][whiteBalance])
                 } content: {
-                    Image(systemName: ["thermometer.sun", "sun.max", "cloud", "lightbulb"][min(max(whiteBalance, 0), 3)]).font(R8.iconFont)
-                        .foregroundStyle(whiteBalance == 0 ? R8.text : R8.accent)
-                        .contentTransition(.symbolEffect(.replace))
+                    // (5 Dec, Pulkit: "consistent optically correct icons everywhere") Auto is the letter A in the same type as
+                    // the film speed above it; the thermometer it replaced was the busiest drawing on the screen
+                    if whiteBalance == 0 {
+                        Text("A").font(.system(size: 17, weight: .semibold).width(.condensed)).foregroundStyle(R8.text).transition(.scale(scale: 0.6).combined(with: .opacity))
+                    } else {
+                        Image(systemName: ["sun.max", "sun.max", "cloud", "lightbulb"][min(max(whiteBalance, 0), 3)]).font(R8.iconFont)
+                            .foregroundStyle(R8.accent)
+                            .contentTransition(.symbolEffect(.replace))
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    }
                 }
                 .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
             }
@@ -1144,7 +1166,7 @@ struct ContentView: View {
             if m == 2 && !tipSeen("burst") { queueTip(after: 0.8) }      // first time in photo: show the night burst
             if m == 1 && !stepIntroSeen { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStepIntro = true } }
         } label: {
-            Image(systemName: m == 0 ? "play.rectangle" : m == 1 ? "square.stack.3d.forward.dottedline" : "camera").font(R8.iconSmall)
+            Image(systemName: m == 0 ? "video" : m == 1 ? "square.on.square.dashed" : "camera").font(R8.iconSmall)
                 .foregroundStyle(on ? R8.accent : R8.text)
                 .frame(width: 44, height: 36)
         }
