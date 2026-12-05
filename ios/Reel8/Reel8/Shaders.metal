@@ -342,3 +342,23 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
     half4 b = layer.sample(s - n * disp);
     return half4(r.r, g.g, b.b, max(max(r.a, g.a), b.a));
 }
+
+
+// (6 Dec) Easy's split and echo, on the finished picture (styleFS, after presentVS). p.x: 1 split, 2 echo
+fragment float4 styleFS(VOut in [[stage_in]], texture2d<float> cur [[texture(0)]], texture2d<float> held [[texture(1)]], constant float4 &p [[buffer(0)]]) {
+    constexpr sampler s(address::clamp_to_edge, filter::linear);
+    float2 uv = in.uv;
+    if (p.x < 1.5) {
+        // split: the middle of the picture twice, side by side; now on the left, a moment ago on the right, a thin dark seam between
+        bool right = uv.x > 0.5;
+        float2 q = float2((right ? uv.x - 0.5 : uv.x) + 0.25, uv.y);
+        float3 c = right ? held.sample(s, q).rgb : cur.sample(s, q).rgb;
+        float seam = smoothstep(0.002, 0.005, abs(uv.x - 0.5));
+        return float4(c * seam, 1.0);
+    }
+    // echo: bright things leave trails that fade, and moving shapes leave a soft ghost
+    float3 c = cur.sample(s, uv).rgb, h = held.sample(s, uv).rgb;
+    float3 trail = max(c, h * 0.9);
+    float3 ghost = mix(c, h, 0.6);
+    return float4(mix(trail, ghost, 0.35), 1.0);
+}

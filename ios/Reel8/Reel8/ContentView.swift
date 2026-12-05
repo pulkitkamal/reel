@@ -52,7 +52,20 @@ struct ContentView: View {
         ("Video", "Press the button to start filming, press again to stop."),
         ("Step print", "Video with dreamy, stuttering movement that leaves trails."),
         ("Photo", "Press for one photo. Hold for a night burst."),
+        ("Burst", "Press for eight quick frames, made into a little moving picture."),
+        ("Split", "Two moments side by side: now, and a moment ago."),
+        ("Echo", "Moving things and lights leave ghost trails."),
+        ("Loop", "A short clip that plays forward, then back."),
     ]
+    /// (6 Dec) the ways of shooting in Easy, each with its sign: (id, its note in modeWords, name, icon)
+    static let styles: [(id: String, note: Int, name: String, icon: String)] = [
+        ("video", 0, "Video", "video"), ("photo", 2, "Photo", "camera"), ("step", 1, "Step", "square.on.square.dashed"),
+        ("burst", 3, "Burst", "square.stack.3d.down.right"), ("split", 4, "Split", "rectangle.split.2x1"),
+        ("echo", 5, "Echo", "figure.walk.motion"), ("loop", 6, "Loop", "repeat"),
+    ]
+    @AppStorage("easyStyle") private var easyStyle = "video"
+    @State private var coverMode: Bool?                      // the Easy or Pro card, while the picture slides from one to the other
+    @State private var loopToken = 0
     @State private var autoLit = false                   // the light is on because Auto put it on, for the shot in hand
     @State private var vibesOpen = false                 // (6 Dec) the vibes, pulled out from the picture's left edge
     @State private var vibePull: CGFloat = 0             // how far the finger has pulled them, before letting go
@@ -163,7 +176,7 @@ struct ContentView: View {
                             VStack(spacing: 16) {
                                 if developing { filmRow; developHint; developRow }
                                 else if easy && showTweak { tweakPanel }
-                                else if easy { controlRow; lookRingRow; lookPillRow }
+                                else if easy { styleRow; HStack { zoomPills }.frame(height: 44); lookRingRow; lookPillRow }
                                 else if Self.lookRing { filmRow; controlRow; bottomRow }
                                 else { filmRow; controlRow; bottomRow }
                             }
@@ -320,7 +333,7 @@ struct ContentView: View {
     /// (5 Dec) one row at the thumb, under the picture: the camera, its films, and a plus to add more films to it
     private var filmRow: some View {
         HStack(spacing: 8) {                       // the same gap as the zoom row under it
-            if !developing {
+            if !developing && !Self.lookRing {                 // (6 Dec, Pulkit) with the camera's name on the picture, this button went
                 CameraButton(camera: camera) {
                     guard !recording else { say("Stop recording to change camera."); return }
                     showCameras = true; tick()
@@ -366,9 +379,13 @@ struct ContentView: View {
             let full = g.size.width, w = full, h = g.size.height
             let _ = r
             ZStack {
-                CameraCard(camera: Cameras.next(after: camID, by: 1)).frame(width: w, height: h)
+                Group {                                            // (6 Dec) the swipe goes to Pro on the right, Easy on the left
+                    if Self.lookRing { ModeCard(pro: true) } else { CameraCard(camera: Cameras.next(after: camID, by: 1)) }
+                }.frame(width: w, height: h)
                     .modifier(SlideX(slide: slide, base: w + Self.camGap, hideAtRest: true)).frame(width: full, height: h, alignment: .leading)
-                CameraCard(camera: Cameras.next(after: camID, by: -1)).frame(width: w, height: h)
+                Group {
+                    if Self.lookRing { ModeCard(pro: false) } else { CameraCard(camera: Cameras.next(after: camID, by: -1)) }
+                }.frame(width: w, height: h)
                     .modifier(SlideX(slide: slide, base: -(w + Self.camGap), hideAtRest: true)).frame(width: full, height: h, alignment: .leading)
                 PreviewView(renderer: cam.renderer,
                             onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
@@ -524,6 +541,7 @@ struct ContentView: View {
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
                     .overlay {                   // the new camera's card stays where it landed, then clears to show the live picture
                         if let c = coverCam { CameraCard(camera: c).opacity(coverShown ? 1 : 0).allowsHitTesting(false) }
+                        if let m = coverMode { ModeCard(pro: m).opacity(coverShown ? 1 : 0).allowsHitTesting(false) }
                     }
                     .modifier(SlideX(slide: slide))
                     .frame(width: full, height: h, alignment: .leading)
@@ -1157,11 +1175,80 @@ struct ContentView: View {
 
     /// A sideways swipe on the picture: left for Pro, right for Easy. The switch on the picture shows which.
     private func swipeMode(_ d: Int) {
-        guard !recording, !bursting, !developing, !showMore else { return }
+        guard canSwitchCamera else { return }
         let pro = d > 0
-        guard pro != proMode else { Haptics.tick(); return }
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { proMode = pro; showTweak = false }
+        guard pro != proMode else { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { slide.x = 0 }; Haptics.tick(); return }
+        // as the cameras used to: the picture slides off, the Easy or Pro card lands in its place, then clears to the picture
+        let cardW = UIScreen.main.bounds.width - 24
+        switching = true
+        withAnimation(.easeOut(duration: 0.24)) { slide.x = -CGFloat(d) * (cardW + Self.camGap) }
         tick()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+            var t = Transaction(); t.disablesAnimations = true
+            withTransaction(t) { coverMode = pro; coverShown = true; slide.x = 0 }
+            setMode(pro)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                withAnimation(.easeOut(duration: 0.35)) { coverShown = false }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { coverMode = nil; switching = false }
+            }
+        }
+    }
+    private func setMode(_ pro: Bool) {
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { proMode = pro; showTweak = false }
+        if pro {                                           // Pro keeps its own three ways; the Easy-only ones go back to video
+            cam.renderer?.fxStyle = 0
+            if ["split", "echo", "loop"].contains(easyStyle) { photoMode = false; stepPrint = 0; cam.renderer?.step = 0 }
+        } else { applyStyle(easyStyle) }
+    }
+    private func applyStyle(_ id: String) {
+        photoMode = id == "photo" || id == "burst"
+        stepPrint = id == "step" ? max(1, stepStrength) : 0
+        cam.renderer?.step = stepPrint
+        cam.renderer?.fxStyle = id == "split" ? 1 : id == "echo" ? 2 : 0
+    }
+    private func pickStyle(_ st: (id: String, note: Int, name: String, icon: String)) {
+        guard !recording, !bursting, st.id != easyStyle else { return }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) { easyStyle = st.id }
+        applyStyle(st.id)
+        tick()
+        withAnimation(.easeOut(duration: 0.2)) { modeNote = st.note }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { if modeNote == st.note { withAnimation(.easeOut(duration: 0.4)) { modeNote = nil } } }
+        if st.id == "step" && !stepIntroSeen { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStepIntro = true } }
+    }
+
+    /// (6 Dec, Pulkit: "icons next to burst, step...") Easy's ways of shooting, each a sign and a word; the white pill slides to the one on.
+    private var styleRow: some View {
+        ScrollViewReader { pr in
+            ScrollView(.horizontal) {
+                HStack(spacing: 2) {
+                    ForEach(Self.styles, id: \.id) { st in
+                        let on = easyStyle == st.id
+                        Button { pickStyle(st); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { pr.scrollTo(st.id, anchor: .center) } } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: st.icon).font(R8.iconSmall)
+                                    .symbolEffect(.bounce, value: on)
+                                Text(st.name).font(.subheadline.weight(.semibold))
+                            }
+                            .foregroundStyle(on ? Color.black : R8.text)
+                            .padding(.horizontal, 12).frame(height: 34)
+                            .background { if on { Capsule().fill(Color.white).matchedGeometryEffect(id: "stylePill", in: modeNS) } }
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(GlassPress())
+                        .id(st.id)
+                        .accessibilityLabel(st.name)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                .padding(4)
+            }
+            .scrollIndicators(.hidden)
+            .containerGlass(Capsule())
+            .onAppear { applyStyle(easyStyle); pr.scrollTo(easyStyle, anchor: .center) }
+        }
+        .frame(height: 42)
+        .opacity(recording || bursting ? 0.4 : 1)
+        .allowsHitTesting(!(recording || bursting))
     }
 
     /// (6 Dec, Pulkit) The camera, on the picture's bottom left in Pro, with its full name. A tap lists the cameras.
@@ -1195,8 +1282,7 @@ struct ContentView: View {
                 let on = proMode == pro
                 Button {
                     guard !recording, proMode != pro else { return }
-                    withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { proMode = pro; showTweak = false }
-                    tick()
+                    swipeMode(pro ? 1 : -1)
                 } label: {
                     Text(pro ? "Pro" : "Easy")
                         .font(.footnote.weight(.semibold))
@@ -1546,6 +1632,7 @@ struct ContentView: View {
     private func shutterTap() {
         if burstFired { burstFired = false; return }          // the finger lifting after a burst is not a photo
         if bursting { return }
+        if easy && easyStyle == "burst" && !switching { startBurst(); return }     // (6 Dec) Burst in Easy: one press
         if switching { return }                               // (5 Dec, audit) mid camera change: the shot would be taken with the camera half set up
         if photoMode {
             Haptics.shutter()
@@ -1572,8 +1659,17 @@ struct ContentView: View {
         if recording {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = false }
             Haptics.recStop()
-            let name = film.name, f = fps
-            cam.stopRecording { url in DispatchQueue.main.async { if let url { shots.addClip(url, film: name, fps: f) } else { say(cam.clipWasTooShort ? "Too short to keep" : "Could not keep the clip.") } } }
+            let name = film.name, f = fps, loop = easy && easyStyle == "loop"
+            loopToken += 1
+            cam.stopRecording { url in DispatchQueue.main.async {
+                guard let url else { say(cam.clipWasTooShort ? "Too short to keep" : "Could not keep the clip."); return }
+                guard loop else { shots.addClip(url, film: name, fps: f); return }
+                say("Making the loop")                       // (6 Dec) Loop: forward, then back, twice
+                Boomerang.make(from: url) { out in DispatchQueue.main.async {
+                    shots.addClip(out ?? url, film: name, fps: f)
+                    say(out == nil ? "Kept the clip. The loop could not be made." : "Loop saved to Shots")
+                } }
+            } }
         } else {
             // (5 Dec, audit 2) no room, no clip: say so before starting, not after losing it
             if Recorder.freeMB() < 200 { say("Not enough space to record. Free some storage."); Haptics.reset(); Recorder.checkRoom(); return }
@@ -1582,6 +1678,11 @@ struct ContentView: View {
             // (4 Dec) the button answers at once; the movie file is set up off to the side, so the screen never freezes
             recStart = Date()
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = true }
+            if easy && easyStyle == "loop" {                  // a loop is two seconds: it stops by itself
+                loopToken += 1
+                let t = loopToken
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { if recording && loopToken == t { shutterTap() } }
+            }
             Haptics.recStart()
             cam.startRecording(fps: fps) { ok in
                 if ok { recStart = Date(); cam.renderer?.flashLeak() }
@@ -1720,8 +1821,10 @@ struct ContentView: View {
     }
     /// the picture follows the finger sideways; let go short of a swipe and it springs back
     private func camDragged(_ dx: CGFloat, _ ended: Bool) {
-        guard canSwitchCamera, !Self.lookRing else { return }          // the swipe changes Easy / Pro, not the camera: nothing to follow
-        if ended { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { slide.x = 0 } } else { slide.x = dx }
+        guard canSwitchCamera else { return }
+        // (6 Dec) Easy / Pro: the picture follows the finger; toward the mode already on, it only gives a little
+        let toward = Self.lookRing && ((proMode && dx < 0) || (!proMode && dx > 0))
+        if ended { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { slide.x = 0 } } else { slide.x = toward ? dx * 0.18 : dx }
     }
     /// A sideways swipe: the viewfinder slides off and the next camera's card slides into its place, in one movement.
     private func stepCamera(_ d: Int) {
@@ -1833,5 +1936,24 @@ struct ReelFace: Shape {
             p.addEllipse(in: CGRect(x: h.x - hole, y: h.y - hole, width: 2 * hole, height: 2 * hole))
         }
         return p
+    }
+}
+
+
+/// (6 Dec) The card that slides in between Easy and Pro, as the camera cards did.
+private struct ModeCard: View {
+    let pro: Bool
+    var body: some View {
+        RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous).fill(Color(white: 0.07))
+            .overlay {
+                VStack(spacing: 10) {
+                    Image(systemName: pro ? "slider.horizontal.3" : "camera.aperture").font(.system(size: 28, weight: .semibold))
+                    Text(pro ? "Pro" : "Easy").font(.title3.weight(.semibold))
+                    Text(pro ? "Films, cameras and every setting" : "Pick a look and shoot")
+                        .font(.footnote).foregroundStyle(R8.text.opacity(0.6))
+                }
+                .foregroundStyle(R8.text)
+            }
+            .accessibilityHidden(true)
     }
 }

@@ -73,6 +73,12 @@ final class FilmRenderer {
     /// The film runs slow with the shutter open the whole time, so movement smears; each frame then stays on screen
     /// until the next, so it stutters.
     var step = 0
+    /// (6 Dec) Easy's extra ways of shooting, laid over the finished picture: 0 none, 1 split, 2 echo
+    var fxStyle = 0
+    private var fxPSO: MTLRenderPipelineState?
+    private var fxHold: MTLTexture?                     // echo: the trails so far; split: the moment held on the right
+    private var fxOut: MTLTexture?
+    private var fxHoldT = 0.0, fxLast = 0
     var scaleTo: (Int, Int)?                          // Safari scales a bigger camera mode down to this size
 
     private struct ScreenP { var shot: SIMD4<Float>; var fill: SIMD4<Float>; var frame: SIMD4<Float> }
@@ -95,6 +101,7 @@ final class FilmRenderer {
         }
         guard let ip = pso("web_vs", "web_ingest", .rgba8Unorm), let pp = pso("presentVS", "presentFS", .bgra8Unorm) else { return nil }
         ingestPSO = ip; presentPSO = pp
+        fxPSO = pso("presentVS", "styleFS", .bgra8Unorm)
         let sd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: W, height: H, mipmapped: false)
         sd.usage = [.renderTarget, .shaderRead]; sd.storageMode = .private
         screen = dev.makeTexture(descriptor: sd)!
@@ -640,7 +647,38 @@ final class FilmRenderer {
     }
 
     // ---------------------------------------------------------------- the finished picture: screen, clip, photo
+    /// Split and Echo, drawn on the finished picture before it goes to the screen, the clip and the photo.
+    private func applyStyle(_ cb: MTLCommandBuffer) {
+        let st = fxStyle
+        defer { fxLast = st }
+        guard st != 0, let pso = fxPSO else { return }
+        var fresh = st != fxLast
+        if fxHold?.width != W || fxHold?.height != H || fxOut?.width != W || fxOut?.height != H {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: W, height: H, mipmapped: false)
+            d.usage = [.renderTarget, .shaderRead]; d.storageMode = .private
+            fxHold = device.makeTexture(descriptor: d); fxOut = device.makeTexture(descriptor: d); fresh = true
+        }
+        guard let hold = fxHold, let out = fxOut else { return }
+        let now = CACurrentMediaTime()
+        if fresh, let b = cb.makeBlitCommandEncoder() { b.copy(from: screen, to: hold); b.endEncoding(); fxHoldT = now }
+        let rp = MTLRenderPassDescriptor()
+        rp.colorAttachments[0].texture = out; rp.colorAttachments[0].loadAction = .dontCare; rp.colorAttachments[0].storeAction = .store
+        guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return }
+        var p = SIMD4<Float>(Float(st), 0, 0, 0)
+        enc.setRenderPipelineState(pso)
+        enc.setFragmentTexture(screen, index: 0); enc.setFragmentTexture(hold, index: 1)
+        enc.setFragmentBytes(&p, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        enc.endEncoding()
+        guard let b = cb.makeBlitCommandEncoder() else { return }
+        if st == 2 { b.copy(from: out, to: hold) }                                  // echo: the trails carry on
+        else if now - fxHoldT > 1.2 { b.copy(from: screen, to: hold); fxHoldT = now } // split: a new moment every 1.2 s
+        b.copy(from: out, to: screen)
+        b.endEncoding()
+    }
+
     private func finish(cb: MTLCommandBuffer, keep: (CVMetalTexture?, CVMetalTexture?), time: CMTime) {
+        applyStyle(cb)
         lock.lock(); let photo = photoWanted; photoWanted = nil; lock.unlock()
         if !quiet, let layer, let drawable = layer.nextDrawable() {
             let rp = MTLRenderPassDescriptor()
