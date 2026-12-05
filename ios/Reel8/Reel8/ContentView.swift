@@ -349,6 +349,7 @@ struct ContentView: View {
     }
 
     // MARK: - the picture
+    static let rimGlass = false
     private var viewfinder: some View {
         GeometryReader { g in
             let r = ratio(shape)
@@ -473,12 +474,22 @@ struct ContentView: View {
                     // real thing now: the same glass as the capsules, laid over the picture and cut down to its outer 2 points,
                     // so only its rim of light is left
                     .overlay {
-                        Color.clear
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .barGlass(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                            .mask(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(lineWidth: 2))
-                            .opacity(developing ? 0 : 1)
-                            .allowsHitTesting(false)
+                        // (5 Dec, lag hunt) the outline was live glass laid over the whole moving picture and cut down to a
+                        // 2 pt line: the phone had to work the glass out for the full picture, many times a second, to show
+                        // a hairline of it. A plain light line looks all but the same and costs nothing.
+                        if Self.rimGlass {
+                            Color.clear
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .barGlass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                .mask(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(lineWidth: 2))
+                                .opacity(developing ? 0 : 1)
+                                .allowsHitTesting(false)
+                        } else {
+                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                .strokeBorder(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.10), .white.opacity(0.22)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                                .opacity(developing ? 0 : 1)
+                                .allowsHitTesting(false)
+                        }
                     }
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
                     .overlay {                   // the new camera's card stays where it landed, then clears to show the live picture
