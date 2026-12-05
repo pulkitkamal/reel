@@ -290,11 +290,7 @@ struct ContentView: View {
             // (5 Dec, Pulkit agreed) the row reads left to right as one thought: the camera, its films (with the plus that adds
             // to them inside the same capsule), then the button that fine-tunes the film you picked
             HStack(spacing: 0) {
-                filmStrip.tipAnchor("strip")
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
-                                                 .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
-                                         startPoint: .leading, endPoint: .trailing)
-                        .padding(.vertical, -16))      // taller than the row: the pill swells when pressed and must not be cut
+                filmStrip.tipAnchor("strip")           // it fades its own ends, and only where more films wait
                 if !recording && !developing {
                     Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
                     AddFilmButton(inCapsule: true) { showFilms = true; tick() }.tipAnchor("films")

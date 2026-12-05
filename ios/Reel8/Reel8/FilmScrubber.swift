@@ -63,6 +63,19 @@ struct FilmScrubber: View {
         return t[i] + (t[j] - t[i]) * k + 2 * Self.pillPad + iconRoom
     }
     var iconRoom: CGFloat { icons.isEmpty ? 0 : Self.iconW }
+    /// (5 Dec, Pulkit: "a lot of empty space on the left side of the selected filter") Where the row of names sits. The chosen
+    /// film used to be held in the exact middle, so with the first film chosen the whole left half was empty. Now the
+    /// row behaves like any list: the chosen film is brought toward the middle only as far as the list can go, and the
+    /// first film rests at the left end, the last at the right end. Returns the shift, and how far the list runs.
+    func place(_ c: [CGFloat], _ t: [CGFloat], _ f: CGFloat, _ width: CGFloat) -> (shift: CGFloat, total: CGFloat) {
+        let centred = width / 2 - centreAt(c, f)
+        guard let lastC = c.last, let lastT = t.last else { return (centred, 0) }
+        let n = t.count
+        let total = lastC + (lastT + (2 * Self.pillPad + iconRoom) * share(n - 1, f)) / 2
+        let padL = 14 * (1 - share(0, f)), padR = 14 * (1 - share(n - 1, f))     // a bare name keeps a little air; the pill sits at the edge
+        if total + padL + padR <= width { return (padL, total) }
+        return (min(padL, max(width - padR - total, centred)), total)
+    }
     /// where name i sits: moved right by half the icon's room as it comes into the pill, so icon and name stay centred
     func nameX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat { c[i] + iconRoom * share(i, f) / 2 }
     func iconX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat { c[i] - (t[i] + iconRoom * share(i, f)) / 2 + 8 }
@@ -75,7 +88,8 @@ struct FilmScrubber: View {
     }
     /// 1 in the pill, 0.6 for the next, 0.3 beyond, then gone: the Figma's five.
     func alpha(_ d: CGFloat) -> Double {
-        Double(d <= 1 ? 1 - 0.4 * d : d <= 2 ? 0.6 - 0.3 * (d - 1) : max(0, 0.3 - 0.6 * (d - 2)))
+        // (5 Dec) every film that fits in the capsule shows; the ends of the capsule do the fading now, not the distance
+        Double(d <= 1 ? 1 - 0.4 * d : 0.6)
     }
 
     var body: some View {
@@ -83,12 +97,18 @@ struct FilmScrubber: View {
         GeometryReader { g in
             let t = textW, n = names.count
             let fp = f < 0 ? CGFloat(index) : f
-            let c = centres(t, fp), mid = g.size.width / 2, shift = mid - centreAt(c, fp)
+            let c = centres(t, fp), at = place(c, t, fp, g.size.width), shift = at.shift
+            // the names fade only at an end where more films are waiting out of sight
+            let moreLeft = shift < -2, moreRight = shift + at.total > g.size.width + 2
             let pressing = dragFrom != nil
             let spacing = t.isEmpty ? 60 : t.reduce(0, +) / CGFloat(t.count) + Self.gap + Self.pillPad
 
             StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, size: g.size)
             .frame(width: g.size.width, height: g.size.height)        // not clipped: a pressed lens may swell past the strip
+            .mask(LinearGradient(stops: [.init(color: moreLeft ? .clear : .black, location: 0), .init(color: .black, location: 0.12),
+                                         .init(color: .black, location: 0.88), .init(color: moreRight ? .clear : .black, location: 1)],
+                                 startPoint: .leading, endPoint: .trailing)
+                .padding(.vertical, -16))                             // taller than the row: the lens swells when pressed
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: pressing)
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .local) { pt in
@@ -164,7 +184,7 @@ private struct StripDrawing: View, Animatable {
 
     var body: some View {
         let s = scrubber, t = s.textW, n = s.names.count
-        let c = s.centres(t, f), mid = size.width / 2, shift = mid - s.centreAt(c, f)
+        let c = s.centres(t, f), shift = s.place(c, t, f, size.width).shift, mid = s.centreAt(c, f) + shift     // the lens rides on the chosen film
         let pw = s.pillWidth(t, f), h = FilmScrubber.pillH
         let pill = Capsule().size(width: pw, height: h).offset(x: mid - pw / 2, y: (size.height - h) / 2)
         // with Apple's glass, cream names show only near the lens's rim, where the glass bends them; inside it they are orange
