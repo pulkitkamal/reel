@@ -26,6 +26,7 @@ final class PreviewUIView: UIView {
     private var fingers = 0
     /// (4 Dec) two fingers have been down in this touch: it is a pinch, so it must never end as a swipe to the next film
     private var two = false
+    private var startInView = CGPoint.zero
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -67,7 +68,9 @@ final class PreviewUIView: UIView {
         }
         guard fingers == 1, let t = touches.first else { cancelHold(); return }
         two = false
-        start = t.location(in: self); mode = 0; t0 = t.timestamp
+        // (5 Dec) measured against the screen, not against this view: the view itself slides under the finger when changing
+        // camera, and measuring against it made the picture chase its own movement and judder
+        start = t.location(in: nil); startInView = t.location(in: self); mode = 0; t0 = t.timestamp
         cancelHold()
         holdTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
             guard let self, self.mode == 0 else { return }
@@ -77,13 +80,13 @@ final class PreviewUIView: UIView {
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard fingers == 1, !two, let t = touches.first else { return }
-        let p = t.location(in: self), dx = p.x - start.x, dy = p.y - start.y
+        let p = t.location(in: nil), dx = p.x - start.x, dy = p.y - start.y
         // a busy phone can fire the hold late, after the finger has started to move: then it was a swipe, not a hold
         if mode == 3 && t.timestamp - t0 < 0.48 && hypot(dx, dy) > 10 { onHold?(false); mode = 0 }
         if mode == 0 {
             if hypot(dx, dy) > 10 { cancelHold() }
             if abs(dy) > 14 && abs(dy) > abs(dx) * 1.5 {
-                mode = 1; slide = start.x < bounds.midX ? .contrast : .exposure
+                mode = 1; slide = startInView.x < bounds.midX ? .contrast : .exposure
                 onSlideBegin?(slide)
             } else if abs(dx) > 14 && abs(dx) > abs(dy) * 1.5 {
                 mode = 2
@@ -102,7 +105,7 @@ final class PreviewUIView: UIView {
     private func finish(_ touches: Set<UITouch>, cancelled: Bool) {
         fingers = max(0, fingers - touches.count)
         cancelHold()
-        let p = touches.first?.location(in: self) ?? start
+        let p = touches.first?.location(in: nil) ?? start
         switch mode {
         case 3: onHold?(false)
         case 1: onSlideEnd?()
