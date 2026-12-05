@@ -297,8 +297,22 @@ extension View {
     func barGlass<S: InsettableShape>(_ shape: S) -> some View {
         Group {
             // (4 Dec, Pulkit: "No Liquid Glass?") real glass with only a light tint and nothing painted over it, so what is under it shows through and bends
-            if R8.realGlass { self.background { Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3)) } } else { self.background(BackPill(shape: shape)) }
+            // (5 Dec, Pulkit: "liquid glass to be see through") Apple's clear glass, not its frosted one: the picture shows
+            // through sharp and only bends at the rim. A faint dark tint is kept so pale words still read over a bright sky.
+            if R8.realGlass { self.background { Color.clear.clearGlass(shape) } } else { self.background(BackPill(shape: shape)) }
         }
+    }
+    /// Apple's clear Liquid Glass with a faint dark tint; the drawn glass where Apple's is not there.
+    @ViewBuilder func clearGlass<S: InsettableShape>(_ shape: S) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            self.glassEffect(Glass.clear.tint(Color.black.opacity(R8.clearTint)).interactive(), in: shape)
+        } else {
+            self.background(LiquidGlass(shape: shape, strength: 0.8))
+        }
+        #else
+        self.background(LiquidGlass(shape: shape, strength: 0.8))
+        #endif
     }
     /// A bar floating at the foot of a scrolling list. On iOS 26, Apple's own bar: the list runs under it and softens there.
     @ViewBuilder func floatingBar<B: View>(@ViewBuilder _ bar: () -> B) -> some View {
@@ -314,4 +328,6 @@ extension View {
 extension R8 {
     /// (4 Dec, from Pulkit's editor: "Glass: how light 6%") the pills read as dark grey, not pure black, on the black screen
     static let pillGrey = Color(white: 0.06)
+    /// how dark the see-through glass is: 0 is fully clear, 0.3 is close to the old frosted look
+    static let clearTint: Double = 0.16
 }
