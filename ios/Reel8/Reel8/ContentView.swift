@@ -27,7 +27,7 @@ struct ContentView: View {
     @State private var camDrag: CGFloat = 0
     @State private var showCameras = false
     private var camera: ReelCamera { Cameras.named(camID) }
-    static let peek: CGFloat = 14                       // how much of the next camera's card shows at the right
+    static let camGap: CGFloat = 16                     // the space between two cameras' cards while one slides to the next
     private var canSwitchCamera: Bool { !recording && !bursting && !showMore }
     @State private var photoMode = false
     @State private var zoom: CGFloat = 1
@@ -273,14 +273,14 @@ struct ContentView: View {
             let r = ratio(shape)
             // One fixed viewfinder for every shape (3 Dec): 4:3's width (the full width) and 16:9's height (all the room there is).
             // The picture fills it, so there are never bars; the clip itself keeps the chosen shape.
-            // (5 Dec) the picture is a little narrower, so the next camera's card peeks in at the right
-            let full = g.size.width, w = full - Self.peek - 8, h = g.size.height
+            // (5 Dec, Pulkit) the picture fills the screen; the next camera's card shows only while sliding to it
+            let full = g.size.width, w = full, h = g.size.height
             let _ = r
             ZStack {
                 CameraCard(camera: Cameras.next(after: camID, by: 1)).frame(width: w, height: h)
-                    .offset(x: w + 8 + camDrag).frame(width: full, height: h, alignment: .leading)
+                    .offset(x: w + Self.camGap + camDrag).opacity(camDrag == 0 ? 0 : 1).frame(width: full, height: h, alignment: .leading)
                 CameraCard(camera: Cameras.next(after: camID, by: -1)).frame(width: w, height: h)
-                    .offset(x: -(w + 8) + camDrag).frame(width: full, height: h, alignment: .leading)
+                    .offset(x: -(w + Self.camGap) + camDrag).opacity(camDrag == 0 ? 0 : 1).frame(width: full, height: h, alignment: .leading)
                 PreviewView(renderer: cam.renderer,
                             onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
                             onSlide: slid,
@@ -938,8 +938,8 @@ struct ContentView: View {
     private func stepCamera(_ d: Int) {
         guard canSwitchCamera else { if recording { say("Stop recording to change camera.") }; return }
         let next = Cameras.next(after: camID, by: d)
-        let cardW = UIScreen.main.bounds.width - 24 - Self.peek - 8
-        withAnimation(.easeOut(duration: 0.22)) { camDrag = -CGFloat(d) * (cardW + 8) }
+        let cardW = UIScreen.main.bounds.width - 24
+        withAnimation(.easeOut(duration: 0.22)) { camDrag = -CGFloat(d) * (cardW + Self.camGap) }
         tick()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
             var t = Transaction(); t.disablesAnimations = true
