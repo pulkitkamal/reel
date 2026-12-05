@@ -440,6 +440,18 @@ struct ContentView: View {
                     }
                     .overlay(Color.black.opacity(launched ? filmFade : 1).allowsHitTesting(false))   // fades up on opening, dips on a film change
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    // (5 Dec, Pulkit: "glass outline treatment to the vf... similar outline we have universally") the rim of
+                    // light that the glass capsules have, drawn as a hairline on the picture's edge: bright at the top left and
+                    // the bottom right, gone in between. On screen only: it is never in a photo or a clip.
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .strokeBorder(LinearGradient(stops: [
+                                .init(color: .white.opacity(0.30), location: 0.0), .init(color: .white.opacity(0.08), location: 0.3),
+                                .init(color: .white.opacity(0.03), location: 0.5), .init(color: .white.opacity(0.08), location: 0.75),
+                                .init(color: .white.opacity(0.24), location: 1.0)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                            .opacity(developing ? 0 : 1)
+                            .allowsHitTesting(false)
+                    }
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
                     .overlay {                   // the new camera's card stays where it landed, then clears to show the live picture
                         if let c = coverCam { CameraCard(camera: c).opacity(coverShown ? 1 : 0).allowsHitTesting(false) }
