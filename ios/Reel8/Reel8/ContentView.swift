@@ -54,6 +54,8 @@ struct ContentView: View {
         ("Photo", "Press for one photo. Hold for a night burst."),
     ]
     @State private var autoLit = false                   // the light is on because Auto put it on, for the shot in hand
+    @State private var vibesOpen = false                 // (6 Dec) the vibes, pulled out from the picture's left edge
+    @State private var vibePull: CGFloat = 0             // how far the finger has pulled them, before letting go
     @State private var showTray = false                  // (5 Dec) the half-height film tray; the picture stays in view above it
     private var camera: ReelCamera { Cameras.named(camID) }
     static let camGap: CGFloat = 16                     // the space between two cameras' cards while one slides to the next
@@ -174,6 +176,7 @@ struct ContentView: View {
                 ToastPill(toast: toast)
                     .padding(.top, 120).transition(.opacity.combined(with: .scale(scale: 0.94))).allowsHitTesting(false)
             }
+            vibeDrawer
             if cam.denied { deniedCard.frame(maxHeight: .infinity) }
         }
         .preferredColorScheme(.dark)
@@ -379,7 +382,14 @@ struct ContentView: View {
                                 if end { withAnimation(.easeOut(duration: 0.25).delay(0.5)) { zoomStart = nil } }
                             },
                             onTap: { p in focusTap(p) },
-                            onHDrag: { dx, ended in camDragged(dx, ended) })
+                            onHDrag: { dx, ended in camDragged(dx, ended) },
+                            onEdge: recording || developing || showMore ? nil : { dx, ended in
+                                if ended {
+                                    let open = dx > 70
+                                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { vibesOpen = open; vibePull = 0 }
+                                    if open { tick() }
+                                } else { vibePull = dx }
+                            })
                     .frame(width: w, height: h)
                     // developing a photo: all of it shows, at its own shape, black around it
                     .onChange(of: "\(developing) \(Int(w)) \(Int(h)) \(developRatio)") { _, _ in
@@ -587,7 +597,7 @@ struct ContentView: View {
     // (5 Dec, Pulkit picked A: "we should be selling vibe") the row under the picture shows vibes, not films. Films are
     // still there, inside the settings. Pulkit: "let's keep the existing state as a backup, just in case if we want to
     // revert": the film row is kept whole below; set vibeRow to false and the app is as it was.
-    static let vibeRow = true
+    static let vibeRow = false          // (6 Dec, Pulkit: "let's revert to the previous filters") the films are back on the row; vibes come out from the left edge
     @AppStorage("recipeNow") private var recipeNow = ""
     /// the row's first place: whatever was set by hand (camera, film, sliders), kept when a vibe is picked so it can come back
     private static let mineID = UUID(uuidString: "5EE18000-0000-4000-8000-0000000000FF") ?? UUID()
@@ -616,13 +626,87 @@ struct ContentView: View {
             useRecipe(Vibes.all[i - 1].recipe)
         }
     }
+    // MARK: - the vibes drawer (6 Dec)
+    // Pulkit: "once you swipe, the quick vibes appear on the left side", as the list of chats comes out in the Claude app.
+    // Drag right from the picture's left edge and the vibes follow the finger; let go past a little way and they stay.
+    // Tap one: the camera, film and every slider are set at once and the drawer goes back. Tap the dark side, or drag the
+    // drawer left, to close it. "Mine" brings back whatever you had set by hand before picking a vibe.
+    private static let drawerW: CGFloat = 288
+    private var drawerShown: CGFloat { vibesOpen ? 1 : min(1, vibePull / Self.drawerW) }
+    @ViewBuilder private var vibeDrawer: some View {
+        let shown = drawerShown
+        if shown > 0 {
+            ZStack(alignment: .leading) {
+                Color.black.opacity(0.45 * shown).ignoresSafeArea()
+                    .onTapGesture { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { vibesOpen = false; vibePull = 0 } }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Vibes").font(.title2.weight(.semibold))
+                    Text("One tap sets the whole look").font(.footnote).foregroundStyle(R8.text.opacity(0.55)).padding(.bottom, 18)
+                    ScrollView {
+                        VStack(spacing: 6) {
+                            drawerRow(name: "Mine", about: "What you set by hand", colours: [Color(white: 0.28), Color(white: 0.5)], on: vibeIndex == 0) { pickVibe(0) }
+                            ForEach(Array(Vibes.all.enumerated()), id: \.offset) { i, v in
+                                drawerRow(name: v.recipe.name, about: v.about, colours: v.colours, on: vibeIndex == i + 1) { pickVibe(i + 1) }
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                    Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { vibesOpen = false }; showRecipes = true; tick() } label: {
+                        Label("Your recipes", systemImage: "bookmark").font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity).frame(height: R8.round)
+                            .containerGlass(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
+                    }
+                    .buttonStyle(GlassPress()).padding(.top, 10)
+                }
+                .foregroundStyle(R8.text)
+                .padding(.horizontal, 18).padding(.top, 64).padding(.bottom, 34)
+                .frame(width: Self.drawerW).frame(maxHeight: .infinity, alignment: .top)
+                .background(Color(white: 0.07).ignoresSafeArea())
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
+                .offset(x: -Self.drawerW * (1 - shown))
+                .gesture(DragGesture(minimumDistance: 12).onChanged { v in
+                    if vibesOpen, v.translation.width < 0 { vibePull = Self.drawerW + v.translation.width; vibesOpen = false }
+                    else if !vibesOpen { vibePull = max(0, Self.drawerW + v.translation.width) }
+                }.onEnded { v in
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { vibesOpen = v.translation.width > -70; vibePull = 0 }
+                })
+            }
+            .transition(.identity)
+        }
+    }
+    private func drawerRow(name: String, about: String, colours: [Color], on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button {
+            action(); tick()
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.9).delay(0.12)) { vibesOpen = false; vibePull = 0 }
+        } label: {
+            HStack(spacing: 12) {
+                HStack(spacing: 0) { colours[0]; colours[1] }
+                    .frame(width: 46, height: 46)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(on ? R8.accent : Color.white.opacity(0.1), lineWidth: on ? 2 : 1))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(on ? R8.accent : R8.text)
+                    Text(about).font(.caption).foregroundStyle(R8.text.opacity(0.55)).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if on { Image(systemName: "checkmark").font(R8.iconRow).foregroundStyle(R8.accent) }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(on ? Color.white.opacity(0.06) : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("\(name). \(about)")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
     /// The strip, as the Camera app's modes: drag it and let go, it settles on the film in the middle. Tap the film in use for its settings.
     private var filmStrip: some View {
         let vis = visibleFilms
         // (5 Dec, Pulkit: "the auto button automatically changes the filter by itself... people won't like it") the "Auto"
         // name that changed the film by the light is gone. The wand in the film tray fills the row with ten films instead.
         return FilmScrubber(names: vis.map { Films.all[$0].name }, icons: vis.map { Films.all[$0].icon },
-                     index: Binding(get: { vis.firstIndex(of: filmIndex) ?? 0 }, set: { i in if vis.indices.contains(i) { filmIndex = vis[i] } }),
+                     index: Binding(get: { vis.firstIndex(of: filmIndex) ?? 0 }, set: { i in if vis.indices.contains(i) { filmIndex = vis[i]; recipeNow = "" } }),   // a film picked by hand: no vibe is on any more
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true } })
     }
@@ -690,7 +774,7 @@ struct ContentView: View {
     private var filmLabel: some View {
         // (later, Pulkit: "Plastic cam / kiwi c200") the camera, then the film's name and type
         let type = film.id.lowercased() == film.name.lowercased() ? "" : " \(film.id.lowercased())"
-        let vibe = Self.vibeRow ? Vibes.all.first { $0.id.uuidString == recipeNow } : nil       // a vibe in use shows its own name
+        let vibe = Vibes.all.first { $0.id.uuidString == recipeNow }       // a vibe in use shows its own name
         return Text(vibe.map { $0.recipe.name + " / " + film.name } ?? (camera.name + " / " + film.name + type))
             .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.6))
             .shadow(color: .black.opacity(0.6), radius: 4, y: 1)

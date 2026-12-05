@@ -17,10 +17,14 @@ final class PreviewUIView: UIView {
     var onZoom: ((CGFloat, Bool) -> Void)?      // scale since the pinch began, and whether it has ended
     var onTap: ((CGPoint) -> Void)?             // where, as a share of the picture's width and height (0...1)
     var onHDrag: ((CGFloat, Bool) -> Void)?   // sideways drag: how far, and whether the finger is off
+    /// (6 Dec, Pulkit: "once you swipe, the quick vibes appear on the left side", as the Claude app's list of chats) a
+    /// drag to the right that starts at the picture's left edge pulls the vibes out: how far, and whether the finger is off
+    var onEdge: ((CGFloat, Bool) -> Void)?
+    static let edgeBand: CGFloat = 30
     private var t0: TimeInterval = 0
 
     private var start: CGPoint = .zero
-    private var mode: Int = 0                   // 0 nothing yet, 1 slide, 2 swipe, 3 hold
+    private var mode: Int = 0                   // 0 nothing yet, 1 slide, 2 swipe, 3 hold, 4 pulling the vibes out
     private var slide: Slide = .exposure
     private var holdTimer: Timer?
     private var fingers = 0
@@ -89,9 +93,10 @@ final class PreviewUIView: UIView {
                 mode = 1; slide = startInView.x < bounds.midX ? .contrast : .exposure
                 onSlideBegin?(slide)
             } else if abs(dx) > 14 && abs(dx) > abs(dy) * 1.5 {
-                mode = 2
+                mode = dx > 0 && startInView.x < Self.edgeBand && onEdge != nil ? 4 : 2
             }
         }
+        if mode == 4 { onEdge?(max(0, dx), false) }
         if mode == 2 { onHDrag?(dx, false) }
         if mode == 1 {
             let d = dy - (dy > 0 ? 14 : -14)
@@ -109,6 +114,7 @@ final class PreviewUIView: UIView {
         switch mode {
         case 3: onHold?(false)
         case 1: onSlideEnd?()
+        case 4: onEdge?(cancelled ? 0 : max(0, p.x - start.x), true)
         case 2:
             let dx = p.x - start.x
             if !two {
@@ -134,6 +140,7 @@ struct PreviewView: UIViewRepresentable {
     var onZoom: (CGFloat, Bool) -> Void
     var onTap: (CGPoint) -> Void = { _ in }
     var onHDrag: (CGFloat, Bool) -> Void = { _, _ in }
+    var onEdge: ((CGFloat, Bool) -> Void)? = nil
 
     func makeUIView(context: Context) -> PreviewUIView {
         let v = PreviewUIView(frame: .zero)
@@ -144,6 +151,6 @@ struct PreviewView: UIViewRepresentable {
     func updateUIView(_ v: PreviewUIView, context: Context) { update(v) }
     private func update(_ v: PreviewUIView) {
         v.onSlideBegin = onSlideBegin; v.onSlide = onSlide; v.onSlideEnd = onSlideEnd
-        v.onSwipe = onSwipe; v.onHold = onHold; v.onZoom = onZoom; v.onTap = onTap; v.onHDrag = onHDrag
+        v.onSwipe = onSwipe; v.onHold = onHold; v.onZoom = onZoom; v.onTap = onTap; v.onHDrag = onHDrag; v.onEdge = onEdge
     }
 }
