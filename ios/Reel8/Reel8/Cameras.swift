@@ -132,18 +132,29 @@ struct AddFilmButton: View {
     }
 }
 
-/// The camera waiting beside the one in use: a dark card with its name, which slides in when you swipe.
+/// The distance the viewfinder has slid, kept apart from the screen so a drag redraws only the pieces that move.
+final class CamSlide: ObservableObject { @Published var x: CGFloat = 0 }
+struct SlideX: ViewModifier {
+    @ObservedObject var slide: CamSlide
+    var base: CGFloat = 0
+    var hideAtRest = false
+    func body(content: Content) -> some View {
+        content.offset(x: base + slide.x).opacity(hideAtRest && slide.x == 0 ? 0 : 1)
+    }
+}
+
+/// The camera waiting beside the one in use: a dark card with its name in the middle. It slides in when you swipe and
+/// stays over the picture for a moment while that camera gets ready.
 struct CameraCard: View {
     let camera: ReelCamera
     var body: some View {
-        RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous).fill(Color(white: 0.1))
-            .overlay(alignment: .bottomLeading) {
-                HStack(spacing: 8) {
-                    Image(systemName: camera.icon).font(.system(size: 18, weight: .semibold))
+        RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous).fill(Color(white: 0.07))
+            .overlay {
+                VStack(spacing: 10) {
+                    Image(systemName: camera.icon).font(.system(size: 28, weight: .semibold))
                     Text(camera.name).font(.title3.weight(.semibold))
                 }
                 .foregroundStyle(R8.text)
-                .padding(.leading, 20).padding(.bottom, 76)
             }
             .accessibilityHidden(true)
     }

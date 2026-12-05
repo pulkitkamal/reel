@@ -24,11 +24,17 @@ struct ContentView: View {
     // (5 Dec) cameras: the one in use, the viewfinder's slide while swiping to the next, the shelf
     @AppStorage("cam") private var camID = "reel"
     @AppStorage("sharpPicture") private var sharpPicture = false
-    @State private var camDrag: CGFloat = 0
+    // (5 Dec, Pulkit: "the transition between two styles is laggy") the slide's distance lives in its own small object.
+    // Kept here as plain state, every dot of a drag made the whole screen work itself out again; now only the three
+    // sliding pieces listen to it.
+    @State private var slide = CamSlide()
+    @State private var coverCam: ReelCamera?           // the new camera's card, held over the picture while the camera changes under it
+    @State private var coverShown = false
+    @State private var switching = false
     @State private var showCameras = false
     private var camera: ReelCamera { Cameras.named(camID) }
     static let camGap: CGFloat = 16                     // the space between two cameras' cards while one slides to the next
-    private var canSwitchCamera: Bool { !recording && !bursting && !showMore }
+    private var canSwitchCamera: Bool { !recording && !bursting && !showMore && !switching }
     @State private var photoMode = false
     @State private var zoom: CGFloat = 1
     @State private var zoomStart: CGFloat?
@@ -160,7 +166,7 @@ struct ContentView: View {
             })
         }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
-        .sheet(isPresented: $showCameras) { CameraShelf(current: camID) { c in setCamera(c); filmFade = 1; withAnimation(.easeOut(duration: 0.4)) { filmFade = 0 } } }
+        .sheet(isPresented: $showCameras) { CameraShelf(current: camID) { c in switchTo(c) } }
         .sheet(isPresented: $showRecipes) { RecipesSheet(look: look, film: film, use: useRecipe) }
         // (4 Dec) a recipe link opened the app: ask first, then add it to the list and put it on the camera
         .onOpenURL { url in
@@ -292,9 +298,9 @@ struct ContentView: View {
             let _ = r
             ZStack {
                 CameraCard(camera: Cameras.next(after: camID, by: 1)).frame(width: w, height: h)
-                    .offset(x: w + Self.camGap + camDrag).opacity(camDrag == 0 ? 0 : 1).frame(width: full, height: h, alignment: .leading)
+                    .modifier(SlideX(slide: slide, base: w + Self.camGap, hideAtRest: true)).frame(width: full, height: h, alignment: .leading)
                 CameraCard(camera: Cameras.next(after: camID, by: -1)).frame(width: w, height: h)
-                    .offset(x: -(w + Self.camGap) + camDrag).opacity(camDrag == 0 ? 0 : 1).frame(width: full, height: h, alignment: .leading)
+                    .modifier(SlideX(slide: slide, base: -(w + Self.camGap), hideAtRest: true)).frame(width: full, height: h, alignment: .leading)
                 PreviewView(renderer: cam.renderer,
                             onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
                             onSlide: slid,
@@ -386,7 +392,10 @@ struct ContentView: View {
                     .overlay(Color.black.opacity(launched ? filmFade : 1).allowsHitTesting(false))   // fades up on opening, dips on a film change
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
-                    .offset(x: camDrag)
+                    .overlay {                   // the new camera's card stays where it landed, then clears to show the live picture
+                        if let c = coverCam { CameraCard(camera: c).opacity(coverShown ? 1 : 0).allowsHitTesting(false) }
+                    }
+                    .modifier(SlideX(slide: slide))
                     .frame(width: full, height: h, alignment: .leading)
                 if let r = readout {
                     VStack(spacing: 1) {
@@ -952,25 +961,36 @@ struct ContentView: View {
         look = k.look
         fps = k.fps; cam.setFPS(k.fps)
         UserDefaults.standard.set("", forKey: "recipeNow")
-        say(c.name)
     }
     /// the picture follows the finger sideways; let go short of a swipe and it springs back
     private func camDragged(_ dx: CGFloat, _ ended: Bool) {
         guard canSwitchCamera else { return }
-        if ended { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { camDrag = 0 } } else { camDrag = dx }
+        if ended { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { slide.x = 0 } } else { slide.x = dx }
     }
-    /// A sideways swipe: the viewfinder slides off, the next camera's card slides in and comes alive.
+    /// A sideways swipe: the viewfinder slides off and the next camera's card slides into its place, in one movement.
     private func stepCamera(_ d: Int) {
         guard canSwitchCamera else { if recording { say("Stop recording to change camera.") }; return }
         let next = Cameras.next(after: camID, by: d)
         let cardW = UIScreen.main.bounds.width - 24
-        withAnimation(.easeOut(duration: 0.22)) { camDrag = -CGFloat(d) * (cardW + Self.camGap) }
+        switching = true
+        withAnimation(.easeOut(duration: 0.24)) { slide.x = -CGFloat(d) * (cardW + Self.camGap) }
         tick()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-            var t = Transaction(); t.disablesAnimations = true
-            withTransaction(t) { camDrag = 0; filmFade = 1 }
-            setCamera(next)
-            withAnimation(.easeOut(duration: 0.4)) { filmFade = 0 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) { switchTo(next, landed: true) }
+    }
+    /// The card is already over the picture (or is put there now): the camera changes underneath, out of sight, and
+    /// when its picture is ready the card clears. No black frame, and the pause of setting the camera up is hidden.
+    private func switchTo(_ c: ReelCamera, landed: Bool = false) {
+        guard landed || (c.id != camID && !recording) else { return }
+        switching = true
+        var t = Transaction(); t.disablesAnimations = true
+        if landed { withTransaction(t) { coverCam = c; coverShown = true; slide.x = 0 } }
+        else { coverCam = c; withAnimation(.easeOut(duration: 0.18)) { coverShown = true } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (landed ? 0.02 : 0.18)) {
+            setCamera(c)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+                withAnimation(.easeOut(duration: 0.35)) { coverShown = false }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { coverCam = nil; switching = false }
+            }
         }
     }
     /// Puts a saved recipe on the camera: its film and every slider. Exposure and contrast stay where they are.
