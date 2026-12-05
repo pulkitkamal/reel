@@ -326,7 +326,8 @@ struct ContentView: View {
                             filmStrip.tipAnchor("strip")
                                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
                                                              .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
-                                                     startPoint: .leading, endPoint: .trailing))
+                                                     startPoint: .leading, endPoint: .trailing)
+                                    .padding(.vertical, -16))      // taller than the row: the pill swells when pressed and must not be cut
                             if !recording && !developing { AddFilmButton { showFilms = true; tick() }.tipAnchor("films") }
                         }
                         .padding(.horizontal, 12).padding(.bottom, 12).opacity(showMore ? 0 : 1)
