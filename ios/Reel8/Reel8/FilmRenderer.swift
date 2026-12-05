@@ -225,6 +225,8 @@ final class FilmRenderer {
     static let haloCarry: Float = 0.2               // how much of the last frame's hot-light map is kept (the web keeps 0.5)
     private var aeReady = false
     private var lastCheck = 0.0
+    /// the phone is hot: lighter work until it cools (see camFrame)
+    private var easy = false
     static let speedLog = true       // speed lines in Xcode's console (3 Dec lag hunt)
     static let mathsCheck = false    // quick vs full-precision maths, pass by pass (3 Dec: final picture at most 1/255 apart in 0.04% of values)
     // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
@@ -296,8 +298,15 @@ final class FilmRenderer {
             let Fn = Int(floor(Double(i) * Double(MV.B) / MV.A)), s0 = groupStart(Fn, MV.A, MV.B), g = groupStart(Fn + 1, MV.A, MV.B) - s0, k = i - s0
             if Fn != MV.curF { MV.curF = Fn; MV.parts = 0; MV.wsum = 0; MV.done = false }
             if MV.done { return }
-            var last = 0; var j = g - 1; while j > 0 { if shutterWeight(j, g, s.open) > 0 { last = j; break }; j -= 1 }
-            let w = shutterWeight(k, g, s.open), wk = w > 0 ? w : (MV.parts == 0 ? 1 : 0)
+            // (5 Dec, lag hunt: Pulkit and his wife, "overall the app is laggy") the speed lines showed the phone running hot,
+            // and a hot phone slows its own chip: the same film frame took 22 ms warm and over 50 ms hot, with nothing
+            // left for the buttons and animations. While the phone is hot each film frame is made from one camera
+            // picture instead of two or three mixed, which takes about a third of the work away. Moving things lose a
+            // little of their smear until it cools. It never changes in the middle of a clip.
+            if !(recorder?.isRecording ?? false) { easy = ProcessInfo.processInfo.thermalState.rawValue >= 2 }
+            let ez = easy && !s.open               // the open-shutter smear is a look someone chose: it stays
+            var last = 0; var j = g - 1; while j > 0 && !ez { if shutterWeight(j, g, s.open) > 0 { last = j; break }; j -= 1 }
+            let w = ez ? 0 : shutterWeight(k, g, s.open), wk = w > 0 ? w : (MV.parts == 0 ? 1 : 0)
             if wk > 0, upload() {
                 if MV.parts == 0 { beginFrame(s) }
                 expose(share: wk / (MV.wsum + wk), s: s); MV.parts += 1; MV.wsum += wk
