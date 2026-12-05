@@ -232,13 +232,6 @@ final class CameraModel: NSObject, ObservableObject,
     }
 
     private var lastZoom: CGFloat = 1, autoExp = true        // what the screen shows, kept to be put back after a set-up
-    /// glide to a zoom on the camera's own ramp (smooth, and no lock on every screen refresh)
-    func rampZoom(_ z: CGFloat) {
-        lastZoom = z
-        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
-        dev.ramp(toVideoZoomFactor: factor(z, dev), withRate: 10)
-        dev.unlockForConfiguration()
-    }
     func setZoom(_ z: CGFloat) {
         lastZoom = z
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
