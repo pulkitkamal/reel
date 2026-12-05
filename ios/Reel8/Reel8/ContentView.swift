@@ -291,7 +291,7 @@ struct ContentView: View {
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
                 // (5 Dec) the Films button became the plus on the film row, and the film speed moved to settings: only the light is here
-                if !showMore && !developing { torchButton } else { Color.clear.frame(width: 44, height: 44) }   // keeps the timer centred
+                Color.clear.frame(width: 44, height: 44)        // keeps the timer centred (5 Dec, Pulkit: the flash moved to the picture's bottom right)
             }
         }
     }
@@ -386,6 +386,9 @@ struct ContentView: View {
                                 .transition(.scale(scale: 1.35).combined(with: .opacity))
                                 .allowsHitTesting(false)
                         }
+                    }
+                    .overlay(alignment: .bottomTrailing) {              // (5 Dec, Pulkit) the flash, at the picture's bottom right, nearest the thumb
+                        if !showMore && !developing { torchButton.padding(12).transition(.opacity) }
                     }
                     .overlay(alignment: .bottomLeading) {
                         if let m = modeNote, !showMore, Self.modeWords.indices.contains(m) {
