@@ -291,7 +291,7 @@ struct ContentView: View {
 
     /// (5 Dec) one row at the thumb, under the picture: the camera, its films, and a plus to add more films to it
     private var filmRow: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {                       // the same gap as the zoom row under it
             if !developing {
                 CameraButton(camera: camera) {
                     guard !recording else { say("Stop recording to change camera."); return }
@@ -304,6 +304,9 @@ struct ContentView: View {
                                              .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
                                      startPoint: .leading, endPoint: .trailing)
                     .padding(.vertical, -16))      // taller than the row: the pill swells when pressed and must not be cut
+                .padding(.horizontal, 4)
+                .frame(height: R8.round)
+                .containerGlass(Capsule())         // the films sit in a glass capsule, as the zoom numbers do
             if !recording && !developing { AddFilmButton { showFilms = true; tick() }.tipAnchor("films") }
         }
         .frame(height: R8.round)
