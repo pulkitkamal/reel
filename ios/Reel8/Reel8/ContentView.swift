@@ -1451,17 +1451,33 @@ struct ContentView: View {
             Button("Cancel", role: .cancel) {}
         }
     }
+    /// (6 Dec, Pulkit: "this is not consistent slider") the same row as every slider in settings: name, the value in
+    /// orange once it moves, and the ruler with its round knob, ticks, catch at zero and double-tap to put back.
     private func tweakSlider(_ name: String, value: Binding<Float>, range: ClosedRange<Float>, left: String, right: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(name).font(.subheadline.weight(.medium))
+        let v = value.wrappedValue, lo = range.lowerBound
+        let n = Int((v * 100).rounded())
+        let text = lo < 0 ? (n == 0 ? "None" : n > 0 ? "\(right) \(n)" : "\(left) \(-n)") : (n == 0 ? "None" : "\(n)")
+        return VStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(name).font(.subheadline).lineLimit(1)
                 Spacer()
-                Text(value.wrappedValue <= range.lowerBound + 0.02 ? left : value.wrappedValue >= range.upperBound - 0.02 ? right : "\(Int(((value.wrappedValue - range.lowerBound) / (range.upperBound - range.lowerBound) * 100).rounded()))")
-                    .font(.footnote.monospacedDigit()).foregroundStyle(R8.text.opacity(0.55))
+                Text(text).font(.footnote.monospaced())
+                    .contentTransition(.numericText(value: Double(v)))
+                    .animation(.snappy(duration: 0.2), value: v)
+                    .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
             }
-            Slider(value: value, in: range).tint(R8.accent)
+            RulerSlider(value: value, lo: lo,
+                        reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { value.wrappedValue = 0 }; tick() })
+                .frame(height: 22)
+                .accessibilityElement()
+                .accessibilityLabel(name)
+                .accessibilityValue(text)
+                .accessibilityAdjustableAction { d in
+                    let step: Float = d == .increment ? 0.05 : -0.05
+                    value.wrappedValue = min(1, max(lo, ((v + step) * 100).rounded() / 100))
+                }
         }
-        .accessibilityElement(children: .combine)
+        .frame(height: 68, alignment: .bottom)
     }
     private func saveLook() {
         let name = RecipeCode.clean(newLookName)
