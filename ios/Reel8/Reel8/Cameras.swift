@@ -107,7 +107,7 @@ struct CameraButton: View {
     var body: some View {
         Button(action: action) {
             // (5 Dec, Pulkit picked this) a quiet round button: only the film in the row is orange. The name shows on the picture when the camera changes
-            Image(systemName: camera.icon).resizable().scaledToFit().fontWeight(.semibold).frame(width: R8.icon, height: R8.icon).foregroundStyle(R8.text)
+            Image(systemName: camera.icon).font(R8.iconFont).foregroundStyle(R8.text)
                 .frame(width: R8.round, height: R8.round)
                 .barGlass(Circle())
                 .contentShape(Circle())
@@ -122,7 +122,7 @@ struct AddFilmButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: "plus").resizable().scaledToFit().fontWeight(.semibold).frame(width: R8.icon, height: R8.icon).foregroundStyle(R8.text)
+            Image(systemName: "plus").font(R8.iconFont).foregroundStyle(R8.text)
                 .frame(width: R8.round, height: R8.round)
                 .barGlass(Circle())
                 .contentShape(Circle())
@@ -177,7 +177,7 @@ struct CameraShelf: View {
                 }
                 Spacer()
                 Button { dismiss() } label: {
-                    Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                    Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
                         .modifier(RoundAction(fill: R8.accent, glyph: 13))
                 }
                 .accessibilityLabel("Done")

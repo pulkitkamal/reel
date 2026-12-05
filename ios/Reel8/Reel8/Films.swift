@@ -18,7 +18,7 @@ struct Film: Identifiable, Hashable {
 
 enum Films {
     static let icons: [String: String] = [
-        "GULAL": "sunset.fill",
+        "GULAL": "sunset",
         "200T": "beach.umbrella", "50D": "cloud", "100D": "snowflake", "250D": "sunset", "500T": "tree",
         "K64": "house", "VELVIA": "mountain.2", "400H": "drop", "P400": "building.columns", "GOLD": "sun.max",
         "EKTAR": "cup.and.saucer", "MOCHA": "mug", "CHAI": "cup.and.heat.waves", "MATCHA": "leaf", "ESPRESSO": "bolt",

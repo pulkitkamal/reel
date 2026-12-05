@@ -510,13 +510,13 @@ struct FinderActions: View {
     var body: some View {
         HStack(spacing: 10) {
             Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = fresh?() ?? look.resetEffects() }; Haptics.reset() } label: {
-                Image(systemName: "arrow.counterclockwise").resizable().scaledToFit().foregroundStyle(R8.text)
+                Image(systemName: "arrow.counterclockwise").foregroundStyle(R8.text)
                     .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Reset every effect")
             Button(action: onDone) {
-                Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
                     .modifier(RoundAction(fill: R8.accent, glyph: 13))
             }
             .buttonStyle(GlassPress())
@@ -541,7 +541,7 @@ struct FinderStar: View {
             default: withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { favs = f }; Haptics.tick()
             }
         } label: {
-            Image(systemName: starred ? "star.fill" : "star").resizable().scaledToFit()
+            Image(systemName: starred ? "star.fill" : "star")
                 .contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: starred)
                 .foregroundStyle(starred ? R8.accent : R8.text)
                 .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
@@ -595,7 +595,7 @@ struct FilmPicker: View {
                         .modifier(Shake(n: CGFloat(nudge)))
                 }
                 Spacer()
-                Button { dismiss() } label: { Image(systemName: "checkmark").resizable().scaledToFit().foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13)) }
+                Button { dismiss() } label: { Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13)) }
                     .accessibilityLabel("Done")
             }
             .padding(.horizontal, R8.side).padding(.top, 26).padding(.bottom, 2)
@@ -714,18 +714,13 @@ struct RoundAction: ViewModifier {
         // (5 Dec, Pulkit: "same width and height universally... pills and icon consistency") every round button is the same
         // 44 circle with its icon at one type size (R8.iconFont). Before, each icon was stretched to fit a box of its own
         // size, so a chevron, a plus and a ticked circle all came out different. `glyph` is no longer used.
-        // (later the same day) one type size was not enough: at the same size a plus is drawn 14 across and a ticked
-        // circle 17, so they still looked unequal. Now every icon is fitted into the same 16 box, so the longest side of
-        // each one is the same.
-        content.fontWeight(.semibold)
-            .frame(width: R8.icon, height: R8.icon)
+        content.font(R8.iconFont)
             .frame(width: R8.round, height: R8.round)
             .contentShape(Circle())
             .background {
                 // (4 Dec) on black: exactly the camera screen's own button material, not a look-alike with a drawn outline
-                if onBlack { Color.clear.containerGlass(Circle()) }
+                if onBlack || fill == RoundAction.grey { Color.clear.barGlass(Circle()) }       // one glass, on black and on the picture
                 // (4 Dec, Pulkit) on the picture: Liquid Glass. Grey buttons are clear glass; the orange tick is glass tinted orange.
-                else if fill == RoundAction.grey { Color.clear.barGlass(Circle()) }
                 else if R8.realGlass { Color.clear.glass(Circle(), tint: fill.opacity(0.9)) }
                 else { Circle().fill(fill) }
             }

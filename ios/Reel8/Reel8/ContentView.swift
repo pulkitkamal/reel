@@ -268,7 +268,7 @@ struct ContentView: View {
                 } else if !showMore && !recording && !developing {
                     // (4 Dec, Pulkit: "settings are hard to find") a button for them, top left, the twin of Films on the right
                     Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true }; tick() } label: {
-                        Image(systemName: "slider.horizontal.3").resizable().scaledToFit().fontWeight(.semibold).frame(width: R8.icon, height: R8.icon)
+                        Image(systemName: "slider.horizontal.3").font(R8.iconFont)
                             .foregroundStyle(R8.text)
                             .frame(width: R8.round, height: R8.round)
                             .barGlass(Circle())
@@ -493,7 +493,7 @@ struct ContentView: View {
 
     private var torchButton: some View {
         Button { cam.setTorch(!cam.torch); tick() } label: {
-            Image(systemName: "bolt.fill").resizable().scaledToFit().fontWeight(.semibold).frame(width: R8.icon, height: R8.icon)          // (4 Dec, Pulkit) solid, lit orange when on
+            Image(systemName: "bolt").font(R8.iconFont)          // (4 Dec, Pulkit) solid, lit orange when on
                 .foregroundStyle(cam.torch ? R8.accent : R8.text)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: cam.torch)
@@ -641,7 +641,7 @@ struct ContentView: View {
                 cam.endDevelop(); tick()
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { developing = false }
             } label: {
-                Image(systemName: "xmark").resizable().scaledToFit().fontWeight(.semibold).frame(width: R8.icon, height: R8.icon).foregroundStyle(R8.text)
+                Image(systemName: "xmark").font(R8.iconFont).foregroundStyle(R8.text)
                     .frame(width: 44, height: 44).containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
@@ -666,7 +666,7 @@ struct ContentView: View {
             .buttonStyle(GlassPress())
             .accessibilityLabel("Save this version to Shots")
             Button { tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = true } } label: {
-                Image(systemName: "slider.horizontal.3").resizable().scaledToFit().fontWeight(.semibold).frame(width: R8.icon, height: R8.icon).foregroundStyle(R8.text)
+                Image(systemName: "slider.horizontal.3").font(R8.iconFont).foregroundStyle(R8.text)
                     .frame(width: 44, height: 44).containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
@@ -697,7 +697,7 @@ struct ContentView: View {
                 guard !recording else { return }; cam.flip(); tick()
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { flipTurns += 1 }
             } label: {
-                Image(systemName: "arrow.triangle.2.circlepath").resizable().scaledToFit().fontWeight(.semibold).frame(width: R8.icon, height: R8.icon).foregroundStyle(R8.text)
+                Image(systemName: "arrow.triangle.2.circlepath").font(R8.iconFont).foregroundStyle(R8.text)
                     .rotationEffect(.degrees(flipTurns * 180))
                     .frame(width: 44, height: 44).containerGlass(Circle())
             }
@@ -927,7 +927,7 @@ struct ContentView: View {
             if m == 2 && !tipSeen("burst") { queueTip(after: 0.8) }      // first time in photo: show the night burst
             if m == 1 && !stepIntroSeen { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showStepIntro = true } }
         } label: {
-            Image(systemName: m == 0 ? "play.rectangle.fill" : m == 1 ? "square.stack.3d.forward.dottedline.fill" : "camera.fill").font(.system(size: 13))
+            Image(systemName: m == 0 ? "play.rectangle" : m == 1 ? "square.stack.3d.forward.dottedline" : "camera").font(.system(size: 13))
                 .foregroundStyle(on ? R8.accent : R8.text)
                 .frame(width: 44, height: 36)
         }
@@ -938,7 +938,7 @@ struct ContentView: View {
     private func modeButton(video: Bool) -> some View {
         let on = video != photoMode
         return Button { guard !recording else { return }; withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { photoMode = !video }; tick() } label: {
-            Image(systemName: video ? "play.rectangle.fill" : "camera.fill").font(.system(size: 13))
+            Image(systemName: video ? "play.rectangle" : "camera").font(.system(size: 13))
                 .foregroundStyle(on ? R8.accent : R8.text)
                 .frame(width: 44, height: 36)
         }
@@ -1049,5 +1049,7 @@ extension R8 {
     static let cornerBig: CGFloat = 24       // the camera picture, an open shot, panels
     static let cornerCard: CGFloat = 14      // cards in My films and Shots
     static let round: CGFloat = 44           // every round button, and the height of every pill you can press
-    static let icon: CGFloat = 16            // (5 Dec) the box every round button's icon is fitted into
+    /// (5 Dec) the icon in every round button: one type size and one weight, so every line is the same thickness. Only
+    /// plain line icons are used (no circled, no filled ones), which keeps their sizes close without stretching any.
+    static let iconFont = Font.system(size: 17, weight: .semibold)
 }
