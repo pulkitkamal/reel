@@ -6,7 +6,12 @@ import SwiftUI
 /// a film in this camera's row. "See all" opens the full wall.
 struct FilmTray: View {
     @Binding var filmIndex: Int
+    let cam: CameraModel
+    var recording = false
     var seeAll: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var pics: [String: UIImage] = FilmPicker.kept
+    @State private var busy = false                 // the small pictures are being made: films cannot be changed for those seconds
     @AppStorage("favs") private var favs = ""
     @State private var nudge = 0
     static let height: CGFloat = 252
@@ -31,6 +36,11 @@ struct FilmTray: View {
                 }
                 .buttonStyle(GlassPress())
                 .accessibilityLabel("See all films")
+                // (5 Dec, Pulkit) the app's own Done button, to close the tray
+                Button { dismiss() } label: {
+                    Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13))
+                }
+                .accessibilityLabel("Done")
             }
             .padding(.horizontal, R8.side + 4)
             ScrollViewReader { reader in
@@ -47,6 +57,7 @@ struct FilmTray: View {
                 .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { reader.scrollTo(currentID, anchor: .center) } }
             }
             .frame(height: 142)
+            .allowsHitTesting(!busy)
             Spacer(minLength: 0)
         }
         .padding(.top, 24)
@@ -57,6 +68,34 @@ struct FilmTray: View {
         .presentationBackgroundInteraction(.enabled(upThrough: .height(Self.height)))   // the picture above stays live and is not dimmed
         .presentationBackground(.black)
         .presentationCornerRadius(28)
+        .task { await shoot() }
+        .onDisappear { cam.renderer?.quiet = false; cam.holdPicture(false); if Films.all.indices.contains(filmIndex) { cam.renderer?.film = Films.all[filmIndex] } }
+    }
+
+    /// (5 Dec, Pulkit: "we aren't showing any preview?") Films with no small picture yet get one now, from what the camera
+    /// sees. The camera is switched to each film for a moment; the picture on screen is held still meanwhile (a few
+    /// seconds, the first time only), so it does not flash through the films. Never while a clip is recording.
+    private func shoot() async {
+        let missing = FilmPicker.films.filter { pics[$0.id] == nil }
+        guard !missing.isEmpty, !recording, let r = cam.renderer else { return }
+        try? await Task.sleep(nanoseconds: 350_000_000)                     // the tray has finished sliding up
+        if Task.isCancelled { return }
+        r.quiet = true; cam.holdPicture(true); busy = true
+        defer { busy = false }
+        for f in missing {
+            if Task.isCancelled { break }
+            r.film = f
+            try? await Task.sleep(nanoseconds: 130_000_000)
+            let im: UIImage? = await withCheckedContinuation { c in r.takePhoto { c.resume(returning: $0) } }
+            if let small = await im?.byPreparingThumbnail(ofSize: CGSize(width: 360, height: 640)) {
+                withAnimation(.easeOut(duration: 0.2)) { pics[f.id] = small }
+                FilmPicker.keep(f.id, small)
+            }
+        }
+        if Films.all.indices.contains(filmIndex) { r.film = Films.all[filmIndex] }
+        cam.holdPicture(false)
+        try? await Task.sleep(nanoseconds: 100_000_000)                     // one frame of the right film before the screen moves again
+        r.quiet = false
     }
 
     private func card(_ f: Film, on: Bool, full: Bool) -> some View {
@@ -70,7 +109,7 @@ struct FilmTray: View {
                 Color(white: 0.1)
                     .frame(width: 88, height: 112)
                     .overlay {
-                        if let im = FilmPicker.kept[f.id] { Image(uiImage: im).resizable().scaledToFill() }
+                        if let im = pics[f.id] { Image(uiImage: im).resizable().scaledToFill().transition(.opacity) }
                         else { Image(systemName: f.icon).font(.system(size: 22)).foregroundStyle(R8.text.opacity(0.3)) }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

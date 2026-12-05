@@ -181,7 +181,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
         .sheet(isPresented: $showTray) {
-            FilmTray(filmIndex: $filmIndex, seeAll: {
+            FilmTray(filmIndex: $filmIndex, cam: cam, recording: recording, seeAll: {
                 showTray = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showFilms = true }      // one card goes before the next comes
             })

@@ -55,6 +55,9 @@ final class FilmRenderer {
     var film: Film { get { lock.lock(); defer { lock.unlock() }; return _film } set { lock.lock(); _film = newValue; lock.unlock() } }
     /// the split comparison of two films is not drawn by the web's camera; kept so the screens still build
     var preview: (film: Film, split: Float, left: Bool)?
+    /// (5 Dec) While true, nothing new is put on the screen: it keeps its last picture. The film tray uses this for the
+    /// few seconds it takes to make its small pictures, so the live picture does not flash through every film.
+    var quiet = false
     func takePhoto(_ done: @escaping (UIImage?) -> Void) { lock.lock(); photoWanted = done; lock.unlock() }
     /// a clip starts: the web's film flare at the start of a roll (when "light leak" is on)
     func flashLeak() { lock.lock(); flareWanted = true; lock.unlock() }
@@ -614,7 +617,7 @@ final class FilmRenderer {
     // ---------------------------------------------------------------- the finished picture: screen, clip, photo
     private func finish(cb: MTLCommandBuffer, keep: (CVMetalTexture?, CVMetalTexture?), time: CMTime) {
         lock.lock(); let photo = photoWanted; photoWanted = nil; lock.unlock()
-        if let layer, let drawable = layer.nextDrawable() {
+        if !quiet, let layer, let drawable = layer.nextDrawable() {
             let rp = MTLRenderPassDescriptor()
             rp.colorAttachments[0].texture = drawable.texture; rp.colorAttachments[0].loadAction = .dontCare; rp.colorAttachments[0].storeAction = .store
             let ds = layer.drawableSize

@@ -575,6 +575,11 @@ struct FilmPicker: View {
         return u
     }()
     private static func keptFile(_ id: String) -> URL { keptDir.appendingPathComponent(id + ".jpg") }
+    static func keep(_ id: String, _ small: UIImage) {
+        kept[id] = small
+        let file = keptFile(id)
+        DispatchQueue.global(qos: .utility).async { if let d = small.jpegData(compressionQuality: 0.8) { try? d.write(to: file) } }
+    }
 
     static func group(_ f: Film) -> Int {
         switch f.family {
@@ -697,9 +702,7 @@ struct FilmPicker: View {
             let im: UIImage? = await withCheckedContinuation { c in r.takePhoto { c.resume(returning: $0) } }
             if let small = await im?.byPreparingThumbnail(ofSize: CGSize(width: 360, height: 640)) {
                 withAnimation(.easeOut(duration: 0.2)) { shots[f.id] = small }
-                Self.kept[f.id] = small
-                let file = Self.keptFile(f.id)
-                DispatchQueue.global(qos: .utility).async { if let d = small.jpegData(compressionQuality: 0.8) { try? d.write(to: file) } }
+                Self.keep(f.id, small)
             }
         }
         r.film = current
