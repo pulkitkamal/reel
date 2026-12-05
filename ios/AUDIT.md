@@ -64,3 +64,39 @@ Tips, ShutterFX, Damage, the .msl picture programs (too long to read line by lin
 - 4 (part): photo thumbnails are made off the main thread, read small from the file. Still open: all thumbnails stay in memory.
 - 5: a clip that cannot be opened at launch (no length, no picture, not playable) is removed.
 - 11: a recipe's numbers are tidied when its link is read.
+
+# Second audit, 5 Dec 2026 (after cameras, film row, tray, flash, Shots card, frame picture)
+
+Read: Cameras, FilmTray, FilmScrubber, ShotsGallery, Shots, Recorder, PreviewView, the camera/flash/slide/film-row parts of
+ContentView, the frame block of web_film.msl and its wiring in FilmRenderer. Nothing was run on a phone by me.
+
+## Found and fixed in this pass
+- A. The shutter worked during a camera change (about a second): the shot was taken with the camera half set up, and the
+  card then showed one camera while the picture stayed on another. The shutter now waits.
+- B. Flash on the front camera: the button said "Flash on" with nothing lit. It now says there is no flash there.
+  While filming, the button was blocked; it is a plain light switch again, as before today.
+- C. The film tray could change the film in the middle of a clip (the volume buttons can start a clip while it is open).
+  The tray closes when a clip starts.
+- D. Shots: an open shot paged through every shot, newest first, even when the grid was filtered or sorted otherwise.
+  It now pages through what the grid shows.
+- Tips no longer pop up over the film tray or the camera shelf.
+
+## Needs Pulkit's call
+- E. Swiping the picture sideways also changes camera while developing a library photo. Useful (try Plastic cam on a
+  photo) or a surprise?
+- F. The frame turns a different way round at the moment recording starts, so the hair jumps corner as you press.
+  Could turn only between clips, or never.
+- G. Recipes do not record which camera they were made on, nor its picture size and film speed.
+- H. Shots can be opened while filming (as before); the clip keeps recording behind the card.
+- I. The frame picture was made with ChatGPT: check OpenAI's terms allow it inside a paid app (they usually give the
+  maker the rights, but it is worth reading once).
+
+## Still open from the first audit
+6 music stops on opening, 7 camera runs behind Shots, 8 flip or shape resets zoom and exposure lock, 9 photo saved
+twice-compressed with no date or film info, 10 developed photos 1152 wide, 12 Shots in iCloud backup, 13 photo written on
+the main thread, 4 (part) every thumbnail kept in memory. Missing: tap to focus, landscape, other lenses. Before selling:
+brand names, privacy file, signing.
+
+## Leftovers (harmless, to clear in one go)
+ContentView: step(_:), fpsButton, fpsWord, filmsWord, modeButton, shapeButton. RoundAction's glyph and onBlack no longer
+do anything. AddFilmButton's round form, R8.pillGrey, ZoomDial.swift. Xcode warning: Shots.swift "variable 's' was never mutated".

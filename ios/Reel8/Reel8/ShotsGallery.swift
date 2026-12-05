@@ -301,7 +301,8 @@ struct ShotsGallery: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(item: $open) { id in ShotPager(shots: shots, start: id, say: tell) }
+            // (5 Dec, audit) the open shot pages through the shots as the grid shows them (its filter, its order), not all of them
+            .navigationDestination(item: $open) { id in ShotPager(shots: shots, start: id, order: shown.map { $0.id }, say: tell) }
             // (5 Dec) and a swipe in from the left edge closes it, the way Back works everywhere on the phone
             .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { v in
                 if v.startLocation.x < 30 && v.translation.width > 70 && abs(v.translation.height) < 70 && !selecting { dismiss() }
@@ -366,11 +367,19 @@ struct ShotPager: View {
             }
     }
 
-    init(shots: Shots, start: UUID, say: @escaping (String) -> Void) {
-        self.shots = shots; self._current = State(initialValue: start); self.say = say
+    let order: [UUID]
+    init(shots: Shots, start: UUID, order: [UUID] = [], say: @escaping (String) -> Void) {
+        self.shots = shots; self._current = State(initialValue: start); self.order = order; self.say = say
     }
 
     private var shot: Shot? { shots.list.first { $0.id == current } }
+    /// the shots to page through, in the grid's order; a shot deleted since simply drops out
+    private var pages: [Shot] {
+        guard !order.isEmpty else { return shots.list }
+        var byID: [UUID: Shot] = [:]
+        for s in shots.list { byID[s.id] = s }
+        return order.compactMap { byID[$0] }
+    }
 
     // (4 Dec, Pulkit) made to match the rest: the film's name and the real film it is based on, an orange Done,
     // the shot with rounded corners, and Share / Save / Delete in words under it.
@@ -431,7 +440,7 @@ struct ShotPager: View {
         VStack(spacing: 0) {
             if chrome { header.opacity(1 - Double(pullK) * 2).transition(.opacity) }
             TabView(selection: $current) {
-                ForEach(shots.list) { s in
+                ForEach(pages) { s in
                     ShotPage(shot: s, active: s.id == current).tag(s.id)
                 }
             }
@@ -451,9 +460,10 @@ struct ShotPager: View {
                              confirm: {
                                  asking = false
                                  guard let s = shot else { return }
-                                 let i = shots.list.firstIndex(of: s) ?? 0
+                                 let i = pages.firstIndex(of: s) ?? 0
                                  shots.delete(s)
-                                 if shots.list.isEmpty { dismiss() } else { current = shots.list[min(i, shots.list.count - 1)].id }
+                                 let left = pages
+                                 if left.isEmpty { dismiss() } else { current = left[min(i, left.count - 1)].id }
                              },
                              cancel: { withAnimation(.snappy(duration: 0.2)) { asking = false } })
             }

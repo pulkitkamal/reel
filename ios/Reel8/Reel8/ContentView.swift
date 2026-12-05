@@ -530,7 +530,14 @@ struct ContentView: View {
 
     private var torchButton: some View {
         Button {
-            guard !recording else { say("Stop recording to change the flash."); return }
+            // (5 Dec, audit) the front camera has no light: say so, where the button used to claim "Flash on" with nothing lit
+            guard cam.hasLight else { say("No flash on the front camera"); return }
+            // while filming, the button is a plain switch for the light, as it always was; Auto is for before the shot
+            if recording {
+                let on = !cam.torch
+                autoLit = false; flashMode = on ? 2 : 0
+                cam.setTorch(on); tick(); return
+            }
             flashMode = (flashMode + 1) % 3
             cam.setTorch(flashMode == 2); tick()
             say(flashMode == 0 ? "Flash off" : flashMode == 1 ? "Flash auto" : "Flash on")
@@ -784,6 +791,7 @@ struct ContentView: View {
             if !lit && flashMode == 2 && !bursting { flashMode = 0 }
         }
         .onChange(of: recording) { _, on in
+            if on { showTray = false }                  // (5 Dec, audit) the tray could change the film in the middle of a clip
             if !on && autoLit { autoLit = false; cam.setTorch(false) }       // the clip is over: Auto's light goes off
             UIApplication.shared.isIdleTimerDisabled = on        // (4 Dec) the phone must not dim and lock itself in the middle of a clip
             if on && stepPrint == 0 { withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { breathe = true } }
@@ -853,6 +861,7 @@ struct ContentView: View {
     private func shutterTap() {
         if burstFired { burstFired = false; return }          // the finger lifting after a burst is not a photo
         if bursting { return }
+        if switching { return }                               // (5 Dec, audit) mid camera change: the shot would be taken with the camera half set up
         if photoMode {
             Haptics.shutter()
             fxBlink += 1; fxPulse += 1
@@ -910,7 +919,7 @@ struct ContentView: View {
         }
     }
     private var tipsAllowed: Bool {
-        launched && !recording && !showMore && !developing && !showFilms && !showShots && !showStepIntro && !bursting
+        launched && !recording && !showMore && !developing && !showFilms && !showShots && !showStepIntro && !bursting && !showTray && !showCameras
     }
     private func queueTip(after s: Double) {
         tipGen += 1
