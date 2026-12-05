@@ -440,7 +440,12 @@ final class FilmRenderer {
         let halReach: Float = s.halAmt <= 1 ? 1 : 1 + (s.halAmt - 1) * 0.7
         let halAmt: Float = s.halAmt <= 1 ? s.halAmt : 1 + (s.halAmt - 1) * 0.55
         // (3 Dec, Pulkit picked E) a tight red edge on every film; neon (CineStill, no anti-halation layer) keeps the wide red glow
-        let sig = H0["sig"]! * fgw * halReach * (s.stock == "NEON" ? 1.6 : 0.7)
+        // (5 Dec, after reading how spektrafilm sizes halation: a fixed width on the film itself) the red edge is the same
+        // few hundredths of a millimetre on any film, so on a bigger frame it covers less of the picture. Super 8 is what the
+        // width was tuned on; 16mm's frame is 1.78 times wider, so its edge is 0.56 as wide. The plastic camera's film is
+        // about ten times wider: its edge would all but vanish, so it is held at 0.35 to stay smooth.
+        let camHal: Float = ["16mm": 0.56, "plastic": 0.35][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
+        let sig = H0["sig"]! * fgw * halReach * (s.stock == "NEON" ? 1.6 : 0.7) * camHal
         func stp(_ v: Float) -> Float { v / 1.45 }
         func blur1(_ src: WebGPU.Target, _ a: WebGPU.Target, _ b: WebGPU.Target, _ s1: Float) { blur(src, a, [s1 / fgw, 0]); blur(a, b, [0, s1 / fgh]) }
         func blur2(_ src: WebGPU.Target, _ a: WebGPU.Target, _ b: WebGPU.Target, _ s1: Float) {

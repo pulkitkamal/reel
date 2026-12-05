@@ -138,6 +138,7 @@ struct FilmTray: View {
                 }
             } label: {
                 Image(systemName: on ? "star.fill" : "star").font(.system(size: 12, weight: .bold))
+                    .contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: on)      // (5 Dec) the star fills and hops, as it does in the store
                     .foregroundStyle(on ? Color(red: 0.1, green: 0.06, blue: 0.02) : R8.text)
                     .frame(width: 26, height: 26)
                     .background(Circle().fill(on ? R8.accent : Color.black.opacity(0.5)))

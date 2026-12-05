@@ -30,6 +30,17 @@ enum Films {
         "P160": "wind", "P800": "fireplace", "C200": "bird", "VERITA": "sun.dust", "PROVIA": "sun.min",
     ]
     static let all: [Film] = web + PhoneFilms.films     // the web's films, then the iPhone's own (3 Dec)
+    /// (5 Dec, Pulkit: "the spectrum should be uniformly built") the 13 films of the grid, in the order the film row and the
+    /// store show them: cool, green, warm, pink-red, each from soft to bold, then black and white. Swiping along the row
+    /// goes through the colours in turn. Films outside the grid follow, in their old order.
+    static let gridOrder = ["400H", "200T", "NOCTAR", "CINDRA", "LAGRA", "VELVIA", "K64", "GOLD", "CHAI", "ROSEL", "EKTAR", "ESPRESSO", "BW"]
+    private static let ranks: [String: Int] = {
+        var r: [String: Int] = [:]
+        for (i, id) in gridOrder.enumerated() { r[id] = i }
+        for (i, f) in all.enumerated() where r[f.id] == nil { r[f.id] = 100 + i }
+        return r
+    }()
+    static func rank(_ id: String) -> Int { ranks[id] ?? 999 }
     static let web: [Film] = [
         Film(id: "200T", name: "islands", about: "Cool and teal. Everyday", family: "classic"),
         Film(id: "50D", name: "clario50", about: "Airy, pale and soft", family: "classic"),

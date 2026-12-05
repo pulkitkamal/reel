@@ -109,7 +109,8 @@ struct MoreSheet: View {
     // (4 Dec, Pulkit) "My films": the starred films ARE the strip, ten at most
     // (5 Dec, Pulkit: "for my testing sake give me all the filters. no capping") the row has no limit while testing; it was 10
     static let stackMax = 99
-    static let starter = ["C200", "P160", "P800", "EKTAR", "MOCHA", "200T", "K64", "BW", "NEON", "VERITA"]
+    // (5 Dec) a new user starts with the 13 films of the grid: one of each colour and strength, and black and white
+    static let starter = Films.gridOrder
     enum StackChange { case added, removed, full, last }
     /// stars or un-stars a film; refuses an eleventh, and refuses to empty the strip
     static func toggle(_ id: String, in favs: inout String) -> StackChange {
@@ -600,7 +601,12 @@ struct FilmPicker: View {
     }
     static let modelled: Set<String> = ["BW", "NOIRA", "PEACH", "NEON", "SAGE", "ZEST", "P160", "P800", "C200", "VERITA", "PROVIA"]
     /// real films first, then everyday, latte, black and white, odd
-    static let films: [Film] = Films.all.enumerated().sorted { (group($0.element), $0.offset) < (group($1.element), $1.offset) }.map { $0.element }
+    static let films: [Film] = Films.all.enumerated().sorted { a, b in
+        // (5 Dec) the grid's 13 first, in the grid's order; the rest after them, grouped as before
+        let ra = Films.rank(a.element.id), rb = Films.rank(b.element.id)
+        let ka = ra < 100 ? (-1, ra) : (group(a.element), a.offset), kb = rb < 100 ? (-1, rb) : (group(b.element), b.offset)
+        return ka < kb
+    }.map { $0.element }
     /// two heights only, in a steady pattern: tall beside short, then short beside tall
     static let tall: CGFloat = 230, short: CGFloat = 160
     static func height(row: Int, col: Int) -> CGFloat { (row + col) % 2 == 0 ? tall : short }
@@ -722,9 +728,9 @@ struct FilmPicker: View {
                 picture(f).aspectRatio(0.8, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(alignment: .topTrailing) {
-                        Image(systemName: on ? "star.fill" : "star").font(.system(size: 13, weight: .semibold))
+                        Image(systemName: on ? "star.fill" : "star").font(R8.iconSmall)
                             .foregroundStyle(on ? Color(red: 0.1, green: 0.06, blue: 0.02) : .white)
-                            .symbolEffect(.bounce, value: on)
+                            .contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: on)
                             .frame(width: 30, height: 30)
                             .background(Circle().fill(on ? R8.accent : Color.black.opacity(0.45)))
                             .overlay(Circle().strokeBorder(Color.white.opacity(on ? 0 : 0.28), lineWidth: 0.5))

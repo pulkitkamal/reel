@@ -572,7 +572,8 @@ struct ContentView: View {
         let fav = Set(MoreSheet.favList(favs))
         var v = Films.all.indices.filter { fav.contains(Films.all[$0].id) }
         if v.isEmpty { v = Array(Films.all.indices) }
-        if !v.contains(filmIndex) { v.append(filmIndex); v.sort() }
+        if !v.contains(filmIndex) { v.append(filmIndex) }
+        v.sort { Films.rank(Films.all[$0].id) < Films.rank(Films.all[$1].id) }       // the grid's order (5 Dec), not the order the films were made in
         return v
     }
     /// The strip, as the Camera app's modes: drag it and let go, it settles on the film in the middle. Tap the film in use for its settings.
