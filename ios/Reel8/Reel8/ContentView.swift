@@ -391,6 +391,9 @@ struct ContentView: View {
                         if !showMore && !developing { torchButton.padding(12).transition(.opacity) }
                     }
                     .overlay(alignment: .bottomLeading) {
+                        if !showMore && !developing { shapeButton.padding(12).transition(.opacity) }
+                    }
+                    .overlay(alignment: .bottomLeading) {
                         if let m = modeNote, !showMore, Self.modeWords.indices.contains(m) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(Self.modeWords[m].0).font(.headline)
@@ -400,7 +403,7 @@ struct ContentView: View {
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.7), radius: 6, y: 1)        // readable on any picture, with nothing behind it
                             .frame(maxWidth: 240, alignment: .leading)
-                            .padding(16)
+                            .padding(16).padding(.bottom, 52)                          // above the shape button
                             .allowsHitTesting(false)
                             .transition(.opacity)
                             .accessibilityElement(children: .combine)
@@ -443,12 +446,14 @@ struct ContentView: View {
                     // (5 Dec, Pulkit: "glass outline treatment to the vf... similar outline we have universally") the rim of
                     // light that the glass capsules have, drawn as a hairline on the picture's edge: bright at the top left and
                     // the bottom right, gone in between. On screen only: it is never in a photo or a clip.
+                    // (later, Pulkit: "the outline should be of liquid glass, there's still some diff that i can eyeball") the
+                    // real thing now: the same glass as the capsules, laid over the picture and cut down to its outer 2 points,
+                    // so only its rim of light is left
                     .overlay {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .strokeBorder(LinearGradient(stops: [
-                                .init(color: .white.opacity(0.30), location: 0.0), .init(color: .white.opacity(0.08), location: 0.3),
-                                .init(color: .white.opacity(0.03), location: 0.5), .init(color: .white.opacity(0.08), location: 0.75),
-                                .init(color: .white.opacity(0.24), location: 1.0)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                        Color.clear
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .barGlass(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .mask(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(lineWidth: 2))
                             .opacity(developing ? 0 : 1)
                             .allowsHitTesting(false)
                     }
@@ -515,6 +520,28 @@ struct ContentView: View {
                      index: Binding(get: { vis.firstIndex(of: filmIndex) ?? 0 }, set: { i in if vis.indices.contains(i) { filmIndex = vis[i] } }),
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true } })
+    }
+
+    /// (5 Dec, Pulkit: "aspect ratio selector on the left - flash on right") The picture's shape, on the picture's bottom
+    /// left: it shows the shape in use, and a tap goes to the next (1:1, 4:3, 16:9).
+    private var shapeButton: some View {
+        Button {
+            guard !recording else { say("Stop recording to change the shape."); return }
+            let all = Self.shapes.map { $0.0 }
+            let i = all.firstIndex(of: shape) ?? 1
+            shape = all[(i + 1) % all.count]
+            tick()
+            say("Shape \(shape)")
+        } label: {
+            Text(shape).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(R8.text)
+                .contentTransition(.numericText())
+                .frame(width: R8.round, height: R8.round)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Picture shape")
+        .accessibilityValue(shape)
     }
 
     private var torchButton: some View {
