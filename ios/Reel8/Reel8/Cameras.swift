@@ -79,15 +79,11 @@ struct CameraButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: camera.icon).font(.system(size: 14, weight: .semibold))
-                Text(camera.name).font(.footnote.weight(.semibold)).lineLimit(1).fixedSize()
-                Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).opacity(0.7)
-            }
-            .foregroundStyle(R8.accent)
-            .padding(.horizontal, 12).frame(height: R8.round)
-            .barGlass(Capsule())
-            .contentShape(Capsule())
+            // (5 Dec, Pulkit picked this) a quiet round button: only the film in the row is orange. The name shows on the picture when the camera changes
+            Image(systemName: camera.icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(R8.text)
+                .frame(width: R8.round, height: R8.round)
+                .barGlass(Circle())
+                .contentShape(Circle())
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel("Camera: \(camera.name). Choose another")
@@ -99,7 +95,7 @@ struct AddFilmButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: "plus").font(.system(size: 16, weight: .semibold)).foregroundStyle(R8.accent)
+            Image(systemName: "plus").font(.system(size: 16, weight: .semibold)).foregroundStyle(R8.text)
                 .frame(width: R8.round, height: R8.round)
                 .barGlass(Circle())
                 .contentShape(Circle())

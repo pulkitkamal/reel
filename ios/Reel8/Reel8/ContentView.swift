@@ -929,6 +929,7 @@ struct ContentView: View {
         look = k.look
         fps = k.fps; cam.setFPS(k.fps)
         UserDefaults.standard.set("", forKey: "recipeNow")
+        say(c.name)
     }
     /// the picture follows the finger sideways; let go short of a swipe and it springs back
     private func camDragged(_ dx: CGFloat, _ ended: Bool) {
