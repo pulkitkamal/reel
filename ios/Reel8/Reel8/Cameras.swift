@@ -133,6 +133,8 @@ struct CameraShelf: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        // (5 Dec) the list scrolls and starts from the top, so the title is never cut when the cards are taller than the sheet
+        ScrollView {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -149,13 +151,14 @@ struct CameraShelf: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 ForEach(Cameras.all) { c in card(c) }
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, R8.side + 4).padding(.top, 26)
+        .padding(.horizontal, R8.side + 4).padding(.top, 30).padding(.bottom, 24)
+        }
+        .scrollBounceBehavior(.basedOnSize)
         .foregroundStyle(R8.text)
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.fraction(0.72), .large])
         .presentationDragIndicator(.visible)
     }
 
