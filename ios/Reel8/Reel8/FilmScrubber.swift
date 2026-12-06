@@ -192,7 +192,7 @@ struct FilmScrubber: View {
                 }
                 .onEnded { v in
                     guard !locked, let from = dragFrom, n > 0 else { if abs(v.translation.width) > 20 { onLocked() }; return }
-                    let target = Int(max(0, min(CGFloat(n - 1), from - dir * v.predictedEndTranslation.width / step)).rounded())
+                    let target = Int(max(0, min(CGFloat(n - 1), from - dir * (follow ? v.translation.width : v.predictedEndTranslation.width) / step)).rounded())
                     if target != lastTick { Haptics.tick() }
                     atEdge = false
                     dragFrom = nil
