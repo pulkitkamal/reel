@@ -32,8 +32,8 @@ enum StandIn {
         let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
         return UIGraphicsImageRenderer(size: size, format: f).image { c in
             let g = c.cgContext
-            let wall = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor(red: 0.78, green: 0.62, blue: 0.46, alpha: 1).cgColor,
-                                  UIColor(red: 0.45, green: 0.32, blue: 0.24, alpha: 1).cgColor] as CFArray, locations: [0, 1])!
+            let wall = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [UIColor(red: 0.74, green: 0.74, blue: 0.72, alpha: 1).cgColor,      // (6 Dec) a neutral grey wall in daylight:
+                                  UIColor(red: 0.40, green: 0.40, blue: 0.39, alpha: 1).cgColor] as CFArray, locations: [0, 1])!
             g.drawLinearGradient(wall, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
             UIColor(red: 0.95, green: 0.96, blue: 1.0, alpha: 1).setFill()                       // a bright window
             g.fill(CGRect(x: 120, y: 180, width: 560, height: 760))
@@ -51,6 +51,13 @@ enum StandIn {
             g.fill(CGRect(x: 640, y: 1230, width: 420, height: 90))
             UIColor(red: 0.86, green: 0.62, blue: 0.50, alpha: 1).setFill()                         // a skin-coloured shape
             g.fillEllipse(in: CGRect(x: 1080, y: 980, width: 260, height: 320))
+            // (6 Dec) white, mid grey and black patches, so a look's own colour can be told from the room's
+            for (i, v) in [0.92, 0.46, 0.06].enumerated() {
+                UIColor(white: CGFloat(v), alpha: 1).setFill()
+                g.fill(CGRect(x: 120 + i * 190, y: 1560, width: 170, height: 170))
+            }
+            UIColor(red: 0.95, green: 0.78, blue: 0.20, alpha: 1).setFill()                         // a yellow ball
+            g.fillEllipse(in: CGRect(x: 760, y: 1500, width: 220, height: 220))
             UIColor(red: 0.16, green: 0.36, blue: 0.18, alpha: 1).setFill()                         // a plant
             for i in 0..<7 { g.fillEllipse(in: CGRect(x: 760 + i * 40, y: 760 + (i % 3) * 70, width: 120, height: 220)) }
         }
@@ -81,7 +88,7 @@ enum StandIn {
                     let i = (y * W + x) * 4
                     let dx = Double(x) - lx, dy = Double(y) - ly
                     let glow = 70 * exp(-(dx * dx + dy * dy) / 60000)
-                    let r = min(255, Double(p[i]) + glow), g = min(255, Double(p[i + 1]) + glow * 0.85), b = min(255, Double(p[i + 2]) + glow * 0.6)
+                    let r = min(255, Double(p[i]) + glow), g = min(255, Double(p[i + 1]) + glow * 0.97), b = min(255, Double(p[i + 2]) + glow * 0.92)
                     yB[y * yS + x] = UInt8(max(0, min(255, 0.299 * r + 0.587 * g + 0.114 * b)))
                     if x % 2 == 0 && y % 2 == 0 {
                         let o = (y / 2) * cS + x
