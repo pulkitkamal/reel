@@ -102,6 +102,7 @@ struct MoreSheet: View {
     @Namespace private var tabNS
     // the extras (3 Dec), kept apart from the look so older saved looks still load
     @AppStorage("whirr") private var whirr = false
+    @AppStorage("solidGlass") private var solidGlass = false
     @AppStorage("favs") private var favs = ""
     @AppStorage("filmShow") private var filmShow = "all"
     private var starred: Bool { Self.favList(favs).contains(film.id) }
@@ -347,6 +348,8 @@ struct MoreSheet: View {
             switchRow("Light leak when a clip starts", $look.leak)
             divider
             switchRow("Camera whirr", $whirr)
+            divider
+            switchRow("Solid buttons", $solidGlass)           // (6 Dec, Pulkit) off: clear liquid glass; on: the solid dark base
         }
         .tint(R8.accent).padding(.top, 8)
     }

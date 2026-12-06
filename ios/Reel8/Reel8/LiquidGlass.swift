@@ -319,17 +319,40 @@ extension R8 {
 }
 
 
-/// (6 Dec, Pulkit: "i just want consistent material everywhere") one material for every pill and round button: the dark
-/// base (#121212 at 85%) under Apple's glass. Before, the glass alone was see-through, so on a bright picture a pill turned
-/// the room's colour and on black it looked nearly black. With the base it looks the same on black, on a dark picture and
-/// on a bright one; the glass still gives the light on its rim and the swell under a finger.
+/// (6 Dec, Pulkit) one material for every pill, round button and readout, in either of two looks, chosen in
+/// Settings › Wear › Solid buttons:
+/// - liquid (default, "darker glass, more liquid glass, less frosted"): Apple's CLEAR glass, tinted dark. It bends what
+///   is behind it and is not frosted, so the picture shows through, darkened.
+/// - solid: the dark base (#121212 at 85%) under the glass, so it looks the same on black and over any picture.
 struct R8GlassBase<S: InsettableShape>: View {
     var shape: S
+    @AppStorage("solidGlass") private var solid = false
     var body: some View {
         ZStack {
-            shape.fill(R8.backPillColour)
-            Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3))
+            if solid {
+                shape.fill(R8.backPillColour)
+                Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3))
+            } else {
+                Color.clear.liquidGlass(shape)
+            }
         }
         .allowsHitTesting(false)
     }
+}
+
+extension View {
+    /// Apple's clear (unfrosted) Liquid Glass, tinted dark; before iOS 26, the drawn dark pill.
+    @ViewBuilder func liquidGlass<S: InsettableShape>(_ shape: S) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { self.glassEffect(.clear.tint(R8.liquidTint).interactive(), in: shape) }
+        else { self.background(BackPill(shape: shape)) }
+        #else
+        self.background(BackPill(shape: shape))
+        #endif
+    }
+}
+
+extension R8 {
+    /// the dark in the liquid glass: #121212 at 55%, enough to keep cream text readable over a bright picture
+    static let liquidTint = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0).opacity(0.55)
 }
