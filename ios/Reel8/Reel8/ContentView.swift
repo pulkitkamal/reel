@@ -1030,6 +1030,7 @@ struct ContentView: View {
                          iconsOnly: true, label: "Way to shoot")
                 .padding(.horizontal, 4)
                 .frame(height: 44)
+                .clipShape(Capsule())             // (6 Dec) the pill at either end stayed past the capsule and was cut square by the zoom
                 .containerGlass(Capsule())
                 .onAppear { applyStyle(easyStyle) }
             zoomPills.frame(width: CGFloat(max(zoomShown.count, 3)) * 52 + 8)        // (6 Dec) room for "0.5×" beside the lens
