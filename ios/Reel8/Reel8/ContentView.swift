@@ -502,7 +502,7 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit: "the extended zoom looks very weird") in Easy the
-                        if Self.unified && Self.lookRing && !showMore && !developing {             // zoom is a small pill on the foot of the picture, as in Apple's Camera
+                        if (Self.unified || Self.oneMode) && Self.lookRing && !showMore && !developing && !showTweak {   // zoom is a small pill on the foot of the picture, as in Apple's Camera (6 Dec: B)
                             zoomPills.frame(width: CGFloat(zoomShown.count) * 50 + 8).padding(.bottom, 12).transition(.opacity)
                         }
                     }
@@ -1072,8 +1072,10 @@ struct ContentView: View {
                 .clipShape(Capsule().inset(by: -8))
                 .containerGlass(Capsule())
                 .onAppear { if !Self.styles.contains(where: { $0.id == easyStyle }) { easyStyle = "video" }; applyStyle(easyStyle) }
-            zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)        // (6 Dec) as wide as its stops: no empty gap
-                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
+            if !Self.oneMode {                                                         // (6 Dec, B) one mode: zoom is on the picture
+                zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)        // (6 Dec) as wide as its stops: no empty gap
+                    .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
+            }
         }
         .frame(height: 44)
     }
@@ -1275,7 +1277,7 @@ struct ContentView: View {
     private var easy: Bool { Self.lookRing && (!proMode || Self.oneMode) }
     static var modeSwipe: Bool { lookRing && !oneMode }              // the easy / pro switch and its swipe
     private var readoutOn: Bool { Self.lookRing && (Self.oneMode ? showNumbers : !easy) }
-    private var camOn: Bool { (Self.oneMode || !easy) && !Self.unified }
+    private var camOn: Bool { !Self.oneMode && !easy && !Self.unified }     // (6 Dec, B) the camera is chosen in the look's panel
     /// All settings, under the picture (its own property, so the camera screen stays quick for the compiler)
     private var moreSheet: some View {
         let fpsBinding = Binding<Int>(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) })
@@ -1299,9 +1301,14 @@ struct ContentView: View {
         [(Self.mineKey, "Mine", nil, [Color(white: 0.3), Color(white: 0.55)])]
         // (6 Dec, Pulkit: "if we are in 16mm then the filters should be of 16mm") only this camera's looks, so scrolling the
         // looks never changes the camera; your own saved looks show on the camera they were made on (older ones everywhere)
-        + Vibes.all.filter { ($0.recipe.cam ?? camID) == camID }.map { ($0.id.uuidString, $0.recipe.name, $0.recipe, $0.colours) }
-        + savedLooks.filter { ($0.cam ?? camID) == camID }.map { ($0.id.uuidString, $0.name, $0, [Color(white: 0.35), Color(white: 0.6)]) }
+        // (6 Dec, Pulkit's B) every look, in camera order: a look carries its camera, which the pill names
+        + Self.lookOrder.map { ($0.id.uuidString, $0.recipe.name, $0.recipe, $0.colours) }
+        + savedLooks.map { ($0.id.uuidString, $0.name, $0, [Color(white: 0.35), Color(white: 0.6)]) }
     }
+    static let lookOrder: [Vibe] = {
+        let rank = ["reel": 0, "super8": 1, "16mm": 2, "plastic": 3]
+        return Vibes.all.enumerated().sorted { (rank[$0.element.recipe.cam ?? ""] ?? 9, $0.offset) < (rank[$1.element.recipe.cam ?? ""] ?? 9, $1.offset) }.map { $0.element }
+    }()
     private var lookNowID: String { ringItems.contains { $0.id == recipeNow } ? recipeNow : Self.mineKey }
     private var lookNowName: String { ringItems.first { $0.id == lookNowID }?.name ?? "Mine" }
 
@@ -1473,7 +1480,10 @@ struct ContentView: View {
             // (6 Dec, Pulkit's drawing) pills, all round-ended: wide in the middle, narrower beside it, slim beyond.
             // (6 Dec, Pulkit: "clean is not centre aligned") laid out by hand round a fixed middle, so the frame in the
             // middle is always at the exact centre and snaps like the other pickers (a scroll view slid when frames resized)
-            let big: CGFloat = 140, small: CGFloat = 58, slim: CGFloat = 32, h: CGFloat = 80, gap: CGFloat = 8, step: Double = 64
+            // (6 Dec, Pulkit's B, as Instagram's camera) round looks that slide through a fixed shutter ring in the middle,
+            // getting smaller towards the edges
+            let big: CGFloat = Self.circles ? 72 : 140, small: CGFloat = Self.circles ? 52 : 58, slim: CGFloat = Self.circles ? 44 : 32
+            let h: CGFloat = 80, gap: CGFloat = Self.circles ? 12 : 8, step: Double = Self.circles ? 58 : 64
             let _ = lookPics
             let items = ringItems
             let mid = items.firstIndex { $0.id == (lookCentre ?? lookNowID) } ?? 0
@@ -1498,7 +1508,7 @@ struct ContentView: View {
             ZStack(alignment: .leading) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
                     let on = i == near
-                    lookFrame(it, on: on, w: ws[i], h: h)
+                    lookFrame(it, on: on, w: ws[i], h: Self.circles ? ws[i] : h)
                         .offset(x: lefts[i] + shift)
                         .onTapGesture {
                             if on { shutterTap() }
@@ -1514,6 +1524,7 @@ struct ContentView: View {
                 }
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .leading)
+            .overlay { if Self.circles { shutterRing(big + 10) } }                  // the ring stays put; the looks slide through it
             .overlay { Color.clear.frame(width: big, height: h).allowsHitTesting(false).tipAnchor("wshoot") }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 6)
@@ -1667,9 +1678,9 @@ struct ContentView: View {
         }
         .frame(width: w, height: h)
         .overlay(shape.strokeBorder(R8.accent, lineWidth: 3)
-                    .opacity(on ? (recording && !paused ? (ringPulse ? 0.3 : 1) : 1) : 0)
+                    .opacity(on && !Self.circles ? (recording && !paused ? (ringPulse ? 0.3 : 1) : 1) : 0)
                     .allowsHitTesting(false))
-        .overlay { if on { FrameFX(w: w, h: h, recording: false, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
+        .overlay { if on && !Self.circles { FrameFX(w: w, h: h, recording: false, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
                                    burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse) } }
         .opacity(on ? 1 : 0.75)
         .scaleEffect(on && shutterDip ? 0.94 : 1)
@@ -1770,6 +1781,9 @@ struct ContentView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(R8.accent)
                     Text(ringNowName).font(R8.body).kerning(R8.bodyKern).lineLimit(1)
+                    if Self.oneMode {                                            // (6 Dec, B) the look names its camera
+                        Text(camera.name).font(R8.small).foregroundStyle(R8.text.opacity(0.55)).lineLimit(1)
+                    }
                         .contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: ringNowName)
                 }
                 .foregroundStyle(R8.text)
@@ -1783,6 +1797,46 @@ struct ContentView: View {
             flipButton
         }
         .frame(height: R8.round)
+    }
+
+    static let circles = true                              // (6 Dec, Pulkit's B) round looks under a fixed shutter ring
+
+    /// the fixed ring in the middle of the looks: the shutter. It breathes while filming; the shot effects play on it.
+    private func shutterRing(_ d: CGFloat) -> some View {
+        Circle().strokeBorder(R8.accent, lineWidth: 3)
+            .opacity(recording && !paused ? (ringPulse ? 0.3 : 1) : 1)
+            .frame(width: d, height: d)
+            .overlay { FrameFX(w: d, h: d, recording: false, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
+                               burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse) }
+            .scaleEffect(shutterDip ? 0.94 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)
+            .allowsHitTesting(false)
+    }
+
+    /// (6 Dec, Pulkit's B) the cameras, by name, at the top of the look's panel: the one place a camera is chosen
+    private var cameraRow: some View {
+        HStack(spacing: 0) {
+            ForEach(Cameras.usable) { c in
+                let on = c.id == camID
+                Button {
+                    guard !recording else { say("Stop recording to change camera."); return }
+                    guard !on else { return }
+                    switchTo(c); tick()
+                } label: {
+                    Text(c.name).font(R8.body).kerning(R8.bodyKern).lineLimit(1).minimumScaleFactor(0.8)
+                        .foregroundStyle(on ? R8.accent : R8.text.opacity(0.8))
+                        .frame(maxWidth: .infinity).frame(height: R8.round - 8)
+                        .background { if on { LensOnly() } }                       // the same selected pill as the films and zoom
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(GlassPress())
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 4)
+        .frame(height: R8.round)
+        .containerGlass(Capsule())
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: camID)
     }
 
     /// Depth 2: four sliders that matter, Reset, Save as mine, and the way to every setting.
@@ -1804,6 +1858,7 @@ struct ContentView: View {
                 .buttonStyle(GlassPress()).accessibilityLabel("Done").padding(.leading, 8)
             }
             // (6 Dec, one mode) Pro's films, with the plus that adds more, at the top of the panel: the same capsule as Pro's row
+            if Self.oneMode { cameraRow }
             if Self.oneMode {
                 HStack(spacing: 0) {
                     filmStrip.tipAnchor("strip")
