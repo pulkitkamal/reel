@@ -66,7 +66,7 @@ struct ContentView: View {
         ("video", 0, "Video", "video"), ("photo", 2, "Photo", "camera"), ("step", 1, "Step", "square.on.square.dashed"),
         ("burst", 3, "Burst", "square.stack.3d.down.right"),   // (6 Dec, Pulkit) split taken off
         ("echo", 5, "Echo", "figure.walk.motion"), ("loop", 6, "Loop", "repeat"),
-        ("crystal", 10, "Crystal", "sparkles"),             // (6 Dec, Pulkit's crystal clips) shooting through cut crystal
+        // (6 Dec, Pulkit: "It's an effect not the camera, video and step") crystal kept off this strip; its drawing stays (style 6)
         // (6 Dec, Pulkit: "they look more like an effect and they aren't good") prism, beat and burn taken off the strip;
         // their drawing is kept in the renderer, unused
     ]
