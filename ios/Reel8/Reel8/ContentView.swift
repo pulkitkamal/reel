@@ -465,7 +465,8 @@ struct ContentView: View {
                             else if camOn { camButton.padding(12).transition(.opacity) }   // Pro only: the camera, by its full name
                         }
                     }
-                    .overlay(alignment: .bottomLeading) {
+                    // (7 Dec, Pulkit's screenshot: the echo note sat on the buttons, now down the left) one mode: at the top left
+                    .overlay(alignment: Self.noteAlign) {
                         if let m = modeNote, !showMore, Self.modeWords.indices.contains(m) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(Self.modeWords[m].0).font(.headline)
@@ -475,7 +476,7 @@ struct ContentView: View {
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.7), radius: 6, y: 1)        // readable on any picture, with nothing behind it
                             .frame(maxWidth: 240, alignment: .leading)
-                            .padding(16).padding(.bottom, 52)                          // above the shape button
+                            .padding(16).padding(.bottom, Self.oneMode ? 0 : 52)       // above the shape button (one mode: at the top)
                             .allowsHitTesting(false)
                             .transition(.opacity)
                             .accessibilityElement(children: .combine)
@@ -1110,6 +1111,7 @@ struct ContentView: View {
     /// on the numbers) and slides under the finger as you drag along the row; it shows the exact zoom. Tap a number to
     /// glide there. The numbers stay put; the one the pill covers fades away under it.
     static let sideAlign: Alignment = oneMode ? .bottomLeading : .bottomTrailing
+    static let noteAlign: Alignment = oneMode ? .topLeading : .bottomLeading
     static let sideInner: HorizontalAlignment = oneMode ? .leading : .trailing
     /// the buttons on the picture: shape, film speed, light, lock, flash. (6 Dec, one mode) not while the look's panel is
     /// open: with the films row the picture is too short for the five buttons, and the top one was cut off
