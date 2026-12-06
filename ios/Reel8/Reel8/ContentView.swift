@@ -297,7 +297,6 @@ struct ContentView: View {
         }
         .onChange(of: shape) { _, s in cam.setShape(s); UserDefaults.standard.set(s, forKey: "shape") }
         // another side or phone has other lenses: the zoom comes back inside what this one offers
-        .onChange(of: shots.list.first?.id) { _, _ in offerShare(shots.list.first) }
         .onChange(of: shotTag, initial: true) { _, t in Shots.nowTag = t }
         .onChange(of: cam.zoomStops) { _, st in
             let z = min(st.last ?? 4, max(st.first ?? 1, zoom))
@@ -512,7 +511,7 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec) just saved: Share for a few seconds, without opening Gallery
-                        if let u = shareURL, !recording, !showMore, !developing {
+                        if Self.sharePill, let u = shareURL, !recording, !showMore, !developing {   // (6 Dec, Pulkit) off
                             ShareLink(item: u) {
                                 HStack(spacing: 8) {
                                     Image(systemName: "square.and.arrow.up").font(R8.iconSmall).foregroundStyle(R8.accent)
@@ -1070,7 +1069,7 @@ struct ContentView: View {
     /// long lens is left off until the zoom goes past 2x, then it slides in at the end
     private var zoomShown: [CGFloat] {
         let all = cam.zoomStops
-        guard easy, all.count > 2, let top = all.last, top > 2.05, zoom <= 2.01 else { return all }   // Pro keeps every stop
+        guard all.count > 2, let top = all.last, top > 2.05, zoom <= 2.01 else { return all }   // (6 Dec, Pulkit) both modes: to 2x, then the rest
         return all.filter { $0 <= 2.01 }
     }
     private var zoomMin: CGFloat { cam.zoomStops.first ?? 1 }
@@ -1490,7 +1489,7 @@ struct ContentView: View {
         }
         .frame(height: 84)
         .tipAnchor("burst")
-        .task { await fillLookPics() }
+        .task { await fillLookPics(); refreshLookPic(lookToken) }
         .onAppear {
             lookCentre = lookNowID
             for t in ["strip", "camera", "films", "settings"] { markTip(t) }
@@ -1499,13 +1498,25 @@ struct ContentView: View {
             guard let id, id != lookNowID else { return }
             lookToken += 1
             let t = lookToken
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if t == lookToken, lookCentre == id { putOnLook(id) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if t == lookToken, lookCentre == id { putOnLook(id); refreshLookPic(t) } }
         }
         .onChange(of: recipeNow) { _, _ in if lookCentre != lookNowID { lookCentre = lookNowID } }
         .onChange(of: recording) { _, on in if on { shareToken += 1; shareURL = nil }; if on, lookCentre != lookNowID { lookCentre = lookNowID } }
     }
     @State private var nearShown = -1
-    @State private var lookPics = 0                     // goes up as each look's picture arrives, so the frames redraw
+    @State private var lookPics = 0
+    /// (6 Dec, Pulkit's screenshot: the middle frame was a flat grey) a second after a look is put on, its frame gets a
+    /// small picture of what the camera sees through it now, so the frame under your thumb always shows the real thing
+    private func refreshLookPic(_ t: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            guard t == lookToken, !recording, !bursting, !developing, let r = cam.renderer else { return }
+            let id = film.id
+            r.takePeek { im in
+                guard let im, let small = im.preparingThumbnail(of: CGSize(width: 360, height: 640)) else { return }
+                DispatchQueue.main.async { FilmPicker.keep(id, small); withAnimation(.easeOut(duration: 0.25)) { lookPics += 1 } }
+            }
+        }
+    }                     // goes up as each look's picture arrives, so the frames redraw
     /// (6 Dec, Pulkit: no dark frames) Every look gets a small picture of the scene through its film. The camera is put
     /// through each missing film for a moment with the picture on screen held still (a second or two, the first time
     /// only), as the film tray does. Never while recording, and the film in use is put back after.
@@ -1531,6 +1542,7 @@ struct ContentView: View {
         try? await Task.sleep(nanoseconds: 100_000_000)
         r.quiet = false
     }
+    static let sharePill = false                        // (6 Dec, Pulkit: "Remove the share pill")
     @State private var shareURL: URL?                   // (6 Dec) the shot just saved, offered for sharing for a few seconds
     @State private var shareToken = 0
     private func offerShare(_ shot: Shot?) {

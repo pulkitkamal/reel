@@ -82,6 +82,8 @@ final class FilmRenderer {
     /// few seconds it takes to make its small pictures, so the live picture does not flash through every film.
     var quiet = false
     func takePhoto(_ done: @escaping (UIImage?) -> Void) { lock.lock(); photoWanted = done; lock.unlock() }
+    /// (6 Dec) a picture for a look's frame: only when no real photo is waiting, and a real one asked for after it takes its place
+    func takePeek(_ done: @escaping (UIImage?) -> Void) { lock.lock(); if photoWanted == nil { photoWanted = done }; lock.unlock() }
     /// a clip starts: the web's film flare at the start of a roll (when "light leak" is on)
     func flashLeak() { lock.lock(); flareWanted = true; lock.unlock() }
     /// (5 Dec) which way round the film frame's picture sits: changes after each clip, so its hair is not always in one
