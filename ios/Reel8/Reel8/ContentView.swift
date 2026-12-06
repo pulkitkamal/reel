@@ -1297,8 +1297,10 @@ struct ContentView: View {
     /// every circle: "Mine" first (whatever was set by hand), then the app's looks, then the person's own saved looks
     private var ringItems: [(id: String, name: String, recipe: Recipe?, colours: [Color])] {
         [(Self.mineKey, "Mine", nil, [Color(white: 0.3), Color(white: 0.55)])]
-        + Vibes.all.map { ($0.id.uuidString, $0.recipe.name, $0.recipe, $0.colours) }
-        + savedLooks.map { ($0.id.uuidString, $0.name, $0, [Color(white: 0.35), Color(white: 0.6)]) }
+        // (6 Dec, Pulkit: "if we are in 16mm then the filters should be of 16mm") only this camera's looks, so scrolling the
+        // looks never changes the camera; your own saved looks show on the camera they were made on (older ones everywhere)
+        + Vibes.all.filter { ($0.recipe.cam ?? camID) == camID }.map { ($0.id.uuidString, $0.recipe.name, $0.recipe, $0.colours) }
+        + savedLooks.filter { ($0.cam ?? camID) == camID }.map { ($0.id.uuidString, $0.name, $0, [Color(white: 0.35), Color(white: 0.6)]) }
     }
     private var lookNowID: String { ringItems.contains { $0.id == recipeNow } ? recipeNow : Self.mineKey }
     private var lookNowName: String { ringItems.first { $0.id == lookNowID }?.name ?? "Mine" }

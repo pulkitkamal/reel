@@ -16,12 +16,15 @@ struct Vibe: Identifiable {
 enum Vibes {
     private static func make(_ n: Int, _ name: String, film: String, cam: String, _ vals: [String: Int], _ about: String, _ a: Color, _ b: Color) -> Vibe {
         // a fixed id each, so the app can tell which vibe is on after a restart
-        Vibe(recipe: Recipe(id: UUID(uuidString: "5EE18000-0000-4000-8000-00000000000\(n)") ?? UUID(), name: name, film: film, vals: vals, cam: cam),
+        // (6 Dec) twelve digits: the first nine kept their ids; ten and above used to make an id that could not be read
+        Vibe(recipe: Recipe(id: UUID(uuidString: "5EE18000-0000-4000-8000-" + String(format: "%012d", n)) ?? UUID(), name: name, film: film, vals: vals, cam: cam),
              about: about, colours: [a, b], icon: icons[n - 1])
     }
     // A vibe's numbers replace the camera's own, so the 16mm ones carry 16mm's steadiness with them (wobble -60,
     // flicker -90, dust -44) and count their grain from 16mm's -44: -34 is a little more grain than plain 16mm.
-    private static let icons = ["sparkles", "moon.stars", "sun.haze", "circle", "snowflake", "circle.lefthalf.filled", "moon.haze", "tv"]
+    private static let icons = ["sparkles", "moon.stars", "sun.haze", "circle", "snowflake", "circle.lefthalf.filled", "moon.haze", "tv",
+                                "photo", "lamp.street", "sun.horizon", "film", "cloud.rain", "leaf", "building.2",
+                                "camera", "beach.umbrella", "cloud.fog", "sparkle", "video"]
     // (6 Dec, Pulkit: "keep the fair night, blue hour, sun haze", and of the first five, "a lot of them lean into warm")
     // Eight looks, balanced: two warm (Fair night, Sun haze), one plain, four cool (Blue hour, Cool day, Violet city,
     // Tape moon), one black and white. Night cab and Postcard dusk, both warm, are gone.
@@ -54,6 +57,50 @@ enum Vibes {
         make(8, "Tape moon", film: "200T", cam: "reel",
              ["ed": 60, "se": 55, "lf": 45, "gr": 30, "ls": 20, "fi": -20, "pc": -15, "wo": -100, "du": -100, "fl": -60],
              "Old video tape at night", Color(red: 0.20, green: 0.29, blue: 0.35), Color(red: 0.55, green: 0.62, blue: 0.70)),
+        // (6 Dec, Pulkit: "if we are in 16mm then the filters should be of 16mm") each camera shows only its own looks, so
+        // each gets five. First drafts, from the sliders the app has, not yet seen on the phone.
+        // Reel 8: the app's own steady, clean picture
+        make(9, "Faded print", film: "K64", cam: "reel",
+             ["ag": 45, "fi": 10, "df": 15, "gr": -30, "du": -100, "wo": -100, "fl": -100, "co": -40],
+             "Soft, faded colour", Color(red: 0.62, green: 0.55, blue: 0.48), Color(red: 0.88, green: 0.80, blue: 0.68)),
+        make(10, "Night street", film: "500T", cam: "reel",
+             ["fi": -20, "ha": 45, "bl": 30, "gr": -20, "du": -100, "wo": -100, "fl": -100, "co": -40],
+             "Cool night, glowing lamps", Color(red: 0.10, green: 0.18, blue: 0.30), Color(red: 0.90, green: 0.66, blue: 0.38)),
+        make(11, "Golden hour", film: "GOLD", cam: "reel",
+             ["fi": 20, "bl": 30, "ha": 25, "gr": -40, "du": -100, "wo": -100, "fl": -100, "co": -50],
+             "Warm, low sun", Color(red: 0.60, green: 0.38, blue: 0.20), Color(red: 0.96, green: 0.78, blue: 0.45)),
+        // Super 8: soft, grainy, wobbly home movies, with the frame's edge
+        make(12, "Home movie", film: "K64", cam: "super8",
+             ["ag": 20, "gr": 10, "bd": 1],
+             "Classic home movie", Color(red: 0.48, green: 0.40, blue: 0.30), Color(red: 0.86, green: 0.74, blue: 0.56)),
+        make(13, "Rainy window", film: "500T", cam: "super8",
+             ["fi": -25, "ha": 35, "df": 25, "gr": 20, "bd": 1],
+             "Cool, rainy, lamps on", Color(red: 0.20, green: 0.28, blue: 0.36), Color(red: 0.70, green: 0.72, blue: 0.70)),
+        make(14, "Garden", film: "50D", cam: "super8",
+             ["pc": 20, "ag": 10, "gr": 5, "bd": 1],
+             "Fresh greens, bright day", Color(red: 0.24, green: 0.42, blue: 0.24), Color(red: 0.82, green: 0.86, blue: 0.60)),
+        // (Pulkit's mood pictures of 1990s New York: we keep the feeling, not the pictures)
+        make(15, "Old city", film: "200T", cam: "super8",
+             ["ag": 35, "pc": 15, "gr": 25, "ha": 25, "bd": 1],
+             "Faded city streets", Color(red: 0.30, green: 0.32, blue: 0.34), Color(red: 0.80, green: 0.66, blue: 0.50)),
+        // Plastic cam: one plastic lens, dark corners, soft edges
+        make(16, "Toy camera", film: "C200", cam: "plastic",
+             ["pc": 35, "co": 20, "gr": -20],
+             "Punchy colour, dark corners", Color(red: 0.16, green: 0.30, blue: 0.52), Color(red: 0.92, green: 0.56, blue: 0.30)),
+        make(17, "Beach day", film: "GOLD", cam: "plastic",
+             ["fi": 15, "bl": 25, "ag": 15],
+             "Bright, sunny, a little faded", Color(red: 0.36, green: 0.62, blue: 0.70), Color(red: 0.95, green: 0.84, blue: 0.62)),
+        make(18, "Grey morning", film: "P400", cam: "plastic",
+             ["fi": -15, "df": 20, "ag": 20],
+             "Soft, cool and quiet", Color(red: 0.42, green: 0.46, blue: 0.50), Color(red: 0.80, green: 0.82, blue: 0.82)),
+        // (Pulkit: "highlights like this, can make a dreamy sequence")
+        make(19, "Daydream", film: "ZEST", cam: "plastic",
+             ["df": 60, "bl": 50, "ha": 30, "ag": 15],
+             "Dreamy glow", Color(red: 0.70, green: 0.56, blue: 0.62), Color(red: 0.96, green: 0.88, blue: 0.80)),
+        // 16mm: sharper and steadier
+        make(20, "Documentary", film: "VERITA", cam: "16mm",
+             ["pc": 10, "gr": -30, "wo": -60, "fl": -90, "du": -44],
+             "Plain and true, like a film crew", Color(red: 0.36, green: 0.36, blue: 0.32), Color(red: 0.78, green: 0.74, blue: 0.66)),
     ]
 }
 
