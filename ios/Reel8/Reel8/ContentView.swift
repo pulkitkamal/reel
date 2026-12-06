@@ -179,7 +179,7 @@ struct ContentView: View {
                                 // (6 Dec, Pulkit: "easy mode and pro mode have crazy layout diff") one layout for both: the styles,
                                 // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
                                 else if Self.unified && Self.lookRing { styleRow; lookRingRow; lookPillRow }
-                                else if easy { styleRow; lookRingRow; lookPillRow }
+                                else if easy { easyControlRow; if Self.wideFrames { lookFramesRow } else { lookRingRow }; lookPillRow }   // (6 Dec, Pulkit's Figma, left) styles + zoom in one row, as Pro's
                                 else if Self.lookRing { filmRow; controlRow; bottomRow }
                                 else { filmRow; controlRow; bottomRow }
                             }
@@ -497,7 +497,7 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit: "the extended zoom looks very weird") in Easy the
-                        if (easy || Self.unified) && Self.lookRing && !showMore && !developing {             // zoom is a small pill on the foot of the picture, as in Apple's Camera
+                        if Self.unified && Self.lookRing && !showMore && !developing {             // zoom is a small pill on the foot of the picture, as in Apple's Camera
                             zoomPills.frame(width: CGFloat(cam.zoomStops.count) * 50 + 8).padding(.bottom, 12).transition(.opacity)
                         }
                     }
@@ -980,6 +980,69 @@ struct ContentView: View {
         .frame(height: 44)
     }
 
+    /// (6 Dec, Pulkit's Figma, left) Easy's row under the picture, built as Pro's: the ways to shoot on the left, the zoom
+    /// on the right. Unchosen ways show only their sign (as Pro's video / step / photo); the chosen one shows its sign and
+    /// name on the orange glass pill, which slides to it. The pill scrolls when there are more than fit.
+    private var easyControlRow: some View {
+        HStack(spacing: 8) {
+            ScrollViewReader { pr in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 0) {
+                        ForEach(Self.styles, id: \.id) { st in
+                            let on = easyStyle == st.id
+                            Button {
+                                pickStyle(st)
+                                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { pr.scrollTo(st.id, anchor: .center) }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: st.icon).font(R8.iconSmall)
+                                        .symbolEffect(.bounce, value: on)
+                                    if on { Text(st.name.lowercased()).font(R8.body).kerning(R8.bodyKern).fixedSize().transition(.opacity) }
+                                }
+                                .foregroundStyle(on ? R8.accent : R8.text)
+                                .padding(.horizontal, on ? 14 : 0)
+                                .frame(minWidth: 44)
+                                .frame(height: 36)
+                                .background { if on { LensBody(press: 0).matchedGeometryEffect(id: "easyStyle", in: modeNS) } }
+                                .contentShape(Capsule())
+                            }
+                            .buttonStyle(GlassPress())
+                            .id(st.id)
+                            .accessibilityLabel(st.name)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                    .animation(.spring(response: 0.38, dampingFraction: 0.8), value: easyStyle)
+                }
+                .scrollIndicators(.hidden)
+                .contentMargins(.horizontal, 4, for: .scrollContent)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.08),
+                                             .init(color: .black, location: 0.92), .init(color: .clear, location: 1)],
+                                     startPoint: .leading, endPoint: .trailing))
+                .onAppear {
+                    applyStyle(easyStyle)
+                    pr.scrollTo(easyStyle, anchor: .center)
+                    // a small nudge the first time, so it is plain that more ways wait to the side
+                    if !UserDefaults.standard.bool(forKey: "stylesNudged") {
+                        UserDefaults.standard.set(true, forKey: "stylesNudged")
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                            withAnimation(.easeInOut(duration: 0.5)) { pr.scrollTo(Self.styles.last!.id, anchor: .trailing) }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                                withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { pr.scrollTo(easyStyle, anchor: .center) }
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(height: 44)
+            .containerGlass(Capsule())
+            .opacity(recording || bursting ? 0.4 : 1)
+            .allowsHitTesting(!(recording || bursting))
+            zoomPills.frame(width: CGFloat(max(cam.zoomStops.count, 3)) * 46 + 8)
+        }
+        .frame(height: 44)
+    }
+
     // (5 Dec, Pulkit: ".5 to telephoto") the zoom row shows the stops this camera has: 0.5x where the phone has the wide
     // lens, 1x, 2x, and the long lens (3x or 5x) where it has one. Between two stops the pill moves evenly, however far
     // apart their numbers are, so each lens gets the same room on the row.
@@ -1325,6 +1388,90 @@ struct ContentView: View {
         .padding(4).frame(width: seg * 2 + 8, height: R8.round).containerGlass(Capsule())
         .animation(.spring(response: 0.35, dampingFraction: 0.75), value: proMode)
         .disabled(recording)
+    }
+
+    /// (6 Dec, Pulkit: "wide frames pls") the looks as wide frames, like frames of film: the one in the middle is big, shows
+    /// the scene through that look, and is the shutter (tap to shoot, hold for a burst in photo); the others shrink to
+    /// slivers at the sides. wideFrames = false brings back the circles round the ring.
+    static let wideFrames = true
+    private var lookFramesRow: some View {
+        GeometryReader { g in
+            let big: CGFloat = 140, small: CGFloat = 58, h: CGFloat = 80, gap: CGFloat = 8
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: gap) {
+                    ForEach(ringItems, id: \.id) { it in
+                        let on = it.id == (lookCentre ?? lookNowID)
+                        lookFrame(it, on: on)
+                            .frame(width: on ? big : small, height: h)
+                            .animation(.spring(response: 0.34, dampingFraction: 0.82), value: on)
+                            .id(it.id)
+                            .onTapGesture {
+                                if on { shutterTap() }
+                                else { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
+                            }
+                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                                if on && photoMode && !bursting { burstFired = true; startBurst() }
+                            })
+                            .accessibilityElement()
+                            .accessibilityLabel(on ? (recording ? "Stop" : photoMode ? "Take photo with \(it.name)" : "Record with \(it.name)") : it.name)
+                            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $lookCentre, anchor: .center)
+            .contentMargins(.horizontal, (g.size.width - big) / 2, for: .scrollContent)
+            .scrollDisabled(recording || bursting)
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
+                                         .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
+                                 startPoint: .leading, endPoint: .trailing))
+            .frame(width: g.size.width, height: g.size.height)
+        }
+        .frame(height: 84)
+        .tipAnchor("burst")
+        .onAppear {
+            lookCentre = lookNowID
+            for t in ["strip", "camera", "films", "settings"] { markTip(t) }
+        }
+        .onChange(of: lookCentre) { _, id in
+            guard let id, id != lookNowID else { return }
+            Haptics.tick()
+            lookToken += 1
+            let t = lookToken
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if t == lookToken, lookCentre == id { putOnLook(id) } }
+        }
+        .onChange(of: recipeNow) { _, _ in if lookCentre != lookNowID { lookCentre = lookNowID } }
+        .onChange(of: recording) { _, on in if on, lookCentre != lookNowID { lookCentre = lookNowID } }
+    }
+
+    /// one frame: the scene through the look (or its colours), corners as the other pills; in the middle a white edge,
+    /// orange and with the stop square while filming
+    private func lookFrame(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), on: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return ZStack {
+            LinearGradient(colors: item.colours, startPoint: .topLeading, endPoint: .bottomTrailing)
+            if let f = item.recipe?.film, let im = FilmPicker.kept[f] {
+                Image(uiImage: im).resizable().scaledToFill()
+            }
+            if item.id == Self.mineKey {
+                Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(R8.text)
+            }
+            if on {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(R8.accent)
+                    .frame(width: 26, height: 26)
+                    .opacity(recording && stepPrint == 0 ? 1 : 0)
+                    .scaleEffect(recording ? (breathe && !paused ? 0.94 : 1) : 0.3)
+                    .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
+            }
+        }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(on ? (recording || burstFlash ? R8.accent : Color.white) : Color.white.opacity(0.12), lineWidth: on ? 3 : 1))
+        .opacity(on ? 1 : 0.7)
+        .scaleEffect(on && shutterDip ? 0.94 : 1)
+        .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)
+        .contentShape(shape)
     }
 
     /// The circles slide under a fixed ring; the one that stops under it is put on.
