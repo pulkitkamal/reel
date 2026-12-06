@@ -449,16 +449,7 @@ struct ContentView: View {
                         }
                     }
                     // (7 Dec, Pulkit: "move the vertical stack to the left") one mode: the buttons go down the left, the zoom the right
-                    .overlay(alignment: Self.oneMode ? .bottomLeading : .bottomTrailing) {   // (5 Dec, Pulkit) the flash, at the picture's bottom right, nearest the thumb
-                        // (6 Dec, one mode) not while the look's panel is open: with the films row the picture is too short for the
-                        // five buttons, and the top one was cut off
-                        if !showMore && !developing && !(Self.oneMode && showTweak) {
-                            VStack(alignment: Self.oneMode ? .leading : .trailing, spacing: 8) {
-                                if Self.lookRing { shapeButton }            // (6 Dec, Pulkit) the shape stands above the film speed
-                                quickControls; torchButton
-                            }.padding(12).transition(.opacity)
-                        }
-                    }
+                    .overlay(alignment: Self.sideAlign) { sideStack }   // (5 Dec, Pulkit) the flash, at the picture's bottom (7 Dec: left in one mode)
                     .overlay(alignment: .topLeading) {                  // (5 Dec, Pulkit) "small film type text written on top left. bit faded."
                         if !showMore && !developing && !recording {
                             // (6 Dec) one layout: in Pro the camera takes the label's place, a glass pill level with easy/pro
@@ -509,11 +500,7 @@ struct ContentView: View {
                             zoomPills.frame(width: CGFloat(zoomShown.count) * 56 + 8).padding(.bottom, 12).transition(.opacity)
                         }
                     }
-                    .overlay(alignment: .bottomTrailing) {               // (7 Dec, Pulkit: "move the zoom to right side", "all the way to 4x")
-                        if Self.oneMode && Self.lookRing && !showMore && !developing && !showTweak {
-                            zoomColumn.padding(12).transition(.opacity)
-                        }
-                    }
+                    .overlay(alignment: .bottomTrailing) { zoomStack }  // (7 Dec, Pulkit: "move the zoom to right side", "all the way to 4x")
                     .overlay(alignment: .bottom) {                       // (6 Dec) just saved: Share for a few seconds, without opening Gallery
                         if Self.sharePill, let u = shareURL, !recording, !showMore, !developing {   // (6 Dec, Pulkit) off
                             ShareLink(item: u) {
@@ -1122,6 +1109,23 @@ struct ContentView: View {
     /// Zoom, free flowing: the grey pill sits wherever the zoom is (anywhere from the first stop to the last, no stopping
     /// on the numbers) and slides under the finger as you drag along the row; it shows the exact zoom. Tap a number to
     /// glide there. The numbers stay put; the one the pill covers fades away under it.
+    static let sideAlign: Alignment = oneMode ? .bottomLeading : .bottomTrailing
+    static let sideInner: HorizontalAlignment = oneMode ? .leading : .trailing
+    /// the buttons on the picture: shape, film speed, light, lock, flash. (6 Dec, one mode) not while the look's panel is
+    /// open: with the films row the picture is too short for the five buttons, and the top one was cut off
+    @ViewBuilder private var sideStack: some View {
+        if !showMore && !developing && !(Self.oneMode && showTweak) {
+            VStack(alignment: Self.sideInner, spacing: 8) {
+                if Self.lookRing { shapeButton }            // (6 Dec, Pulkit) the shape stands above the film speed
+                quickControls; torchButton
+            }.padding(12).transition(.opacity)
+        }
+    }
+    @ViewBuilder private var zoomStack: some View {
+        if Self.oneMode && Self.lookRing && !showMore && !developing && !showTweak {
+            zoomColumn.padding(12).transition(.opacity)
+        }
+    }
     /// (7 Dec, Pulkit: zoom on the right, "the zoom stack to follow our guidelines") the zoom as the other side buttons:
     /// a glass capsule holding the stops, longest at the top, the chosen one on our selected glass in orange showing the
     /// exact zoom. Tap a stop to glide there; drag up or down the stack to zoom freely.
