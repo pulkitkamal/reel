@@ -1399,43 +1399,72 @@ struct ContentView: View {
     /// the scene through that look, and is the shutter (tap to shoot, hold for a burst in photo); the others shrink to
     /// slivers at the sides. wideFrames = false brings back the circles round the ring.
     static let wideFrames = true
+    @State private var frameDrag: Double? = nil         // how many frames the finger has moved, while dragging
+    @State private var frameBase: Int? = nil            // the frame in the middle when the drag began
     private var lookFramesRow: some View {
         GeometryReader { g in
-            // (6 Dec, Pulkit's drawing) pills, all round-ended: wide in the middle, narrower beside it, slim beyond
-            let big: CGFloat = 140, small: CGFloat = 58, slim: CGFloat = 32, h: CGFloat = 80, gap: CGFloat = 8
+            // (6 Dec, Pulkit's drawing) pills, all round-ended: wide in the middle, narrower beside it, slim beyond.
+            // (6 Dec, Pulkit: "clean is not centre aligned") laid out by hand round a fixed middle, so the frame in the
+            // middle is always at the exact centre and snaps like the other pickers (a scroll view slid when frames resized)
+            let big: CGFloat = 140, small: CGFloat = 58, slim: CGFloat = 32, h: CGFloat = 80, gap: CGFloat = 8, step: Double = 64
             let items = ringItems
             let mid = items.firstIndex { $0.id == (lookCentre ?? lookNowID) } ?? 0
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: gap) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
-                        let on = i == mid
-                        let w = on ? big : (abs(i - mid) == 1 ? small : slim)
-                        lookFrame(it, on: on, w: w, h: h)
-                            .animation(.spring(response: 0.34, dampingFraction: 0.82), value: w)
-                            .id(it.id)
-                            .onTapGesture {
-                                if on { shutterTap() }
-                                else { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
-                            }
-                            .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
-                                if on && photoMode && !bursting { burstFired = true; startBurst() }
-                            })
-                            .accessibilityElement()
-                            .accessibilityLabel(on ? (recording ? "Stop" : photoMode ? "Take photo with \(it.name)" : "Record with \(it.name)") : it.name)
-                            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-                    }
-                }
-                .scrollTargetLayout()
+            let last = Double(max(items.count - 1, 0))
+            let p = min(max(Double(frameBase ?? mid) + (frameDrag ?? 0), -0.4), last + 0.4)
+            let near = Int(min(max(p.rounded(), 0), last))
+            let width: (Int) -> CGFloat = { i in
+                let d = abs(Double(i) - p)
+                if d < 1 { return big + (small - big) * CGFloat(d) }
+                if d < 2 { return small + (slim - small) * CGFloat(d - 1) }
+                return slim
             }
-            .scrollIndicators(.hidden)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $lookCentre, anchor: .center)
-            .contentMargins(.horizontal, (g.size.width - big) / 2, for: .scrollContent)
-            .scrollDisabled(recording || bursting)
+            let ws = items.indices.map(width)
+            let lefts = ws.indices.map { i in ws[..<i].reduce(0) { $0 + $1 + gap } }
+            let centreAt: (Double) -> CGFloat = { q in
+                let lo = Int(min(max(q.rounded(.down), 0), last)), hi = Int(min(max(q.rounded(.up), 0), last))
+                guard !ws.isEmpty else { return 0 }
+                let cl = lefts[lo] + ws[lo] / 2, ch = lefts[hi] + ws[hi] / 2
+                return hi == lo ? cl + CGFloat(q - Double(lo)) * (ws[lo] + gap) : cl + (ch - cl) * CGFloat(q - Double(lo))
+            }
+            let shift = g.size.width / 2 - centreAt(p)
+            ZStack(alignment: .leading) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
+                    let on = i == near
+                    lookFrame(it, on: on, w: ws[i], h: h)
+                        .offset(x: lefts[i] + shift)
+                        .onTapGesture {
+                            if on { shutterTap() }
+                            else { tick(); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
+                        }
+                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                            if on && photoMode && !bursting { burstFired = true; startBurst() }
+                        })
+                        .accessibilityElement()
+                        .accessibilityLabel(on ? (recording ? "Stop" : photoMode ? "Take photo with \(it.name)" : "Record with \(it.name)") : it.name)
+                        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+            .frame(width: g.size.width, height: g.size.height, alignment: .leading)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 6)
+                .onChanged { v in
+                    guard !(recording || bursting) else { return }
+                    if frameBase == nil { frameBase = mid }
+                    frameDrag = -Double(v.translation.width) / step
+                    let n = Int(min(max((Double(frameBase ?? mid) + (frameDrag ?? 0)).rounded(), 0), last))
+                    if n != nearShown { nearShown = n; Haptics.tick() }   // a click as each frame reaches the middle
+                }
+                .onEnded { v in
+                    guard let base = frameBase else { return }
+                    let goal = Int(min(max((Double(base) - Double(v.predictedEndTranslation.width) / step).rounded(), 0), last))
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+                        if items.indices.contains(goal) { lookCentre = items[goal].id }
+                        frameDrag = nil; frameBase = nil
+                    }
+                })
             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
                                          .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
                                  startPoint: .leading, endPoint: .trailing))
-            .frame(width: g.size.width, height: g.size.height)
         }
         .frame(height: 84)
         .tipAnchor("burst")
@@ -1445,7 +1474,6 @@ struct ContentView: View {
         }
         .onChange(of: lookCentre) { _, id in
             guard let id, id != lookNowID else { return }
-            Haptics.tick()
             lookToken += 1
             let t = lookToken
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if t == lookToken, lookCentre == id { putOnLook(id) } }
@@ -1453,24 +1481,27 @@ struct ContentView: View {
         .onChange(of: recipeNow) { _, _ in if lookCentre != lookNowID { lookCentre = lookNowID } }
         .onChange(of: recording) { _, on in if on, lookCentre != lookNowID { lookCentre = lookNowID } }
     }
+    @State private var nearShown = -1
 
-    /// one frame: the scene through the look (or its colours), corners as the other pills; in the middle a white edge,
-    /// orange and with the stop square while filming
+    /// one frame: the scene through the look (or its name). (6 Dec, Pulkit: "weird white outline. We should follow our
+    /// guidelines") the middle one wears the selected pill: its brown and lit rim, the name in orange; the others the back
+    /// pill's dark and rim. An orange rim only while filming.
     private func lookFrame(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), on: Bool, w: CGFloat, h: CGFloat) -> some View {
         let shape = Capsule()
         let pic = item.recipe.flatMap { FilmPicker.kept[$0.film] }
         return ZStack {
-            // (6 Dec, Pulkit: "the gradient looks very odd, not our style") no picture yet: the pills' own dark, with the name
-            R8.backPillColour
+            (on ? R8.selectedPillColour : R8.backPillColour)
             if let im = pic {
                 Image(uiImage: im).resizable().scaledToFill()
-                    .frame(width: w, height: h)                  // (6 Dec) the picture filled past the frame and was not cut to its corners
+                    .frame(width: w, height: h)
             } else if item.id != Self.mineKey && w > 50 {
-                Text(item.name.lowercased()).font(.caption2).foregroundStyle(R8.text.opacity(0.7))
-                    .lineLimit(2).multilineTextAlignment(.center).padding(6)
+                Text(item.name.lowercased()).font(on ? R8.body : R8.small)
+                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(maxWidth: .infinity).padding(.horizontal, 8)
             }
             if item.id == Self.mineKey {
-                Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(R8.text)
+                Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(on ? R8.accent : R8.text)
             }
             if on {
                 RoundedRectangle(cornerRadius: 7, style: .continuous).fill(R8.accent)
@@ -1482,8 +1513,9 @@ struct ContentView: View {
         }
         .frame(width: w, height: h)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(on ? (recording || burstFlash ? R8.accent : Color.white) : Color.white.opacity(0.12), lineWidth: on ? 3 : 1))
-        .opacity(on ? 1 : 0.7)
+        .overlay(DrawnGlass(shape: shape, fill: .clear, bright: on).allowsHitTesting(false))
+        .overlay(shape.strokeBorder(R8.accent, lineWidth: 2).opacity(on && (recording || burstFlash) ? 1 : 0))
+        .opacity(on ? 1 : 0.75)
         .scaleEffect(on && shutterDip ? 0.94 : 1)
         .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)
         .contentShape(shape)

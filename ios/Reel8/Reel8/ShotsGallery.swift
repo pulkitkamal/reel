@@ -82,6 +82,34 @@ struct ShotsGallery: View {
         .padding(.trailing, 2)
         .accessibilityLabel(filtering ? "Sort and filter, some shots hidden" : "Sort and filter")
     }
+    // (6 Dec, Pulkit: his wife found choosing and sharing hard) words, not icons; hold a shot to start; drag across shots
+    @State private var frames: [UUID: CGRect] = [:]          // where each shot sits, for picking by dragging across them
+    @State private var dragAdds: Bool?                       // dragging picks (true) or un-picks (false), from the first shot touched
+    @State private var dragSide: Bool?                       // nil until the finger shows a sideways drag (pick) or not (scroll)
+    @State private var dragSeen: Set<UUID> = []
+    @State private var justHeld: UUID?
+    private func wordPill(_ title: String, tint: Color = R8.text) -> some View {
+        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(tint)
+            .padding(.horizontal, 16).frame(height: R8.round).containerGlass(Capsule())
+            .contentShape(Capsule())
+    }
+    private func shotAt(_ p: CGPoint) -> UUID? { frames.first { $0.value.contains(p) }?.key }
+    private var dragPick: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .named("grid"))
+            .onChanged { v in
+                guard selecting else { return }
+                if dragSide == nil { dragSide = abs(v.translation.width) > abs(v.translation.height) }
+                guard dragSide == true else { return }
+                for p in [v.startLocation, v.location] {
+                    guard let id = shotAt(p), !dragSeen.contains(id) else { continue }
+                    if dragAdds == nil { dragAdds = !picked.contains(id) }
+                    dragSeen.insert(id)
+                    withAnimation(.snappy(duration: 0.12)) { if dragAdds == true { picked.insert(id) } else { picked.remove(id) } }
+                    Haptics.tick()
+                }
+            }
+            .onEnded { _ in dragSide = nil; dragAdds = nil; dragSeen = [] }
+    }
     private func stopSelecting() { withAnimation(.snappy(duration: 0.2)) { selecting = false; picked = [] } }
     private func pill(_ title: String, _ icon: String, tint: Color = R8.text) -> some View {
         VStack(spacing: 4) {
@@ -103,6 +131,7 @@ struct ShotsGallery: View {
     private func tile(_ s: Shot, _ h: CGFloat) -> some View {
         let on = picked.contains(s.id)
         return Button {
+            if justHeld == s.id { justHeld = nil; return }        // the hold that started choosing is not also a tap
             if selecting { withAnimation(.snappy(duration: 0.15)) { if on { picked.remove(s.id) } else { picked.insert(s.id) } }; Haptics.tick() }
             else { open = s.id }
         } label: {
@@ -146,33 +175,18 @@ struct ShotsGallery: View {
                 .opacity(selecting && !on ? 0.7 : 1)
         }
         .buttonStyle(GlassPress())
+        .background(GeometryReader { g in Color.clear.preference(key: TileFrames.self, value: [s.id: g.frame(in: .named("grid"))]) })
+        // (6 Dec) hold a shot: choosing starts, with this one picked (Share, Save and Delete wait at the bottom)
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.35).onEnded { _ in
+            guard !selecting else { return }
+            justHeld = s.id
+            Haptics.tick()
+            withAnimation(.snappy(duration: 0.2)) { selecting = true; picked = [s.id] }
+        })
         // (4 Dec) read aloud: what the shot is, and whether it is chosen while selecting
         .accessibilityLabel(s.isPhoto ? "Photo" : "Clip, \(Int(s.secs)) seconds")
         .accessibilityValue(selecting ? (on ? "Chosen" : "Not chosen") : (s.saved ? "Saved to Photos" : ""))
-        .contextMenu {                                   // hold a tile: share, save or delete without opening it (3 Dec)
-            ShareLink(item: s.url) { Label("Share", systemImage: "square.and.arrow.up") }
-            // (5 Dec) straight to Instagram: a story for any shot, a reel for a clip. A post goes through Share above
-            Button { Insta.send(s, to: .story) { ok in if !ok { tell("Instagram isn't on this phone.") } } } label: { Label("Instagram story", systemImage: "circle.dashed") }
-            if !s.isPhoto {
-                Button { Insta.send(s, to: .reel) { ok in if !ok { tell("Instagram isn't on this phone.") } } } label: { Label("Instagram reel", systemImage: "play.rectangle") }
-            }
-            if !selecting {                              // (5 Dec) and start choosing several, from this one
-                Button { withAnimation(.snappy(duration: 0.2)) { selecting = true; picked = [s.id] } } label: { Label("Select", systemImage: "checkmark.circle") }
-            }
-            if !s.saved {
-                Button { shots.save(s) { ok in tell(ok ? "Saved to Photos" : "Allow Photos in Settings to save.") } } label: {
-                    Label("Save to Photos", systemImage: "square.and.arrow.down")
-                }
-            }
-            Button(role: .destructive) { withAnimation(.snappy) { shots.delete(s) } } label: { Label("Delete", systemImage: "trash") }
-        } preview: {
-            // (5 Dec, Pulkit: "no extra bars on the preview") the preview is given the shot's own shape exactly, so iOS
-            // has nothing to pad it out with
-            if let t = s.thumb, t.size.width > 0 {
-                let w: CGFloat = 320, h = w * t.size.height / t.size.width
-                Image(uiImage: t).resizable().frame(width: w, height: h)
-            }
-        }
+        .accessibilityAction(named: "Select") { withAnimation(.snappy(duration: 0.2)) { selecting = true; picked.insert(s.id) } }
     }
 
     var body: some View {
@@ -184,22 +198,17 @@ struct ShotsGallery: View {
                         .padding(.trailing, 6)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Gallery").font(.title2.weight(.semibold))
-                        Text(selecting ? (picked.isEmpty ? "Tap the shots you want" : "\(picked.count) selected")
+                        Text(selecting ? (picked.isEmpty ? "Tap or drag across shots" : "\(picked.count) selected")
                                        : (shots.list.isEmpty ? "Nothing yet" : filtering ? "\(shown.count) of \(shots.list.count) shots" : (shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots") + (space.isEmpty ? "" : " · \(space)")))
                             .font(.footnote).foregroundStyle(selecting && !picked.isEmpty ? R8.accent : R8.text.opacity(0.55))
                     }
                     Spacer()
                     if selecting {
-                        Button {
-                            withAnimation(.snappy(duration: 0.15)) { picked = picked.count == shown.count ? [] : Set(shown.map { $0.id }) }
-                        } label: {
-                            Image(systemName: picked.count == shown.count ? "checklist.unchecked" : "checklist.checked")
-                                .foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 18, onBlack: true))
-                        }
-                        .padding(.trailing, 2)
-                        .accessibilityLabel(picked.count == shown.count ? "Select none" : "Select all")
-                        Button { stopSelecting() } label: { Image(systemName: "xmark").foregroundStyle(R8.accent).modifier(RoundAction(fill: RoundAction.grey, glyph: 14, onBlack: true)) }
-                            .accessibilityLabel("Stop selecting")
+                        let all = !shown.isEmpty && picked.count == shown.count
+                        Button { withAnimation(.snappy(duration: 0.15)) { picked = all ? [] : Set(shown.map { $0.id }) } } label: { wordPill(all ? "Select none" : "Select all") }
+                            .buttonStyle(GlassPress())
+                        Button { stopSelecting() } label: { wordPill("Cancel", tint: R8.accent) }
+                            .buttonStyle(GlassPress())
                     } else {
                         // (4 Dec) bring in a photo from your library; it gets the film that is chosen on the camera
                         PhotosPicker(selection: $picked1, matching: .images) {
@@ -214,9 +223,8 @@ struct ShotsGallery: View {
                         .accessibilityLabel("Bring in a photo from your library")
                         if !shots.list.isEmpty { filterMenu }
                         if !shots.list.isEmpty {
-                            Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { Image(systemName: "checkmark").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 20, onBlack: true)) }
-                                .padding(.trailing, 2)
-                                .accessibilityLabel("Select shots")
+                            Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { wordPill("Select") }
+                                .buttonStyle(GlassPress())
                         }
                     }
                 }
@@ -266,7 +274,10 @@ struct ShotsGallery: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, R8.side).padding(.top, 14).padding(.bottom, 48)
+                        .padding(.horizontal, R8.side).padding(.top, 14).padding(.bottom, selecting ? 110 : 48)
+                        .coordinateSpace(name: "grid")
+                        .onPreferenceChange(TileFrames.self) { frames = $0 }
+                        .simultaneousGesture(dragPick, including: selecting ? .all : .subviews)
                     }
                 }
                 .mask(VStack(spacing: 0) {                          // fades into black at the top and the foot
@@ -530,4 +541,10 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
         interactivePopGestureRecognizer?.delegate = self
     }
     public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { viewControllers.count > 1 }
+}
+
+/// where each shot tile sits in the grid, so a drag across them can pick them
+private struct TileFrames: PreferenceKey {
+    static let defaultValue: [UUID: CGRect] = [:]
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) { value.merge(nextValue()) { $1 } }
 }
