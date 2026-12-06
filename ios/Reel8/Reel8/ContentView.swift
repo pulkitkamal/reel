@@ -535,7 +535,7 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .topTrailing) {                  // (6 Dec, Pulkit) Easy / Pro on the picture's top right
-                        if Self.lookRing && !showMore && !developing && !recording { modeSwitch.tipAnchor("wpro").padding(12).transition(.opacity) }
+                        if Self.lookRing && !Self.oneMode && !showMore && !developing && !recording { modeSwitch.tipAnchor("wpro").padding(12).transition(.opacity) }
                     }
                     .overlay(alignment: .topTrailing) {                  // favourite in the top-right corner (4 Dec)
                         if showMore {
@@ -1265,7 +1265,9 @@ struct ContentView: View {
     // (6 Dec, Pulkit: "B lens and easy pro toggle") Easy: the lenses round the shutter. Pro: the film row, camera and every setting.
     @AppStorage("proMode") private var proMode = false
     @Namespace private var modeNS
-    private var easy: Bool { Self.lookRing && !proMode }
+    /// (6 Dec, Pulkit: "should we just have one mode?") one camera: no easy/pro switch; the sliders sit behind the look's name
+    static let oneMode = true
+    private var easy: Bool { Self.lookRing && (!proMode || Self.oneMode) }
     @State private var showTweak = false
     @State private var lookCentre: String?                // the circle under the ring, while swiping
     @State private var lookToken = 0                       // the look is put on only once the swiping has stopped
