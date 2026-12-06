@@ -35,6 +35,11 @@ final class CameraModel: NSObject, ObservableObject,
     }
 
     func start() {
+        #if targetEnvironment(simulator)
+        if let r = renderer { StandIn.start(r) }                // (6 Dec) the Simulator has no camera: a drawn room instead
+        DispatchQueue.main.async { self.ready = true; self.zoomStops = [0.5, 1, 2, 4] }
+        return
+        #endif
         AVCaptureDevice.requestAccess(for: .video) { ok in
             guard ok else { DispatchQueue.main.async { self.denied = true }; return }
             AVCaptureDevice.requestAccess(for: .audio) { _ in
