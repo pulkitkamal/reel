@@ -481,6 +481,19 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         g = mix(g, fast::max(g, mix(float3(0.98500001430511474609375, 0.949999988079071044921875, 0.87999999523162841796875), float3(0.959999978542327880859375), float3(v_179.uBw))), float3(hk));
         le = dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
     }
+    {
+        // (6 Dec, Pulkit's photo: "look at the highlights") Sun on skin in a warm-lit room: the camera's picture there is
+        // almost white but tinted cyan, so the step above (which keeps coloured bright areas) left it, and the film turned it
+        // into a hard, glowing cyan patch. Film never holds colour that close to the top: where every one of the camera's
+        // colours is near its limit, ease it into the film's warm paper white, softly from the edge in. A brightly lit
+        // coloured wall still has one colour well below the limit, so it keeps its colour.
+        float hMx = fast::max(cl.x, fast::max(cl.y, cl.z));
+        float hMn = fast::min(cl.x, fast::min(cl.y, cl.z));
+        float hw = smoothstep(0.55, 0.9, hMn) * smoothstep(0.8, 0.98, hMx);
+        float lw = dot(g, float3(0.299, 0.587, 0.114));
+        float3 paper = mix(float3(1.0, 0.965, 0.9), float3(0.97), float3(v_179.uBw));
+        g = mix(g, paper * fast::max(lw, 0.88), float3(hw * 0.85));
+    }
     g = labFx(g, v_179.uLab, v_179.uLab2);
     le = dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
     float hp = (1.0 - exp(((((-hh.x) * v_179.uHalE) * v_179.uHal) * 0.0130000002682209014892578125) * hm)) * (1.0 - (0.85000002384185791015625 * smoothstep(0.550000011920928955078125, 0.949999988079071044921875, hh.y)));
