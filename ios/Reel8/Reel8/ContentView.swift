@@ -1061,7 +1061,9 @@ struct ContentView: View {
                          iconsOnly: true, label: "Way to shoot")
                 .padding(.horizontal, 4)
                 .frame(height: 44)
-                .clipShape(Capsule())             // (6 Dec) the pill at either end stayed past the capsule and was cut square by the zoom
+                // (6 Dec) kept off the zoom, but with room round it: a pressed pill swells like a lens, and a trim right at
+                // the capsule cut the swell flat (Pulkit: "the pills are getting clipped")
+                .clipShape(Capsule().inset(by: -8))
                 .containerGlass(Capsule())
                 .onAppear { if !Self.styles.contains(where: { $0.id == easyStyle }) { easyStyle = "video" }; applyStyle(easyStyle) }
             zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)        // (6 Dec) as wide as its stops: no empty gap
@@ -1121,7 +1123,8 @@ struct ContentView: View {
                 ZStack(alignment: .topLeading) {
                 ForEach(Array(stops.enumerated()), id: \.offset) { i, n in
                     Text(zoomName(n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit()
-                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(i) - at) - 0.4) / 0.4)))))   // fully hidden under the pill, so no ghost number
+                        // (6 Dec, Pulkit's "0.55x") hidden as soon as the pill starts to cover it, back once it is clear
+                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(i) - at) - 0.85) / 0.25)))))
                         .scaleEffect(1 + 0.12 * max(0, 1 - abs(abs(CGFloat(i) - at) - 0.8) / 0.6))       // lifts a little as the lens comes near
                         .offset(y: -2 * max(0, 1 - abs(abs(CGFloat(i) - at) - 0.8) / 0.6))
                         .position(x: first + slot * CGFloat(i), y: g.size.height / 2)
