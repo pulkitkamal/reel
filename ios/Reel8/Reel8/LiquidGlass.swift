@@ -170,7 +170,7 @@ extension View {
             // (5 Dec, Pulkit: "I want liquid glass to be there. Consistent... everywhere") one glass for the whole app: Apple's own
             // Liquid Glass, lightly tinted, with nothing painted over it and no drawn outline. The same call as barGlass, so a
             // button on black and a button on the picture are the same thing.
-            if R8.realGlass { self.background { Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3)) } } else { self.background(BackPill(shape: shape)) }   // glass behind, so a selected pill on it can swell past its edge without being cut
+            if R8.realGlass { self.background { R8GlassBase(shape: shape) } } else { self.background(BackPill(shape: shape)) }   // glass behind, so a selected pill on it can swell past its edge without being cut
         }
     }
 }
@@ -300,7 +300,7 @@ extension View {
     func barGlass<S: InsettableShape>(_ shape: S) -> some View {
         Group {
             // (4 Dec, Pulkit: "No Liquid Glass?") real glass with only a light tint and nothing painted over it, so what is under it shows through and bends
-            if R8.realGlass { self.background { Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3)) } } else { self.background(BackPill(shape: shape)) }
+            if R8.realGlass { self.background { R8GlassBase(shape: shape) } } else { self.background(BackPill(shape: shape)) }
         }
     }
     /// A bar floating at the foot of a scrolling list. On iOS 26, Apple's own bar: the list runs under it and softens there.
@@ -316,4 +316,20 @@ extension View {
 
 extension R8 {
     /// (4 Dec, from Pulkit's editor: "Glass: how light 6%") the pills read as dark grey, not pure black, on the black screen
+}
+
+
+/// (6 Dec, Pulkit: "i just want consistent material everywhere") one material for every pill and round button: the dark
+/// base (#121212 at 85%) under Apple's glass. Before, the glass alone was see-through, so on a bright picture a pill turned
+/// the room's colour and on black it looked nearly black. With the base it looks the same on black, on a dark picture and
+/// on a bright one; the glass still gives the light on its rim and the swell under a finger.
+struct R8GlassBase<S: InsettableShape>: View {
+    var shape: S
+    var body: some View {
+        ZStack {
+            shape.fill(R8.backPillColour)
+            Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3))
+        }
+        .allowsHitTesting(false)
+    }
 }

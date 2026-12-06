@@ -577,7 +577,7 @@ struct ContentView: View {
                             .contentTransition(.numericText()).frame(width: 40)
                     }
                     .foregroundStyle(.white).padding(.vertical, 14).frame(width: 48)
-                    .glass(Capsule(), interactive: false)
+                    .background { R8GlassBase(shape: Capsule()) }
                     // (audit 4) on the right it stands clear of the column of buttons there, which it used to overlap
                     .padding(.leading, 12).padding(.trailing, 12 + R8.round + 10).padding(.bottom, 96)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .leading : .trailing)
@@ -591,7 +591,7 @@ struct ContentView: View {
                             .contentTransition(.numericText())
                     }
                     .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 8)
-                    .glass(RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false)
+                    .background { R8GlassBase(shape: RoundedRectangle(cornerRadius: 16, style: .continuous)) }
                     .allowsHitTesting(false)
                 }
             }
@@ -1776,7 +1776,7 @@ struct ContentView: View {
             Text("Reel 8 needs the camera").font(.headline)
             Text("Turn it on in Settings › Reel 8.").font(.subheadline).foregroundStyle(.secondary)
         }
-        .padding(28).glass(RoundedRectangle(cornerRadius: 24, style: .continuous), interactive: false)
+        .padding(28).background { R8GlassBase(shape: RoundedRectangle(cornerRadius: 24, style: .continuous)) }
     }
 
     /// 0 video, 1 step print, 2 photo
