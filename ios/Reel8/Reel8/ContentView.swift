@@ -1526,7 +1526,10 @@ struct ContentView: View {
                 }
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .leading)
-            .overlay { if Self.circles { shutterRing(big + 10) } }                  // the ring stays put; the looks slide through it
+            // (7 Dec, Pulkit: "the orange outline can be liquid glass. our guidelines") the ring is our selected glass,
+            // a disc behind the middle look that shows as a glass rim round it; the looks slide over it
+            .background { if Self.circles { glassRing(big + 14) } }
+            .overlay { if Self.circles { shutterRing(big + 10) } }                  // the shot effects still play on the ring
             .overlay { Color.clear.frame(width: big, height: h).allowsHitTesting(false).tipAnchor("wshoot") }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 6)
@@ -1545,9 +1548,8 @@ struct ContentView: View {
                         frameDrag = nil; frameBase = nil
                     }
                 })
-            // (7 Dec) with gallery and flip at its ends the fade is longer, so no half circle sits against them
-            .mask(LinearGradient(stops: [.init(color: .clear, location: Self.oneMode ? 0.04 : 0), .init(color: .black, location: Self.oneMode ? 0.24 : 0.1),
-                                         .init(color: .black, location: Self.oneMode ? 0.76 : 0.9), .init(color: .clear, location: Self.oneMode ? 0.96 : 1)],
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
+                                         .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
                                  startPoint: .leading, endPoint: .trailing))
         }
         .frame(height: 84)
@@ -1786,27 +1788,37 @@ struct ContentView: View {
     /// which open the look's panel. Everything the old bottom row had is here: gallery (pause while filming), the look's
     /// name and camera (tap: the panel; its welcome tip), flip.
     private var oneModeBottom: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 6) {
+        // (7 Dec, Pulkit: gallery and flip "are now fighting" with the looks) the looks get their row to themselves;
+        // gallery, the look's name and flip sit under it. (Pulkit: "without the setting tag, it's hard to click") the
+        // name keeps the settings mark, and the camera sits in its small pill under the name. No capsule round them.
+        VStack(spacing: 6) {
+            lookFramesRow
+            HStack(spacing: 0) {
                 shotsButton
-                lookFramesRow
+                Spacer(minLength: 8)
+                Button {
+                    guard !recording else { return }
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }; tick()
+                } label: {
+                    VStack(spacing: 5) {
+                        HStack(spacing: 7) {
+                            Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(R8.accent)
+                            Text(ringNowName).font(R8.body.weight(.semibold)).kerning(R8.bodyKern).foregroundStyle(R8.text)
+                                .lineLimit(1).fixedSize()
+                                .contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: ringNowName)
+                        }
+                        Text(camera.name).font(R8.small).foregroundStyle(R8.text.opacity(0.75)).lineLimit(1).fixedSize()
+                            .padding(.horizontal, 8).frame(height: 20).background(Capsule().fill(R8.text.opacity(0.12)))
+                    }
+                    .padding(.horizontal, 12).frame(minHeight: R8.round)     // the whole name is one tap
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(GlassPress())
+                .tipAnchor("wmore")
+                .accessibilityLabel("\(ringNowName), \(camera.name). Change")
+                Spacer(minLength: 8)
                 flipButton
             }
-            Button {
-                guard !recording else { return }
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }; tick()
-            } label: {
-                VStack(spacing: 2) {
-                    Text(ringNowName).font(R8.body.weight(.semibold)).kerning(R8.bodyKern).foregroundStyle(R8.text)
-                        .lineLimit(1).contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: ringNowName)
-                    Text(camera.name.uppercased()).font(R8.small.weight(.semibold)).kerning(2).foregroundStyle(R8.accent).lineLimit(1)
-                }
-                .padding(.horizontal, 16).frame(minHeight: R8.round)       // the whole caption is a 44 pt tap
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(GlassPress())
-            .tipAnchor("wmore")
-            .accessibilityLabel("\(ringNowName), \(camera.name). Change")
         }
         .padding(.bottom, 8)                                                // (7 Dec, Pulkit: "breathing space top and bottom")
     }
@@ -1872,9 +1884,17 @@ struct ContentView: View {
     static let circles = true                              // (6 Dec, Pulkit's B) round looks under a fixed shutter ring
 
     /// the fixed ring in the middle of the looks: the shutter. It breathes while filming; the shot effects play on it.
+    private func glassRing(_ d: CGFloat) -> some View {
+        DrawnGlass(shape: Circle(), fill: R8.selectedPillColour, bright: true)
+            .frame(width: d, height: d)
+            .opacity(recording && !paused ? (ringPulse ? 0.45 : 1) : 1)          // it breathes while filming
+            .scaleEffect(shutterDip ? 0.94 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)
+            .allowsHitTesting(false)
+    }
     private func shutterRing(_ d: CGFloat) -> some View {
         Circle().strokeBorder(R8.accent, lineWidth: 3)
-            .opacity(recording && !paused ? (ringPulse ? 0.3 : 1) : 1)
+            .opacity(Self.oneMode ? 0 : (recording && !paused ? (ringPulse ? 0.3 : 1) : 1))   // one mode: the glass ring instead
             .frame(width: d, height: d)
             .overlay { FrameFX(w: d, h: d, recording: false, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
                                burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse) }

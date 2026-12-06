@@ -129,6 +129,11 @@ struct FilmScrubber: View {
             let moreLeft = shift < -2, moreRight = shift + at.total > g.size.width + 2
             let pressing = touching
             let spacing = iconsOnly ? Self.signW + Self.gap + 12 : (t.isEmpty ? 60 : t.reduce(0, +) / CGFloat(t.count) + Self.gap + Self.pillPad)
+            // (7 Dec, Pulkit: "the scrubbing is inverse") when every way to shoot fits, nothing scrolls, so the pill follows
+            // the finger, as a slider does; a strip that scrolls still moves under the finger, as the films do
+            let follow = iconsOnly && !moreLeft && !moreRight
+            let dir: CGFloat = follow ? -1 : 1
+            let step = follow && n > 1 ? max(20, (c[n - 1] - c[0]) / CGFloat(n - 1)) : spacing
 
             StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, size: g.size)
             .frame(width: g.size.width, height: g.size.height)        // not clipped: a pressed lens may swell past the strip
@@ -175,7 +180,7 @@ struct FilmScrubber: View {
                 .onChanged { v in
                     guard !locked, n > 0 else { return }
                     if dragFrom == nil { dragFrom = fp; lastTick = Int(fp.rounded()); Haptics.prepare() }
-                    var q = (dragFrom ?? fp) - v.translation.width / spacing
+                    var q = (dragFrom ?? fp) - dir * v.translation.width / step
                     let past = q < 0 || q > CGFloat(n - 1)
                     if q < 0 { q *= 0.3 }                                              // stretch at the ends
                     if q > CGFloat(n - 1) { q = CGFloat(n - 1) + (q - CGFloat(n - 1)) * 0.3 }
@@ -187,7 +192,7 @@ struct FilmScrubber: View {
                 }
                 .onEnded { v in
                     guard !locked, let from = dragFrom, n > 0 else { if abs(v.translation.width) > 20 { onLocked() }; return }
-                    let target = Int(max(0, min(CGFloat(n - 1), from - v.predictedEndTranslation.width / spacing)).rounded())
+                    let target = Int(max(0, min(CGFloat(n - 1), from - dir * v.predictedEndTranslation.width / step)).rounded())
                     if target != lastTick { Haptics.tick() }
                     atEdge = false
                     dragFrom = nil
