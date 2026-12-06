@@ -1449,11 +1449,16 @@ struct ContentView: View {
     /// orange and with the stop square while filming
     private func lookFrame(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), on: Bool, w: CGFloat, h: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let pic = item.recipe.flatMap { FilmPicker.kept[$0.film] }
         return ZStack {
-            LinearGradient(colors: item.colours, startPoint: .topLeading, endPoint: .bottomTrailing)
-            if let f = item.recipe?.film, let im = FilmPicker.kept[f] {
+            // (6 Dec, Pulkit: "the gradient looks very odd, not our style") no picture yet: the pills' own dark, with the name
+            R8.backPillColour
+            if let im = pic {
                 Image(uiImage: im).resizable().scaledToFill()
                     .frame(width: w, height: h)                  // (6 Dec) the picture filled past the frame and was not cut to its corners
+            } else if item.id != Self.mineKey {
+                Text(item.name.lowercased()).font(.caption2).foregroundStyle(R8.text.opacity(0.7))
+                    .lineLimit(2).multilineTextAlignment(.center).padding(6)
             }
             if item.id == Self.mineKey {
                 Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(R8.text)
