@@ -1800,7 +1800,7 @@ struct ContentView: View {
     }
 
     /// (6 Dec, Pulkit: "tape moon and reel 8 feels out of touch") how the look and its camera sit together in the pill
-    static let pillStyle = 1
+    static let pillStyle = 2
     @ViewBuilder private var pillWords: some View {
         let look = Text(ringNowName).font(R8.body).kerning(R8.bodyKern)
         switch Self.oneMode ? Self.pillStyle : 0 {
