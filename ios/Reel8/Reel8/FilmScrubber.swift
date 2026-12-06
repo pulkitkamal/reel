@@ -250,7 +250,9 @@ private struct StripDrawing: View, Animatable {
                     ForEach(0..<n, id: \.self) { i in
                         if s.iconsOnly {
                             s.icon(i).position(x: s.iconX(c, t, i, f) + shift, y: size.height / 2)
-                            s.name(i, color: R8.accent).opacity(Double(s.share(i, f)))
+                            // (6 Dec, Pulkit: "the pill is getting clipped") while the pill slides only the signs move;
+                            // the name comes in over the last part of the way, when the pill is wide enough to hold it
+                            s.name(i, color: R8.accent).opacity(Double(max(0, (s.share(i, f) - 0.7) / 0.3)))
                                 .position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
                         } else {
                             s.name(i, color: R8.accent).position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
