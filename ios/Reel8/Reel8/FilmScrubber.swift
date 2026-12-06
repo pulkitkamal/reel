@@ -53,11 +53,21 @@ struct FilmScrubber: View {
     func base(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? Self.signW : t[i] }
     func extra(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? 6 + t[i] + 2 * Self.pillPad : 2 * Self.pillPad + iconRoom }
     /// Centre of each name along the strip, with the pill's extra room given to whichever name is under it.
-    func centres(_ t: [CGFloat], _ f: CGFloat) -> [CGFloat] {
+    /// (6 Dec, Pulkit: "too much blank space on the right") the icons-only strip, when all of it fits, spreads its
+    /// signs evenly across the whole capsule instead of bunching them on the left.
+    func centres(_ t: [CGFloat], _ f: CGFloat, _ width: CGFloat = 0) -> [CGFloat] {
+        var gap = Self.gap
+        if iconsOnly, width > 0, t.count > 1 {
+            let n = t.count
+            let used = t.indices.reduce(CGFloat(0)) { $0 + base(t, $1) + extra(t, $1) * share($1, f) } + gap * CGFloat(n - 1)
+            let pads = 14 * (1 - share(0, f)) + 14 * (1 - share(n - 1, f))
+            let spare = width - pads - used
+            if spare > 0 { gap += spare / CGFloat(n - 1) }
+        }
         var c: [CGFloat] = [], x: CGFloat = 0
         for i in t.indices {
             let w = base(t, i) + extra(t, i) * share(i, f)
-            c.append(x + w / 2); x += w + Self.gap
+            c.append(x + w / 2); x += w + gap
         }
         return c
     }
@@ -114,7 +124,7 @@ struct FilmScrubber: View {
         GeometryReader { g in
             let t = textW, n = names.count
             let fp = f < 0 ? CGFloat(index) : f
-            let c = centres(t, fp), at = place(c, t, fp, g.size.width), shift = at.shift
+            let c = centres(t, fp, g.size.width), at = place(c, t, fp, g.size.width), shift = at.shift
             // the names fade only at an end where more films are waiting out of sight
             let moreLeft = shift < -2, moreRight = shift + at.total > g.size.width + 2
             let pressing = touching
@@ -238,7 +248,7 @@ private struct StripDrawing: View, Animatable {
 
     var body: some View {
         let s = scrubber, t = s.textW, n = s.names.count
-        let c = s.centres(t, f), shift = s.place(c, t, f, size.width).shift, mid = s.centreAt(c, f) + shift     // the lens rides on the chosen film
+        let c = s.centres(t, f, size.width), shift = s.place(c, t, f, size.width).shift, mid = s.centreAt(c, f) + shift     // the lens rides on the chosen film
         let pw = s.pillWidth(t, f), h = FilmScrubber.pillH
         let pill = Capsule().size(width: pw, height: h).offset(x: mid - pw / 2, y: (size.height - h) / 2)
         // with Apple's glass, cream names show only near the lens's rim, where the glass bends them; inside it they are orange
