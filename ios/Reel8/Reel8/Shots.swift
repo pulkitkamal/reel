@@ -44,7 +44,11 @@ final class Shots: ObservableObject {
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }()
-    private static func thumbFile(_ url: URL) -> URL { thumbDir.appendingPathComponent(url.lastPathComponent + ".3.jpg") }   // (6 Dec) ".3": made again once, past the start flash
+    private static func thumbFile(_ url: URL, short: Bool = false) -> URL {   // (6 Dec) ".3": made again once, past the start flash
+        // (7 Dec) clips under 0.4 s (echo, burst) took their picture from the white flash: ".4" makes those again, once
+        thumbDir.appendingPathComponent(url.lastPathComponent + (short ? ".4.jpg" : ".3.jpg"))
+    }
+    private static func isShort(_ s: Shot, _ secs: Double? = nil) -> Bool { !s.isPhoto && (secs ?? s.secs) < 0.4 }
     private static let thumbIO = DispatchQueue(label: "reel8.thumbs", qos: .userInitiated)
     private var asked: Set<URL> = []
     private var saveQueued = false
@@ -63,7 +67,7 @@ final class Shots: ObservableObject {
         if Self.thumbs.object(forKey: s.url as NSURL) != nil || asked.contains(s.url) { return }
         asked.insert(s.url)
         Self.thumbIO.async {                                    // (6 Dec) one reader, not one per tile on the screen
-            if let t = UIImage(contentsOfFile: Self.thumbFile(s.url).path) {
+            if let t = UIImage(contentsOfFile: Self.thumbFile(s.url, short: Self.isShort(s)).path) {
                 DispatchQueue.main.async { self.setThumb(t, s, store: false) }
             } else if s.isPhoto {
                 let t = Self.smallFromFile(s.url)
@@ -79,7 +83,7 @@ final class Shots: ObservableObject {
         pending[s.id] = (t.size.height > 0 ? t.size.width / t.size.height : nil, secs)
         flushSoon()
         if store {
-            let file = Self.thumbFile(s.url)
+            let file = Self.thumbFile(s.url, short: Self.isShort(s, secs))
             DispatchQueue.global(qos: .utility).async { if let d = t.jpegData(compressionQuality: 0.8) { try? d.write(to: file) } }
             saveInfoSoon()
         }
@@ -256,7 +260,7 @@ final class Shots: ObservableObject {
 
     func delete(_ s: Shot) {
         try? FileManager.default.removeItem(at: s.url)
-        try? FileManager.default.removeItem(at: Self.thumbFile(s.url)); Self.thumbs.removeObject(forKey: s.url as NSURL)
+        try? FileManager.default.removeItem(at: Self.thumbFile(s.url)); try? FileManager.default.removeItem(at: Self.thumbFile(s.url, short: true)); Self.thumbs.removeObject(forKey: s.url as NSURL)
         if !s.isPhoto { try? FileManager.default.removeItem(at: Burst.gifURL(for: s.url)) }     // a burst's GIF goes with it
         list.removeAll { $0.id == s.id }
         saveInfo()

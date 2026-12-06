@@ -4,6 +4,9 @@ import PhotosUI
 import ImageIO
 
 /// Your shots, like the Photos app: a grid of squares; tap one to see it, swipe between them.
+/// (7 Dec) a clip's length as shown: one under a second read "0:00", as if it held nothing; it shows 0:01
+func clipSecs(_ s: Shot) -> Int { s.secs > 0 ? max(1, Int(s.secs.rounded())) : 0 }
+
 struct ShotsGallery: View {
     @ObservedObject var shots: Shots
     let say: (String) -> Void
@@ -142,7 +145,7 @@ struct ShotsGallery: View {
                 .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
                 .overlay(alignment: .bottomTrailing) {
                     if !s.isPhoto {
-                        Text(String(format: "%d:%02d", Int(s.secs) / 60, Int(s.secs) % 60))
+                        Text(String(format: "%d:%02d", clipSecs(s) / 60, clipSecs(s) % 60))
                             .font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
                             .shadow(radius: 2).padding(8)
                     }
@@ -445,7 +448,7 @@ struct ShotPager: View {
                         Text(stock.uppercased()).font(.system(size: 10.5, weight: .medium, design: .monospaced)).kerning(0.6).foregroundStyle(R8.accent)
                     }
                     if let s = shot {
-                        Text(s.isPhoto ? "Photo" : String(format: "Clip %d:%02d", Int(s.secs) / 60, Int(s.secs) % 60))
+                        Text(s.isPhoto ? "Photo" : String(format: "Clip %d:%02d", clipSecs(s) / 60, clipSecs(s) % 60))
                             .font(.footnote).foregroundStyle(R8.text.opacity(0.55))
                     }
                 }
