@@ -503,7 +503,7 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit: "the extended zoom looks very weird") in Easy the
                         if (Self.unified || Self.oneMode) && Self.lookRing && !showMore && !developing && !showTweak {   // zoom is a small pill on the foot of the picture, as in Apple's Camera (6 Dec: B)
-                            zoomPills.frame(width: CGFloat(zoomShown.count) * 50 + 8).padding(.bottom, 12).transition(.opacity)
+                            zoomPills.frame(width: CGFloat(zoomShown.count) * 56 + 8).padding(.bottom, 12).transition(.opacity)
                         }
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec) just saved: Share for a few seconds, without opening Gallery
@@ -1130,7 +1130,7 @@ struct ContentView: View {
                     .position(x: px, y: g.size.height / 2).allowsHitTesting(false)
                 ZStack(alignment: .topLeading) {
                 ForEach(Array(stops.enumerated()), id: \.offset) { i, n in
-                    Text(zoomName(n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit()
+                    Text(zoomName(n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit().lineLimit(1).fixedSize()   // never cut to "0…"
                         // (6 Dec, Pulkit's "0.55x") hidden as soon as the pill starts to cover it, back once it is clear
                         .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(i) - at) - 0.8) / 0.15)))))
                         .scaleEffect(1 + 0.12 * max(0, 1 - abs(abs(CGFloat(i) - at) - 0.8) / 0.6))       // lifts a little as the lens comes near
