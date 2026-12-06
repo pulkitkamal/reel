@@ -1279,7 +1279,7 @@ struct ContentView: View {
         let fpsBinding = Binding<Int>(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) })
         let done: () -> Void = { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } }
         return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
-                         shape: $shape, recording: recording, inline: true, onTestSheet: testSheetAction, onDone: done)
+                         shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction)
     }
     private var testSheetAction: (() -> Void)? {
         guard Self.oneMode else { return nil }
