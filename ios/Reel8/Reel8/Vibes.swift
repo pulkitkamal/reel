@@ -45,8 +45,8 @@ enum Vibes {
         make(4, "Clean", film: "EKTAR", cam: "reel",
              ["gr": -60, "du": -100, "wo": -100, "fl": -100, "co": -60],
              "Natural colour, little grain", Color(red: 0.55, green: 0.55, blue: 0.53), Color(red: 0.86, green: 0.80, blue: 0.72)),
-        make(5, "Cool day", film: "200T", cam: "16mm",
-             ["fi": -15, "pc": 10, "wo": -60, "fl": -90, "du": -44],
+        make(5, "Cool day", film: "50D", cam: "16mm",                       // (seen: on 200T it was Blue hour's twin)
+             ["fi": -20, "pc": 10, "wo": -60, "fl": -90, "du": -44],
              "Crisp and cool", Color(red: 0.36, green: 0.55, blue: 0.65), Color(red: 0.82, green: 0.86, blue: 0.86)),
         make(6, "Silver", film: "BW", cam: "16mm",
              ["pc": 20, "gr": -20, "wo": -60, "fl": -90, "du": -44],
@@ -80,8 +80,8 @@ enum Vibes {
              ["pc": 20, "ag": 10, "gr": 5, "bd": 1],
              "Fresh greens, bright day", Color(red: 0.24, green: 0.42, blue: 0.24), Color(red: 0.82, green: 0.86, blue: 0.60)),
         // (Pulkit's mood pictures of 1990s New York: we keep the feeling, not the pictures)
-        make(15, "Old city", film: "200T", cam: "super8",
-             ["ag": 35, "pc": 15, "gr": 25, "ha": 25, "bd": 1],
+        make(15, "Old city", film: "P400", cam: "super8",                  // (seen: 200T turned it blue in daylight)
+             ["ag": 40, "pc": 10, "gr": 25, "fi": 10, "ha": 20, "bd": 1],
              "Faded city streets", Color(red: 0.30, green: 0.32, blue: 0.34), Color(red: 0.80, green: 0.66, blue: 0.50)),
         // Plastic cam: one plastic lens, dark corners, soft edges
         make(16, "Toy camera", film: "C200", cam: "plastic",
@@ -90,12 +90,12 @@ enum Vibes {
         make(17, "Beach day", film: "GOLD", cam: "plastic",
              ["fi": 15, "bl": 25, "ag": 15],
              "Bright, sunny, a little faded", Color(red: 0.36, green: 0.62, blue: 0.70), Color(red: 0.95, green: 0.84, blue: 0.62)),
-        make(18, "Grey morning", film: "P400", cam: "plastic",
-             ["fi": -15, "df": 20, "ag": 20],
+        make(18, "Grey morning", film: "P400", cam: "plastic",            // (seen: -15 still read warm)
+             ["fi": -45, "df": 20, "ag": 25],
              "Soft, cool and quiet", Color(red: 0.42, green: 0.46, blue: 0.50), Color(red: 0.80, green: 0.82, blue: 0.82)),
         // (Pulkit: "highlights like this, can make a dreamy sequence")
-        make(19, "Daydream", film: "ZEST", cam: "plastic",
-             ["df": 60, "bl": 50, "ha": 30, "ag": 15],
+        make(19, "Daydream", film: "400H", cam: "plastic",                 // (seen: ZEST made it a hard yellow)
+             ["df": 70, "bl": 60, "ha": 25, "ag": 20, "fi": -5],
              "Dreamy glow", Color(red: 0.70, green: 0.56, blue: 0.62), Color(red: 0.96, green: 0.88, blue: 0.80)),
         // 16mm: sharper and steadier
         make(20, "Documentary", film: "VERITA", cam: "16mm",
