@@ -14,6 +14,10 @@ struct FilmScrubber: View {
     var locked: Bool = false
     var onLocked: () -> Void = {}
     var onTapCurrent: () -> Void = {}
+    /// (6 Dec, Pulkit: "the burst, photo, and video toggle doesn't follow our magnetic snapping") the same strip for Easy's
+    /// ways of shooting: those not chosen show only their sign; the chosen one its sign and name in the pill
+    var iconsOnly = false
+    var label = "Film"
 
     @State private var f: CGFloat = -1            // which name is in the middle, with fractions while moving
     @State private var dragFrom: CGFloat?
@@ -44,11 +48,15 @@ struct FilmScrubber: View {
     }
     /// How much of the pill each name has at position f (1 for the one in the middle, shared between two while moving).
     func share(_ i: Int, _ f: CGFloat) -> CGFloat { max(0, 1 - abs(CGFloat(i) - f)) }
+    static let signW: CGFloat = 16
+    /// an item's width outside the pill, and what it gains inside it
+    func base(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? Self.signW : t[i] }
+    func extra(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? 6 + t[i] + 2 * Self.pillPad : 2 * Self.pillPad + iconRoom }
     /// Centre of each name along the strip, with the pill's extra room given to whichever name is under it.
     func centres(_ t: [CGFloat], _ f: CGFloat) -> [CGFloat] {
         var c: [CGFloat] = [], x: CGFloat = 0
         for i in t.indices {
-            let w = t[i] + (2 * Self.pillPad + iconRoom) * share(i, f)
+            let w = base(t, i) + extra(t, i) * share(i, f)
             c.append(x + w / 2); x += w + Self.gap
         }
         return c
@@ -61,7 +69,8 @@ struct FilmScrubber: View {
     func pillWidth(_ t: [CGFloat], _ f: CGFloat) -> CGFloat {
         guard !t.isEmpty else { return 80 }
         let a = max(0, min(CGFloat(t.count - 1), f)), i = Int(a.rounded(.down)), j = min(i + 1, t.count - 1), k = a - CGFloat(i)
-        return t[i] + (t[j] - t[i]) * k + 2 * Self.pillPad + iconRoom
+        let wi = base(t, i) + extra(t, i), wj = base(t, j) + extra(t, j)
+        return wi + (wj - wi) * k
     }
     var iconRoom: CGFloat { icons.isEmpty ? 0 : Self.iconW }
     /// (5 Dec, Pulkit: "a lot of empty space on the left side of the selected filter") Where the row of names sits. The chosen
@@ -72,18 +81,25 @@ struct FilmScrubber: View {
         let centred = width / 2 - centreAt(c, f)
         guard let lastC = c.last, let lastT = t.last else { return (centred, 0) }
         let n = t.count
-        let total = lastC + (lastT + (2 * Self.pillPad + iconRoom) * share(n - 1, f)) / 2
+        let total = lastC + (base(t, n - 1) + extra(t, n - 1) * share(n - 1, f)) / 2
+        _ = lastT
         let padL = 14 * (1 - share(0, f)), padR = 14 * (1 - share(n - 1, f))     // a bare name keeps a little air; the pill sits at the edge
         if total + padL + padR <= width { return (padL, total) }
         return (min(padL, max(width - padR - total, centred)), total)
     }
     /// where name i sits: moved right by half the icon's room as it comes into the pill, so icon and name stay centred
-    func nameX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat { c[i] + iconRoom * share(i, f) / 2 }
-    func iconX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat { c[i] - (t[i] + iconRoom * share(i, f)) / 2 + 8 }
-    func icon(_ i: Int) -> some View {
+    func nameX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat {
+        if iconsOnly { let k = share(i, f), w = Self.signW + (6 + t[i]) * k; return c[i] - w / 2 + Self.signW + 6 + t[i] / 2 }
+        return c[i] + iconRoom * share(i, f) / 2
+    }
+    func iconX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat {
+        if iconsOnly { let k = share(i, f), w = Self.signW + (6 + t[i]) * k; return c[i] - w / 2 + Self.signW / 2 }
+        return c[i] - (t[i] + iconRoom * share(i, f)) / 2 + 8
+    }
+    func icon(_ i: Int, color: Color = R8.accent) -> some View {
         Image(systemName: icons.indices.contains(i) ? icons[i] : "film")
             .font(R8.iconSmall)
-            .foregroundStyle(R8.accent)
+            .foregroundStyle(color)
             .frame(width: 16, height: 20)
             .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
     }
@@ -102,7 +118,7 @@ struct FilmScrubber: View {
             // the names fade only at an end where more films are waiting out of sight
             let moreLeft = shift < -2, moreRight = shift + at.total > g.size.width + 2
             let pressing = touching
-            let spacing = t.isEmpty ? 60 : t.reduce(0, +) / CGFloat(t.count) + Self.gap + Self.pillPad
+            let spacing = iconsOnly ? Self.signW + Self.gap + 12 : (t.isEmpty ? 60 : t.reduce(0, +) / CGFloat(t.count) + Self.gap + Self.pillPad)
 
             StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, size: g.size)
             .frame(width: g.size.width, height: g.size.height)        // not clipped: a pressed lens may swell past the strip
@@ -165,7 +181,7 @@ struct FilmScrubber: View {
                 withAnimation(Self.snap) { f = CGFloat(i) }
             }
             .accessibilityElement()
-            .accessibilityLabel("Film")
+            .accessibilityLabel(label)
             .accessibilityValue(names.indices.contains(index) ? names[index] : "")
             .accessibilityAdjustableAction { d in
                 guard !locked else { onLocked(); return }
@@ -219,20 +235,31 @@ private struct StripDrawing: View, Animatable {
             ZStack {
                 ZStack {
                     ForEach(0..<n, id: \.self) { i in
-                        s.name(i, color: R8.text.opacity(s.alpha(abs(CGFloat(i) - f))))
-                            .position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
+                        if s.iconsOnly {
+                            s.icon(i, color: R8.text.opacity(s.alpha(abs(CGFloat(i) - f))))
+                                .position(x: s.iconX(c, t, i, f) + shift, y: size.height / 2)
+                        } else {
+                            s.name(i, color: R8.text.opacity(s.alpha(abs(CGFloat(i) - f))))
+                                .position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
+                        }
                     }
                 }
                 .frame(width: size.width, height: size.height)
                 .mask(Rectangle().overlay(inner.fill(.black).blendMode(.destinationOut)).compositingGroup())
                 ZStack {
                     ForEach(0..<n, id: \.self) { i in
-                        s.name(i, color: R8.accent).position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
-                        if s.iconRoom > 0 && s.share(i, f) > 0.01 {
-                            s.icon(i)
-                                .opacity(Double(s.share(i, f)))
-                                .scaleEffect(0.6 + 0.4 * s.share(i, f))
-                                .position(x: s.iconX(c, t, i, f) + shift, y: size.height / 2)
+                        if s.iconsOnly {
+                            s.icon(i).position(x: s.iconX(c, t, i, f) + shift, y: size.height / 2)
+                            s.name(i, color: R8.accent).opacity(Double(s.share(i, f)))
+                                .position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
+                        } else {
+                            s.name(i, color: R8.accent).position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
+                            if s.iconRoom > 0 && s.share(i, f) > 0.01 {
+                                s.icon(i)
+                                    .opacity(Double(s.share(i, f)))
+                                    .scaleEffect(0.6 + 0.4 * s.share(i, f))
+                                    .position(x: s.iconX(c, t, i, f) + shift, y: size.height / 2)
+                            }
                         }
                     }
                 }

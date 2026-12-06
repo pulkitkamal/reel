@@ -290,6 +290,7 @@ struct ContentView: View {
         }
         .onChange(of: shape) { _, s in cam.setShape(s); UserDefaults.standard.set(s, forKey: "shape") }
         // another side or phone has other lenses: the zoom comes back inside what this one offers
+        .onChange(of: shotTag, initial: true) { _, t in Shots.nowTag = t }
         .onChange(of: cam.zoomStops) { _, st in
             let z = min(st.last ?? 4, max(st.first ?? 1, zoom))
             if z != zoom { zoomGoal = nil; zoom = z; cam.setZoom(z) }
@@ -498,7 +499,7 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit: "the extended zoom looks very weird") in Easy the
                         if Self.unified && Self.lookRing && !showMore && !developing {             // zoom is a small pill on the foot of the picture, as in Apple's Camera
-                            zoomPills.frame(width: CGFloat(cam.zoomStops.count) * 50 + 8).padding(.bottom, 12).transition(.opacity)
+                            zoomPills.frame(width: CGFloat(zoomShown.count) * 50 + 8).padding(.bottom, 12).transition(.opacity)
                         }
                     }
                     .overlay(alignment: .topTrailing) {                  // (6 Dec, Pulkit) Easy / Pro on the picture's top right
@@ -980,65 +981,31 @@ struct ContentView: View {
         .frame(height: 44)
     }
 
+    /// what each new shot is labelled with: the look if one is on, then camera and film
+    private var shotTag: String {
+        let gear = "\(camera.name) · \(film.name)"
+        let look = ringItems.first(where: { $0.id == recipeNow })?.name
+        return look.map { "\($0)\n\(gear)" } ?? gear
+    }
+
     /// (6 Dec, Pulkit's Figma, left) Easy's row under the picture, built as Pro's: the ways to shoot on the left, the zoom
     /// on the right. Unchosen ways show only their sign (as Pro's video / step / photo); the chosen one shows its sign and
     /// name on the orange glass pill, which slides to it. The pill scrolls when there are more than fit.
     private var easyControlRow: some View {
         HStack(spacing: 8) {
-            ScrollViewReader { pr in
-                ScrollView(.horizontal) {
-                    HStack(spacing: 0) {
-                        ForEach(Self.styles, id: \.id) { st in
-                            let on = easyStyle == st.id
-                            Button {
-                                pickStyle(st)
-                                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { pr.scrollTo(st.id, anchor: .center) }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: st.icon).font(R8.iconSmall)
-                                        .symbolEffect(.bounce, value: on)
-                                    if on { Text(st.name.lowercased()).font(R8.body).kerning(R8.bodyKern).fixedSize().transition(.opacity) }
-                                }
-                                .foregroundStyle(on ? R8.accent : R8.text)
-                                .padding(.horizontal, on ? 14 : 0)
-                                .frame(minWidth: 44)
-                                .frame(height: 36)
-                                .background { if on { LensBody(press: 0).matchedGeometryEffect(id: "easyStyle", in: modeNS) } }
-                                .contentShape(Capsule())
-                            }
-                            .buttonStyle(GlassPress())
-                            .id(st.id)
-                            .accessibilityLabel(st.name)
-                            .accessibilityAddTraits(on ? .isSelected : [])
-                        }
-                    }
-                    .animation(.spring(response: 0.38, dampingFraction: 0.8), value: easyStyle)
-                }
-                .scrollIndicators(.hidden)
-                .contentMargins(.horizontal, 4, for: .scrollContent)
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.08),
-                                             .init(color: .black, location: 0.92), .init(color: .clear, location: 1)],
-                                     startPoint: .leading, endPoint: .trailing))
-                .onAppear {
-                    applyStyle(easyStyle)
-                    pr.scrollTo(easyStyle, anchor: .center)
-                    // a small nudge the first time, so it is plain that more ways wait to the side
-                    if !UserDefaults.standard.bool(forKey: "stylesNudged") {
-                        UserDefaults.standard.set(true, forKey: "stylesNudged")
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                            withAnimation(.easeInOut(duration: 0.5)) { pr.scrollTo(Self.styles.last!.id, anchor: .trailing) }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-                                withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { pr.scrollTo(easyStyle, anchor: .center) }
-                            }
-                        }
-                    }
-                }
-            }
-            .frame(height: 44)
-            .containerGlass(Capsule())
-            .opacity(recording || bursting ? 0.4 : 1)
-            .allowsHitTesting(!(recording || bursting))
-            zoomPills.frame(width: CGFloat(max(cam.zoomStops.count, 3)) * 52 + 8)        // (6 Dec) room for "0.5×" beside the lens
+            // (6 Dec) the film row's own strip, so it moves, ticks and snaps magnetically as the films do
+            FilmScrubber(names: Self.styles.map { $0.name.lowercased() }, icons: Self.styles.map { $0.icon },
+                         index: Binding(get: { Self.styles.firstIndex { $0.id == easyStyle } ?? 0 },
+                                        set: { i in if Self.styles.indices.contains(i) { pickStyle(Self.styles[i]) } }),
+                         locked: recording || bursting,
+                         onLocked: { say("Stop recording to change how you shoot.") },
+                         iconsOnly: true, label: "Way to shoot")
+                .padding(.horizontal, 4)
+                .frame(height: 44)
+                .containerGlass(Capsule())
+                .onAppear { applyStyle(easyStyle) }
+            zoomPills.frame(width: CGFloat(max(zoomShown.count, 3)) * 52 + 8)        // (6 Dec) room for "0.5×" beside the lens
+                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
         }
         .frame(height: 44)
     }
@@ -1046,6 +1013,13 @@ struct ContentView: View {
     // (5 Dec, Pulkit: ".5 to telephoto") the zoom row shows the stops this camera has: 0.5x where the phone has the wide
     // lens, 1x, 2x, and the long lens (3x or 5x) where it has one. Between two stops the pill moves evenly, however far
     // apart their numbers are, so each lens gets the same room on the row.
+    /// (6 Dec, Pulkit: "lets go off 4x from zoom, it can appear once youve scrubbed past 2x") the stops on the row: the
+    /// long lens is left off until the zoom goes past 2x, then it slides in at the end
+    private var zoomShown: [CGFloat] {
+        let all = cam.zoomStops
+        guard all.count > 2, let top = all.last, top > 2.05, zoom <= 2.01 else { return all }
+        return all.filter { $0 <= 2.01 }
+    }
     private var zoomMin: CGFloat { cam.zoomStops.first ?? 1 }
     private var zoomMax: CGFloat { cam.zoomStops.last ?? 4 }
     /// where a zoom sits on the row, counted in stops: 0 at the first stop, 1 at the second, and so on
@@ -1074,7 +1048,7 @@ struct ContentView: View {
         GeometryReader { g in
             // The pill keeps the same 4 pt inset as every selected pill, at both ends too: its centre runs from
             // 4 + half its width at the first stop to the far end less the same at the last; the numbers sit at those same stops.
-            let stops = cam.zoomStops
+            let stops = zoomShown
             let pw: CGFloat = 52
             let first = 4 + pw / 2, last = g.size.width - 4 - pw / 2, slot = (last - first) / CGFloat(max(1, stops.count - 1))
             let at = zoomPlace(zoom)
@@ -1113,10 +1087,12 @@ struct ContentView: View {
                     if !d.moved && abs(dx) < 6 { return }
                     d.moved = true; zoomDrag = d
                     zoomGoal = nil
-                    let was = zoom
-                    zoom = zoomAt(zoomPlace(d.z) + dx / slot)        // follows the finger: one stop's width is one stop
+                    let was = zoom, shownBefore = stops.count
+                    // past the last stop shown, the finger keeps going: that is what brings the long lens in
+                    zoom = min(zoomMax, zoomAt(zoomPlace(d.z) + dx / slot))        // follows the finger: one stop's width is one stop
                     zoomHaptic(was, zoom)
                     cam.setZoom(zoom)
+                    if zoomShown.count != shownBefore { zoomDrag = (v.location.x, zoom, true) }   // the row re-spaced: carry on from here
                 }
                 .onEnded { v in
                     if let d = zoomDrag, !d.moved {

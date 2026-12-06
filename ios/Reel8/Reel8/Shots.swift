@@ -12,6 +12,9 @@ struct Shot: Identifiable, Equatable {
     var fps: Int
     var date: Date
     var saved = false
+    /// (6 Dec, Pulkit: "information of cartridge, filter on the images/videos") what it was shot with: the look if one was
+    /// on, then the camera and the film, e.g. "Sun haze\n16mm · crème"
+    var tag = ""
     /// (5 Dec, audit 4) The small picture is no longer kept inside every shot for good. It lives in a store that holds the
     /// recent ones and lets the rest go when memory is wanted; a copy on disk brings any of them back at once.
     var thumb: UIImage? { Shots.thumbs.object(forKey: url as NSURL) }
@@ -31,7 +34,7 @@ final class Shots: ObservableObject {
     }()
 
     private static let infoURL = folder.appendingPathComponent("shots.json")
-    private struct Info: Codable { var file: String; var film: String; var fps: Int; var saved: Bool; var secs: Double?; var ratio: Double? }
+    private struct Info: Codable { var file: String; var film: String; var fps: Int; var saved: Bool; var secs: Double?; var ratio: Double?; var tag: String? }
 
     /// the small pictures in memory: at most 160, fewer when the phone is short of memory
     static let thumbs: NSCache<NSURL, UIImage> = { let c = NSCache<NSURL, UIImage>(); c.countLimit = 160; return c }()
@@ -106,6 +109,7 @@ final class Shots: ObservableObject {
             var s = Shot(url: f, isPhoto: f.pathExtension == "jpg", secs: i?.secs ?? 0,
                          film: i?.film ?? "", fps: i?.fps ?? 18, date: d, saved: i?.saved ?? false)
             if let r = i?.ratio, r > 0 { s.ratio = CGFloat(r) }
+            s.tag = i?.tag ?? 
             out.append(s)
         }
         list = out.sorted { $0.date > $1.date }
@@ -124,7 +128,7 @@ final class Shots: ObservableObject {
 
     private func saveInfo() {
         var d: [String: Info] = [:]
-        for s in list { d[s.url.lastPathComponent] = Info(file: s.url.lastPathComponent, film: s.film, fps: s.fps, saved: s.saved, secs: s.secs, ratio: Double(s.ratio)) }
+        for s in list { d[s.url.lastPathComponent] = Info(file: s.url.lastPathComponent, film: s.film, fps: s.fps, saved: s.saved, secs: s.secs, ratio: Double(s.ratio), tag: s.tag) }
         if let data = try? JSONEncoder().encode(d) { try? data.write(to: Self.infoURL) }
     }
 
@@ -156,8 +160,11 @@ final class Shots: ObservableObject {
         }
     }
 
+    /// what the camera screen is shooting with right now; set by the camera screen, written onto each new shot
+    static var nowTag = ""
     func addClip(_ url: URL, film: String, fps: Int) {
-        let s = Shot(url: url, isPhoto: false, secs: 0, film: film, fps: fps, date: Date())
+        var s = Shot(url: url, isPhoto: false, secs: 0, film: film, fps: fps, date: Date())
+        s.tag = Self.nowTag
         list.insert(s, at: 0); saveInfo(); makeThumb(s)
     }
 
@@ -169,7 +176,8 @@ final class Shots: ObservableObject {
             u = Self.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 100))-\(n).jpg"); n += 1
         }
         let now = Date()
-        let s = Shot(url: u, isPhoto: true, secs: 0, film: film, fps: 0, date: now)
+        var s = Shot(url: u, isPhoto: true, secs: 0, film: film, fps: 0, date: now)
+        s.tag = Self.nowTag
         list.insert(s, at: 0)
         setThumb(Self.small(im), s)
         saveInfo()

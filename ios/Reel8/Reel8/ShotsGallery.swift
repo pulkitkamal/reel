@@ -118,7 +118,19 @@ struct ShotsGallery: View {
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    if s.saved { Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2).padding(8) }
+                    // (6 Dec) what it was shot with: the look in the duration's type, then camera and film smaller
+                    if !s.tag.isEmpty {
+                        let parts = s.tag.split(separator: "\n", maxSplits: 1).map(String.init)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(parts[0]).font(.caption2.weight(.semibold))
+                            if parts.count > 1 { Text(parts[1]).font(.system(size: 10)).opacity(0.8) }
+                        }
+                        .foregroundStyle(.white).lineLimit(1).shadow(color: .black.opacity(0.6), radius: 2)
+                        .padding(8).padding(.trailing, s.isPhoto ? 0 : 36)
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    if s.saved && !selecting { Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2).padding(8) }
                 }
                 .overlay(alignment: .topTrailing) {                 // while selecting: a ring on every shot, an orange tick on the chosen
                     if selecting {
