@@ -403,7 +403,7 @@ struct ContentView: View {
                             onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
                             onSlide: slid,
                             onSlideEnd: hideReadout,
-                            onSwipe: { d in if Self.modeSwipe { swipeMode(d) } else { stepCamera(d) } },   // one mode: the next camera   // (6 Dec, Pulkit) the swipe is Easy / Pro now                      // (5 Dec) a sideways swipe is the next camera; films change on their row
+                            onSwipe: { d in if Self.modeSwipe { swipeMode(d) } else { stepLook(d) } },   // (6 Dec, Pulkit) a swipe is the next look, as in every camera app   // (6 Dec, Pulkit) the swipe is Easy / Pro now                      // (5 Dec) a sideways swipe is the next camera; films change on their row
                             onHold: { on in
                                 if on && recording { return }             // (5 Dec, audit 3) a resting finger no longer films "without the effects" into the clip
                                 look.compare = on; Haptics.compare(); readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
@@ -1271,7 +1271,7 @@ struct ContentView: View {
     /// (6 Dec, Pulkit: "build this mode") one camera, no easy / pro switch: Easy's screen, plus Pro's camera button on the
     /// picture, its films (and the plus) at the top of the look's panel, its readout and test sheet in All settings (Lab)
     static let oneMode = true
-    @AppStorage("showNumbers") private var showNumbers = false
+    @AppStorage("showNumbers") private var showNumbers = true      // (6 Dec, Pulkit: "add the camera information... on top left")
     private var easy: Bool { Self.lookRing && (!proMode || Self.oneMode) }
     static var modeSwipe: Bool { lookRing && !oneMode }              // the easy / pro switch and its swipe
     private var readoutOn: Bool { Self.lookRing && (Self.oneMode ? showNumbers : !easy) }
@@ -1305,6 +1305,17 @@ struct ContentView: View {
     private var lookNowID: String { ringItems.contains { $0.id == recipeNow } ? recipeNow : Self.mineKey }
     private var lookNowName: String { ringItems.first { $0.id == lookNowID }?.name ?? "Mine" }
 
+    /// (6 Dec, Pulkit: "swiping right on the screen has been associated with changing the filter") a sideways swipe on the
+    /// picture moves the looks row one look along, the same as swiping the row itself
+    private func stepLook(_ d: Int) {
+        guard !recording, !bursting, !developing else { return }
+        let items = ringItems
+        guard let i = items.firstIndex(where: { $0.id == (lookCentre ?? lookNowID) }) else { return }
+        let j = i + d
+        guard items.indices.contains(j) else { Haptics.tick(); return }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = items[j].id }
+        tick()
+    }
     private func putOnLook(_ id: String) {
         guard id != lookNowID, !recording else { return }
         if lookNowID == Self.mineKey {                     // leaving your own settings: keep them for the way back
@@ -2234,7 +2245,7 @@ struct ContentView: View {
     }
     /// the picture follows the finger sideways; let go short of a swipe and it springs back
     private func camDragged(_ dx: CGFloat, _ ended: Bool) {
-        guard canSwitchCamera else { return }
+        guard canSwitchCamera, !Self.oneMode else { return }      // (6 Dec) one mode: a swipe changes the look, the picture stays put
         // (6 Dec) Easy / Pro: the picture follows the finger; toward the mode already on, it only gives a little
         let toward = Self.lookRing && !Self.oneMode && ((proMode && dx < 0) || (!proMode && dx > 0))
         if ended { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { slide.x = 0 } } else { slide.x = toward ? dx * 0.18 : dx }
