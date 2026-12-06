@@ -59,12 +59,14 @@ struct ContentView: View {
         ("Prism", "Colours from three moments. Anything that moves leaves a rainbow edge."),
         ("Beat", "The picture jumps with the music, and a warm light pulses on each beat."),
         ("Burn", "While filming, hold the button: the frame sticks and melts, then runs on."),
+        ("Crystal", "As if shot through cut crystal: bright points catch soft rainbows and glow."),
     ]
     /// (6 Dec) the ways of shooting in Easy, each with its sign: (id, its note in modeWords, name, icon)
     static let styles: [(id: String, note: Int, name: String, icon: String)] = [
         ("video", 0, "Video", "video"), ("photo", 2, "Photo", "camera"), ("step", 1, "Step", "square.on.square.dashed"),
-        ("burst", 3, "Burst", "square.stack.3d.down.right"), ("split", 4, "Split", "rectangle.split.2x1"),
+        ("burst", 3, "Burst", "square.stack.3d.down.right"),   // (6 Dec, Pulkit) split taken off
         ("echo", 5, "Echo", "figure.walk.motion"), ("loop", 6, "Loop", "repeat"),
+        ("crystal", 10, "Crystal", "sparkles"),             // (6 Dec, Pulkit's crystal clips) shooting through cut crystal
         // (6 Dec, Pulkit: "they look more like an effect and they aren't good") prism, beat and burn taken off the strip;
         // their drawing is kept in the renderer, unused
     ]
@@ -185,7 +187,7 @@ struct ContentView: View {
                                 // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
                                 else if Self.unified && Self.lookRing { styleRow; lookRingRow; lookPillRow }
                                 else if easy { easyControlRow; if Self.wideFrames { lookFramesRow } else { lookRingRow }; lookPillRow }   // (6 Dec, Pulkit's Figma, left) styles + zoom in one row, as Pro's
-                                else if Self.lookRing { filmRow; controlRow; bottomRow }
+                                else if Self.lookRing { filmRow; easyControlRow; bottomRow }      // (6 Dec) Pro: the same snapping strip as Easy
                                 else { filmRow; controlRow; bottomRow }
                             }
                         }
@@ -1055,7 +1057,7 @@ struct ContentView: View {
                 .clipShape(Capsule())             // (6 Dec) the pill at either end stayed past the capsule and was cut square by the zoom
                 .containerGlass(Capsule())
                 .onAppear { if !Self.styles.contains(where: { $0.id == easyStyle }) { easyStyle = "video" }; applyStyle(easyStyle) }
-            zoomPills.frame(width: CGFloat(max(zoomShown.count, 3)) * 52 + 8)        // (6 Dec) room for "0.5×" beside the lens
+            zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)        // (6 Dec) as wide as its stops: no empty gap
                 .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
         }
         .frame(height: 44)
@@ -1230,7 +1232,7 @@ struct ContentView: View {
     static let lookRing = true
     static let unified = false
     /// the row of ways to shoot is on screen (Easy, or both modes in the one layout)
-    private var stylesOn: Bool { Self.lookRing && (easy || Self.unified) }
+    private var stylesOn: Bool { Self.lookRing }          // (6 Dec, Pulkit: "port the same thing in pro") the same ways to shoot in Pro
     /// what spins round the shutter: the looks in Easy; in Pro the films in the row, then a plus to add films
     private var ringList: [(id: String, name: String, recipe: Recipe?, colours: [Color])] {
         guard Self.unified, !easy else { return ringItems }
@@ -1329,17 +1331,13 @@ struct ContentView: View {
     }
     private func setMode(_ pro: Bool) {
         withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { proMode = pro; showTweak = false }
-        if Self.unified { applyStyle(easyStyle) }          // one layout: the same ways to shoot in both modes
-        else if pro {                                      // Pro keeps its own three ways; the Easy-only ones go back to video
-            cam.renderer?.fxStyle = 0
-            if ["split", "echo", "loop"].contains(easyStyle) { photoMode = false; stepPrint = 0; cam.renderer?.step = 0 }
-        } else { applyStyle(easyStyle) }
+        applyStyle(easyStyle)                              // (6 Dec) one strip of ways to shoot, the same in Easy and Pro
     }
     private func applyStyle(_ id: String) {
         photoMode = id == "photo" || id == "burst"
         stepPrint = id == "step" ? max(1, stepStrength) : 0
         cam.renderer?.step = stepPrint
-        cam.renderer?.fxStyle = ["split": 1, "echo": 2, "prism": 3, "beat": 4, "burn": 5][id] ?? 0
+        cam.renderer?.fxStyle = ["split": 1, "echo": 2, "prism": 3, "beat": 4, "burn": 5, "crystal": 6][id] ?? 0
     }
     private func pickStyle(_ st: (id: String, note: Int, name: String, icon: String)) {
         guard !recording, !bursting, st.id != easyStyle else { return }

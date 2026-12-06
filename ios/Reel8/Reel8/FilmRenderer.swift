@@ -711,7 +711,7 @@ final class FilmRenderer {
         rp.colorAttachments[0].texture = out; rp.colorAttachments[0].loadAction = .dontCare; rp.colorAttachments[0].storeAction = .store
         guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return }
         let kick = Float(max(0, 1 - (now - beatT) / 0.35))
-        var p = SIMD4<Float>(Float(st), Float(burnT ?? -1), kick, Float(H) / Float(max(W, 1)))
+        var p = SIMD4<Float>(Float(st), st == 6 ? Float(now.truncatingRemainder(dividingBy: 1000)) : Float(burnT ?? -1), kick, Float(H) / Float(max(W, 1)))
         enc.setRenderPipelineState(pso)
         enc.setFragmentTexture(screen, index: 0); enc.setFragmentTexture(hold, index: 1); enc.setFragmentTexture(hold2, index: 2)
         enc.setFragmentBytes(&p, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)

@@ -349,6 +349,43 @@ fragment float4 styleFS(VOut in [[stage_in]], texture2d<float> cur [[texture(0)]
                         texture2d<float> held2 [[texture(2)]], constant float4 &p [[buffer(0)]]) {
     constexpr sampler s(address::clamp_to_edge, filter::linear);
     float2 uv = in.uv;
+    // (6 Dec, Pulkit's crystal clips, and the sample he saw) 6 crystal: as if shot through cut crystal. Only the bright
+    // points do anything: each facet of the slowly turning crystal bends them somewhere new, split into a pale rainbow,
+    // and they spread into soft round blurs; the whole picture gets a light milky haze. p.y: seconds, p.w: height / width
+    if (p.x > 5.5) {
+        const float3 Y3 = float3(0.2126, 0.7152, 0.0722);
+        float t = p.y;
+        float2 A = float2(1.0, p.w);                        // offsets in even steps across and down
+        float3 c = cur.sample(s, uv).rgb;
+        float2 q = uv * A * 2.4, cell = floor(q), bend = float2(0.0);
+        float best = 9.0;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+            float2 id = cell + float2(i, j);
+            float2 h = fract(sin(float2(dot(id, float2(127.1, 311.7)), dot(id, float2(269.5, 183.3)))) * 43758.5453);
+            float2 pt = id + 0.5 + 0.35 * float2(sin(t * 0.5 + h.x * 6.283), cos(t * 0.4 + h.y * 6.283));
+            float d = length(q - pt);
+            if (d < best) { best = d; bend = (h - 0.5) * 0.18; }
+        }
+        float3 ghost = float3(0.0);
+        for (int k = 0; k < 6; k++) {
+            float sc = 1.0 + (float(k) - 2.5) * 0.05;
+            float3 g = cur.sample(s, uv + bend * sc / A).rgb;
+            float gl = smoothstep(0.72, 1.0, dot(g, Y3));
+            float3 hue = mix(float3(1.0), 0.5 + 0.5 * cos(6.283 * (float(k) / 6.0 + float3(0.0, 0.33, 0.67))), 0.55);
+            ghost += g * gl * hue;
+        }
+        ghost /= 3.0;
+        float3 bok = float3(0.0), avg = float3(0.0);
+        for (int k = 0; k < 12; k++) {
+            float a = float(k) * 0.5236;
+            float3 g = cur.sample(s, uv + float2(cos(a), sin(a)) * 0.028 / A).rgb;
+            bok += g * smoothstep(0.75, 1.0, dot(g, Y3));
+            avg += g;
+        }
+        bok /= 12.0; avg /= 12.0;
+        float3 o = c * 0.9 + avg * 0.1 + ghost * 0.9 + bok * 0.8 + 0.01;
+        return float4(min(o, float3(1.0)), 1.0);
+    }
     // (6 Dec) 3 prism: red now, green and blue from two moments before; still things look normal, moving edges turn rainbow
     if (p.x > 2.5 && p.x < 3.5) {
         return float4(cur.sample(s, uv).r, held.sample(s, uv).g, held2.sample(s, uv).b, 1.0);
@@ -361,7 +398,7 @@ fragment float4 styleFS(VOut in [[stage_in]], texture2d<float> cur [[texture(0)]
         return float4(min(c, 1.0), 1.0);
     }
     // 5 burn: the held frame browns, then a hole bubbles open from the middle (p.y seconds since it stuck, p.w height / width)
-    if (p.x > 4.5) {
+    if (p.x > 4.5 && p.x < 5.5) {
         if (p.y < 0.0) { return float4(cur.sample(s, uv).rgb, 1.0); }
         float t = p.y;
         float3 c = held.sample(s, uv).rgb;
