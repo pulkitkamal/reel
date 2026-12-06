@@ -24,8 +24,7 @@ enum Vibes {
     // flicker -90, dust -44) and count their grain from 16mm's -44: -34 is a little more grain than plain 16mm.
     private static let icons = ["sparkles", "moon.stars", "sun.haze", "circle", "snowflake", "circle.lefthalf.filled", "moon.haze", "tv",
                                 "photo", "lamp.street", "sun.horizon", "film", "cloud.rain", "leaf", "building.2",
-                                "camera", "beach.umbrella", "cloud.fog", "sparkle", "video",
-                                "film", "film", "film", "sparkle", "sparkle", "sparkle", "cloud.fog", "cloud.fog", "cloud.fog"]
+                                "camera", "beach.umbrella", "cloud.fog", "sparkle", "video"]
     // (6 Dec, Pulkit: "keep the fair night, blue hour, sun haze", and of the first five, "a lot of them lean into warm")
     // Eight looks, balanced: two warm (Fair night, Sun haze), one plain, four cool (Blue hour, Cool day, Violet city,
     // Tape moon), one black and white. Night cab and Postcard dusk, both warm, are gone.
@@ -102,22 +101,8 @@ enum Vibes {
         make(20, "Documentary", film: "VERITA", cam: "16mm",
              ["pc": 10, "gr": -30, "wo": -60, "fl": -90, "du": -44],
              "Plain and true, like a film crew", Color(red: 0.36, green: 0.36, blue: 0.32), Color(red: 0.78, green: 0.74, blue: 0.66)),
-    ] + (trials ? trialLooks : [])
-    // (6 Dec, Pulkit: "give me options") three tries each for the three looks that came out too close to another one. Shown
-    // in the row only while this is on; the picked one replaces the look, the rest go.
-    static let trials = false                                      // (6 Dec) picked: Home movie A, Daydream B, Grey morning C
-    private static let g1 = Color(white: 0.4), g2 = Color(white: 0.7)
-    private static let trialLooks: [Vibe] = [
-        make(21, "Home movie A", film: "50D", cam: "super8", ["pc": 30, "gr": 15, "ag": 10, "bd": 1], "Bright, saturated", g1, g2),
-        make(22, "Home movie B", film: "K64", cam: "super8", ["fi": 25, "pc": 20, "ag": 15, "ha": 15, "bd": 1], "Warm 70s", g1, g2),
-        make(23, "Home movie C", film: "100D", cam: "super8", ["pc": 25, "fi": 10, "gr": 20, "bd": 1], "Crisp, more contrast", g1, g2),
-        make(24, "Daydream A", film: "400H", cam: "plastic", ["df": 70, "bl": 60, "ma": 25, "fi": 5], "Pink haze", g1, g2),
-        make(25, "Daydream B", film: "P400", cam: "plastic", ["df": 80, "bl": 70, "ha": 10, "ag": 30], "Milky white glow", g1, g2),
-        make(26, "Daydream C", film: "400H", cam: "plastic", ["df": 65, "bl": 50, "ma": 20, "cy": 10, "fi": -15], "Lavender", g1, g2),
-        make(27, "Grey morning A", film: "200T", cam: "plastic", ["ag": 25, "df": 20], "Cold blue", g1, g2),
-        make(28, "Grey morning B", film: "P400", cam: "plastic", ["fi": -60, "pc": -25, "ag": 30], "Steel grey, little colour", g1, g2),
-        make(29, "Grey morning C", film: "50D", cam: "plastic", ["fi": -40, "df": 35, "ag": 35], "Misty and pale", g1, g2),
     ]
+    // (7 Dec, clean-up) the trial looks (Home movie A-C, Daydream A-C, Grey morning A-C) are gone; the picks live above
 }
 
 

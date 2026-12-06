@@ -4,7 +4,7 @@ import UIKit
 /// The screen should draw 60 or 120 times a second; a "stall" is a gap of more than 50 ms, which is what feels like lag.
 final class ScreenMeter: NSObject {
     static let shared = ScreenMeter()
-    static let on = true         // turn on to see smoothness in the console (on for the 6 Dec night audit; off before release)
+    static let on = false        // turn on to see smoothness in the console (on for the 6 Dec night audit; off before release)
     static var main = 0, sheet = 0, films = 0, zoom = 0
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0, frames = 0, stalls = 0, longest: CFTimeInterval = 0, t0: CFTimeInterval = 0

@@ -1838,45 +1838,6 @@ struct ContentView: View {
         .accessibilityLabel(recording ? "Stop" : photoMode ? "Take photo" : "Record")
     }
 
-    /// (7 Dec, Pulkit's 2B) gallery and flip at the ends of the looks; under the ring, the look's name and its camera,
-    /// which open the look's panel. Everything the old bottom row had is here: gallery (pause while filming), the look's
-    /// name and camera (tap: the panel; its welcome tip), flip.
-    private var oneModeBottom: some View {
-        // (7 Dec, Pulkit: gallery and flip "are now fighting" with the looks) the looks get their row to themselves;
-        // gallery, the look's name and flip sit under it. (Pulkit: "without the setting tag, it's hard to click") the
-        // name keeps the settings mark, and the camera sits in its small pill under the name. No capsule round them.
-        VStack(spacing: 6) {
-            lookFramesRow
-            HStack(spacing: 0) {
-                shotsButton
-                Spacer(minLength: 8)
-                Button {
-                    guard !recording else { return }
-                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }; tick()
-                } label: {
-                    VStack(spacing: 5) {
-                        HStack(spacing: 7) {
-                            Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(R8.accent)
-                            Text(ringNowName).font(R8.body.weight(.semibold)).kerning(R8.bodyKern).foregroundStyle(R8.text)
-                                .lineLimit(1).fixedSize()
-                                .contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: ringNowName)
-                        }
-                        Text(camera.name).font(R8.small).foregroundStyle(R8.text.opacity(0.75)).lineLimit(1).fixedSize()
-                            .padding(.horizontal, 8).frame(height: 20).background(Capsule().fill(R8.text.opacity(0.12)))
-                    }
-                    .padding(.horizontal, 12).frame(minHeight: R8.round)     // the whole name is one tap
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(GlassPress())
-                .tipAnchor("wmore")
-                .accessibilityLabel("\(ringNowName), \(camera.name). Change")
-                Spacer(minLength: 8)
-                flipButton
-            }
-        }
-        .padding(.bottom, 8)                                                // (7 Dec, Pulkit: "breathing space top and bottom")
-    }
-
     /// Shots, the look's name (tap for the four sliders), turn the camera round.
     private var lookPillRow: some View {
         HStack(spacing: 12) {
