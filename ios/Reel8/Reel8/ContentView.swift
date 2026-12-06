@@ -527,7 +527,7 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit) once, until the first shot: where the button is
-                        if Self.lookRing && easy && welcomeDone && !shootHintSeen && !recording && !showMore && !developing && !showTweak {
+                        if Self.shootHint && Self.lookRing && easy && welcomeDone && !shootHintSeen && !recording && !showMore && !developing && !showTweak {
                             Text("Tap the middle to shoot").font(R8.body).kerning(R8.bodyKern).foregroundStyle(R8.text)
                                 .padding(.horizontal, 16).frame(height: 36).containerGlass(Capsule())
                                 .padding(.bottom, 14).allowsHitTesting(false)
@@ -1459,7 +1459,9 @@ struct ContentView: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
                     let on = i == near
                     lookFrame(it, on: on, w: ws[i], h: h)
-                        .offset(x: lefts[i] + shift)
+                        // (6 Dec, Pulkit's screenshot: the welcome's ring sat on the left frames) placed by layout, not
+                        // moved after it, so whatever points at a frame (the welcome's ring) finds where it really is
+                        .alignmentGuide(.leading) { _ in -(lefts[i] + shift) }
                         .onTapGesture {
                             if on { shutterTap() }
                             else { tick(); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
@@ -1511,9 +1513,14 @@ struct ContentView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if t == lookToken, lookCentre == id { putOnLook(id); refreshLookPic(t) } }
         }
         .onChange(of: recipeNow) { _, _ in if lookCentre != lookNowID { lookCentre = lookNowID } }
-        .onChange(of: recording) { _, on in if on { shareToken += 1; shareURL = nil }; if on, lookCentre != lookNowID { lookCentre = lookNowID } }
+        .onChange(of: recording) { _, on in
+            if on { shareToken += 1; shareURL = nil }; if on, lookCentre != lookNowID { lookCentre = lookNowID }
+            if on { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { ringPulse = true } }
+            else { withAnimation(.easeOut(duration: 0.2)) { ringPulse = false } }
+        }
     }
     @State private var nearShown = -1
+    @State private var ringPulse = false                // (6 Dec) the shutter ring breathes while filming
     @AppStorage("shootHintSeen") private var shootHintSeen = false
     @AppStorage("welcomeDone") private var welcomeDone = false
     @State private var welcomeStep = 0
@@ -1555,7 +1562,8 @@ struct ContentView: View {
         try? await Task.sleep(nanoseconds: 100_000_000)
         r.quiet = false
     }
-    static let sharePill = false                        // (6 Dec, Pulkit: "Remove the share pill")
+    static let sharePill = false
+    static let shootHint = false                        // (6 Dec) the welcome's "Tap to shoot" says it; the ring shows it                        // (6 Dec, Pulkit: "Remove the share pill")
     @State private var shareURL: URL?                   // (6 Dec) the shot just saved, offered for sharing for a few seconds
     @State private var shareToken = 0
     private func offerShare(_ shot: Shot?) {
@@ -1579,11 +1587,15 @@ struct ContentView: View {
     private func lookFrame(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), on: Bool, w: CGFloat, h: CGFloat) -> some View {
         let shape = Capsule()
         let pic = item.id == Self.mineKey ? FilmPicker.kept[film.id] : item.recipe.flatMap { FilmPicker.kept[$0.film] }
+        // (6 Dec, Pulkit: "the button doesn't look like a shutter") the middle one is drawn as a shutter: an orange ring,
+        // a dark gap, the picture inside, as the iPhone's own shutter but long. While filming the ring breathes.
+        let iw = on ? w - 12 : w, ih = on ? h - 12 : h
         return ZStack {
+        ZStack {
             (on ? R8.selectedPillColour : R8.backPillColour)
             if let im = pic {
                 Image(uiImage: im).resizable().scaledToFill()
-                    .frame(width: w, height: h)
+                    .frame(width: iw, height: ih)
             } else if item.id != Self.mineKey && w > 50 {
                 Text(item.name.lowercased()).font(on ? R8.body : R8.small)
                     .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
@@ -1602,11 +1614,15 @@ struct ContentView: View {
                     .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
             }
         }
-        .frame(width: w, height: h)
+        .frame(width: iw, height: ih)
         .clipShape(shape)
-        .overlay(DrawnGlass(shape: shape, fill: .clear, bright: on).allowsHitTesting(false))
-        .overlay(shape.strokeBorder(R8.accent, lineWidth: 2).opacity(on ? (burstFlash ? 1 : recording ? 0.35 : 0) : 0))
-        .overlay { if on { FrameFX(w: w, h: h, recording: recording && !paused, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
+        .overlay(DrawnGlass(shape: shape, fill: .clear, bright: false).allowsHitTesting(false))
+        }
+        .frame(width: w, height: h)
+        .overlay(shape.strokeBorder(R8.accent, lineWidth: 3)
+                    .opacity(on ? (recording && !paused ? (ringPulse ? 0.3 : 1) : 1) : 0)
+                    .allowsHitTesting(false))
+        .overlay { if on { FrameFX(w: w, h: h, recording: false, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
                                    burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse) } }
         .opacity(on ? 1 : 0.75)
         .scaleEffect(on && shutterDip ? 0.94 : 1)
