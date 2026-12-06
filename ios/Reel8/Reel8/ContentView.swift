@@ -1792,6 +1792,7 @@ struct ContentView: View {
             }
             .buttonStyle(GlassPress())
             .tipAnchor("wmore")
+            .layoutPriority(1)                                                  // the words win over the gaps beside it
             .accessibilityLabel("\(ringNowName). Change")
             flipButton
             if Self.oneMode { Spacer(minLength: 0) }
@@ -1817,8 +1818,8 @@ struct ContentView: View {
             }
         case 3:                                                                  // the camera as a small tag
             HStack(spacing: 8) {
-                look.lineLimit(1)
-                Text(camera.name).font(R8.small).foregroundStyle(R8.text.opacity(0.75)).lineLimit(1)
+                look.lineLimit(1).fixedSize()
+                Text(camera.name).font(R8.small).foregroundStyle(R8.text.opacity(0.75)).lineLimit(1).fixedSize()   // never "Sup…"
                     .padding(.horizontal, 8).frame(height: 22).background(Capsule().fill(R8.text.opacity(0.12)))
             }
         default:
