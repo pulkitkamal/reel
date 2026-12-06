@@ -163,6 +163,10 @@ struct GlassRim<S: InsettableShape>: View {
 }
 
 extension View {
+    /// (7 Dec, Pulkit's 2B: "without the fill") the glass only where wanted: the ways-to-shoot strip sits straight on black
+    @ViewBuilder func containerGlass<S: InsettableShape>(_ shape: S, when on: Bool) -> some View {
+        if on { containerGlass(shape) } else { self }
+    }
     /// A back pill or button in the Figma's glass: Apple's glass tinted #181818 at 50%, with the light on its rim.
     func containerGlass<S: InsettableShape>(_ shape: S) -> some View {
         // Apple's plain Liquid Glass, as the Camera app's buttons (no tint, no drawn light); the drawn Figma pill before iOS 26

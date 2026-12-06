@@ -183,6 +183,8 @@ struct ContentView: View {
                                 // (6 Dec, Pulkit: "easy mode and pro mode have crazy layout diff") one layout for both: the styles,
                                 // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
                                 else if Self.unified && Self.lookRing { styleRow; lookRingRow; lookPillRow }
+                                // (7 Dec, Pulkit's 2B) the ways to shoot, then one row: gallery, the looks, flip; the look's name under the ring
+                                else if easy && Self.oneMode { easyControlRow.padding(.top, 6); oneModeBottom }
                                 else if easy { easyControlRow; if Self.wideFrames { lookFramesRow } else { lookRingRow }; lookPillRow }   // (6 Dec, Pulkit's Figma, left) styles + zoom in one row, as Pro's
                                 else if Self.lookRing { filmRow; easyControlRow; bottomRow }      // (6 Dec) Pro: the same snapping strip as Easy
                                 else { filmRow; controlRow; bottomRow }
@@ -1070,7 +1072,7 @@ struct ContentView: View {
                 // (6 Dec) kept off the zoom, but with room round it: a pressed pill swells like a lens, and a trim right at
                 // the capsule cut the swell flat (Pulkit: "the pills are getting clipped")
                 .clipShape(Capsule().inset(by: -8))
-                .containerGlass(Capsule())
+                .containerGlass(Capsule(), when: !Self.oneMode)                 // (7 Dec, 2B) no band behind it; the chosen one keeps its pill
                 .onAppear { if !Self.styles.contains(where: { $0.id == easyStyle }) { easyStyle = "video" }; applyStyle(easyStyle) }
             if !Self.oneMode {                                                         // (6 Dec, B) one mode: zoom is on the picture
                 zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)        // (6 Dec) as wide as its stops: no empty gap
@@ -1777,6 +1779,35 @@ struct ContentView: View {
             if photoMode && !bursting { burstFired = true; startBurst() }
         })
         .accessibilityLabel(recording ? "Stop" : photoMode ? "Take photo" : "Record")
+    }
+
+    /// (7 Dec, Pulkit's 2B) gallery and flip at the ends of the looks; under the ring, the look's name and its camera,
+    /// which open the look's panel. Everything the old bottom row had is here: gallery (pause while filming), the look's
+    /// name and camera (tap: the panel; its welcome tip), flip.
+    private var oneModeBottom: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                shotsButton
+                lookFramesRow
+                flipButton
+            }
+            Button {
+                guard !recording else { return }
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }; tick()
+            } label: {
+                VStack(spacing: 2) {
+                    Text(ringNowName).font(R8.body.weight(.semibold)).kerning(R8.bodyKern).foregroundStyle(R8.text)
+                        .lineLimit(1).contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: ringNowName)
+                    Text(camera.name.uppercased()).font(R8.small.weight(.semibold)).kerning(2).foregroundStyle(R8.accent).lineLimit(1)
+                }
+                .padding(.horizontal, 16).frame(minHeight: R8.round)       // the whole caption is a 44 pt tap
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(GlassPress())
+            .tipAnchor("wmore")
+            .accessibilityLabel("\(ringNowName), \(camera.name). Change")
+        }
+        .padding(.bottom, 8)                                                // (7 Dec, Pulkit: "breathing space top and bottom")
     }
 
     /// Shots, the look's name (tap for the four sliders), turn the camera round.
