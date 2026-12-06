@@ -1651,7 +1651,16 @@ struct ContentView: View {
         return ZStack {
         ZStack {
             (on ? R8.selectedPillColour : R8.backPillColour)
-            if let im = pic {
+            if Self.colourLooks {
+                // (6 Dec, Pulkit: "use liquid glass gradient/color till we get images") the look's own two colours,
+                // corner to corner, with a soft light from the top left; the glass edge is drawn over it below
+                ZStack {
+                    LinearGradient(colors: item.colours, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    RadialGradient(colors: [.white.opacity(0.35), .clear], center: UnitPoint(x: 0.3, y: 0.22),
+                                   startRadius: 0, endRadius: iw * 0.6)
+                }
+                .frame(width: iw, height: ih)
+            } else if let im = pic {
                 Image(uiImage: im).resizable().scaledToFill()
                     .frame(width: iw, height: ih)
             } else if item.id != Self.mineKey && w > 50 {
@@ -1827,6 +1836,7 @@ struct ContentView: View {
         }
     }
 
+    static let colourLooks = true                          // (6 Dec) colours on the look circles until each look has its picture
     static let circles = true                              // (6 Dec, Pulkit's B) round looks under a fixed shutter ring
 
     /// the fixed ring in the middle of the looks: the shutter. It breathes while filming; the shot effects play on it.
