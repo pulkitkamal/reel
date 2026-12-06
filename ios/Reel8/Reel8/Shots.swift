@@ -44,7 +44,7 @@ final class Shots: ObservableObject {
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }()
-    private static func thumbFile(_ url: URL) -> URL { thumbDir.appendingPathComponent(url.lastPathComponent + ".2.jpg") }   // (6 Dec) ".2": made again once, past the start flash
+    private static func thumbFile(_ url: URL) -> URL { thumbDir.appendingPathComponent(url.lastPathComponent + ".3.jpg") }   // (6 Dec) ".3": made again once, past the start flash
     private var asked: Set<URL> = []
     private var saveQueued = false
 
@@ -144,8 +144,8 @@ final class Shots: ObservableObject {
         Task {
             let secs = (try? await a.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
             // (6 Dec, seen in the Simulator: blank cream tiles) a roll starts with the film's white flash, so the picture is
-            // taken from a third of the way in (at most 2 s), past the flash; a very short clip still gets its first frame
-            let at = secs.isFinite && secs > 0.4 ? min(2, secs / 3) : 0.1
+            // taken from the middle of the clip, past the flash; a very short clip still gets its first frame
+            let at = secs.isFinite && secs > 0.4 ? secs / 2 : 0.1        // the middle: 2 s in was still white in the Simulator
             let cg = try? await g.image(at: CMTime(seconds: at, preferredTimescale: 600)).image
             // (5 Dec, audit 5) a clip cut off by a crash or a force-quit cannot be opened at all: it has no length and no
             // picture. Found at launch, it is removed, where it used to sit in Shots as a blank 0:00 tile for ever.
