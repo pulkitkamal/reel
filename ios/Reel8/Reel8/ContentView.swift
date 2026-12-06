@@ -448,11 +448,12 @@ struct ContentView: View {
                                 .allowsHitTesting(false)
                         }
                     }
-                    .overlay(alignment: .bottomTrailing) {              // (5 Dec, Pulkit) the flash, at the picture's bottom right, nearest the thumb
+                    // (7 Dec, Pulkit: "move the vertical stack to the left") one mode: the buttons go down the left, the zoom the right
+                    .overlay(alignment: Self.oneMode ? .bottomLeading : .bottomTrailing) {   // (5 Dec, Pulkit) the flash, at the picture's bottom right, nearest the thumb
                         // (6 Dec, one mode) not while the look's panel is open: with the films row the picture is too short for the
                         // five buttons, and the top one was cut off
                         if !showMore && !developing && !(Self.oneMode && showTweak) {
-                            VStack(alignment: .trailing, spacing: 8) {
+                            VStack(alignment: Self.oneMode ? .leading : .trailing, spacing: 8) {
                                 if Self.lookRing { shapeButton }            // (6 Dec, Pulkit) the shape stands above the film speed
                                 quickControls; torchButton
                             }.padding(12).transition(.opacity)
@@ -504,8 +505,13 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit: "the extended zoom looks very weird") in Easy the
-                        if (Self.unified || Self.oneMode) && Self.lookRing && !showMore && !developing && !showTweak {   // zoom is a small pill on the foot of the picture, as in Apple's Camera (6 Dec: B)
+                        if !Self.oneMode && Self.unified && Self.lookRing && !showMore && !developing && !showTweak {   // zoom is a small pill on the foot of the picture, as in Apple's Camera (6 Dec: B)
                             zoomPills.frame(width: CGFloat(zoomShown.count) * 56 + 8).padding(.bottom, 12).transition(.opacity)
+                        }
+                    }
+                    .overlay(alignment: .bottomTrailing) {               // (7 Dec, Pulkit: "move the zoom to right side", "all the way to 4x")
+                        if Self.oneMode && Self.lookRing && !showMore && !developing && !showTweak {
+                            zoomColumn.padding(12).transition(.opacity)
                         }
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec) just saved: Share for a few seconds, without opening Gallery
@@ -1089,7 +1095,7 @@ struct ContentView: View {
     /// long lens is left off until the zoom goes past 2x, then it slides in at the end
     private var zoomShown: [CGFloat] {
         let all = cam.zoomStops
-        guard all.count > 2, let top = all.last, top > 2.05, zoom <= 2.01 else { return all }   // (6 Dec, Pulkit) both modes: to 2x, then the rest
+        guard !Self.oneMode, all.count > 2, let top = all.last, top > 2.05, zoom <= 2.01 else { return all }   // (7 Dec) one mode: every stop, to 4x   // (6 Dec, Pulkit) both modes: to 2x, then the rest
         return all.filter { $0 <= 2.01 }
     }
     private var zoomMin: CGFloat { cam.zoomStops.first ?? 1 }
@@ -1116,6 +1122,41 @@ struct ContentView: View {
     /// Zoom, free flowing: the grey pill sits wherever the zoom is (anywhere from the first stop to the last, no stopping
     /// on the numbers) and slides under the finger as you drag along the row; it shows the exact zoom. Tap a number to
     /// glide there. The numbers stay put; the one the pill covers fades away under it.
+    /// (7 Dec, Pulkit: zoom on the right, "the zoom stack to follow our guidelines") the zoom as the other side buttons:
+    /// a glass capsule holding the stops, longest at the top, the chosen one on our selected glass in orange showing the
+    /// exact zoom. Tap a stop to glide there; drag up or down the stack to zoom freely.
+    private var zoomColumn: some View {
+        let stops = zoomShown
+        let at = zoomPlace(zoom)
+        let cell: CGFloat = 36, gap: CGFloat = 4
+        return VStack(spacing: gap) {
+            ForEach(Array(stops.enumerated().reversed()), id: \.offset) { i, n in
+                let on = abs(CGFloat(i) - at) < 0.5
+                Text(zoomName(on ? zoom : n)).font(R8.small.weight(.semibold)).monospacedDigit().lineLimit(1).fixedSize()
+                    .foregroundStyle(on ? R8.accent : R8.text)
+                    .frame(width: cell, height: cell)
+                    .background { if on { LensOnly() } }
+                    .contentShape(Rectangle())
+                    .onTapGesture { zoomGoal = n; tick() }
+                    .accessibilityElement().accessibilityLabel("Zoom \(zoomName(n))")
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction { zoomGoal = n }
+            }
+        }
+        .padding(4)
+        .containerGlass(Capsule())
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: Int(at.rounded()))
+        .gesture(DragGesture(minimumDistance: 6)
+            .onChanged { v in
+                if zoomDrag == nil { zoomDrag = (v.startLocation.y, zoom, false) }
+                guard let d = zoomDrag else { return }
+                let u = zoomPlace(d.1) - (v.location.y - d.0) / (cell + gap)        // up = longer
+                let z = zoomAt(u)
+                zoomGoal = nil; zoom = z; cam.setZoom(z)
+            }
+            .onEnded { _ in zoomDrag = nil })
+    }
+
     private var zoomPills: some View {
         GeometryReader { g in
             // The pill keeps the same 4 pt inset as every selected pill, at both ends too: its centre runs from
@@ -1485,7 +1526,7 @@ struct ContentView: View {
             // (6 Dec, Pulkit's B, as Instagram's camera) round looks that slide through a fixed shutter ring in the middle,
             // getting smaller towards the edges
             let big: CGFloat = Self.circles ? 72 : 140, small: CGFloat = Self.circles ? 52 : 58, slim: CGFloat = Self.circles ? 44 : 32
-            let h: CGFloat = 80, gap: CGFloat = Self.circles ? 12 : 8, step: Double = Self.circles ? 58 : 64
+            let h: CGFloat = 80, gap: CGFloat = Self.circles ? 16 : 8                   // (7 Dec) more room, so looks don't touch mid-swipe, step: Double = Self.circles ? 58 : 64
             let _ = lookPics
             let items = ringItems
             let mid = items.firstIndex { $0.id == (lookCentre ?? lookNowID) } ?? 0
@@ -1528,7 +1569,7 @@ struct ContentView: View {
             .frame(width: g.size.width, height: g.size.height, alignment: .leading)
             // (7 Dec, Pulkit: "the orange outline can be liquid glass. our guidelines") the ring is our selected glass,
             // a disc behind the middle look that shows as a glass rim round it; the looks slide over it
-            .background { if Self.circles { glassRing(big + 14) } }
+            .background { if Self.circles { glassRing(big + 16) } }
             .overlay { if Self.circles { shutterRing(big + 10) } }                  // the shot effects still play on the ring
             .overlay { Color.clear.frame(width: big, height: h).allowsHitTesting(false).tipAnchor("wshoot") }
             .contentShape(Rectangle())
@@ -1552,7 +1593,7 @@ struct ContentView: View {
                                          .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
                                  startPoint: .leading, endPoint: .trailing))
         }
-        .frame(height: 84)
+        .frame(height: Self.circles ? 96 : 84)                                          // (7 Dec, Pulkit: "the ring is getting clipped")
         .tipAnchor("burst")
         .tipAnchor("wlooks")
         .task { await fillLookPics(); refreshLookPic(lookToken) }
@@ -1885,8 +1926,10 @@ struct ContentView: View {
 
     /// the fixed ring in the middle of the looks: the shutter. It breathes while filming; the shot effects play on it.
     private func glassRing(_ d: CGFloat) -> some View {
+        // (7 Dec, Pulkit: the disc "looks like a brown blob" mid-swipe) a ring of our glass with a clear middle
         DrawnGlass(shape: Circle(), fill: R8.selectedPillColour, bright: true)
             .frame(width: d, height: d)
+            .mask(Circle().strokeBorder(lineWidth: 6))
             .opacity(recording && !paused ? (ringPulse ? 0.45 : 1) : 1)          // it breathes while filming
             .scaleEffect(shutterDip ? 0.94 : 1)
             .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)

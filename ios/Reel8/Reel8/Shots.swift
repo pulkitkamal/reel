@@ -177,7 +177,7 @@ final class Shots: ObservableObject {
             let secs = (try? await a.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
             // (6 Dec, seen in the Simulator: blank cream tiles) a roll starts with the film's white flash, so the picture is
             // taken from the middle of the clip, past the flash; a very short clip still gets its first frame
-            let at = secs.isFinite && secs > 0.4 ? secs / 2 : 0.1        // the middle: 2 s in was still white in the Simulator
+            let at = secs.isFinite && secs > 0.4 ? secs / 2 : (secs.isFinite && secs > 0 ? secs * 0.75 : 0.1)   // the middle; (7 Dec) a short echo or burst clip from late in it, past the white flash (its gallery button showed a blank circle)
             let cg = try? await g.image(at: CMTime(seconds: at, preferredTimescale: 600)).image
             // (5 Dec, audit 5) a clip cut off by a crash or a force-quit cannot be opened at all: it has no length and no
             // picture. Found at launch, it is removed, where it used to sit in Shots as a blank 0:00 tile for ever.
