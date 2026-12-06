@@ -1737,8 +1737,15 @@ struct ContentView: View {
         }
         .frame(width: w, height: h)
         .overlay(shape.strokeBorder(R8.accent, lineWidth: 3)
-                    .opacity(on && !Self.circles ? (recording && !paused ? (ringPulse ? 0.3 : 1) : 1) : 0)
+                    .opacity(on && !Self.circles && !Self.oneMode ? (recording && !paused ? (ringPulse ? 0.3 : 1) : 1) : 0)
                     .allowsHitTesting(false))
+        // (7 Dec, Pulkit: "the orange outline can be liquid glass. our guidelines") the middle pill's ring in our selected glass
+        .overlay { if on && !Self.circles && Self.oneMode {
+            DrawnGlass(shape: Capsule(), fill: R8.selectedPillColour, bright: true)
+                .mask(Capsule().strokeBorder(lineWidth: 6))
+                .opacity(recording && !paused ? (ringPulse ? 0.45 : 1) : 1)
+                .allowsHitTesting(false)
+        } }
         .overlay { if on && !Self.circles { FrameFX(w: w, h: h, recording: false, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
                                    burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse) } }
         .opacity(on ? 1 : 0.75)
@@ -1926,7 +1933,7 @@ struct ContentView: View {
     }
 
     static let colourLooks = true                          // (6 Dec) colours on the look circles until each look has its picture
-    static let circles = true                              // (6 Dec, Pulkit's B) round looks under a fixed shutter ring
+    static let circles = false   // (7 Dec, Pulkit's wife: the pills, "it's unique") back to the pills; true = the round looks under a fixed ring
 
     /// the fixed ring in the middle of the looks: the shutter. It breathes while filming; the shot effects play on it.
     private func glassRing(_ d: CGFloat) -> some View {
