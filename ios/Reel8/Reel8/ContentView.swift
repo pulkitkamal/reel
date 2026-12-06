@@ -1773,19 +1773,17 @@ struct ContentView: View {
     /// Shots, the look's name (tap for the four sliders), turn the camera round.
     private var lookPillRow: some View {
         HStack(spacing: 12) {
+            // (6 Dec, Pulkit: "bring the gallery and flip icons closer to the pill, consistent spacing") the three sit
+            // together, 12 apart, as one group in the middle
+            if Self.oneMode { Spacer(minLength: 0) }
             shotsButton
-            if Self.oneMode { Spacer(minLength: 0) }                            // (6 Dec, Pulkit: "too much blank space") the pill hugs its words, centred
             Button {
                 guard !recording else { return }
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { if easy || !Self.unified { showTweak = true } else { showMore = true } }; tick()   // Pro: every setting
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(R8.accent)
-                    Text(ringNowName).font(R8.body).kerning(R8.bodyKern).lineLimit(1)
-                        .contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: ringNowName)
-                    if Self.oneMode {                                            // (6 Dec, B) the look names its camera
-                        Text(camera.name).font(R8.small).foregroundStyle(R8.text.opacity(0.55)).lineLimit(1)
-                    }
+                    pillWords
                 }
                 .foregroundStyle(R8.text)
                 .padding(.horizontal, 18).frame(maxWidth: Self.oneMode ? nil : .infinity).frame(height: R8.round)
@@ -1795,10 +1793,37 @@ struct ContentView: View {
             .buttonStyle(GlassPress())
             .tipAnchor("wmore")
             .accessibilityLabel("\(ringNowName). Change")
-            if Self.oneMode { Spacer(minLength: 0) }
             flipButton
+            if Self.oneMode { Spacer(minLength: 0) }
         }
         .frame(height: R8.round)
+    }
+
+    /// (6 Dec, Pulkit: "tape moon and reel 8 feels out of touch") how the look and its camera sit together in the pill
+    static let pillStyle = 1
+    @ViewBuilder private var pillWords: some View {
+        let look = Text(ringNowName).font(R8.body).kerning(R8.bodyKern)
+        switch Self.oneMode ? Self.pillStyle : 0 {
+        case 1:                                                                  // one line, one size, a dot between
+            HStack(spacing: 6) {
+                look.lineLimit(1)
+                Text("·").font(R8.body).foregroundStyle(R8.text.opacity(0.4))
+                Text(camera.name).font(R8.body).kerning(R8.bodyKern).foregroundStyle(R8.text.opacity(0.6)).lineLimit(1)
+            }
+        case 2:                                                                  // two lines: the look, its camera under it
+            VStack(alignment: .leading, spacing: 0) {
+                look.lineLimit(1)
+                Text(camera.name).font(R8.small).foregroundStyle(R8.text.opacity(0.55)).lineLimit(1)
+            }
+        case 3:                                                                  // the camera as a small tag
+            HStack(spacing: 8) {
+                look.lineLimit(1)
+                Text(camera.name).font(R8.small).foregroundStyle(R8.text.opacity(0.75)).lineLimit(1)
+                    .padding(.horizontal, 8).frame(height: 22).background(Capsule().fill(R8.text.opacity(0.12)))
+            }
+        default:
+            look.lineLimit(1)
+        }
     }
 
     static let circles = true                              // (6 Dec, Pulkit's B) round looks under a fixed shutter ring
