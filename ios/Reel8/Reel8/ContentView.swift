@@ -1038,7 +1038,7 @@ struct ContentView: View {
             .containerGlass(Capsule())
             .opacity(recording || bursting ? 0.4 : 1)
             .allowsHitTesting(!(recording || bursting))
-            zoomPills.frame(width: CGFloat(max(cam.zoomStops.count, 3)) * 46 + 8)
+            zoomPills.frame(width: CGFloat(max(cam.zoomStops.count, 3)) * 52 + 8)        // (6 Dec) room for "0.5×" beside the lens
         }
         .frame(height: 44)
     }
@@ -1401,8 +1401,7 @@ struct ContentView: View {
                 LazyHStack(spacing: gap) {
                     ForEach(ringItems, id: \.id) { it in
                         let on = it.id == (lookCentre ?? lookNowID)
-                        lookFrame(it, on: on)
-                            .frame(width: on ? big : small, height: h)
+                        lookFrame(it, on: on, w: on ? big : small, h: h)
                             .animation(.spring(response: 0.34, dampingFraction: 0.82), value: on)
                             .id(it.id)
                             .onTapGesture {
@@ -1448,12 +1447,13 @@ struct ContentView: View {
 
     /// one frame: the scene through the look (or its colours), corners as the other pills; in the middle a white edge,
     /// orange and with the stop square while filming
-    private func lookFrame(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), on: Bool) -> some View {
+    private func lookFrame(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), on: Bool, w: CGFloat, h: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return ZStack {
             LinearGradient(colors: item.colours, startPoint: .topLeading, endPoint: .bottomTrailing)
             if let f = item.recipe?.film, let im = FilmPicker.kept[f] {
                 Image(uiImage: im).resizable().scaledToFill()
+                    .frame(width: w, height: h)                  // (6 Dec) the picture filled past the frame and was not cut to its corners
             }
             if item.id == Self.mineKey {
                 Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(R8.text)
@@ -1466,6 +1466,7 @@ struct ContentView: View {
                     .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
             }
         }
+        .frame(width: w, height: h)
         .clipShape(shape)
         .overlay(shape.strokeBorder(on ? (recording || burstFlash ? R8.accent : Color.white) : Color.white.opacity(0.12), lineWidth: on ? 3 : 1))
         .opacity(on ? 1 : 0.7)
