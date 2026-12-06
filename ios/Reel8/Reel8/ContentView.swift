@@ -1401,13 +1401,17 @@ struct ContentView: View {
     static let wideFrames = true
     private var lookFramesRow: some View {
         GeometryReader { g in
-            let big: CGFloat = 140, small: CGFloat = 58, h: CGFloat = 80, gap: CGFloat = 8
+            // (6 Dec, Pulkit's drawing) pills, all round-ended: wide in the middle, narrower beside it, slim beyond
+            let big: CGFloat = 140, small: CGFloat = 58, slim: CGFloat = 32, h: CGFloat = 80, gap: CGFloat = 8
+            let items = ringItems
+            let mid = items.firstIndex { $0.id == (lookCentre ?? lookNowID) } ?? 0
             ScrollView(.horizontal) {
                 LazyHStack(spacing: gap) {
-                    ForEach(ringItems, id: \.id) { it in
-                        let on = it.id == (lookCentre ?? lookNowID)
-                        lookFrame(it, on: on, w: on ? big : small, h: h)
-                            .animation(.spring(response: 0.34, dampingFraction: 0.82), value: on)
+                    ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
+                        let on = i == mid
+                        let w = on ? big : (abs(i - mid) == 1 ? small : slim)
+                        lookFrame(it, on: on, w: w, h: h)
+                            .animation(.spring(response: 0.34, dampingFraction: 0.82), value: w)
                             .id(it.id)
                             .onTapGesture {
                                 if on { shutterTap() }
@@ -1453,7 +1457,7 @@ struct ContentView: View {
     /// one frame: the scene through the look (or its colours), corners as the other pills; in the middle a white edge,
     /// orange and with the stop square while filming
     private func lookFrame(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), on: Bool, w: CGFloat, h: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = Capsule()
         let pic = item.recipe.flatMap { FilmPicker.kept[$0.film] }
         return ZStack {
             // (6 Dec, Pulkit: "the gradient looks very odd, not our style") no picture yet: the pills' own dark, with the name
@@ -1461,7 +1465,7 @@ struct ContentView: View {
             if let im = pic {
                 Image(uiImage: im).resizable().scaledToFill()
                     .frame(width: w, height: h)                  // (6 Dec) the picture filled past the frame and was not cut to its corners
-            } else if item.id != Self.mineKey {
+            } else if item.id != Self.mineKey && w > 50 {
                 Text(item.name.lowercased()).font(.caption2).foregroundStyle(R8.text.opacity(0.7))
                     .lineLimit(2).multilineTextAlignment(.center).padding(6)
             }
