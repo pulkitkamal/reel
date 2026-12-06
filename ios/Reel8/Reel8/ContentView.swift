@@ -1459,9 +1459,7 @@ struct ContentView: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
                     let on = i == near
                     lookFrame(it, on: on, w: ws[i], h: h)
-                        // (6 Dec, Pulkit's screenshot: the welcome's ring sat on the left frames) placed by layout, not
-                        // moved after it, so whatever points at a frame (the welcome's ring) finds where it really is
-                        .alignmentGuide(.leading) { _ in -(lefts[i] + shift) }
+                        .offset(x: lefts[i] + shift)
                         .onTapGesture {
                             if on { shutterTap() }
                             else { tick(); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
@@ -1470,13 +1468,13 @@ struct ContentView: View {
                             if on && recording && easyStyle == "burn" { burstFired = true; Haptics.shutter(); cam.renderer?.burn(); return }
                             if on && photoMode && !bursting { burstFired = true; startBurst() }
                         })
-                        .transformAnchorPreference(key: TipAnchorKey.self, value: .bounds) { d, a in if on { d["wshoot"] = a } }
                         .accessibilityElement()
                         .accessibilityLabel(on ? (recording ? "Stop" : photoMode ? "Take photo with \(it.name)" : "Record with \(it.name)") : it.name)
                         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .leading)
+            .overlay { Color.clear.frame(width: big, height: h).allowsHitTesting(false).tipAnchor("wshoot") }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 6)
                 .onChanged { v in
