@@ -1800,7 +1800,7 @@ struct ContentView: View {
     }
 
     /// (6 Dec, Pulkit: "tape moon and reel 8 feels out of touch") how the look and its camera sit together in the pill
-    static let pillStyle = 2
+    static let pillStyle = 3
     @ViewBuilder private var pillWords: some View {
         let look = Text(ringNowName).font(R8.body).kerning(R8.bodyKern)
         switch Self.oneMode ? Self.pillStyle : 0 {
@@ -1981,7 +1981,9 @@ struct ContentView: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
                 else if let first = shots.list.first, let t = first.thumb {
-                    Image(uiImage: t).resizable().scaledToFill()
+                    // (6 Dec, Pulkit: "preview thumbnail looks bigger") the picture sits inside the glass ring, 36 in 44,
+                    // as the chosen pill's lens sits in its strip, so it reads the same size as the flip button
+                    Image(uiImage: t).resizable().scaledToFill().frame(width: 36, height: 36).clipShape(Circle())
                         .id(first.id)                                                    // a new shot pops in
                         .transition(.scale(scale: 0.3).combined(with: .opacity))
                 }
