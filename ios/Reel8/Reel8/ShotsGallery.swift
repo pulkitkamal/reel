@@ -183,7 +183,7 @@ struct ShotsGallery: View {
                         .accessibilityLabel("Back")
                         .padding(.trailing, 6)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Shots").font(.title2.weight(.semibold))
+                        Text("Gallery").font(.title2.weight(.semibold))
                         Text(selecting ? (picked.isEmpty ? "Tap the shots you want" : "\(picked.count) selected")
                                        : (shots.list.isEmpty ? "Nothing yet" : filtering ? "\(shown.count) of \(shots.list.count) shots" : (shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots") + (space.isEmpty ? "" : " · \(space)")))
                             .font(.footnote).foregroundStyle(selecting && !picked.isEmpty ? R8.accent : R8.text.opacity(0.55))
@@ -235,7 +235,7 @@ struct ShotsGallery: View {
                                     }
                                 }
                             }
-                            Text("Your shots will live here").font(.headline).padding(.top, 28)
+                            Text("Your photos and clips will live here").font(.headline).padding(.top, 28)
                             Text("Press the shutter to film a clip\nor take a photo.").font(.subheadline).foregroundStyle(R8.text.opacity(0.55))
                                 .multilineTextAlignment(.center).padding(.top, 6)
                             Button { dismiss() } label: {

@@ -809,7 +809,7 @@ struct ContentView: View {
                 cam.renderer?.film = film
                 guard let sheet else { say("Could not make the test sheet."); return }
                 shots.addPhoto(sheet, film: "test sheet")
-                Recorder.saveToPhotos(image: sheet) { ok in DispatchQueue.main.async { say(ok ? "Test sheet saved to Shots and Photos" : "Test sheet saved to Shots") } }
+                Recorder.saveToPhotos(image: sheet) { ok in DispatchQueue.main.async { say(ok ? "Test sheet saved to Gallery and Photos" : "Test sheet saved to Gallery") } }
             }
         }
     }
@@ -1174,7 +1174,7 @@ struct ContentView: View {
                     DispatchQueue.main.async {
                         guard let img else { say("Could not save the photo."); return }
                         shots.addPhoto(img, film: name)
-                        say("Saved to Shots in \(name.capitalized)")
+                        say("Saved to Gallery in \(name.capitalized)")
                     }
                 }
             } label: {
@@ -1185,7 +1185,7 @@ struct ContentView: View {
                     .containerGlass(Circle())
             }
             .buttonStyle(GlassPress())
-            .accessibilityLabel("Save this version to Shots")
+            .accessibilityLabel("Save this version to Gallery")
             Button { tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = true } } label: {
                 Image(systemName: "slider.horizontal.3").font(R8.iconFont).foregroundStyle(R8.text)
                     .frame(width: 44, height: 44).containerGlass(Circle())
@@ -1812,7 +1812,7 @@ struct ContentView: View {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { burstDone = true }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { withAnimation(.easeOut(duration: 0.25)) { burstDone = false } }
                     }
-                    if let url { shots.addClip(url, film: name, fps: 8); say("Saved the burst to Shots") } else { say("Could not keep the burst.") }
+                    if let url { shots.addClip(url, film: name, fps: 8); say("Saved the burst to Gallery") } else { say("Could not keep the burst.") }
                 }
                 return
             }
@@ -1873,7 +1873,7 @@ struct ContentView: View {
                 say("Making the loop")                       // (6 Dec) Loop: forward, then back, twice
                 Boomerang.make(from: url) { out in DispatchQueue.main.async {
                     shots.addClip(out ?? url, film: name, fps: f)
-                    say(out == nil ? "Kept the clip. The loop could not be made." : "Loop saved to Shots")
+                    say(out == nil ? "Kept the clip. The loop could not be made." : "Loop saved to Gallery")
                 } }
             } }
         } else {
