@@ -175,7 +175,7 @@ struct ContentView: View {
                         MoreSheet(developing: developing, look: $look, cam: cam, film: film,
                                   fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
                                   shape: $shape, recording: recording, inline: true,
-                                  onTestSheet: Self.oneMode ? { makeTestSheet() } : nil,
+                                  onTestSheet: testSheetAction,
                                   onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
                             .fixedSize(horizontal: false, vertical: true)    // settings take what they need; the picture takes the rest
                             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -399,18 +399,18 @@ struct ContentView: View {
             let _ = r
             ZStack {
                 Group {                                            // (6 Dec) the swipe goes to Pro on the right, Easy on the left
-                    if Self.lookRing && !Self.oneMode { ModeCard(pro: true) } else { CameraCard(camera: Cameras.next(after: camID, by: 1)) }
+                    if Self.modeSwipe { ModeCard(pro: true) } else { CameraCard(camera: Cameras.next(after: camID, by: 1)) }
                 }.frame(width: w, height: h)
                     .modifier(SlideX(slide: slide, base: w + Self.camGap, hideAtRest: true)).frame(width: full, height: h, alignment: .leading)
                 Group {
-                    if Self.lookRing && !Self.oneMode { ModeCard(pro: false) } else { CameraCard(camera: Cameras.next(after: camID, by: -1)) }
+                    if Self.modeSwipe { ModeCard(pro: false) } else { CameraCard(camera: Cameras.next(after: camID, by: -1)) }
                 }.frame(width: w, height: h)
                     .modifier(SlideX(slide: slide, base: -(w + Self.camGap), hideAtRest: true)).frame(width: full, height: h, alignment: .leading)
                 PreviewView(renderer: cam.renderer,
                             onSlideBegin: { s in slideBase = s == .contrast ? look.contrast : look.ev },
                             onSlide: slid,
                             onSlideEnd: hideReadout,
-                            onSwipe: { d in if Self.lookRing && !Self.oneMode { swipeMode(d) } else { stepCamera(d) } },   // one mode: the next camera   // (6 Dec, Pulkit) the swipe is Easy / Pro now                      // (5 Dec) a sideways swipe is the next camera; films change on their row
+                            onSwipe: { d in if Self.modeSwipe { swipeMode(d) } else { stepCamera(d) } },   // one mode: the next camera   // (6 Dec, Pulkit) the swipe is Easy / Pro now                      // (5 Dec) a sideways swipe is the next camera; films change on their row
                             onHold: { on in
                                 if on && recording { return }             // (5 Dec, audit 3) a resting finger no longer films "without the effects" into the clip
                                 look.compare = on; Haptics.compare(); readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
@@ -465,7 +465,7 @@ struct ContentView: View {
                         if !showMore && !developing && !recording {
                             // (6 Dec) one layout: in Pro the camera takes the label's place, a glass pill level with easy/pro
                             if Self.unified && Self.lookRing && !easy { camButton.padding(12).transition(.opacity) }
-                            else if Self.lookRing && (Self.oneMode ? showNumbers : !easy) { proReadout.frame(height: 44).padding(.leading, 18).padding(.top, 12).transition(.opacity) }   // (6 Dec, Pulkit) centred on easy/pro's height
+                            else if readoutOn { proReadout.frame(height: 44).padding(.leading, 18).padding(.top, 12).transition(.opacity) }   // (6 Dec, Pulkit) centred on easy/pro's height
                             else if !(Self.lookRing && easy) { filmLabel.padding(.leading, 16).padding(.top, 6).transition(.opacity) }   // (6 Dec, Pulkit) not in Easy
                         }
                     }
@@ -473,7 +473,7 @@ struct ContentView: View {
                     .overlay(alignment: .bottomLeading) {
                         if !showMore && !developing {
                             if !Self.lookRing { shapeButton.padding(12).transition(.opacity) }
-                            else if (Self.oneMode || !easy) && !Self.unified { camButton.padding(12).transition(.opacity) }   // Pro only: the camera, by its full name
+                            else if camOn { camButton.padding(12).transition(.opacity) }   // Pro only: the camera, by its full name
                         }
                     }
                     .overlay(alignment: .bottomLeading) {
@@ -536,7 +536,7 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .topTrailing) {                  // (6 Dec, Pulkit) Easy / Pro on the picture's top right
-                        if Self.lookRing && !Self.oneMode && !showMore && !developing && !recording { modeSwitch.tipAnchor("wpro").padding(12).transition(.opacity) }
+                        if Self.modeSwipe && !showMore && !developing && !recording { modeSwitch.tipAnchor("wpro").padding(12).transition(.opacity) }
                     }
                     .overlay(alignment: .topTrailing) {                  // favourite in the top-right corner (4 Dec)
                         if showMore {
@@ -1271,6 +1271,13 @@ struct ContentView: View {
     static let oneMode = true
     @AppStorage("showNumbers") private var showNumbers = false
     private var easy: Bool { Self.lookRing && (!proMode || Self.oneMode) }
+    static var modeSwipe: Bool { lookRing && !oneMode }              // the easy / pro switch and its swipe
+    private var readoutOn: Bool { Self.lookRing && (Self.oneMode ? showNumbers : !easy) }
+    private var camOn: Bool { (Self.oneMode || !easy) && !Self.unified }
+    private var testSheetAction: (() -> Void)? {
+        guard Self.oneMode else { return nil }
+        return { makeTestSheet() }
+    }
     @State private var showTweak = false
     @State private var lookCentre: String?                // the circle under the ring, while swiping
     @State private var lookToken = 0                       // the look is put on only once the swiping has stopped
