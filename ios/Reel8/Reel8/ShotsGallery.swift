@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import PhotosUI
+import ImageIO
 
 /// Your shots, like the Photos app: a grid of squares; tap one to see it, swipe between them.
 struct ShotsGallery: View {
@@ -175,7 +176,8 @@ struct ShotsGallery: View {
                 .opacity(selecting && !on ? 0.7 : 1)
         }
         .buttonStyle(GlassPress())
-        .background(GeometryReader { g in Color.clear.preference(key: TileFrames.self, value: [s.id: g.frame(in: .named("grid"))]) })
+        // (6 Dec) where each tile sits is only needed for dragging across tiles to pick them, so only while selecting
+        .background { if selecting { GeometryReader { g in Color.clear.preference(key: TileFrames.self, value: [s.id: g.frame(in: .named("grid"))]) } } }
         // (6 Dec) hold a shot: choosing starts, with this one picked (Share, Save and Delete wait at the bottom)
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.35).onEnded { _ in
             guard !selecting else { return }
@@ -512,10 +514,14 @@ private struct ShotPage: View {
     let shot: Shot
     let active: Bool
     @State private var player: AVPlayer?
+    // (6 Dec, Pulkit's recording: taps missed, swiping stuck) the photo was read from disk at full size, 12+ million
+    // pixels, on the main thread, every time the page was drawn, for this page and the ones beside it. Now it is read
+    // once, off the main thread, at screen size; the small picture stands in until it is ready, so nothing jumps.
+    @State private var big: UIImage?
 
     var body: some View {
         Group {
-            if shot.isPhoto, let im = UIImage(contentsOfFile: shot.url.path) {
+            if shot.isPhoto, let im = big ?? shot.thumb {
                 Image(uiImage: im).resizable().scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))     // the corners follow the photo itself
             } else if let p = player {
@@ -536,6 +542,18 @@ private struct ShotPage: View {
         }
         .onChange(of: active) { _, a in if a { player?.play() } else { player?.pause() } }
         .onDisappear { player?.pause() }
+        .task(id: shot.id) {
+            guard shot.isPhoto, big == nil else { return }
+            let url = shot.url
+            big = await Task.detached(priority: .userInitiated) { Self.screenSized(url) }.value
+        }
+    }
+    /// the photo at about the screen's size, read straight from the file (ImageIO), turned the right way up
+    nonisolated static func screenSized(_ url: URL) -> UIImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 2400,
+                                  kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, o as CFDictionary).map { UIImage(cgImage: $0) }
     }
 }
 

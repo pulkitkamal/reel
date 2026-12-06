@@ -1555,7 +1555,14 @@ struct ContentView: View {
             if Task.isCancelled || recording { break }
             r.film = f
             try? await Task.sleep(nanoseconds: 130_000_000)
-            let im: UIImage? = await withCheckedContinuation { c in r.takePhoto { c.resume(returning: $0) } }
+            // (6 Dec) a peek, which a real photo always goes before, answered once: by the picture, by nothing if a real
+            // shot took its place, or by nothing after 2 s; it used to wait for ever and leave the picture held
+            let im: UIImage? = await withCheckedContinuation { c in
+                let once = Once()
+                r.takePeek { im in if once.take() { c.resume(returning: im) } }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if once.take() { c.resume(returning: nil) } }
+            }
+            if im == nil { break }                                          // a shot or a stall: leave it for another time
             if let small = await im?.byPreparingThumbnail(ofSize: CGSize(width: 360, height: 640)) {
                 FilmPicker.keep(f.id, small)
                 withAnimation(.easeOut(duration: 0.25)) { lookPics += 1 }
@@ -2326,4 +2333,11 @@ private struct ModeCard: View {
             }
             .accessibilityHidden(true)
     }
+}
+
+
+/// (6 Dec) lets exactly one of several callers through, from any thread
+final class Once: @unchecked Sendable {
+    private let lock = NSLock(); private var done = false
+    func take() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
 }

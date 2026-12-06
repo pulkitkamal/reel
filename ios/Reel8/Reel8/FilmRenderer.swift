@@ -81,7 +81,12 @@ final class FilmRenderer {
     /// (5 Dec) While true, nothing new is put on the screen: it keeps its last picture. The film tray uses this for the
     /// few seconds it takes to make its small pictures, so the live picture does not flash through every film.
     var quiet = false
-    func takePhoto(_ done: @escaping (UIImage?) -> Void) { lock.lock(); photoWanted = done; lock.unlock() }
+    /// (6 Dec, Pulkit: "pressing shutter freezes the camera") a request already waiting (a look's small picture) is
+    /// answered with nothing at once, never dropped: dropped, whoever waited for it waited for ever, with the picture held
+    func takePhoto(_ done: @escaping (UIImage?) -> Void) {
+        lock.lock(); let old = photoWanted; photoWanted = done; lock.unlock()
+        if let old { DispatchQueue.main.async { old(nil) } }
+    }
     /// (6 Dec) a picture for a look's frame: only when no real photo is waiting, and a real one asked for after it takes its place
     func takePeek(_ done: @escaping (UIImage?) -> Void) { lock.lock(); if photoWanted == nil { photoWanted = done }; lock.unlock() }
     /// a clip starts: the web's film flare at the start of a roll (when "light leak" is on)
