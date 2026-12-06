@@ -447,7 +447,9 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .bottomTrailing) {              // (5 Dec, Pulkit) the flash, at the picture's bottom right, nearest the thumb
-                        if !showMore && !developing {
+                        // (6 Dec, one mode) not while the look's panel is open: with the films row the picture is too short for the
+                        // five buttons, and the top one was cut off
+                        if !showMore && !developing && !(Self.oneMode && showTweak) {
                             VStack(alignment: .trailing, spacing: 8) {
                                 if Self.lookRing { shapeButton }            // (6 Dec, Pulkit) the shape stands above the film speed
                                 quickControls; torchButton
