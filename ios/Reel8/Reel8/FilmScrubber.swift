@@ -122,8 +122,13 @@ struct FilmScrubber: View {
 
             StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, size: g.size)
             .frame(width: g.size.width, height: g.size.height)        // not clipped: a pressed lens may swell past the strip
-            .mask(LinearGradient(stops: [.init(color: moreLeft ? .clear : .black, location: 0), .init(color: .black, location: 0.12),
-                                         .init(color: .black, location: 0.88), .init(color: moreRight ? .clear : .black, location: 1)],
+            // the icons-only strip clears a little more at an end where its arrow sits, so the arrow has its own room
+            .mask(LinearGradient(stops: [.init(color: moreLeft ? .clear : .black, location: 0),
+                                         .init(color: moreLeft && iconsOnly ? .clear : .black, location: iconsOnly ? 0.07 : 0.001),
+                                         .init(color: .black, location: iconsOnly ? 0.2 : 0.12),
+                                         .init(color: .black, location: iconsOnly ? 0.8 : 0.88),
+                                         .init(color: moreRight && iconsOnly ? .clear : .black, location: iconsOnly ? 0.93 : 0.999),
+                                         .init(color: moreRight ? .clear : .black, location: 1)],
                                  startPoint: .leading, endPoint: .trailing)
                 .padding(.vertical, -16)                              // taller than the row: the lens swells when pressed
                 // (5 Dec, Pulkit: "velo pill is getting cut off") and wider at an end with nothing waiting: the first film's

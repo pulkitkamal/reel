@@ -870,11 +870,12 @@ struct ContentView: View {
                     .foregroundStyle(.white.opacity(0.85))
                 Text(line2.uppercased()).foregroundStyle(R8.accent)
             }
-            .font(.system(size: 10, weight: .medium, design: .monospaced))
+            .font(.system(size: 10, weight: .semibold, design: .monospaced))
             .lineLimit(1).minimumScaleFactor(0.8)
-            // (6 Dec, seen in the Simulator: the orange line was lost on a bright window) a tight dark edge and a soft one
-            .shadow(color: .black.opacity(0.8), radius: 1, y: 0.5)
-            .shadow(color: .black.opacity(0.5), radius: 6)
+            // (6 Dec, seen in the Simulator: the orange line was lost on a bright window) a tight dark edge, twice, and a soft one
+            .shadow(color: .black.opacity(0.95), radius: 1.2)
+            .shadow(color: .black.opacity(0.7), radius: 2.5)
+            .shadow(color: .black.opacity(0.45), radius: 8)
             .frame(maxWidth: 200, alignment: .leading)
         }
         .contentShape(Rectangle())
