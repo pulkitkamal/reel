@@ -1898,10 +1898,18 @@ struct ContentView: View {
                 .frame(height: R8.round)
                 .containerGlass(Capsule())
             }
-            tweakSlider("Warmth", value: $look.filter, range: -1...1, left: "Cool", right: "Warm")
-            tweakSlider("Grain", value: $look.grain, range: -1...1, left: "Less", right: "More")
-            tweakSlider("Glow", value: $look.glow, range: 0...1, left: "None", right: "Strong")
-            tweakSlider("Fade", value: $look.lab.age, range: 0...1, left: "None", right: "Faded")
+            // (6 Dec, Pulkit: "screen to be 50-50") the four sliders two by two, so the panel takes half the screen
+            // and the picture keeps the other half
+            Grid(horizontalSpacing: 20, verticalSpacing: 6) {
+                GridRow {
+                    tweakSlider("Warmth", value: $look.filter, range: -1...1, left: "Cool", right: "Warm")
+                    tweakSlider("Grain", value: $look.grain, range: -1...1, left: "Less", right: "More")
+                }
+                GridRow {
+                    tweakSlider("Glow", value: $look.glow, range: 0...1, left: "None", right: "Strong")
+                    tweakSlider("Fade", value: $look.lab.age, range: 0...1, left: "None", right: "Faded")
+                }
+            }
             HStack(spacing: 10) {
                 Button { newLookName = ""; namingLook = true } label: {
                     Label("Save as mine", systemImage: "bookmark").font(.subheadline.weight(.medium))
@@ -1919,7 +1927,7 @@ struct ContentView: View {
                 }
                 .buttonStyle(GlassPress())
             }
-            .padding(.top, 4)
+            .padding(.top, 2)
         }
         .foregroundStyle(R8.text)
         .padding(16)
@@ -1956,7 +1964,7 @@ struct ContentView: View {
                     value.wrappedValue = min(1, max(lo, ((v + step) * 100).rounded() / 100))
                 }
         }
-        .frame(height: 68, alignment: .bottom)
+        .frame(height: 56, alignment: .bottom)
     }
     private func saveLook() {
         let name = RecipeCode.clean(newLookName)
