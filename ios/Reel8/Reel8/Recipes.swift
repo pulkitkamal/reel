@@ -160,6 +160,7 @@ struct RecipesSheet: View {
                     Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
                         .modifier(RoundAction(fill: R8.accent, glyph: 13))
                 }
+                .buttonStyle(GlassPress())
                 .accessibilityLabel("Done")
             }
             .padding(.horizontal, R8.side).padding(.top, 26).padding(.bottom, 14)

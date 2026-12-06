@@ -465,7 +465,7 @@ struct ContentView: View {
                             // (6 Dec) one layout: in Pro the camera takes the label's place, a glass pill level with easy/pro
                             if Self.unified && Self.lookRing && !easy { camButton.padding(12).transition(.opacity) }
                             else if Self.lookRing && !easy { proReadout.padding(.leading, 16).padding(.top, 12).transition(.opacity) }
-                            else { filmLabel.padding(.leading, 16).padding(.top, 6).transition(.opacity) }
+                            else if !(Self.lookRing && easy) { filmLabel.padding(.leading, 16).padding(.top, 6).transition(.opacity) }   // (6 Dec, Pulkit) not in Easy
                         }
                     }
 
@@ -526,8 +526,16 @@ struct ContentView: View {
                             .accessibilityLabel("Share what you just shot")
                         }
                     }
+                    .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit) once, until the first shot: where the button is
+                        if Self.lookRing && easy && welcomeDone && !shootHintSeen && !recording && !showMore && !developing && !showTweak {
+                            Text("Tap the middle to shoot").font(R8.body).kerning(R8.bodyKern).foregroundStyle(R8.text)
+                                .padding(.horizontal, 16).frame(height: 36).containerGlass(Capsule())
+                                .padding(.bottom, 14).allowsHitTesting(false)
+                                .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                        }
+                    }
                     .overlay(alignment: .topTrailing) {                  // (6 Dec, Pulkit) Easy / Pro on the picture's top right
-                        if Self.lookRing && !showMore && !developing && !recording { modeSwitch.padding(12).transition(.opacity) }
+                        if Self.lookRing && !showMore && !developing && !recording { modeSwitch.tipAnchor("wpro").padding(12).transition(.opacity) }
                     }
                     .overlay(alignment: .topTrailing) {                  // favourite in the top-right corner (4 Dec)
                         if showMore {
@@ -1460,6 +1468,7 @@ struct ContentView: View {
                             if on && recording && easyStyle == "burn" { burstFired = true; Haptics.shutter(); cam.renderer?.burn(); return }
                             if on && photoMode && !bursting { burstFired = true; startBurst() }
                         })
+                        .transformAnchorPreference(key: TipAnchorKey.self, value: .bounds) { d, a in if on { d["wshoot"] = a } }
                         .accessibilityElement()
                         .accessibilityLabel(on ? (recording ? "Stop" : photoMode ? "Take photo with \(it.name)" : "Record with \(it.name)") : it.name)
                         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
@@ -1489,6 +1498,7 @@ struct ContentView: View {
         }
         .frame(height: 84)
         .tipAnchor("burst")
+        .tipAnchor("wlooks")
         .task { await fillLookPics(); refreshLookPic(lookToken) }
         .onAppear {
             lookCentre = lookNowID
@@ -1504,6 +1514,9 @@ struct ContentView: View {
         .onChange(of: recording) { _, on in if on { shareToken += 1; shareURL = nil }; if on, lookCentre != lookNowID { lookCentre = lookNowID } }
     }
     @State private var nearShown = -1
+    @AppStorage("shootHintSeen") private var shootHintSeen = false
+    @AppStorage("welcomeDone") private var welcomeDone = false
+    @State private var welcomeStep = 0
     @State private var lookPics = 0
     /// (6 Dec, Pulkit's screenshot: the middle frame was a flat grey) a second after a look is put on, its frame gets a
     /// small picture of what the camera sees through it now, so the frame under your thumb always shows the real thing
@@ -1948,6 +1961,7 @@ struct ContentView: View {
     }
 
     private func shutterTap() {
+        if !shootHintSeen { withAnimation(.easeOut(duration: 0.3)) { shootHintSeen = true } }
         if burstFired { burstFired = false; return }          // the finger lifting after a burst is not a photo
         if bursting { return }
         if stylesOn && easyStyle == "burst" && !switching { startBurst(); return }     // (6 Dec) Burst in Easy: one press
@@ -2040,7 +2054,19 @@ struct ContentView: View {
     }
     private func tipLayer(_ anchors: [String: Anchor<CGRect>]) -> some View {
         GeometryReader { geo in
-            if let id = tipNow, tipsAllowed, let a = anchors[id], let t = Tip.all[id] {
+            // (6 Dec, Pulkit) the welcome first: three tips on the real screen, one after another
+            if !welcomeDone, Self.lookRing, easy, launched, !recording, !showMore, !developing, !showTweak,
+               welcomeStep < Tip.welcome.count, let a = anchors[Tip.welcome[welcomeStep]], let t = Tip.all[Tip.welcome[welcomeStep]] {
+                TipLayer(tip: t, rect: geo[a], size: geo.size, button: welcomeStep == Tip.welcome.count - 1 ? "Start shooting" : "Next",
+                         dots: (welcomeStep, Tip.welcome.count)) {
+                    tick()
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        if welcomeStep + 1 < Tip.welcome.count { welcomeStep += 1 } else { welcomeDone = true; queueTip(after: 20) }
+                    }
+                }
+                .id(welcomeStep)
+                .transition(.opacity)
+            } else if let id = tipNow, tipsAllowed, welcomeDone || !easy, let a = anchors[id], let t = Tip.all[id] {
                 TipLayer(tip: t, rect: geo[a], size: geo.size) { markTip(id); tick() }
                     .transition(.opacity)
             }

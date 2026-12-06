@@ -18,7 +18,12 @@ struct Tip {
         "light": Tip(title: "Light and contrast", text: "Slide up or down here for light. The left side of the picture does contrast.", kind: 1),
         "hold": Tip(title: "Before and after", text: "Hold the picture to see it without the film.", kind: 2),
         "burst": Tip(title: "Night burst", text: "Hold the shutter. Eight flashes become a loop you can share.", kind: 0),
+        // (6 Dec, Pulkit) the welcome, on first opening
+        "wlooks": Tip(title: "Pick a look", text: "Swipe the row of looks under the picture.", kind: 0),
+        "wshoot": Tip(title: "Tap to shoot", text: "The middle frame is the button.", kind: 0),
+        "wpro": Tip(title: "Pro has every setting", text: "Films, cameras, speed and colour.", kind: 0),
     ]
+    static let welcome = ["wlooks", "wshoot", "wpro"]
     /// shown one after another, with a pause between; "burst" waits for the first switch to photo
     static let general = ["strip", "camera", "films", "settings", "switch", "light", "hold"]
 }
@@ -33,7 +38,7 @@ struct TipAnchorKey: PreferenceKey {
 extension View {
     /// marks where on the screen a tip should point
     func tipAnchor(_ id: String) -> some View {
-        anchorPreference(key: TipAnchorKey.self, value: .bounds) { [id: $0] }
+        transformAnchorPreference(key: TipAnchorKey.self, value: .bounds) { $0[id] = $1 }
     }
 }
 
@@ -52,6 +57,8 @@ struct TipLayer: View {
     let tip: Tip
     let rect: CGRect
     let size: CGSize
+    var button = "Got it"
+    var dots: (Int, Int)? = nil                         // (6 Dec) the welcome: which of how many
     let done: () -> Void
     @State private var pulse = false
 
@@ -130,11 +137,15 @@ struct TipLayer: View {
             Text(tip.title).font(.headline).foregroundStyle(R8.text)
             Text(tip.text).font(.subheadline).foregroundStyle(R8.text.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
             HStack {
+                if let d = dots {
+                    HStack(spacing: 6) { ForEach(0..<d.1, id: \.self) { i in Circle().fill(i == d.0 ? R8.accent : R8.text.opacity(0.3)).frame(width: 6, height: 6) } }
+                }
                 Spacer()
                 Button(action: done) {
-                    Text("Got it").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
+                    Text(button).font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
                         .padding(.leading, 16).frame(height: 32)
                 }
+                .buttonStyle(GlassPress())
             }
         }
         .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 6)

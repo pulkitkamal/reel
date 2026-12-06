@@ -429,6 +429,7 @@ struct ShotPager: View {
         let stock = film.flatMap { FilmHeader.split($0.about).stock }
         return HStack(alignment: .center) {
             Button { dismiss() } label: { Image(systemName: "chevron.left").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true)) }
+            .buttonStyle(GlassPress())                          // (6 Dec) the same press as every button
             .accessibilityLabel("Back")
             .padding(.trailing, 6)
             VStack(alignment: .leading, spacing: 3) {

@@ -696,6 +696,7 @@ struct FilmPicker: View {
                 Spacer()
                 if tab == 0 { PickForMe().transition(.scale(scale: 0.6).combined(with: .opacity)) }
                 Button { dismiss() } label: { Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13)) }
+                    .buttonStyle(GlassPress())
                     .accessibilityLabel("Done")
             }
             .padding(.horizontal, 20).padding(.top, 26)
@@ -818,6 +819,7 @@ struct FilmPicker: View {
                     Text("More films, free").font(.footnote).foregroundStyle(Self.dim)
                     Spacer()
                     Button { fetch(more.map { $0.id }) } label: { Text("Get all").font(.footnote.weight(.semibold)).foregroundStyle(R8.accent).frame(height: 44) }
+                        .buttonStyle(GlassPress())
                 }
                 .padding(.top, 20)
                 ForEach(more, id: \.id) { f in
