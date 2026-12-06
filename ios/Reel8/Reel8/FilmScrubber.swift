@@ -130,6 +130,22 @@ struct FilmScrubber: View {
                 // lens rests at the very edge, and its swell was sliced flat there
                 .padding(.leading, moreLeft ? 0 : -16).padding(.trailing, moreRight ? 0 : -16))
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: pressing)
+            // (6 Dec, seen in the Simulator: burst, echo and loop were out of sight with nothing saying so) the icons-only
+            // strip shows a small arrow at an end where more choices wait; the films row's cut-off names already say it
+            .overlay(alignment: .trailing) {
+                if iconsOnly && moreRight {
+                    Image(systemName: "chevron.compact.right").font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(R8.text.opacity(0.55)).padding(.trailing, 3).allowsHitTesting(false).transition(.opacity)
+                }
+            }
+            .overlay(alignment: .leading) {
+                if iconsOnly && moreLeft {
+                    Image(systemName: "chevron.compact.left").font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(R8.text.opacity(0.55)).padding(.leading, 3).allowsHitTesting(false).transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: moreRight)
+            .animation(.easeOut(duration: 0.2), value: moreLeft)
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .local) { pt in
                 let x = pt.x - shift

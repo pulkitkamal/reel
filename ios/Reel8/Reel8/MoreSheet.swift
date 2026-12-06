@@ -324,6 +324,9 @@ struct MoreSheet: View {
         let n = Int((v * 100).rounded())
         if let f = e.fmt { return f(v) }
         if let l = e.left, let r = e.right { return n == 0 ? "None" : n > 0 ? "\(r) \(n)" : "\(l) \(-n)" }
+        // (6 Dec, seen in the Simulator: "0" and "None" side by side) at zero, a slider that only adds says None; one
+        // that starts from the film's own amount (it can go either way) says Normal; anything else is the number
+        if n == 0 { return e.lo < 0 ? "Normal" : "None" }
         return e.lo < 0 && n > 0 ? "+\(n)" : "\(n)"
     }
 
@@ -359,9 +362,11 @@ struct MoreSheet: View {
                     } label: {
                         VStack(spacing: 6) {
                             ZStack {
-                                // a small bright scene, so how much shows through each glass can be seen
-                                LinearGradient(colors: [Color(red: 0.98, green: 0.86, blue: 0.62), Color(red: 0.36, green: 0.42, blue: 0.62),
-                                                        Color(red: 0.95, green: 0.55, blue: 0.25)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                // (6 Dec, Pulkit: gradients are "not our style") a real picture from the camera behind each
+                                // glass, so how much shows through can be seen; plain dark until the camera has made one
+                                if let k = FilmPicker.kept.keys.sorted().first, let im = FilmPicker.kept[k] {
+                                    Image(uiImage: im).resizable().scaledToFill()
+                                } else { R8.backPillColour }
                                 Text("easy").font(R8.body).kerning(R8.bodyKern).foregroundStyle(R8.text)
                                     .frame(width: 64, height: 32)
                                     .background { R8GlassBase(shape: Capsule(), style: i, dark: glassDark) }

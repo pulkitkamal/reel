@@ -872,7 +872,9 @@ struct ContentView: View {
             }
             .font(.system(size: 10, weight: .medium, design: .monospaced))
             .lineLimit(1).minimumScaleFactor(0.8)
-            .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
+            // (6 Dec, seen in the Simulator: the orange line was lost on a bright window) a tight dark edge and a soft one
+            .shadow(color: .black.opacity(0.8), radius: 1, y: 0.5)
+            .shadow(color: .black.opacity(0.5), radius: 6)
             .frame(maxWidth: 200, alignment: .leading)
         }
         .contentShape(Rectangle())
