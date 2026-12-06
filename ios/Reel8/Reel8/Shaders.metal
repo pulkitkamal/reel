@@ -345,9 +345,37 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
 
 
 // (6 Dec) Easy's split and echo, on the finished picture (styleFS, after presentVS). p.x: 1 split, 2 echo
-fragment float4 styleFS(VOut in [[stage_in]], texture2d<float> cur [[texture(0)]], texture2d<float> held [[texture(1)]], constant float4 &p [[buffer(0)]]) {
+fragment float4 styleFS(VOut in [[stage_in]], texture2d<float> cur [[texture(0)]], texture2d<float> held [[texture(1)]],
+                        texture2d<float> held2 [[texture(2)]], constant float4 &p [[buffer(0)]]) {
     constexpr sampler s(address::clamp_to_edge, filter::linear);
     float2 uv = in.uv;
+    // (6 Dec) 3 prism: red now, green and blue from two moments before; still things look normal, moving edges turn rainbow
+    if (p.x > 2.5 && p.x < 3.5) {
+        return float4(cur.sample(s, uv).r, held.sample(s, uv).g, held2.sample(s, uv).b, 1.0);
+    }
+    // 4 beat: the frame holds and jumps on the beat; a warm light leak from the corner pulses with each kick (p.z)
+    if (p.x > 3.5 && p.x < 4.5) {
+        float3 c = held.sample(s, uv).rgb;
+        float2 d = (uv - float2(1.05, -0.05)) * float2(1.0, 0.8);
+        c += float3(1.0, 0.45, 0.12) * exp(-dot(d, d) * 3.0) * p.z * 0.9;
+        return float4(min(c, 1.0), 1.0);
+    }
+    // 5 burn: the held frame browns, then a hole bubbles open from the middle (p.y seconds since it stuck, p.w height / width)
+    if (p.x > 4.5) {
+        if (p.y < 0.0) { return float4(cur.sample(s, uv).rgb, 1.0); }
+        float t = p.y;
+        float3 c = held.sample(s, uv).rgb;
+        float2 a = float2(uv.x - 0.5, (uv.y - 0.5) * p.w);
+        float ang = atan2(a.y, a.x);
+        float wob = 0.035 * sin(ang * 9.0 + t * 7.0) + 0.02 * sin(ang * 23.0 - t * 11.0);
+        float g = max(t - 0.3, 0.0) / 1.6;
+        float rad = g * g * 1.3 + (g > 0.0 ? wob * min(g * 4.0, 1.0) : -1.0);
+        float d = length(a);
+        c = mix(c, c * float3(1.1, 0.72, 0.42), (1.0 - smoothstep(rad, rad + 0.16, d)) * min(t * 2.0, 1.0) * 0.85);
+        c = mix(c, float3(1.0, 0.55, 0.1), (1.0 - smoothstep(rad, rad + 0.03, d)));
+        c = mix(c, float3(1.0, 0.97, 0.9), (1.0 - smoothstep(rad - 0.045, rad - 0.01, d)));
+        return float4(c, 1.0);
+    }
     if (p.x < 1.5) {
         // split: the middle of the picture twice, side by side; now on the left, a moment ago on the right, a thin dark seam between
         bool right = uv.x > 0.5;

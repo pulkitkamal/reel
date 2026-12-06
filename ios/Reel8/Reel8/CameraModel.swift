@@ -406,6 +406,7 @@ final class CameraModel: NSObject, ObservableObject,
             renderer?.process(pb, time: CMSampleBufferGetPresentationTimeStamp(sb), hlg: hlg, gain: gain)
         } else {
             recorder.appendAudio(sb)
+            if renderer?.fxStyle == 4 { listenForBeat(sb) }
         }
     }
 }
@@ -433,4 +434,24 @@ extension CameraModel: AVCaptureSessionControlsDelegate {
     func sessionControlsWillEnterFullscreenAppearance(_ session: AVCaptureSession) {}
     func sessionControlsWillExitFullscreenAppearance(_ session: AVCaptureSession) {}
     func sessionControlsDidBecomeInactive(_ session: AVCaptureSession) {}
+
+    // (6 Dec) Beat: a kick is a sudden jump in loudness over the last second's average, at most about 4 a second
+    private var loudAvg: Float = 0, lastKick = 0.0
+    private func listenForBeat(_ sb: CMSampleBuffer) {
+        guard let fd = CMSampleBufferGetFormatDescription(sb), let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee,
+              let block = CMSampleBufferGetDataBuffer(sb) else { return }
+        var len = 0; var ptr: UnsafeMutablePointer<Int8>?
+        guard CMBlockBufferGetDataPointer(block, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &len, dataPointerOut: &ptr) == noErr, let ptr else { return }
+        var sum: Float = 0, n = 0
+        if asbd.mFormatFlags & kAudioFormatFlagIsFloat != 0 {
+            ptr.withMemoryRebound(to: Float.self, capacity: len / 4) { f in for i in stride(from: 0, to: len / 4, by: 2) { sum += f[i] * f[i]; n += 1 } }
+        } else {
+            ptr.withMemoryRebound(to: Int16.self, capacity: len / 2) { f in for i in stride(from: 0, to: len / 2, by: 2) { let v = Float(f[i]) / 32768; sum += v * v; n += 1 } }
+        }
+        guard n > 0 else { return }
+        let loud = (sum / Float(n)).squareRoot()
+        let now = CACurrentMediaTime()
+        if loud > 0.02 && loud > loudAvg * 1.6 && now - lastKick > 0.25 { lastKick = now; renderer?.beat() }
+        loudAvg = loudAvg * 0.95 + loud * 0.05
+    }
 }

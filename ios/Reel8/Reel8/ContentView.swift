@@ -56,12 +56,16 @@ struct ContentView: View {
         ("Split", "Two moments side by side: now, and a moment ago."),
         ("Echo", "Moving things and lights leave ghost trails."),
         ("Loop", "A short clip that plays forward, then back."),
+        ("Prism", "Colours from three moments. Anything that moves leaves a rainbow edge."),
+        ("Beat", "The picture jumps with the music, and a warm light pulses on each beat."),
+        ("Burn", "While filming, hold the button: the frame sticks and melts, then runs on."),
     ]
     /// (6 Dec) the ways of shooting in Easy, each with its sign: (id, its note in modeWords, name, icon)
     static let styles: [(id: String, note: Int, name: String, icon: String)] = [
         ("video", 0, "Video", "video"), ("photo", 2, "Photo", "camera"), ("step", 1, "Step", "square.on.square.dashed"),
         ("burst", 3, "Burst", "square.stack.3d.down.right"), ("split", 4, "Split", "rectangle.split.2x1"),
         ("echo", 5, "Echo", "figure.walk.motion"), ("loop", 6, "Loop", "repeat"),
+        ("prism", 7, "Prism", "camera.filters"), ("beat", 8, "Beat", "waveform"), ("burn", 9, "Burn", "flame"),
     ]
     @AppStorage("easyStyle") private var easyStyle = "video"
     @State private var coverMode: Bool?                      // the Easy or Pro card, while the picture slides from one to the other
@@ -1334,7 +1338,7 @@ struct ContentView: View {
         photoMode = id == "photo" || id == "burst"
         stepPrint = id == "step" ? max(1, stepStrength) : 0
         cam.renderer?.step = stepPrint
-        cam.renderer?.fxStyle = id == "split" ? 1 : id == "echo" ? 2 : 0
+        cam.renderer?.fxStyle = ["split": 1, "echo": 2, "prism": 3, "beat": 4, "burn": 5][id] ?? 0
     }
     private func pickStyle(_ st: (id: String, note: Int, name: String, icon: String)) {
         guard !recording, !bursting, st.id != easyStyle else { return }
@@ -1455,6 +1459,7 @@ struct ContentView: View {
                             else { tick(); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
                         }
                         .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                            if on && recording && easyStyle == "burn" { burstFired = true; Haptics.shutter(); cam.renderer?.burn(); return }
                             if on && photoMode && !bursting { burstFired = true; startBurst() }
                         })
                         .accessibilityElement()

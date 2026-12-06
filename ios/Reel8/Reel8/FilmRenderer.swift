@@ -102,6 +102,15 @@ final class FilmRenderer {
     private var fxHold: MTLTexture?                     // echo: the trails so far; split: the moment held on the right
     private var fxOut: MTLTexture?
     private var fxHoldT = 0.0, fxLast = 0
+    private var fxHold2: MTLTexture?                    // prism: the moment before the held one
+    private let fxLock = NSLock()
+    private var beatAt = 0.0, beatTaken = 0.0           // beat: when the microphone last heard a kick; when the frame last jumped
+    private var burnAt: Double?                         // burn: when the frame stuck in the gate
+    private var burnFresh = false
+    /// (6 Dec) the microphone heard a beat (from the audio queue)
+    func beat() { fxLock.lock(); beatAt = CACurrentMediaTime(); fxLock.unlock() }
+    /// (6 Dec) burn: the frame sticks and melts, then the film runs on
+    func burn() { fxLock.lock(); if burnAt == nil { burnAt = CACurrentMediaTime(); burnFresh = true }; fxLock.unlock() }
     var scaleTo: (Int, Int)?                          // Safari scales a bigger camera mode down to this size
 
     private struct ScreenP { var shot: SIMD4<Float>; var fill: SIMD4<Float>; var frame: SIMD4<Float> }
@@ -678,27 +687,40 @@ final class FilmRenderer {
         let st = fxStyle
         defer { fxLast = st }
         guard st != 0, let pso = fxPSO else { return }
+        let now0 = CACurrentMediaTime()
+        fxLock.lock()
+        if let b = burnAt, now0 - b > 2.3 { burnAt = nil }
+        let burnT = burnAt.map { now0 - $0 }, burnNew = burnFresh, beatT = beatAt
+        burnFresh = false
+        fxLock.unlock()
+        if st == 5 && burnT == nil { return }                                        // burn waits for the press: nothing to draw
         var fresh = st != fxLast
-        if fxHold?.width != W || fxHold?.height != H || fxOut?.width != W || fxOut?.height != H {
+        if fxHold?.width != W || fxHold?.height != H || fxOut?.width != W || fxOut?.height != H || fxHold2?.width != W || fxHold2?.height != H {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: W, height: H, mipmapped: false)
             d.usage = [.renderTarget, .shaderRead]; d.storageMode = .private
-            fxHold = device.makeTexture(descriptor: d); fxOut = device.makeTexture(descriptor: d); fresh = true
+            fxHold = device.makeTexture(descriptor: d); fxOut = device.makeTexture(descriptor: d); fxHold2 = device.makeTexture(descriptor: d); fresh = true
         }
-        guard let hold = fxHold, let out = fxOut else { return }
-        let now = CACurrentMediaTime()
-        if fresh, let b = cb.makeBlitCommandEncoder() { b.copy(from: screen, to: hold); b.endEncoding(); fxHoldT = now }
+        guard let hold = fxHold, let hold2 = fxHold2, let out = fxOut else { return }
+        let now = now0
+        let jump = st == 4 && (beatT > beatTaken || now - fxHoldT > 0.7)           // beat: on each kick, or now and then in quiet
+        if jump { beatTaken = max(beatT, beatTaken) }
+        if fresh || burnNew || jump, let b = cb.makeBlitCommandEncoder() {
+            b.copy(from: screen, to: hold); if fresh { b.copy(from: screen, to: hold2) }; b.endEncoding(); fxHoldT = now
+        }
         let rp = MTLRenderPassDescriptor()
         rp.colorAttachments[0].texture = out; rp.colorAttachments[0].loadAction = .dontCare; rp.colorAttachments[0].storeAction = .store
         guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return }
-        var p = SIMD4<Float>(Float(st), 0, 0, 0)
+        let kick = Float(max(0, 1 - (now - beatT) / 0.35))
+        var p = SIMD4<Float>(Float(st), Float(burnT ?? -1), kick, Float(H) / Float(max(W, 1)))
         enc.setRenderPipelineState(pso)
-        enc.setFragmentTexture(screen, index: 0); enc.setFragmentTexture(hold, index: 1)
+        enc.setFragmentTexture(screen, index: 0); enc.setFragmentTexture(hold, index: 1); enc.setFragmentTexture(hold2, index: 2)
         enc.setFragmentBytes(&p, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
         enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         enc.endEncoding()
         guard let b = cb.makeBlitCommandEncoder() else { return }
         if st == 2 { b.copy(from: out, to: hold) }                                  // echo: the trails carry on
-        else if now - fxHoldT > 1.2 { b.copy(from: screen, to: hold); fxHoldT = now } // split: a new moment every 1.2 s
+        else if st == 3 { if now - fxHoldT > 0.08 { b.copy(from: hold, to: hold2); b.copy(from: screen, to: hold); fxHoldT = now } }   // prism: two moments a beat apart
+        else if st == 1 && now - fxHoldT > 1.2 { b.copy(from: screen, to: hold); fxHoldT = now } // split: a new moment every 1.2 s
         b.copy(from: out, to: screen)
         b.endEncoding()
     }
