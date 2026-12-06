@@ -1124,7 +1124,7 @@ struct ContentView: View {
                 ForEach(Array(stops.enumerated()), id: \.offset) { i, n in
                     Text(zoomName(n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit()
                         // (6 Dec, Pulkit's "0.55x") hidden as soon as the pill starts to cover it, back once it is clear
-                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(i) - at) - 0.85) / 0.25)))))
+                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(i) - at) - 0.8) / 0.15)))))
                         .scaleEffect(1 + 0.12 * max(0, 1 - abs(abs(CGFloat(i) - at) - 0.8) / 0.6))       // lifts a little as the lens comes near
                         .offset(y: -2 * max(0, 1 - abs(abs(CGFloat(i) - at) - 0.8) / 0.6))
                         .position(x: first + slot * CGFloat(i), y: g.size.height / 2)
