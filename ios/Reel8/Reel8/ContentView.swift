@@ -172,11 +172,7 @@ struct ContentView: View {
                 Group {
                     if showMore {
                         // settings take the place of the buttons; the picture moves up and stays whole (3 Dec, Pulkit's idea)
-                        MoreSheet(developing: developing, look: $look, cam: cam, film: film,
-                                  fps: Binding(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) }),
-                                  shape: $shape, recording: recording, inline: true,
-                                  onTestSheet: testSheetAction,
-                                  onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
+                        moreSheet
                             .fixedSize(horizontal: false, vertical: true)    // settings take what they need; the picture takes the rest
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     } else {
@@ -1278,6 +1274,13 @@ struct ContentView: View {
     static var modeSwipe: Bool { lookRing && !oneMode }              // the easy / pro switch and its swipe
     private var readoutOn: Bool { Self.lookRing && (Self.oneMode ? showNumbers : !easy) }
     private var camOn: Bool { (Self.oneMode || !easy) && !Self.unified }
+    /// All settings, under the picture (its own property, so the camera screen stays quick for the compiler)
+    private var moreSheet: some View {
+        let fpsBinding = Binding<Int>(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) })
+        let done: () -> Void = { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } }
+        return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
+                         shape: $shape, recording: recording, inline: true, onTestSheet: testSheetAction, onDone: done)
+    }
     private var testSheetAction: (() -> Void)? {
         guard Self.oneMode else { return nil }
         return { makeTestSheet() }
