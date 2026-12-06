@@ -299,10 +299,7 @@ struct ContentView: View {
         .onChange(of: shape) { _, s in cam.setShape(s); UserDefaults.standard.set(s, forKey: "shape") }
         // another side or phone has other lenses: the zoom comes back inside what this one offers
         .onChange(of: shotTag, initial: true) { _, t in Shots.nowTag = t }
-        .onChange(of: cam.zoomStops) { _, st in
-            let z = min(st.last ?? 4, max(st.first ?? 1, zoom))
-            if z != zoom { zoomGoal = nil; zoom = z; cam.setZoom(z) }
-        }
+        .onChange(of: cam.zoomStops) { _, st in fitZoom(st) }
         .onChange(of: zoomGoal) { _, g in
             // (6 Dec, night audit) a tapped zoom used to glide by changing `zoom` on every screen refresh, which rebuilt the
             // whole camera screen up to 120 times a second and locked the camera for each step. Now the camera glides by
@@ -828,6 +825,13 @@ struct ContentView: View {
     }
 
     /// every film on the picture the camera sees now, as one image in Shots and in Photos (see TestSheet)
+    /// another side or phone has other lenses: the zoom comes back inside what this one offers (a function of its own,
+    /// so the camera screen's long list of reactions stays quick for the compiler)
+    private func fitZoom(_ st: [CGFloat]) {
+        let hi: CGFloat = st.last ?? 4, lo: CGFloat = st.first ?? 1
+        let z: CGFloat = min(hi, max(lo, zoom))
+        if z != zoom { zoomGoal = nil; zoom = z; cam.setZoom(z) }
+    }
     private func makeTestSheet() {
         guard !recording, !developing, !testing else { return }
         testing = true
