@@ -176,6 +176,9 @@ struct ContentView: View {
                             VStack(spacing: 16) {
                                 if developing { filmRow; developHint; developRow }
                                 else if easy && showTweak { tweakPanel }
+                                // (6 Dec, Pulkit: "easy mode and pro mode have crazy layout diff") one layout for both: the styles,
+                                // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
+                                else if Self.unified && Self.lookRing { styleRow; lookRingRow; lookPillRow }
                                 else if easy { styleRow; lookRingRow; lookPillRow }
                                 else if Self.lookRing { filmRow; controlRow; bottomRow }
                                 else { filmRow; controlRow; bottomRow }
@@ -257,7 +260,7 @@ struct ContentView: View {
             }
             cam.showFilm(filmIndex)
             cam.setWhiteBalance(UserDefaults.standard.integer(forKey: "whiteBalance")); cam.renderer?.step = UserDefaults.standard.integer(forKey: "stepPrint")
-            if easy { applyStyle(easyStyle) }                 // (6 Dec, audit) Split or Echo comes back on at launch too
+            if stylesOn { applyStyle(easyStyle) }                 // (6 Dec, audit) Split or Echo comes back on at launch too
             // "My films" (4 Dec): a starter ten the first time; an older, longer list of stars is cut to ten
             let mine = MoreSheet.favList(favs).filter { id in Films.all.contains { $0.id == id } }
             if mine.isEmpty { favs = MoreSheet.starter.joined(separator: ",") }
@@ -450,13 +453,17 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .topLeading) {                  // (5 Dec, Pulkit) "small film type text written on top left. bit faded."
-                        if !showMore && !developing && !recording { filmLabel.padding(.leading, 16).padding(.top, 6).transition(.opacity) }
+                        if !showMore && !developing && !recording {
+                            // (6 Dec) one layout: in Pro the camera takes the label's place, a glass pill level with easy/pro
+                            if Self.unified && Self.lookRing && !easy { camButton.padding(12).transition(.opacity) }
+                            else { filmLabel.padding(.leading, 16).padding(.top, 6).transition(.opacity) }
+                        }
                     }
 
                     .overlay(alignment: .bottomLeading) {
                         if !showMore && !developing {
                             if !Self.lookRing { shapeButton.padding(12).transition(.opacity) }
-                            else if !easy { camButton.padding(12).transition(.opacity) }   // Pro only: the camera, by its full name
+                            else if !easy && !Self.unified { camButton.padding(12).transition(.opacity) }   // Pro only: the camera, by its full name
                         }
                     }
                     .overlay(alignment: .bottomLeading) {
@@ -490,7 +497,7 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit: "the extended zoom looks very weird") in Easy the
-                        if easy && !showMore && !developing {             // zoom is a small pill on the foot of the picture, as in Apple's Camera
+                        if (easy || Self.unified) && Self.lookRing && !showMore && !developing {             // zoom is a small pill on the foot of the picture, as in Apple's Camera
                             zoomPills.frame(width: CGFloat(cam.zoomStops.count) * 50 + 8).padding(.bottom, 12).transition(.opacity)
                         }
                     }
@@ -1131,6 +1138,25 @@ struct ContentView: View {
     //   3 everything: "All settings" opens the settings as before (camera, film, lens, wear, lab).
     // The camera button, the film row and the drawer leave the main screen. Set lookRing to false and the screen is as it was.
     static let lookRing = true
+    static let unified = true
+    /// the row of ways to shoot is on screen (Easy, or both modes in the one layout)
+    private var stylesOn: Bool { Self.lookRing && (easy || Self.unified) }
+    /// what spins round the shutter: the looks in Easy; in Pro the films in the row, then a plus to add films
+    private var ringList: [(id: String, name: String, recipe: Recipe?, colours: [Color])] {
+        guard Self.unified, !easy else { return ringItems }
+        return visibleFilms.map { ("film:" + Films.all[$0].id, Films.all[$0].name, nil, [Color(white: 0.28), Color(white: 0.5)]) }
+            + [("add", "Add films", nil, [Color(white: 0.16), Color(white: 0.22)])]
+    }
+    private var ringNowID: String { Self.unified && !easy ? "film:" + film.id : lookNowID }
+    private var ringNowName: String { Self.unified && !easy ? film.name : lookNowName }
+    private func ringPut(_ id: String) {
+        guard Self.unified, !easy else { putOnLook(id); return }
+        guard !recording else { return }
+        if id == "add" { showTray = true; tick(); lookCentre = ringNowID; return }
+        if id.hasPrefix("film:"), let i = Films.all.firstIndex(where: { "film:" + $0.id == id }), i != filmIndex {
+            filmIndex = i; recipeNow = ""                    // a film picked by hand: no look is on any more
+        }
+    }
     // (6 Dec, Pulkit: "B lens and easy pro toggle") Easy: the lenses round the shutter. Pro: the film row, camera and every setting.
     @AppStorage("proMode") private var proMode = false
     @Namespace private var modeNS
@@ -1171,10 +1197,12 @@ struct ContentView: View {
         let hub = size * 0.26
         return ZStack {
             LinearGradient(colors: item.colours, startPoint: .top, endPoint: .bottom)
-            if let f = item.recipe?.film, let im = FilmPicker.kept[f] {
+            if let f = item.recipe?.film ?? (item.id.hasPrefix("film:") ? String(item.id.dropFirst(5)) : nil), let im = FilmPicker.kept[f] {
                 Image(uiImage: im).resizable().scaledToFill()
             }
-            if item.recipe == nil {
+            if item.id == "add" {
+                Image(systemName: "plus").font(R8.iconRow).foregroundStyle(R8.text)
+            } else if item.id == Self.mineKey {
                 Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(R8.text)
             } else {
                 ReelHub().fill(Color(white: 0.1), style: FillStyle(eoFill: true))
@@ -1211,7 +1239,8 @@ struct ContentView: View {
     }
     private func setMode(_ pro: Bool) {
         withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { proMode = pro; showTweak = false }
-        if pro {                                           // Pro keeps its own three ways; the Easy-only ones go back to video
+        if Self.unified { applyStyle(easyStyle) }          // one layout: the same ways to shoot in both modes
+        else if pro {                                      // Pro keeps its own three ways; the Easy-only ones go back to video
             cam.renderer?.fxStyle = 0
             if ["split", "echo", "loop"].contains(easyStyle) { photoMode = false; stepPrint = 0; cam.renderer?.step = 0 }
         } else { applyStyle(easyStyle) }
@@ -1305,8 +1334,8 @@ struct ContentView: View {
             ZStack {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: gap) {
-                        ForEach(ringItems, id: \.id) { it in
-                            let on = it.id == (lookCentre ?? lookNowID)
+                        ForEach(ringList, id: \.id) { it in
+                            let on = it.id == (lookCentre ?? ringNowID)
                             lookCircle(it, size: item)
                                 .scaleEffect(on ? 1 : 0.78)
                                 .opacity(on ? 1 : 0.85)
@@ -1320,6 +1349,8 @@ struct ContentView: View {
                     .scrollTargetLayout()
                 }
                 .scrollIndicators(.hidden)
+                .id(easy)                                        // looks and films are two sets: the swap turns them over
+                .transition(.asymmetric(insertion: .scale(scale: 0.6).combined(with: .opacity), removal: .opacity))
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $lookCentre, anchor: .center)
                 .contentMargins(.horizontal, (g.size.width - item) / 2, for: .scrollContent)
@@ -1333,18 +1364,20 @@ struct ContentView: View {
         }
         .frame(height: 84)
         .onAppear {
-            lookCentre = lookNowID                            // back from Pro: the lens under the ring is the one that is on
+            lookCentre = ringNowID                            // the circle under the ring is the one that is on
             for t in ["strip", "camera", "films", "settings"] { markTip(t) }       // their buttons are not on this screen
         }
         .onChange(of: lookCentre) { _, id in
-            guard let id, id != lookNowID else { return }
+            guard let id, id != ringNowID else { return }
             Haptics.tick()
             lookToken += 1
             let t = lookToken
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if t == lookToken, lookCentre == id { putOnLook(id) } }   // only once it has come to rest
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if t == lookToken, lookCentre == id { ringPut(id) } }   // only once it has come to rest
         }
-        .onChange(of: recipeNow) { _, _ in if lookCentre != lookNowID { lookCentre = lookNowID } }
-        .onChange(of: recording) { _, on in if on, lookCentre != lookNowID { lookCentre = lookNowID } }
+        .onChange(of: recipeNow) { _, _ in if lookCentre != ringNowID { lookCentre = ringNowID } }
+        .onChange(of: filmIndex) { _, _ in if lookCentre != ringNowID { lookCentre = ringNowID } }
+        .onChange(of: proMode) { _, _ in lookCentre = ringNowID }
+        .onChange(of: recording) { _, on in if on, lookCentre != ringNowID { lookCentre = ringNowID } }
     }
 
     /// The shutter as a ring over the circle that is on, so the look shows through it. Filming: the orange square, as before.
@@ -1382,12 +1415,12 @@ struct ContentView: View {
             shotsButton
             Button {
                 guard !recording else { return }
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }; tick()
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { if easy || !Self.unified { showTweak = true } else { showMore = true } }; tick()   // Pro: every setting
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(R8.accent)
-                    Text(lookNowName).font(R8.body).kerning(R8.bodyKern).lineLimit(1)
-                        .contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: lookNowName)
+                    Text(ringNowName).font(R8.body).kerning(R8.bodyKern).lineLimit(1)
+                        .contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: ringNowName)
                 }
                 .foregroundStyle(R8.text)
                 .padding(.horizontal, 18).frame(maxWidth: .infinity).frame(height: R8.round)
@@ -1395,7 +1428,7 @@ struct ContentView: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(GlassPress())
-            .accessibilityLabel("\(lookNowName). Change the look")
+            .accessibilityLabel("\(ringNowName). Change")
             flipButton
         }
         .frame(height: R8.round)
@@ -1643,7 +1676,7 @@ struct ContentView: View {
     private func shutterTap() {
         if burstFired { burstFired = false; return }          // the finger lifting after a burst is not a photo
         if bursting { return }
-        if easy && easyStyle == "burst" && !switching { startBurst(); return }     // (6 Dec) Burst in Easy: one press
+        if stylesOn && easyStyle == "burst" && !switching { startBurst(); return }     // (6 Dec) Burst in Easy: one press
         if switching { return }                               // (5 Dec, audit) mid camera change: the shot would be taken with the camera half set up
         if photoMode {
             Haptics.shutter()
@@ -1670,7 +1703,7 @@ struct ContentView: View {
         if recording {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = false }
             Haptics.recStop()
-            let name = film.name, f = fps, loop = easy && easyStyle == "loop"
+            let name = film.name, f = fps, loop = stylesOn && easyStyle == "loop"
             loopToken += 1
             cam.stopRecording { url in DispatchQueue.main.async {
                 guard let url else { say(cam.clipWasTooShort ? "Too short to keep" : "Could not keep the clip."); return }
@@ -1689,7 +1722,7 @@ struct ContentView: View {
             // (4 Dec) the button answers at once; the movie file is set up off to the side, so the screen never freezes
             recStart = Date()
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = true }
-            if easy && easyStyle == "loop" {                  // a loop is two seconds: it stops by itself
+            if stylesOn && easyStyle == "loop" {                  // a loop is two seconds: it stops by itself
                 loopToken += 1
                 let t = loopToken
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { if recording && loopToken == t { shutterTap() } }
