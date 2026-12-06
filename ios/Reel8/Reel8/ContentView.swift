@@ -1774,6 +1774,7 @@ struct ContentView: View {
     private var lookPillRow: some View {
         HStack(spacing: 12) {
             shotsButton
+            if Self.oneMode { Spacer(minLength: 0) }                            // (6 Dec, Pulkit: "too much blank space") the pill hugs its words, centred
             Button {
                 guard !recording else { return }
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { if easy || !Self.unified { showTweak = true } else { showMore = true } }; tick()   // Pro: every setting
@@ -1787,13 +1788,14 @@ struct ContentView: View {
                     }
                 }
                 .foregroundStyle(R8.text)
-                .padding(.horizontal, 18).frame(maxWidth: .infinity).frame(height: R8.round)
+                .padding(.horizontal, 18).frame(maxWidth: Self.oneMode ? nil : .infinity).frame(height: R8.round)
                 .containerGlass(Capsule())
                 .contentShape(Capsule())
             }
             .buttonStyle(GlassPress())
             .tipAnchor("wmore")
             .accessibilityLabel("\(ringNowName). Change")
+            if Self.oneMode { Spacer(minLength: 0) }
             flipButton
         }
         .frame(height: R8.round)
