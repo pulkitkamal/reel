@@ -1017,7 +1017,7 @@ struct ContentView: View {
     /// long lens is left off until the zoom goes past 2x, then it slides in at the end
     private var zoomShown: [CGFloat] {
         let all = cam.zoomStops
-        guard all.count > 2, let top = all.last, top > 2.05, zoom <= 2.01 else { return all }
+        guard easy, all.count > 2, let top = all.last, top > 2.05, zoom <= 2.01 else { return all }   // Pro keeps every stop
         return all.filter { $0 <= 2.01 }
     }
     private var zoomMin: CGFloat { cam.zoomStops.first ?? 1 }
