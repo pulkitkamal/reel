@@ -457,6 +457,7 @@ struct ContentView: View {
                         if !showMore && !developing && !recording {
                             // (6 Dec) one layout: in Pro the camera takes the label's place, a glass pill level with easy/pro
                             if Self.unified && Self.lookRing && !easy { camButton.padding(12).transition(.opacity) }
+                            else if Self.lookRing && !easy { proReadout.padding(.leading, 16).padding(.top, 12).transition(.opacity) }
                             else { filmLabel.padding(.leading, 16).padding(.top, 6).transition(.opacity) }
                         }
                     }
@@ -821,6 +822,33 @@ struct ContentView: View {
         say(paused ? "Paused" : "Recording")
     }
     /// the film in use, small and faint in the picture's top left: its name and its type ("velo · 250D")
+    /// (6 Dec, Pulkit: "things like Mina and the log profile... specifications like you get on zoom lenses, the pro
+    /// cameras") Pro's readout on the picture, in small monospace capitals: the film and its stock, the camera; then the
+    /// live numbers (frames a second, ISO, shutter, colour of the light, exposure), read once a second. Hold for the test sheet.
+    private var proReadout: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            let r = cam.readout
+            let ev = look.ev
+            let evText = abs(ev) < 0.05 ? "±0EV" : String(format: "%+.1fEV", ev)
+            let shutter = r.map { $0.shutter > 0 ? "1/\(Int((1 / $0.shutter).rounded()))" : "" } ?? ""
+            let line2 = ["\(fps)FPS", r.map { "ISO \($0.iso)" } ?? "", shutter, r.map { "\($0.kelvin)K" } ?? "", evText]
+                .filter { !$0.isEmpty }.joined(separator: " ")
+            let stock = film.id.lowercased() == film.name.lowercased() ? "" : " " + film.id
+            VStack(alignment: .leading, spacing: 3) {
+                Text((film.name + stock + " · " + camera.name).uppercased())
+                    .foregroundStyle(.white.opacity(0.85))
+                Text(line2.uppercased()).foregroundStyle(R8.accent)
+            }
+            .font(.system(size: 10, weight: .medium, design: .monospaced))
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
+            .frame(maxWidth: 200, alignment: .leading)
+        }
+        .contentShape(Rectangle())
+        .onLongPressGesture(minimumDuration: 0.8) { makeTestSheet() }
+        .accessibilityElement(children: .combine)
+    }
+
     private var filmLabel: some View {
         // (later, Pulkit: "Plastic cam / kiwi c200") the camera, then the film's name and type
         let type = film.id.lowercased() == film.name.lowercased() ? "" : " \(film.id.lowercased())"

@@ -286,6 +286,11 @@ final class CameraModel: NSObject, ObservableObject,
     func pauseRecording(_ on: Bool) { recorder.pause(on) }
     /// (5 Dec, Auto film) What the light is like: how hard the camera is working to see (ISO x shutter time: small in
     /// sun, large in the dark) and the colour of the light in kelvin (low for lamps, high for shade).
+    /// (6 Dec) the live numbers for Pro's readout: ISO, shutter time in seconds, colour of the light in kelvin
+    var readout: (iso: Int, shutter: Double, kelvin: Int)? {
+        guard let dev = device, let l = light else { return nil }
+        return (Int(dev.iso.rounded()), dev.exposureDuration.seconds, Int((l.kelvin / 100).rounded()) * 100)
+    }
     var light: (work: Double, kelvin: Double)? {
         guard let dev = device else { return nil }
         // (5 Dec, the app stopped dead here on the phone) while the camera is still settling its colour, its numbers can be
