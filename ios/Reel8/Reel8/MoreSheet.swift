@@ -102,7 +102,8 @@ struct MoreSheet: View {
     @Namespace private var tabNS
     // the extras (3 Dec), kept apart from the look so older saved looks still load
     @AppStorage("whirr") private var whirr = false
-    @AppStorage("solidGlass") private var solidGlass = false
+    @AppStorage("glassStyle") private var glassStyle = 0
+    @AppStorage("glassDark") private var glassDark = 0.3
     @AppStorage("favs") private var favs = ""
     @AppStorage("filmShow") private var filmShow = "all"
     private var starred: Bool { Self.favList(favs).contains(film.id) }
@@ -340,6 +341,60 @@ struct MoreSheet: View {
             if stepPrint > 0 { stepPrint = i + 1; cam.renderer?.step = i + 1 }
         }
     }
+    /// (6 Dec, Pulkit: "a visual control in settings") the buttons' material, seen before it is chosen: three small
+    /// pictures, each with a pill in that look over it, and how dark the glass is. Every pill in the app follows at once.
+    private var glassPick: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                named("Buttons")
+                Spacer()
+                Text(["Glass", "Liquid", "Solid"][min(glassStyle, 2)]).font(.caption).foregroundStyle(R8.accent)
+            }
+            HStack(spacing: 10) {
+                ForEach(0..<3, id: \.self) { i in
+                    let on = glassStyle == i
+                    Button {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { glassStyle = i }
+                        Haptics.tick()
+                    } label: {
+                        VStack(spacing: 6) {
+                            ZStack {
+                                // a small bright scene, so how much shows through each glass can be seen
+                                LinearGradient(colors: [Color(red: 0.98, green: 0.86, blue: 0.62), Color(red: 0.36, green: 0.42, blue: 0.62),
+                                                        Color(red: 0.95, green: 0.55, blue: 0.25)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                Text("easy").font(R8.body).kerning(R8.bodyKern).foregroundStyle(R8.text)
+                                    .frame(width: 64, height: 32)
+                                    .background { R8GlassBase(shape: Capsule(), style: i, dark: glassDark) }
+                            }
+                            .frame(height: 64)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(on ? R8.accent : Color.white.opacity(0.08), lineWidth: on ? 1.5 : 1))
+                            Text(["Glass", "Liquid", "Solid"][i]).font(.caption).foregroundStyle(on ? R8.accent : R8.text.opacity(0.6))
+                        }
+                    }
+                    .buttonStyle(GlassPress())
+                    .accessibilityLabel(["Glass", "Liquid", "Solid"][i])
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            VStack(spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    named("Darkness")
+                    Spacer()
+                    Text("\(Int((glassDark * 100).rounded()))").font(.footnote.monospaced())
+                        .contentTransition(.numericText(value: glassDark)).animation(.snappy(duration: 0.2), value: glassDark)
+                        .foregroundStyle(R8.accent)
+                }
+                RulerSlider(value: Binding(get: { Float(glassDark) }, set: { glassDark = Double($0) }), lo: 0,
+                            reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { glassDark = 0.3 }; Haptics.tick() })
+                    .frame(height: 22)
+                    .accessibilityElement().accessibilityLabel("Darkness").accessibilityValue("\(Int((glassDark * 100).rounded()))")
+            }
+        }
+        .padding(.vertical, 14)
+    }
+
     /// Wear: what the camera and the film's handling add
     private var wearSwitches: some View {
         VStack(spacing: 0) {
@@ -349,7 +404,7 @@ struct MoreSheet: View {
             divider
             switchRow("Camera whirr", $whirr)
             divider
-            switchRow("Solid buttons", $solidGlass)           // (6 Dec, Pulkit) off: clear liquid glass; on: the solid dark base
+            glassPick
         }
         .tint(R8.accent).padding(.top, 8)
     }

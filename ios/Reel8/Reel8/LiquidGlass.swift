@@ -319,21 +319,24 @@ extension R8 {
 }
 
 
-/// (6 Dec, Pulkit) one material for every pill, round button and readout, in either of two looks, chosen in
-/// Settings › Wear › Solid buttons:
-/// - liquid (default, "darker glass, more liquid glass, less frosted"): Apple's CLEAR glass, tinted dark. It bends what
-///   is behind it and is not frosted, so the picture shows through, darkened.
-/// - solid: the dark base (#121212 at 85%) under the glass, so it looks the same on black and over any picture.
+/// (6 Dec, Pulkit) one material for every pill, round button and readout, chosen in Settings › Wear › Buttons:
+/// 0 glass (as it was, and the default): Apple's glass, lightly tinted; 1 liquid: clear, unfrosted glass, tinted;
+/// 2 solid: a dark base under the glass, the same over any picture. Darkness sets how much dark is in it (0.3 as it was).
 struct R8GlassBase<S: InsettableShape>: View {
     var shape: S
-    @AppStorage("solidGlass") private var solid = false
+    var style: Int? = nil                      // a preview in Settings shows one look whatever is chosen
+    var dark: Double? = nil
+    @AppStorage("glassStyle") private var chosen = 0
+    @AppStorage("glassDark") private var chosenDark = 0.3
     var body: some View {
+        let st = style ?? chosen, d = dark ?? chosenDark
         ZStack {
-            if solid {
-                shape.fill(R8.backPillColour)
+            switch st {
+            case 1: Color.clear.liquidGlass(shape, tint: R8.backPillColour.opacity(d))
+            case 2:
+                shape.fill(R8.backPillColour.opacity(0.55 + 0.45 * d))
                 Color.clear.glass(shape, tint: R8.backPillColour.opacity(0.3))
-            } else {
-                Color.clear.liquidGlass(shape)
+            default: Color.clear.glass(shape, tint: R8.backPillColour.opacity(d))
             }
         }
         .allowsHitTesting(false)
@@ -342,9 +345,9 @@ struct R8GlassBase<S: InsettableShape>: View {
 
 extension View {
     /// Apple's clear (unfrosted) Liquid Glass, tinted dark; before iOS 26, the drawn dark pill.
-    @ViewBuilder func liquidGlass<S: InsettableShape>(_ shape: S) -> some View {
+    @ViewBuilder func liquidGlass<S: InsettableShape>(_ shape: S, tint: Color) -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) { self.glassEffect(.clear.tint(R8.liquidTint).interactive(), in: shape) }
+        if #available(iOS 26.0, *) { self.glassEffect(.clear.tint(tint).interactive(), in: shape) }
         else { self.background(BackPill(shape: shape)) }
         #else
         self.background(BackPill(shape: shape))
@@ -352,7 +355,3 @@ extension View {
     }
 }
 
-extension R8 {
-    /// the dark in the liquid glass: #121212 at 55%, enough to keep cream text readable over a bright picture
-    static let liquidTint = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0).opacity(0.55)
-}
