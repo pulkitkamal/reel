@@ -1781,10 +1781,10 @@ struct ContentView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(R8.accent)
                     Text(ringNowName).font(R8.body).kerning(R8.bodyKern).lineLimit(1)
+                        .contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: ringNowName)
                     if Self.oneMode {                                            // (6 Dec, B) the look names its camera
                         Text(camera.name).font(R8.small).foregroundStyle(R8.text.opacity(0.55)).lineLimit(1)
                     }
-                        .contentTransition(.opacity).animation(.easeOut(duration: 0.2), value: ringNowName)
                 }
                 .foregroundStyle(R8.text)
                 .padding(.horizontal, 18).frame(maxWidth: .infinity).frame(height: R8.round)
