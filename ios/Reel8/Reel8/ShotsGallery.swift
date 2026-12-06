@@ -400,19 +400,18 @@ struct ShotPager: View {
             }
     }
 
-    let order: [UUID]
+    /// (6 Dec, Pulkit: "if I click on one thumbnail something else opens") the pages are fixed when the shot opens. They
+    /// used to be worked out again each time the shots list changed (a small picture arriving, a save), and the page view
+    /// then jumped to another shot. Only a delete changes them now.
+    @State private var pages: [Shot]
     init(shots: Shots, start: UUID, order: [UUID] = [], say: @escaping (String) -> Void) {
-        self.shots = shots; self._current = State(initialValue: start); self.order = order; self.say = say
+        self.shots = shots; self._current = State(initialValue: start); self.say = say
+        var byID: [UUID: Shot] = [:]
+        for s in shots.list { byID[s.id] = s }
+        self._pages = State(initialValue: order.isEmpty ? shots.list : order.compactMap { byID[$0] })
     }
 
     private var shot: Shot? { shots.list.first { $0.id == current } }
-    /// the shots to page through, in the grid's order; a shot deleted since simply drops out
-    private var pages: [Shot] {
-        guard !order.isEmpty else { return shots.list }
-        var byID: [UUID: Shot] = [:]
-        for s in shots.list { byID[s.id] = s }
-        return order.compactMap { byID[$0] }
-    }
 
     // (4 Dec, Pulkit) made to match the rest: the film's name and the real film it is based on, an orange Done,
     // the shot with rounded corners, and Share / Save / Delete in words under it.
@@ -499,8 +498,9 @@ struct ShotPager: View {
                              confirm: {
                                  asking = false
                                  guard let s = shot else { return }
-                                 let i = pages.firstIndex(of: s) ?? 0
+                                 let i = pages.firstIndex { $0.id == s.id } ?? 0
                                  shots.delete(s)
+                                 pages.removeAll { $0.id == s.id }
                                  let left = pages
                                  if left.isEmpty { dismiss() } else { current = left[min(i, left.count - 1)].id }
                              },

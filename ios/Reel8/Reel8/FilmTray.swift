@@ -76,7 +76,7 @@ struct FilmTray: View {
         .presentationBackground(.black)
         .presentationCornerRadius(28)
         .task { await shoot() }
-        .onDisappear { cam.renderer?.quiet = false; cam.holdPicture(false); if Films.all.indices.contains(filmIndex) { cam.renderer?.film = Films.all[filmIndex] } }
+        .onDisappear { if busy { cam.pause(false); busy = false }; if Films.all.indices.contains(filmIndex) { cam.renderer?.film = Films.all[filmIndex] } }
     }
 
     /// (5 Dec, Pulkit: "we aren't showing any preview?") Films with no small picture yet get one now, from what the camera
@@ -87,22 +87,20 @@ struct FilmTray: View {
         guard !missing.isEmpty, !recording, let r = cam.renderer else { return }
         try? await Task.sleep(nanoseconds: 350_000_000)                     // the tray has finished sliding up
         if Task.isCancelled { return }
-        r.quiet = true; cam.holdPicture(true); busy = true
-        defer { busy = false }
+        cam.pause(true); busy = true
         for f in missing {
             if Task.isCancelled { break }
             r.film = f
             try? await Task.sleep(nanoseconds: 130_000_000)
-            let im: UIImage? = await withCheckedContinuation { c in r.takePhoto { c.resume(returning: $0) } }
+            let im = await r.grab()
             if let small = await im?.byPreparingThumbnail(ofSize: CGSize(width: 360, height: 640)) {
                 withAnimation(.easeOut(duration: 0.2)) { pics[f.id] = small }
                 FilmPicker.keep(f.id, small)
             }
         }
         if Films.all.indices.contains(filmIndex) { r.film = Films.all[filmIndex] }
-        cam.holdPicture(false)
         try? await Task.sleep(nanoseconds: 100_000_000)                     // one frame of the right film before the screen moves again
-        r.quiet = false
+        if busy { busy = false; cam.pause(false) }                          // the tray may have closed (and given it back) meanwhile
     }
 
     private func card(_ f: Film, on: Bool, full: Bool) -> some View {

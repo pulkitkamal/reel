@@ -372,6 +372,30 @@ final class CameraModel: NSObject, ObservableObject,
     private let holdLock = NSLock()
     private var holding = false
     private var held: CVPixelBuffer?
+    /// (6 Dec, Pulkit: "camera doesn't work") The screen is paused (held still, not drawn) while the app makes pictures for
+    /// itself: the film tray's previews, the test sheet, the looks' pictures. These used to each switch the pause on and
+    /// off on their own, so one could switch it off under another, or one that never finished left the camera frozen. Now
+    /// each asks for a pause and gives it back; the screen moves again when nobody holds one, and never later than 30 s.
+    private var pauses = 0
+    private var pauseGen = 0
+    func pause(_ on: Bool) {
+        let apply = { [weak self] in
+            guard let self else { return }
+            self.pauses = max(0, self.pauses + (on ? 1 : -1))
+            let p = self.pauses > 0
+            self.renderer?.quiet = p
+            self.holdPicture(p)
+            if p && on {
+                self.pauseGen += 1
+                let g = self.pauseGen
+                DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+                    guard let self, self.pauseGen == g, self.pauses > 0 else { return }
+                    self.pauses = 0; self.renderer?.quiet = false; self.holdPicture(false)
+                }
+            }
+        }
+        if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
+    }
     func holdPicture(_ on: Bool) { holdLock.lock(); holding = on; if !on { held = nil }; holdLock.unlock() }
 
     /// (4 Dec, Pulkit: "i'd like to be able to develop my film") A photo from the library takes the camera's place and

@@ -89,6 +89,15 @@ final class FilmRenderer {
     }
     /// (6 Dec) a picture for a look's frame: only when no real photo is waiting, and a real one asked for after it takes its place
     func takePeek(_ done: @escaping (UIImage?) -> Void) { lock.lock(); if photoWanted == nil { photoWanted = done }; lock.unlock() }
+    /// (6 Dec, Pulkit: "camera doesn't work") a picture for the app's own use (film previews, the test sheet), that always
+    /// answers: with the picture, or with nothing after a few seconds. Waiting for ever left the screen paused for good.
+    func grab(timeout: Double = 3) async -> UIImage? {
+        await withCheckedContinuation { c in
+            let once = Once()
+            takePhoto { im in if once.take() { c.resume(returning: im) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { if once.take() { c.resume(returning: nil) } }
+        }
+    }
     /// a clip starts: the web's film flare at the start of a roll (when "light leak" is on)
     func flashLeak() { lock.lock(); flareWanted = true; lock.unlock() }
     /// (5 Dec) which way round the film frame's picture sits: changes after each clip, so its hair is not always in one

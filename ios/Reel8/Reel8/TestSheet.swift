@@ -8,18 +8,17 @@ import UIKit
 enum TestSheet {
     static func make(cam: CameraModel, current: Film, title: String) async -> UIImage? {
         guard let r = cam.renderer else { return nil }
-        r.quiet = true; cam.holdPicture(true)
+        cam.pause(true)
         var cells: [(Film, UIImage)] = []
         for f in Films.all {
             r.film = f
             try? await Task.sleep(nanoseconds: 170_000_000)                 // a few frames, so the film has settled
-            let im: UIImage? = await withCheckedContinuation { c in r.takePhoto { c.resume(returning: $0) } }
+            let im = await r.grab()
             if let small = await im?.byPreparingThumbnail(ofSize: CGSize(width: 330, height: 440)) { cells.append((f, small)) }
         }
         r.film = current
-        cam.holdPicture(false)
         try? await Task.sleep(nanoseconds: 120_000_000)
-        r.quiet = false
+        cam.pause(false)
         guard !cells.isEmpty else { return nil }
         return draw(cells, title: title)
     }

@@ -45,14 +45,24 @@ final class Shots: ObservableObject {
         return u
     }()
     private static func thumbFile(_ url: URL) -> URL { thumbDir.appendingPathComponent(url.lastPathComponent + ".3.jpg") }   // (6 Dec) ".3": made again once, past the start flash
+    private static let thumbIO = DispatchQueue(label: "reel8.thumbs", qos: .userInitiated)
     private var asked: Set<URL> = []
     private var saveQueued = false
+    // (6 Dec, Pulkit on the phone: "gallery doesn't register taps, one thumbnail opens something else", "camera doesn't
+    // work") with ".3" every clip's small picture was made again, all of them at once: dozens of videos opened together,
+    // which took the phone's video chip from the camera, and each picture that arrived changed the shots list, so the
+    // whole Gallery (and an open shot's pages) was rebuilt under the finger, many times a second. Now clips are read one
+    // at a time, and the pictures that arrive are put on the list together, a few times a second at most.
+    private var clipQueue: [(Shot, Bool)] = []
+    private var clipBusy = false
+    private var pending: [UUID: (ratio: CGFloat?, secs: Double?)] = [:]
+    private var flushQueued = false
 
     /// Called as a shot comes onto the screen: its small picture is fetched from memory, or from disk, or made.
     func wantThumb(_ s: Shot) {
         if Self.thumbs.object(forKey: s.url as NSURL) != nil || asked.contains(s.url) { return }
         asked.insert(s.url)
-        DispatchQueue.global(qos: .userInitiated).async {
+        Self.thumbIO.async {                                    // (6 Dec) one reader, not one per tile on the screen
             if let t = UIImage(contentsOfFile: Self.thumbFile(s.url).path) {
                 DispatchQueue.main.async { self.setThumb(t, s, store: false) }
             } else if s.isPhoto {
@@ -66,15 +76,25 @@ final class Shots: ObservableObject {
     private func setThumb(_ t: UIImage, _ s: Shot, secs: Double? = nil, store: Bool = true) {
         Self.thumbs.setObject(t, forKey: s.url as NSURL)
         asked.remove(s.url)
-        if let i = list.firstIndex(where: { $0.id == s.id }) {
-            if t.size.height > 0 { list[i].ratio = t.size.width / t.size.height }
-            if let secs { list[i].secs = secs }
-            list[i].stamp += 1
-        }
+        pending[s.id] = (t.size.height > 0 ? t.size.width / t.size.height : nil, secs)
+        flushSoon()
         if store {
             let file = Self.thumbFile(s.url)
             DispatchQueue.global(qos: .utility).async { if let d = t.jpegData(compressionQuality: 0.8) { try? d.write(to: file) } }
             saveInfoSoon()
+        }
+    }
+    /// the pictures that arrived are put on the list in one change
+    private func flushSoon() {
+        guard !flushQueued else { return }
+        flushQueued = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            self.flushQueued = false
+            let p = self.pending; self.pending = [:]
+            guard !p.isEmpty else { return }
+            var l = self.list
+            for i in l.indices { if let c = p[l[i].id] { if let r = c.ratio { l[i].ratio = r }; if let x = c.secs { l[i].secs = x }; l[i].stamp += 1 } }
+            self.list = l
         }
     }
     /// many small pictures can arrive together: the list is written once, a moment later
@@ -138,6 +158,18 @@ final class Shots: ObservableObject {
     }
 
     private func makeThumb(_ s: Shot, atLaunch: Bool = false) {
+        clipQueue.append((s, atLaunch))
+        nextClip()
+    }
+    private func nextClip() {
+        guard !clipBusy, !clipQueue.isEmpty else { return }
+        clipBusy = true
+        let (s, atLaunch) = clipQueue.removeFirst()
+        readClip(s, atLaunch: atLaunch) { [weak self] in
+            DispatchQueue.main.async { self?.clipBusy = false; self?.nextClip() }
+        }
+    }
+    private func readClip(_ s: Shot, atLaunch: Bool, done: @escaping () -> Void) {
         let a = AVURLAsset(url: s.url)
         let g = AVAssetImageGenerator(asset: a); g.appliesPreferredTrackTransform = true
         g.maximumSize = CGSize(width: 480, height: 640)
@@ -154,12 +186,14 @@ final class Shots: ObservableObject {
                     try? FileManager.default.removeItem(at: s.url)
                     self.list.removeAll { $0.id == s.id }; self.saveInfo()
                 }
+                done()
                 return
             }
             await MainActor.run {
                 if let cg { self.setThumb(UIImage(cgImage: cg), s, secs: secs.isFinite ? secs : 0) }
                 else { self.asked.remove(s.url); if let i = self.list.firstIndex(where: { $0.id == s.id }) { self.list[i].secs = secs.isFinite ? secs : 0 } }
             }
+            done()
         }
     }
 

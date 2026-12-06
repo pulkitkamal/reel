@@ -1568,10 +1568,12 @@ struct ContentView: View {
     private func fillLookPics() async {
         let want = Set(ringItems.compactMap { $0.recipe?.film }).union([film.id])
         let missing = Films.all.filter { want.contains($0.id) && FilmPicker.kept[$0.id] == nil }
-        guard !missing.isEmpty, !recording, let r = cam.renderer else { return }
+        // (6 Dec, Pulkit: "camera doesn't work") off: it paused the camera at every opening while it ran through the looks.
+        // The looks are getting pictures of their own (Pulkit's plan); the one in use still gets its picture after a pick.
+        guard Self.liveLookPics, !missing.isEmpty, !recording, let r = cam.renderer else { return }
         try? await Task.sleep(nanoseconds: 800_000_000)                     // the camera has settled after opening
         if Task.isCancelled || recording { return }
-        r.quiet = true; cam.holdPicture(true)
+        cam.pause(true)
         for f in missing {
             if Task.isCancelled || recording { break }
             r.film = f
@@ -1590,10 +1592,10 @@ struct ContentView: View {
             }
         }
         r.film = film
-        cam.holdPicture(false)
         try? await Task.sleep(nanoseconds: 100_000_000)
-        r.quiet = false
+        cam.pause(false)
     }
+    static let liveLookPics = false
     static let sharePill = false
     static let shootHint = false                        // (6 Dec) the welcome's "Tap to shoot" says it; the ring shows it                        // (6 Dec, Pulkit: "Remove the share pill")
     @State private var shareURL: URL?                   // (6 Dec) the shot just saved, offered for sharing for a few seconds
