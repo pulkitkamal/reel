@@ -464,7 +464,7 @@ struct ContentView: View {
                         if !showMore && !developing && !recording {
                             // (6 Dec) one layout: in Pro the camera takes the label's place, a glass pill level with easy/pro
                             if Self.unified && Self.lookRing && !easy { camButton.padding(12).transition(.opacity) }
-                            else if Self.lookRing && !easy { proReadout.padding(.leading, 16).padding(.top, 12).transition(.opacity) }
+                            else if Self.lookRing && !easy { proReadout.frame(height: 44).padding(.leading, 18).padding(.top, 12).transition(.opacity) }   // (6 Dec, Pulkit) centred on easy/pro's height
                             else if !(Self.lookRing && easy) { filmLabel.padding(.leading, 16).padding(.top, 6).transition(.opacity) }   // (6 Dec, Pulkit) not in Easy
                         }
                     }
@@ -1846,6 +1846,9 @@ struct ContentView: View {
             .frame(width: 44, height: 44).clipShape(Circle()).containerGlass(Circle())
         }
         .buttonStyle(GlassPress())
+        // (6 Dec, Pulkit's screenshot: an empty ring) the newest shot's small picture is asked for here too, not only
+        // when Gallery closes, so the button always shows it
+        .task(id: shots.list.first?.id) { if let f = shots.list.first, f.thumb == nil { shots.wantThumb(f) } }
         .accessibilityLabel(recording ? (paused ? "Go on recording" : "Pause recording") : "Open clips and photos")
     }
     private var flipButton: some View {
