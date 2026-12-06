@@ -109,7 +109,7 @@ final class Shots: ObservableObject {
             var s = Shot(url: f, isPhoto: f.pathExtension == "jpg", secs: i?.secs ?? 0,
                          film: i?.film ?? "", fps: i?.fps ?? 18, date: d, saved: i?.saved ?? false)
             if let r = i?.ratio, r > 0 { s.ratio = CGFloat(r) }
-            s.tag = i?.tag ?? 
+            s.tag = i?.tag ?? ""
             out.append(s)
         }
         list = out.sorted { $0.date > $1.date }
