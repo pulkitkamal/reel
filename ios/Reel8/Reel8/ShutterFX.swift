@@ -161,3 +161,64 @@ struct StepIntro: View {
         }
     }
 }
+
+/// (6 Dec) The same animations, drawn round the middle look frame (a long pill) instead of the round shutter:
+/// photo: the frame blinks dark like a shutter and a pill of light spreads out; video: a light with a fading tail runs
+/// round the edge; step print: the light jumps round in steps; burst: the edge in eight pieces lit with the flashes,
+/// a turn while the loop is made, then a tick.
+struct FrameFX: View {
+    let w: CGFloat, h: CGFloat
+    let recording: Bool, step: Bool, bursting: Bool, burstCount: Int, burstSpin: Bool, done: Bool
+    let blink: Int, pulse: Int
+    private struct Rip { var s = 1.0; var o = 0.0 }
+
+    var body: some View {
+        ZStack {
+            Capsule().fill(Color.black)
+                .keyframeAnimator(initialValue: 0.0, trigger: blink) { v, o in v.opacity(o) } keyframes: { _ in
+                    KeyframeTrack { CubicKeyframe(0.8, duration: 0.07); CubicKeyframe(0.0, duration: 0.18) }
+                }
+            Capsule().strokeBorder(R8.accent, lineWidth: 2)
+                .keyframeAnimator(initialValue: Rip(), trigger: pulse) { v, r in v.scaleEffect(r.s).opacity(r.o) } keyframes: { _ in
+                    KeyframeTrack(\.s) { MoveKeyframe(1.0); CubicKeyframe(1.18, duration: 0.45) }
+                    KeyframeTrack(\.o) { MoveKeyframe(0.9); CubicKeyframe(0.0, duration: 0.45) }
+                }
+            if recording {
+                TimelineView(.animation) { tl in
+                    let t = tl.date.timeIntervalSinceReferenceDate
+                    // smooth for video; for step print, eight jumps a lap, like frames pulled through a gate
+                    let lap = step ? (t * 1.5).rounded(.down) / 12 : t / 2.2
+                    let head = lap.truncatingRemainder(dividingBy: 1)
+                    ZStack {
+                        ForEach(0..<6, id: \.self) { k in
+                            let a = head - Double(k) * 0.025
+                            let from = (a - 0.03 + 1).truncatingRemainder(dividingBy: 1)
+                            Capsule().inset(by: 1.5).trim(from: from, to: min(from + 0.03, 1))
+                                .stroke(R8.accent.opacity(1 - Double(k) / 6), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        }
+                    }
+                }
+                .transition(.opacity)
+            }
+            if bursting {
+                ZStack {
+                    ForEach(0..<8, id: \.self) { i in
+                        Capsule().inset(by: 1.5).trim(from: Double(i) / 8 + 0.012, to: Double(i + 1) / 8 - 0.012)
+                            .stroke(i < burstCount ? R8.accent : Color(white: 0.25),
+                                    style: StrokeStyle(lineWidth: i == burstCount - 1 ? 4 : 2.5, lineCap: .round))
+                    }
+                }
+                .rotation3DEffect(.degrees(burstSpin ? 360 : 0), axis: (x: 0, y: 1, z: 0))
+                .animation(.spring(response: 0.25, dampingFraction: 0.6), value: burstCount)
+                .animation(.easeInOut(duration: 0.7), value: burstSpin)
+                .transition(.opacity)
+            }
+            if done {
+                Image(systemName: "checkmark").font(.system(size: 24, weight: .bold)).foregroundStyle(R8.accent)
+                    .transition(.scale(scale: 0.4).combined(with: .opacity))
+            }
+        }
+        .frame(width: w, height: h)
+        .allowsHitTesting(false)
+    }
+}

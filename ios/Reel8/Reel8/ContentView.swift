@@ -290,6 +290,7 @@ struct ContentView: View {
         }
         .onChange(of: shape) { _, s in cam.setShape(s); UserDefaults.standard.set(s, forKey: "shape") }
         // another side or phone has other lenses: the zoom comes back inside what this one offers
+        .onChange(of: shots.list.first?.id) { _, _ in offerShare(shots.list.first) }
         .onChange(of: shotTag, initial: true) { _, t in Shots.nowTag = t }
         .onChange(of: cam.zoomStops) { _, st in
             let z = min(st.last ?? 4, max(st.first ?? 1, zoom))
@@ -501,6 +502,22 @@ struct ContentView: View {
                     .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit: "the extended zoom looks very weird") in Easy the
                         if Self.unified && Self.lookRing && !showMore && !developing {             // zoom is a small pill on the foot of the picture, as in Apple's Camera
                             zoomPills.frame(width: CGFloat(zoomShown.count) * 50 + 8).padding(.bottom, 12).transition(.opacity)
+                        }
+                    }
+                    .overlay(alignment: .bottom) {                       // (6 Dec) just saved: Share for a few seconds, without opening Gallery
+                        if let u = shareURL, !recording, !showMore, !developing {
+                            ShareLink(item: u) {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "square.and.arrow.up").font(R8.iconSmall).foregroundStyle(R8.accent)
+                                    Text("share").font(R8.body).foregroundStyle(R8.text)
+                                }
+                                .padding(.horizontal, 16).frame(height: R8.round).containerGlass(Capsule())
+                            }
+                            .buttonStyle(GlassPress())
+                            .simultaneousGesture(TapGesture().onEnded { shareToken += 1 })
+                            .padding(.bottom, 14)
+                            .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            .accessibilityLabel("Share what you just shot")
                         }
                     }
                     .overlay(alignment: .topTrailing) {                  // (6 Dec, Pulkit) Easy / Pro on the picture's top right
@@ -1407,6 +1424,7 @@ struct ContentView: View {
             // (6 Dec, Pulkit: "clean is not centre aligned") laid out by hand round a fixed middle, so the frame in the
             // middle is always at the exact centre and snaps like the other pickers (a scroll view slid when frames resized)
             let big: CGFloat = 140, small: CGFloat = 58, slim: CGFloat = 32, h: CGFloat = 80, gap: CGFloat = 8, step: Double = 64
+            let _ = lookPics
             let items = ringItems
             let mid = items.firstIndex { $0.id == (lookCentre ?? lookNowID) } ?? 0
             let last = Double(max(items.count - 1, 0))
@@ -1468,6 +1486,7 @@ struct ContentView: View {
         }
         .frame(height: 84)
         .tipAnchor("burst")
+        .task { await fillLookPics() }
         .onAppear {
             lookCentre = lookNowID
             for t in ["strip", "camera", "films", "settings"] { markTip(t) }
@@ -1479,16 +1498,58 @@ struct ContentView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if t == lookToken, lookCentre == id { putOnLook(id) } }
         }
         .onChange(of: recipeNow) { _, _ in if lookCentre != lookNowID { lookCentre = lookNowID } }
-        .onChange(of: recording) { _, on in if on, lookCentre != lookNowID { lookCentre = lookNowID } }
+        .onChange(of: recording) { _, on in if on { shareToken += 1; shareURL = nil }; if on, lookCentre != lookNowID { lookCentre = lookNowID } }
     }
     @State private var nearShown = -1
+    @State private var lookPics = 0                     // goes up as each look's picture arrives, so the frames redraw
+    /// (6 Dec, Pulkit: no dark frames) Every look gets a small picture of the scene through its film. The camera is put
+    /// through each missing film for a moment with the picture on screen held still (a second or two, the first time
+    /// only), as the film tray does. Never while recording, and the film in use is put back after.
+    private func fillLookPics() async {
+        let want = Set(ringItems.compactMap { $0.recipe?.film }).union([film.id])
+        let missing = Films.all.filter { want.contains($0.id) && FilmPicker.kept[$0.id] == nil }
+        guard !missing.isEmpty, !recording, let r = cam.renderer else { return }
+        try? await Task.sleep(nanoseconds: 800_000_000)                     // the camera has settled after opening
+        if Task.isCancelled || recording { return }
+        r.quiet = true; cam.holdPicture(true)
+        for f in missing {
+            if Task.isCancelled || recording { break }
+            r.film = f
+            try? await Task.sleep(nanoseconds: 130_000_000)
+            let im: UIImage? = await withCheckedContinuation { c in r.takePhoto { c.resume(returning: $0) } }
+            if let small = await im?.byPreparingThumbnail(ofSize: CGSize(width: 360, height: 640)) {
+                FilmPicker.keep(f.id, small)
+                withAnimation(.easeOut(duration: 0.25)) { lookPics += 1 }
+            }
+        }
+        r.film = film
+        cam.holdPicture(false)
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        r.quiet = false
+    }
+    @State private var shareURL: URL?                   // (6 Dec) the shot just saved, offered for sharing for a few seconds
+    @State private var shareToken = 0
+    private func offerShare(_ shot: Shot?) {
+        guard let shot, shot.date > Date().addingTimeInterval(-6) else { return }
+        shareToken += 1
+        let t = shareToken
+        let gif = Burst.gifURL(for: shot.url)
+        let url = !shot.isPhoto && FileManager.default.fileExists(atPath: gif.path) ? gif : shot.url
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {          // the photo is written to disk just after it is listed
+            guard t == shareToken else { return }
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) { shareURL = url }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) {
+                if t == shareToken { withAnimation(.easeOut(duration: 0.25)) { shareURL = nil } }
+            }
+        }
+    }
 
     /// one frame: the scene through the look (or its name). (6 Dec, Pulkit: "weird white outline. We should follow our
     /// guidelines") the middle one wears the selected pill: its brown and lit rim, the name in orange; the others the back
     /// pill's dark and rim. An orange rim only while filming.
     private func lookFrame(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), on: Bool, w: CGFloat, h: CGFloat) -> some View {
         let shape = Capsule()
-        let pic = item.recipe.flatMap { FilmPicker.kept[$0.film] }
+        let pic = item.id == Self.mineKey ? FilmPicker.kept[film.id] : item.recipe.flatMap { FilmPicker.kept[$0.film] }
         return ZStack {
             (on ? R8.selectedPillColour : R8.backPillColour)
             if let im = pic {
@@ -1500,8 +1561,9 @@ struct ContentView: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity).padding(.horizontal, 8)
             }
-            if item.id == Self.mineKey {
+            if item.id == Self.mineKey {                     // your own settings: the slider mark on a small dark disc, over the picture
                 Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(on ? R8.accent : R8.text)
+                    .frame(width: 30, height: 30).background(Circle().fill(R8.backPillColour))
             }
             if on {
                 RoundedRectangle(cornerRadius: 7, style: .continuous).fill(R8.accent)
@@ -1514,7 +1576,9 @@ struct ContentView: View {
         .frame(width: w, height: h)
         .clipShape(shape)
         .overlay(DrawnGlass(shape: shape, fill: .clear, bright: on).allowsHitTesting(false))
-        .overlay(shape.strokeBorder(R8.accent, lineWidth: 2).opacity(on && (recording || burstFlash) ? 1 : 0))
+        .overlay(shape.strokeBorder(R8.accent, lineWidth: 2).opacity(on ? (burstFlash ? 1 : recording ? 0.35 : 0) : 0))
+        .overlay { if on { FrameFX(w: w, h: h, recording: recording && !paused, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
+                                   burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse) } }
         .opacity(on ? 1 : 0.75)
         .scaleEffect(on && shutterDip ? 0.94 : 1)
         .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)

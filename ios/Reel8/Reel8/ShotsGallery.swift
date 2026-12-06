@@ -432,7 +432,12 @@ struct ShotPager: View {
             .accessibilityLabel("Back")
             .padding(.trailing, 6)
             VStack(alignment: .leading, spacing: 3) {
-                Text((shot?.film ?? "").capitalized).font(.title2.weight(.semibold))
+                // (6 Dec) what it was shot with, as on its tile: the look as the title, then camera and film
+                let parts = (shot?.tag ?? "").split(separator: "\n", maxSplits: 1).map(String.init)
+                Text(parts.count > 1 ? parts[0] : (shot?.film ?? "").capitalized).font(.title2.weight(.semibold))
+                if let line = parts.last, !line.isEmpty {
+                    Text(line).font(.footnote).foregroundStyle(R8.text.opacity(0.8)).lineLimit(1)
+                }
                 HStack(spacing: 8) {
                     if let stock {
                         Text(stock.uppercased()).font(.system(size: 10.5, weight: .medium, design: .monospaced)).kerning(0.6).foregroundStyle(R8.accent)
