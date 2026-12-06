@@ -65,7 +65,8 @@ struct ContentView: View {
         ("video", 0, "Video", "video"), ("photo", 2, "Photo", "camera"), ("step", 1, "Step", "square.on.square.dashed"),
         ("burst", 3, "Burst", "square.stack.3d.down.right"), ("split", 4, "Split", "rectangle.split.2x1"),
         ("echo", 5, "Echo", "figure.walk.motion"), ("loop", 6, "Loop", "repeat"),
-        ("prism", 7, "Prism", "camera.filters"), ("beat", 8, "Beat", "waveform"), ("burn", 9, "Burn", "flame"),
+        // (6 Dec, Pulkit: "they look more like an effect and they aren't good") prism, beat and burn taken off the strip;
+        // their drawing is kept in the renderer, unused
     ]
     @AppStorage("easyStyle") private var easyStyle = "video"
     @State private var coverMode: Bool?                      // the Easy or Pro card, while the picture slides from one to the other
@@ -1053,7 +1054,7 @@ struct ContentView: View {
                 .frame(height: 44)
                 .clipShape(Capsule())             // (6 Dec) the pill at either end stayed past the capsule and was cut square by the zoom
                 .containerGlass(Capsule())
-                .onAppear { applyStyle(easyStyle) }
+                .onAppear { if !Self.styles.contains(where: { $0.id == easyStyle }) { easyStyle = "video" }; applyStyle(easyStyle) }
             zoomPills.frame(width: CGFloat(max(zoomShown.count, 3)) * 52 + 8)        // (6 Dec) room for "0.5×" beside the lens
                 .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
         }
@@ -1361,7 +1362,7 @@ struct ContentView: View {
             .padding(.horizontal, 4)
             .frame(height: R8.round)
             .containerGlass(Capsule())
-            .onAppear { applyStyle(easyStyle) }
+            .onAppear { if !Self.styles.contains(where: { $0.id == easyStyle }) { easyStyle = "video" }; applyStyle(easyStyle) }
     }
 
     /// (6 Dec, Pulkit) The camera, on the picture's bottom left in Pro, with its full name. A tap lists the cameras.
