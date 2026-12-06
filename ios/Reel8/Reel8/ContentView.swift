@@ -184,7 +184,7 @@ struct ContentView: View {
                                 // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
                                 else if Self.unified && Self.lookRing { styleRow; lookRingRow; lookPillRow }
                                 // (7 Dec, Pulkit's 2B) the ways to shoot, then one row: gallery, the looks, flip; the look's name under the ring
-                                else if easy && Self.oneMode { easyControlRow.padding(.top, 6); oneModeBottom }
+                                else if easy && Self.oneMode { easyControlRow.padding(.top, 6); lookFramesRow; lookPillRow.padding(.bottom, 8) }   // (7 Dec, Pulkit: "keep it like this for now") the pill row under the looks
                                 else if easy { easyControlRow; if Self.wideFrames { lookFramesRow } else { lookRingRow }; lookPillRow }   // (6 Dec, Pulkit's Figma, left) styles + zoom in one row, as Pro's
                                 else if Self.lookRing { filmRow; easyControlRow; bottomRow }      // (6 Dec) Pro: the same snapping strip as Easy
                                 else { filmRow; controlRow; bottomRow }
