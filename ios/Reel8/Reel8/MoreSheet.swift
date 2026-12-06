@@ -18,7 +18,7 @@ struct MoreSheet: View {
     var onDone: (() -> Void)? = nil
     /// (6 Dec, one mode) the film test sheet, which was a press and hold on Pro's readout
     var onTestSheet: (() -> Void)? = nil
-    @AppStorage("showNumbers") private var showNumbers = true     // (6 Dec, one mode) Pro's readout, now a choice
+    @AppStorage("showNumbersV2") private var showNumbers = false    // (6 Dec) off by default, a choice in Lab
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
     @AppStorage("sharpPicture") private var sharpPicture = false

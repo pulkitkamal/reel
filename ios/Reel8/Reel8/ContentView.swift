@@ -1273,7 +1273,7 @@ struct ContentView: View {
     /// (6 Dec, Pulkit: "build this mode") one camera, no easy / pro switch: Easy's screen, plus Pro's camera button on the
     /// picture, its films (and the plus) at the top of the look's panel, its readout and test sheet in All settings (Lab)
     static let oneMode = true
-    @AppStorage("showNumbers") private var showNumbers = true      // (6 Dec, Pulkit: "add the camera information... on top left")
+    @AppStorage("showNumbersV2") private var showNumbers = false     // (6 Dec, Pulkit: "remove the text on top left") off; Lab can turn it on
     private var easy: Bool { Self.lookRing && (!proMode || Self.oneMode) }
     static var modeSwipe: Bool { lookRing && !oneMode }              // the easy / pro switch and its swipe
     private var readoutOn: Bool { Self.lookRing && (Self.oneMode ? showNumbers : !easy) }
