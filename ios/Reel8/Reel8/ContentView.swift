@@ -1136,7 +1136,7 @@ struct ContentView: View {
         return VStack(spacing: gap) {
             ForEach(Array(stops.enumerated().reversed()), id: \.offset) { i, n in
                 let on = abs(CGFloat(i) - at) < 0.5
-                Text(zoomName(on ? zoom : n)).font(R8.small.weight(.semibold)).monospacedDigit().lineLimit(1).fixedSize()
+                Text(zoomName(on ? zoom : n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit().lineLimit(1).fixedSize()
                     .foregroundStyle(on ? R8.accent : R8.text)
                     .frame(width: cell, height: cell)
                     .background { if on { LensOnly() } }
