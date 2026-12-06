@@ -1530,7 +1530,7 @@ struct ContentView: View {
             // (6 Dec, Pulkit's B, as Instagram's camera) round looks that slide through a fixed shutter ring in the middle,
             // getting smaller towards the edges
             let big: CGFloat = Self.circles ? 72 : 140, small: CGFloat = Self.circles ? 52 : 58, slim: CGFloat = Self.circles ? 44 : 32
-            let h: CGFloat = 80, gap: CGFloat = Self.circles ? 16 : 8                   // (7 Dec) more room, so looks don't touch mid-swipe, step: Double = Self.circles ? 58 : 64
+            let h: CGFloat = 80, gap: CGFloat = Self.circles ? 16 : 8, step: Double = Self.circles ? 62 : 64   // (7 Dec) more room, so looks don't touch mid-swipe
             let _ = lookPics
             let items = ringItems
             let mid = items.firstIndex { $0.id == (lookCentre ?? lookNowID) } ?? 0
