@@ -1138,7 +1138,7 @@ struct ContentView: View {
     //   3 everything: "All settings" opens the settings as before (camera, film, lens, wear, lab).
     // The camera button, the film row and the drawer leave the main screen. Set lookRing to false and the screen is as it was.
     static let lookRing = true
-    static let unified = true
+    static let unified = false
     /// the row of ways to shoot is on screen (Easy, or both modes in the one layout)
     private var stylesOn: Bool { Self.lookRing && (easy || Self.unified) }
     /// what spins round the shutter: the looks in Easy; in Pro the films in the row, then a plus to add films
