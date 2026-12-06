@@ -1545,8 +1545,9 @@ struct ContentView: View {
                         frameDrag = nil; frameBase = nil
                     }
                 })
-            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
-                                         .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
+            // (7 Dec) with gallery and flip at its ends the fade is longer, so no half circle sits against them
+            .mask(LinearGradient(stops: [.init(color: .clear, location: Self.oneMode ? 0.04 : 0), .init(color: .black, location: Self.oneMode ? 0.24 : 0.1),
+                                         .init(color: .black, location: Self.oneMode ? 0.76 : 0.9), .init(color: .clear, location: Self.oneMode ? 0.96 : 1)],
                                  startPoint: .leading, endPoint: .trailing))
         }
         .frame(height: 84)
