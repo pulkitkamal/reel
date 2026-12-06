@@ -71,9 +71,9 @@ enum Vibes {
              ["fi": 20, "bl": 30, "ha": 25, "gr": -40, "du": -100, "wo": -100, "fl": -100, "co": -50],
              "Warm, low sun", Color(red: 0.60, green: 0.38, blue: 0.20), Color(red: 0.96, green: 0.78, blue: 0.45)),
         // Super 8: soft, grainy, wobbly home movies, with the frame's edge
-        make(12, "Home movie", film: "K64", cam: "super8",
-             ["ag": 20, "gr": 10, "bd": 1],
-             "Classic home movie", Color(red: 0.48, green: 0.40, blue: 0.30), Color(red: 0.86, green: 0.74, blue: 0.56)),
+        make(12, "Home movie", film: "50D", cam: "super8",                  // (6 Dec, Pulkit picked option A: was Sun haze's twin)
+             ["pc": 30, "gr": 15, "ag": 10, "bd": 1],
+             "Bright, saturated home movie", Color(red: 0.48, green: 0.40, blue: 0.30), Color(red: 0.86, green: 0.74, blue: 0.56)),
         make(13, "Rainy window", film: "500T", cam: "super8",
              ["fi": -25, "ha": 35, "df": 25, "gr": 20, "bd": 1],
              "Cool, rainy, lamps on", Color(red: 0.20, green: 0.28, blue: 0.36), Color(red: 0.70, green: 0.72, blue: 0.70)),
@@ -91,13 +91,13 @@ enum Vibes {
         make(17, "Beach day", film: "GOLD", cam: "plastic",
              ["fi": 15, "bl": 25, "ag": 15],
              "Bright, sunny, a little faded", Color(red: 0.36, green: 0.62, blue: 0.70), Color(red: 0.95, green: 0.84, blue: 0.62)),
-        make(18, "Grey morning", film: "P400", cam: "plastic",            // (seen: -15 still read warm)
-             ["fi": -45, "df": 20, "ag": 25],
-             "Soft, cool and quiet", Color(red: 0.42, green: 0.46, blue: 0.50), Color(red: 0.80, green: 0.82, blue: 0.82)),
+        make(18, "Grey morning", film: "50D", cam: "plastic",              // (6 Dec, Pulkit picked option C: properly grey)
+             ["fi": -40, "df": 35, "ag": 35],
+             "Misty and pale", Color(red: 0.42, green: 0.46, blue: 0.50), Color(red: 0.80, green: 0.82, blue: 0.82)),
         // (Pulkit: "highlights like this, can make a dreamy sequence")
-        make(19, "Daydream", film: "400H", cam: "plastic",                 // (seen: ZEST made it a hard yellow)
-             ["df": 70, "bl": 60, "ha": 25, "ag": 20, "fi": -5],
-             "Dreamy glow", Color(red: 0.70, green: 0.56, blue: 0.62), Color(red: 0.96, green: 0.88, blue: 0.80)),
+        make(19, "Daydream", film: "P400", cam: "plastic",                 // (6 Dec, Pulkit picked option B: was Fair night's twin)
+             ["df": 80, "bl": 70, "ha": 10, "ag": 30],
+             "Milky white glow", Color(red: 0.70, green: 0.56, blue: 0.62), Color(red: 0.96, green: 0.88, blue: 0.80)),
         // 16mm: sharper and steadier
         make(20, "Documentary", film: "VERITA", cam: "16mm",
              ["pc": 10, "gr": -30, "wo": -60, "fl": -90, "du": -44],
@@ -105,7 +105,7 @@ enum Vibes {
     ] + (trials ? trialLooks : [])
     // (6 Dec, Pulkit: "give me options") three tries each for the three looks that came out too close to another one. Shown
     // in the row only while this is on; the picked one replaces the look, the rest go.
-    static let trials = true
+    static let trials = false                                      // (6 Dec) picked: Home movie A, Daydream B, Grey morning C
     private static let g1 = Color(white: 0.4), g2 = Color(white: 0.7)
     private static let trialLooks: [Vibe] = [
         make(21, "Home movie A", film: "50D", cam: "super8", ["pc": 30, "gr": 15, "ag": 10, "bd": 1], "Bright, saturated", g1, g2),
