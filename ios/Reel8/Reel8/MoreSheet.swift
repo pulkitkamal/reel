@@ -16,6 +16,9 @@ struct MoreSheet: View {
     /// (3 Dec, Pulkit's idea C) shown in place of the buttons under the picture, not as a sheet
     var inline = false
     var onDone: (() -> Void)? = nil
+    /// (6 Dec, one mode) the film test sheet, which was a press and hold on Pro's readout
+    var onTestSheet: (() -> Void)? = nil
+    @AppStorage("showNumbers") private var showNumbers = false     // (6 Dec, one mode) Pro's readout, now a choice
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
     @AppStorage("sharpPicture") private var sharpPicture = false
@@ -34,7 +37,7 @@ struct MoreSheet: View {
         "Edge outline": "square.dashed", "Colour smear": "paintbrush.pointed", "Print": "photo",
         "Frame rate": "speedometer", "Picture": "sparkles.rectangle.stack", "Shape": "rectangle", "White balance": "sun.min", "Auto exposure": "plusminus.circle",
         "Light leak when a clip starts": "bolt", "Film frame": "rectangle.inset.filled", "Camera whirr": "gearshape.2",
-        "Films in the strip": "square.stack",
+        "Films in the strip": "square.stack", "Show numbers": "number",
     ]
     private func icon(_ name: String) -> some View {
         Image(systemName: Self.icons[name] ?? "slider.horizontal.3").font(R8.iconRow)
@@ -276,6 +279,23 @@ struct MoreSheet: View {
                 .padding(.top, 14).padding(.bottom, 6)
             }
             ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
+            if !developing {
+                divider
+                switchRow("Show numbers", $showNumbers).tint(R8.accent)
+                if let onTestSheet {
+                    divider
+                    Button { onTestSheet(); tick() } label: {
+                        HStack(spacing: 8) {
+                            named("Make a test sheet")
+                            Spacer()
+                            Image(systemName: "square.grid.3x3").font(R8.iconRow).foregroundStyle(R8.accent)
+                        }
+                        .frame(height: inline ? 60 : Self.rowH).contentShape(Rectangle())
+                    }
+                    .buttonStyle(GlassPress()).disabled(recording)
+                    .accessibilityHint("Every film on what the camera sees now, as one picture")
+                }
+            }
             // the credit must stay in sight (CC BY-SA): the films' own line sat on the Camera tab, which is gone (5 Dec)
             Text("Film colours and prints use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0).")
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)

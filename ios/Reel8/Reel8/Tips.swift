@@ -22,8 +22,9 @@ struct Tip {
         "wlooks": Tip(title: "Pick a look", text: "Swipe the row of looks under the picture.", kind: 0),
         "wshoot": Tip(title: "Tap to shoot", text: "The middle frame is the button.", kind: 0),
         "wpro": Tip(title: "Pro has every setting", text: "Films, cameras, speed and colour.", kind: 0),
+        "wmore": Tip(title: "Films and sliders", text: "Tap the look's name. The camera's name, on the picture, changes the camera.", kind: 0),
     ]
-    static let welcome = ["wlooks", "wshoot", "wpro"]
+    static let welcome = ["wlooks", "wshoot", "wmore"]       // (6 Dec, one mode) the third step was the easy / pro switch
     /// shown one after another, with a pause between; "burst" waits for the first switch to photo
     static let general = ["strip", "camera", "films", "settings", "switch", "light", "hold"]
 }
