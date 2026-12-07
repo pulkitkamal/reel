@@ -881,7 +881,7 @@ struct ContentView: View {
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { openEdit() },
                      editIcon: showTweak ? nil : "slider.horizontal.3",
-                     onPastEnd: showTweak ? nil : { d in cardPastEnd(d) })   // (7 Dec) not inside Edit itself: it would only open Edit again
+                     onPastEnd: nil, noDrag: !showTweak)   // (7 Dec) not inside Edit itself: it would only open Edit again
     }
 
     /// (5 Dec, Pulkit: "aspect ratio selector on the left - flash on right") The picture's shape, on the picture's bottom
@@ -1814,7 +1814,7 @@ struct ContentView: View {
             .overlay { if Self.circles { shutterRing(big + 10) } }                  // the shot effects still play on the ring
             .overlay { Color.clear.frame(width: big, height: h).allowsHitTesting(false).tipAnchor("wshoot") }
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 6)
+            .gesture(Self.pagedCard ? nil : DragGesture(minimumDistance: 6)      // (7 Dec) on the card the swipe slides the whole card
                 .onChanged { v in
                     guard !(recording || bursting) else { return }
                     if frameBase == nil { frameBase = mid }
@@ -2515,18 +2515,12 @@ struct ContentView: View {
             // (7 Dec, Pulkit: "i want the card/box to end below the filter row") the dark card holds only the rows; the shutter
             // row and Edit sit on the black below it
             // (7 Dec, Pulkit picked B) Camera | Looks are tabs along the card's top: the card says what it holds
-            VStack(spacing: 10) {
-                cardHeader
-                WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 24, onTurn: { tick() },
-                            first: cardRows(0), second: cardRows(1))
-                    .frame(height: 100)
-            }
-                .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 8)
-                .background {
-                    RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
-                        .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))     // the other window's rows slide in from the card's edge
+            // (7 Dec, Pulkit: "whole card slides") each page is a whole card — box, title and rows — and a sideways swipe
+            // anywhere on it slides the whole card away and the other one in, like windows; the rows take taps only
+            WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 16, onTurn: { tick() },
+                        first: cardWindow(0), second: cardWindow(1))
+                .frame(height: 100 + R8.round + 10 + 20)
+                .padding(.horizontal, 12)
             // (7 Dec, "not working") the rows are all sliders that keep a sideways finger for themselves, so the swipe between
             // windows comes from the still part under them: swipe across the shutter row or Edit row and the rows above turn
             // (7 Dec, Pulkit: "it would make a lot of sense") Edit, the wand and Camera | Looks sit right under the card they
@@ -2546,6 +2540,19 @@ struct ContentView: View {
             .padding(.horizontal, 12)
         }
         .frame(maxWidth: .infinity)
+    }
+    /// (7 Dec) one whole card: its title line, its rows, its box
+    private func cardWindow(_ p: Int) -> some View {
+        VStack(spacing: 10) {
+            cardHeader(p)
+            cardRows(p)
+        }
+        .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 8)
+        .background {
+            RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
+                .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
     }
     /// one window's rows: camera and film, or the looks
     @ViewBuilder private func cardRows(_ p: Int) -> some View {
@@ -2752,16 +2759,16 @@ struct ContentView: View {
     /// a swipe across the shutter row still works
     /// (7 Dec, Pulkit picked 3) the card's header: a quiet title (Camera or Looks) with two small dots, tapped or swiped to
     /// change; Save (once something has changed) and, on Looks, the wand on the right
-    private var cardHeader: some View {
+    private func cardHeader(_ p: Int) -> some View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {
-                Text(cardPage == 0 ? "Camera" : "Looks").font(R8.body.weight(.semibold)).kerning(R8.bodyKern)
+                Text(p == 0 ? "Camera" : "Looks").font(R8.body.weight(.semibold)).kerning(R8.bodyKern)
                     .foregroundStyle(R8.text)
                     .contentTransition(.opacity)
                 HStack(spacing: 4) {
                     ForEach(0..<2, id: \.self) { i in
-                        Capsule().fill(cardPage == i ? R8.accent : R8.text.opacity(0.3))
-                            .frame(width: cardPage == i ? 14 : 6, height: 6)
+                        Capsule().fill(p == i ? R8.accent : R8.text.opacity(0.3))
+                            .frame(width: p == i ? 14 : 6, height: 6)
                     }
                 }
             }
@@ -2769,20 +2776,14 @@ struct ContentView: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 guard !recording else { say("Stop recording to change this."); return }
-                tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = cardPage == 0 ? 1 : 0 }
+                tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = p == 0 ? 1 : 0 }
             }
-            .accessibilityElement().accessibilityLabel(cardPage == 0 ? "Camera and film. Show looks" : "Looks. Show camera and film")
+            .accessibilityElement().accessibilityLabel(p == 0 ? "Camera and film. Show looks" : "Looks. Show camera and film")
             .accessibilityAddTraits(.isButton)
             Spacer(minLength: 0)
             if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
-            if cardPage == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))) }
+            if p == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))) }
         }
-        .gesture(DragGesture(minimumDistance: 20).onEnded { v in
-            guard abs(v.translation.width) > 40, !recording else { return }
-            let goal = v.translation.width < 0 ? 1 : 0
-            guard goal != cardPage else { return }
-            tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = goal }
-        })
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: cardPage)
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: canQuickSave)
     }
@@ -3006,7 +3007,7 @@ struct ContentView: View {
                             index: Binding(get: { cams.firstIndex { $0.id == camID } ?? 0 },
                                            set: { i in if cams.indices.contains(i), cams[i].id != camID { switchTo(cams[i]); noteGearChange() } }),
                             locked: recording, onLocked: { say("Stop recording to change camera.") },
-                            onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Camera")
+                            onPastEnd: nil, noDrag: !showTweak, label: "Camera")
     }
 
     /// Depth 2: four sliders that matter, Reset, Save as mine, and the way to every setting.

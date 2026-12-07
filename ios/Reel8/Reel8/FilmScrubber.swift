@@ -19,6 +19,8 @@ struct FilmScrubber: View {
     var editIcon: String? = nil
     /// (7 Dec, Pulkit: "card should be swipable") a swipe that carries on past the last (+1) or the first (-1) name
     var onPastEnd: ((Int) -> Void)? = nil
+    /// (7 Dec, Pulkit: "whole card slides") on the card the finger's sideways swipe moves the whole card, so the row only takes taps
+    var noDrag = false
     @State private var showEdit = false
     /// (7 Dec, Pulkit: "setting pill inside the filter pill") 0...1: how far the small edit pill has come into the chosen pill
     var editK: CGFloat = 0
@@ -200,7 +202,7 @@ struct FilmScrubber: View {
                 Haptics.tick()
                 index = i
             }
-            .gesture(DragGesture(minimumDistance: 4)
+            .gesture(noDrag ? nil : DragGesture(minimumDistance: 4)
                 .updating($touching) { _, on, _ in on = true }
                 .onChanged { v in
                     guard !locked, n > 0 else { return }
