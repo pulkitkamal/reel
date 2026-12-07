@@ -5,7 +5,8 @@ using namespace metal;
 
 // (7 Dec, Pulkit: new cameras) the marks a camera leaves on its picture, drawn last over the finished film picture:
 //   uMark.x  Instant: the white instant-photo frame, with the picture inside it
-//   uMark.y  a date stamp (its words and colours are drawn into uS on the phone; here it is only laid on)
+//   uMark.y  the date: 0 none, 1 light shone onto film (point-and-shoot), 2 camcorder letters, 3 camcorder letters on VHS
+//            (the shapes are drawn into uS on the phone, white; here they become light, or are recorded with the tape)
 //   uMark.z  VHS: tape lines (a tracking band that rolls slowly, the noisy strip at the foot, faint scan lines)
 //   uMark.w  time in seconds, for the tape lines to move
 //   uBox     where the stamp sits: left, bottom, width, height, as parts of the picture (bottom = 0)
@@ -34,6 +35,55 @@ static float hash12(float2 p)
     return fract((p3.x + p3.y) * p3.z);
 }
 
+
+// the stamp's shape, softened over a few dots of the stamp's own drawing
+static float stampAt(texture2d<float> t, sampler sm, float2 q, float r)
+{
+    float2 px = r / float2(t.get_width(), t.get_height());
+    float a = 0.0;
+    a += t.sample(sm, q).w * 0.25;
+    a += (t.sample(sm, q + float2(px.x, 0)).w + t.sample(sm, q - float2(px.x, 0)).w
+        + t.sample(sm, q + float2(0, px.y)).w + t.sample(sm, q - float2(0, px.y)).w) * 0.125;
+    a += (t.sample(sm, q + px).w + t.sample(sm, q - px).w
+        + t.sample(sm, q + float2(px.x, -px.y)).w + t.sample(sm, q + float2(-px.x, px.y)).w) * 0.0625;
+    return a;
+}
+
+static float stampHalo(texture2d<float> t, sampler sm, float2 q, float r)
+{
+    float2 px = r / float2(t.get_width(), t.get_height());
+    float a = 0.0;
+    for (int i = 0; i < 12; i++)
+    {
+        float an = float(i) * 0.5236;
+        a += t.sample(sm, q + float2(cos(an), sin(an)) * px).w + t.sample(sm, q + float2(cos(an + 0.26), sin(an + 0.26)) * px * 0.5).w;
+    }
+    return a / 24.0;
+}
+
+// camcorder letters, recorded into the picture: white with their black edge, premultiplied
+static float3 osdOver(float3 col, texture2d<float> t, sampler sm, float2 q, float smear)
+{
+    float w = float(t.get_width());
+    float4 s = float4(0.0);
+    float tot = 0.0;
+    for (int i = -3; i <= 3; i++)
+    {
+        float k = exp(-float(i * i) / max(2.0 * smear * smear, 0.01));
+        s += t.sample(sm, q + float2(float(i) * smear * 0.5 / w * 3.0, 0.0)) * k; tot += k;
+    }
+    s /= tot;
+    float3 o = col * (1.0 - s.w) + s.xyz;
+    if (smear > 1.0)
+    {
+        // tape colour runs a little to the right of the letters, and white is never quite white
+        float r = t.sample(sm, q - float2(6.0 / w, 0.0)).w;
+        o.r += r * 0.06; o.b -= r * 0.04;
+        o *= float3(0.96, 0.95, 0.92);
+    }
+    return o;
+}
+
 fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uS [[texture(2)]], sampler uASmplr [[sampler(1)]], sampler uSSmplr [[sampler(2)]])
 {
     fs_mark_out out = {};
@@ -59,10 +109,12 @@ fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer
     float3 col;
     if (inst > 0.5)
     {
-        float side = 0.06;                                                 // side, as a part of the width
-        float sx = side, sy = side * res.x / res.y;                        // the same thickness in dots on all three sides
-        float footH = 0.22 * res.x / res.y;                                // the wide strip at the bottom
-        float2 lo = float2(sx, footH), hi = float2(1.0 - sx, 1.0 - sy);
+        // (7 Dec, Pulkit: "make them square") a square picture, as instant film: even borders on three sides, the wide
+        // strip below, whatever the picture's shape
+        float m = min(res.x, res.y), bd = 0.055 * m, ft = 0.2 * m;
+        float p = min(res.x - 2.0 * bd, res.y - bd - ft);
+        float2 loP = float2((res.x - p) * 0.5, res.y - bd - p);
+        float2 lo = loP / res, hi = (loP + p) / res;
         float2 iuv = (uv - lo) / (hi - lo);
         float3 paper = float3(0.95, 0.935, 0.90) * (0.985 + 0.03 * hash12(floor(uv * res * 0.5)));
         if (all(iuv >= 0.0) && all(iuv <= 1.0))
@@ -79,6 +131,14 @@ fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer
     }
     else col = uA.sample(uASmplr, uv).xyz;
 
+    float kind = v.uMark.y;
+    if (kind > 2.5)
+    {
+        // on VHS the letters were recorded with the picture: they wobble with the tape and smear sideways
+        float2 q = (uv - v.uBox.xy) / v.uBox.zw;
+        if (all(q >= -0.05) && all(q <= 1.05)) col = osdOver(col, uS, uSSmplr, float2(q.x, 1.0 - q.y), 2.2);
+    }
+
     if (tape > 0.5)
     {
         float n = hash12(float2(floor(in.vUv.x * res.x * 0.5), floor(in.vUv.y * res.y * 0.5) + floor(t * 30.0)));
@@ -86,14 +146,25 @@ fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer
         col *= 0.95 + 0.05 * sin(in.vUv.y * res.y * 3.14159);              // faint scan lines
     }
 
-    // ---- the date stamp
-    if (v.uMark.y > 0.5)
+    // ---- the date
+    if (kind > 0.5 && kind < 2.5)
     {
         float2 q = (in.vUv - v.uBox.xy) / v.uBox.zw;
         if (all(q >= 0.0) && all(q <= 1.0))
         {
-            float4 s = uS.sample(uSSmplr, float2(q.x, 1.0 - q.y));         // the stamp was drawn top row first
-            col = mix(col, s.xyz / max(s.w, 0.0001), s.w);
+            float2 sq = float2(q.x, 1.0 - q.y);                            // the stamp was drawn top row first
+            if (kind < 1.5)
+            {
+                // light from the lit numbers: a hot yellow-orange core, a red glow spreading in the emulsion, uneven
+                // with the grain; added as light, so it is strong on dark parts and faint on bright ones, as on a print
+                float core = stampAt(uS, uSSmplr, sq, 1.6);
+                float halo = stampHalo(uS, uSSmplr, sq, 7.0);
+                float g = hash12(floor(in.vUv * res * 0.7));
+                float3 light = core * float3(1.0, 0.62, 0.22) * 1.05 + halo * float3(0.95, 0.22, 0.04) * 0.75;
+                light *= 0.82 + 0.36 * g;
+                col = 1.0 - (1.0 - col) * (1.0 - clamp(light, 0.0, 1.0));
+            }
+            else col = osdOver(col, uS, uSSmplr, sq, 0.6);
         }
     }
     out.oColor = float4(col, 1.0);

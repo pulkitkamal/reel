@@ -703,9 +703,11 @@ final class FilmRenderer {
             let fw = stp?.w ?? 0.4, aspect = stp?.aspect ?? 4
             let bw = Float(fw), bh = bw * Float(W) / (aspect * Float(H))
             let left = stp?.left ?? false
-            let box: [Float] = [left ? 0.05 : 0.5 - bw / 2, 0.05 * Float(W) / Float(H), bw, bh]   // (7 Dec) centred at the foot: the corners sit under the buttons and the zoom
+            // (7 Dec) where the real ones sit: film dates in the bottom right, camcorder letters bottom right (Sony) or left
+            // (VHS), kept just inside the side buttons and the zoom so they show in the viewfinder too
+            let box: [Float] = [left ? 0.19 : 0.83 - bw, 0.05 * Float(W) / Float(H), bw, bh]
             _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1),
-                                 "uMark": .v([inst ? 1 : 0, stp != nil ? 1 : 0, tape ? 1 : 0, Float(fmod(CACurrentMediaTime(), 600))]),
+                                 "uMark": .v([inst ? 1 : 0, stp?.kind ?? 0, tape ? 1 : 0, Float(fmod(CACurrentMediaTime(), 600))]),
                                  "uBox": .v(box), "uRes": .v([Float(W), Float(H)])])
             gpu.draw(nil)
         } else {
@@ -761,43 +763,117 @@ final class FilmRenderer {
 
     /// (7 Dec) the date stamp each camera prints, drawn once a minute into a small picture: its words, colours and glow.
     /// w: its width as a part of the picture's; aspect: its width over height; left: in the bottom left, else bottom right.
-    private var stampCache: (key: String, tex: MTLTexture, w: Double, aspect: Float, left: Bool)?
-    private func stamp(for cam: String) -> (tex: MTLTexture, w: Double, aspect: Float, left: Bool)? {
+    private var stampCache: (key: String, tex: MTLTexture, w: Double, aspect: Float, left: Bool, kind: Float)?
+
+    /// (7 Dec, Pulkit: "ours look digital... i want hyper realism") Each date is made the way the real camera made it.
+    ///  - Disposable / point-and-shoot: a little lit number panel (seven bars per digit, slightly slanted) shone onto the
+    ///    film from behind, so on the print it is orange light with a hot core and a red glow, under the film's grain,
+    ///    in the bottom right. Format as those cameras: '26 12  7 (a blank where a leading 0 would be).
+    ///  - MiniDV / VHS: the camcorder's own on-screen letters, a coarse 5x7 dot font, white with a black edge, recorded
+    ///    into the video, so on VHS they smear and wobble with the tape. Formats from camcorder manuals (DEC 7 2026, PM 7:22).
+    ///  - Instant film has no date: real instant photos were dated by hand on the strip, if at all.
+    /// kind: 1 light on film, 2 camcorder letters (clean, digital tape), 3 camcorder letters on VHS.
+    private func stamp(for cam: String) -> (tex: MTLTexture, w: Double, aspect: Float, left: Bool, kind: Float)? {
         guard ["disposable", "minidv", "vhs"].contains(cam) else { return nil }
-        let now = Date(), f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        let text: String, colour: UIColor, glow: UIColor, font: UIFont, left: Bool, w: Double
+        let now = Date(), cal = Calendar(identifier: .gregorian)
+        let d = cal.dateComponents([.year, .month, .day, .hour, .minute, .second], from: now)
+        let months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+        let mon = months[max(0, min(11, (d.month ?? 1) - 1))], h24 = d.hour ?? 0, h12 = h24 % 12 == 0 ? 12 : h24 % 12
+        let pm = h24 >= 12 ? "PM" : "AM", mm = String(format: "%02d", d.minute ?? 0), ss = String(format: "%02d", d.second ?? 0)
+        let lines: [String], left: Bool, w: Double, kind: Float
         switch cam {
-        case "disposable":                       // the orange numbers of a 90s point-and-shoot: '26 12 7
-            f.dateFormat = "''yy  M  d"; text = f.string(from: now)
-            colour = UIColor(red: 1, green: 0.55, blue: 0.15, alpha: 1); glow = UIColor(red: 1, green: 0.35, blue: 0.05, alpha: 0.9)
-            font = UIFont.monospacedDigitSystemFont(ofSize: 64, weight: .semibold); left = false; w = 0.34
-        case "minidv":                           // a camcorder's date and time in white
-            f.dateFormat = "MMM d yyyy   h:mm a"; text = f.string(from: now).uppercased()
-            colour = .white; glow = UIColor(white: 0, alpha: 0.8)
-            font = UIFont.monospacedDigitSystemFont(ofSize: 56, weight: .medium); left = false; w = 0.5
-        default:                                 // VHS: blocky white, bottom left
-            f.dateFormat = "h:mm a   MMM.dd yyyy"; text = f.string(from: now).uppercased()
-            colour = .white; glow = UIColor(white: 0, alpha: 0.9)
-            font = UIFont.monospacedSystemFont(ofSize: 56, weight: .bold); left = false; w = 0.55
+        case "disposable":
+            let yy = String(format: "%02d", (d.year ?? 2026) % 100), m = d.month ?? 1, dd = d.day ?? 1
+            lines = ["'" + yy + " " + (m < 10 ? " \(m)" : "\(m)") + " " + (dd < 10 ? " \(dd)" : "\(dd)")]
+            left = false; w = 0.27; kind = 1
+        case "minidv":
+            lines = ["\(mon) \(d.day ?? 1) \(d.year ?? 2026)", "\(h12):\(mm):\(ss) \(pm)"]
+            left = false; w = 0.36; kind = 2
+        default:
+            lines = ["\(pm) \(h12):\(mm)", "\(mon). \(d.day ?? 1) \(d.year ?? 2026)"]
+            left = true; w = 0.40; kind = 3
         }
-        let key = cam + text
-        if let c = stampCache, c.key == key { return (c.tex, c.w, c.aspect, c.left) }
-        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: colour]
-        let size = (text as NSString).size(withAttributes: attrs)
-        let pad: CGFloat = 16
-        let canvas = CGSize(width: ceil(size.width + pad * 2), height: ceil(size.height + pad * 2))
+        let key = cam + lines.joined(separator: "|")
+        if let c = stampCache, c.key == key { return (c.tex, c.w, c.aspect, c.left, c.kind) }
         let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1; fmt.opaque = false
-        let img = UIGraphicsImageRenderer(size: canvas, format: fmt).image { ctx in
-            ctx.cgContext.setShadow(offset: .zero, blur: cam == "disposable" ? 10 : 4, color: glow.cgColor)
-            (text as NSString).draw(at: CGPoint(x: pad, y: pad), withAttributes: attrs)
+        let img: UIImage
+        if kind == 1 {
+            // seven-bar digits: a top, b top right, c bottom right, d bottom, e bottom left, f top left, g middle
+            let segs: [Character: String] = ["0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd",
+                                             "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg"]
+            let u: CGFloat = 3, cw = 10 * u, ch = 18 * u, th = 2.2 * u, adv = 14 * u, pad = 12 * u
+            let text = lines[0]
+            let canvas = CGSize(width: ceil(CGFloat(text.count) * adv + 2 * pad), height: ceil(ch + 2 * pad))
+            img = UIGraphicsImageRenderer(size: canvas, format: fmt).image { ctx in
+                let g = ctx.cgContext
+                g.setFillColor(UIColor.white.cgColor)
+                // a bar between two points, with pointed ends, as on the lit panels
+                func bar(_ a: CGPoint, _ b: CGPoint) {
+                    let dx = b.x - a.x, dy = b.y - a.y, l = max(hypot(dx, dy), 0.001), ux = dx / l, uy = dy / l, nx = -uy * th / 2, ny = ux * th / 2
+                    let a2 = CGPoint(x: a.x + ux * th * 0.6, y: a.y + uy * th * 0.6), b2 = CGPoint(x: b.x - ux * th * 0.6, y: b.y - uy * th * 0.6)
+                    g.beginPath(); g.move(to: a2); g.addLine(to: CGPoint(x: a2.x + nx + ux * th / 2, y: a2.y + ny + uy * th / 2))
+                    g.addLine(to: CGPoint(x: b2.x + nx - ux * th / 2, y: b2.y + ny - uy * th / 2)); g.addLine(to: b2)
+                    g.addLine(to: CGPoint(x: b2.x - nx - ux * th / 2, y: b2.y - ny - uy * th / 2))
+                    g.addLine(to: CGPoint(x: a2.x - nx + ux * th / 2, y: a2.y - ny + uy * th / 2)); g.closePath(); g.fillPath()
+                }
+                let slant: CGFloat = 0.12
+                for (k, chr) in text.enumerated() {
+                    let x0 = pad + CGFloat(k) * adv, y0 = pad
+                    func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x0 + x + (ch - y) * slant, y: y0 + y) }
+                    if chr == "'" { bar(P(cw * 0.55, 0), P(cw * 0.45, ch * 0.28)); continue }
+                    guard let on = segs[chr] else { continue }
+                    let L: [Character: (CGPoint, CGPoint)] = [
+                        "a": (P(0, 0), P(cw, 0)), "b": (P(cw, 0), P(cw, ch / 2)), "c": (P(cw, ch / 2), P(cw, ch)),
+                        "d": (P(0, ch), P(cw, ch)), "e": (P(0, ch / 2), P(0, ch)), "f": (P(0, 0), P(0, ch / 2)), "g": (P(0, ch / 2), P(cw, ch / 2))]
+                    for c in on { if let e = L[c] { bar(e.0, e.1) } }
+                }
+            }
+        } else {
+            let font: [Character: [String]] = [
+                "0": ["01110","10001","10011","10101","11001","10001","01110"], "1": ["00100","01100","00100","00100","00100","00100","01110"],
+                "2": ["01110","10001","00001","00010","00100","01000","11111"], "3": ["11111","00010","00100","00010","00001","10001","01110"],
+                "4": ["00010","00110","01010","10010","11111","00010","00010"], "5": ["11111","10000","11110","00001","00001","10001","01110"],
+                "6": ["00110","01000","10000","11110","10001","10001","01110"], "7": ["11111","00001","00010","00100","01000","01000","01000"],
+                "8": ["01110","10001","10001","01110","10001","10001","01110"], "9": ["01110","10001","10001","01111","00001","00010","01100"],
+                "A": ["01110","10001","10001","11111","10001","10001","10001"], "B": ["11110","10001","10001","11110","10001","10001","11110"],
+                "C": ["01110","10001","10000","10000","10000","10001","01110"], "D": ["11100","10010","10001","10001","10001","10010","11100"],
+                "E": ["11111","10000","10000","11110","10000","10000","11111"], "F": ["11111","10000","10000","11110","10000","10000","10000"],
+                "G": ["01110","10001","10000","10111","10001","10001","01111"], "J": ["00111","00010","00010","00010","00010","10010","01100"],
+                "L": ["10000","10000","10000","10000","10000","10000","11111"], "M": ["10001","11011","10101","10101","10001","10001","10001"],
+                "N": ["10001","10001","11001","10101","10011","10001","10001"], "O": ["01110","10001","10001","10001","10001","10001","01110"],
+                "P": ["11110","10001","10001","11110","10000","10000","10000"], "R": ["11110","10001","10001","11110","10100","10010","10001"],
+                "S": ["01111","10000","10000","01110","00001","00001","11110"], "T": ["11111","00100","00100","00100","00100","00100","00100"],
+                "U": ["10001","10001","10001","10001","10001","10001","01110"], "V": ["10001","10001","10001","10001","10001","01010","00100"],
+                "Y": ["10001","10001","10001","01010","00100","00100","00100"], ".": ["00000","00000","00000","00000","00000","01100","01100"],
+                ":": ["00000","01100","01100","00000","01100","01100","00000"]]
+            let u: CGFloat = 6, adv = 6 * u, lineH = 10 * u, pad = 2 * u
+            let cols = lines.map { $0.count }.max() ?? 1
+            let canvas = CGSize(width: CGFloat(cols) * adv + 2 * pad, height: CGFloat(lines.count) * lineH - 3 * u + 2 * pad)
+            img = UIGraphicsImageRenderer(size: canvas, format: fmt).image { ctx in
+                let g = ctx.cgContext
+                for pass in 0..<2 {        // the black edge first, then the white letters
+                    g.setFillColor(pass == 0 ? UIColor(white: 0, alpha: 0.85).cgColor : UIColor.white.cgColor)
+                    for (li, line) in lines.enumerated() {
+                        let off = left ? 0 : CGFloat(cols - line.count) * adv       // right-aligned on MiniDV, as Sony's
+                        for (k, chr) in line.enumerated() {
+                            guard let rows = font[chr] else { continue }
+                            for (ry, row) in rows.enumerated() {
+                                for (rx, bit) in row.enumerated() where bit == "1" {
+                                    let r = CGRect(x: pad + off + CGFloat(k) * adv + CGFloat(rx) * u, y: pad + CGFloat(li) * lineH + CGFloat(ry) * u, width: u, height: u)
+                                    g.fill(pass == 0 ? r.insetBy(dx: -u * 0.7, dy: -u * 0.7) : r)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         guard let cg = img.cgImage,
               let tex = try? MTKTextureLoader(device: device).newTexture(cgImage: cg, options: [.SRGB: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue]) else { return nil }
         gpu.register(tex, .clamp)
-        let aspect = Float(canvas.width / canvas.height)
-        stampCache = (key, tex, w, aspect, left)
-        return (tex, w, aspect, left)
+        let aspect = Float(img.size.width / max(img.size.height, 1))
+        stampCache = (key, tex, w, aspect, left, kind)
+        return (tex, w, aspect, left, kind)
     }
 
     private func finish(cb: MTLCommandBuffer, keep: (CVMetalTexture?, CVMetalTexture?), time: CMTime) {

@@ -62,7 +62,7 @@ struct FilmScrubber: View {
             let used = t.indices.reduce(CGFloat(0)) { $0 + base(t, $1) + extra(t, $1) * share($1, f) } + gap * CGFloat(n - 1)
             let pads = 14 * (1 - share(0, f)) + 14 * (1 - share(n - 1, f))
             let spare = width - pads - used
-            if spare > 0 { gap += spare / CGFloat(n - 1) }
+            if spare > 0 { gap += min(spare / CGFloat(n - 1), 4) }    // (7 Dec, Pulkit: "too much space between these") a little air only; the group is centred instead
         }
         var c: [CGFloat] = [], x: CGFloat = 0
         for i in t.indices {
@@ -94,7 +94,7 @@ struct FilmScrubber: View {
         let total = lastC + (base(t, n - 1) + extra(t, n - 1) * share(n - 1, f)) / 2
         _ = lastT
         let padL = 14 * (1 - share(0, f)), padR = 14 * (1 - share(n - 1, f))     // a bare name keeps a little air; the pill sits at the edge
-        if total + padL + padR <= width { return (padL, total) }
+        if total + padL + padR <= width { return (iconsOnly ? (width - total) / 2 : padL, total) }   // (7 Dec) the signs sit together in the middle
         return (min(padL, max(width - padR - total, centred)), total)
     }
     /// where name i sits: moved right by half the icon's room as it comes into the pill, so icon and name stay centred
