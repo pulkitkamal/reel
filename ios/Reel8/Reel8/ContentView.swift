@@ -2185,8 +2185,8 @@ struct ContentView: View {
                 let w = g.size.width
                 HStack(spacing: 0) {
                     VStack(spacing: 8) {
-                        cameraRow.padding(.horizontal, 4).frame(height: R8.round).background(darkRow)
-                        filmCapsuleBody.background(darkRow)
+                        cameraRow.padding(.horizontal, 4).frame(height: R8.round).containerGlass(Capsule())   // (7 Dec, Pulkit: darker rows reverted)
+                        filmCapsule
                     }
                     .frame(width: w)
                     .opacity(cardPage == 0 ? 1 : 0.35)
