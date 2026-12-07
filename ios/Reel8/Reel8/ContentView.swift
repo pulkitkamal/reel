@@ -3785,11 +3785,13 @@ struct WindowPager<A: View, B: View>: View {
     @State private var dx: CGFloat = 0
     @State private var axis: Int = 0                     // 0 undecided, 1 sideways (ours), 2 up and down (not ours)
     @State private var nudge: CGFloat = 0
+    @State private var at: Int?                           // (7 Dec, "the card now snaps") the page as drawn: the stored page
+                                                          // changes without its animation, so the card jumped; this one glides
 
     // (7 Dec, Pulkit: "card swiping can be tighter... i dont want false swipes") our own drag again, not the phone's paging
     // scroll: it waits for a clear sideways move, sticks to the finger, needs a real pull (a third of the card, or a fast
     // flick that has already gone 50 pt) to turn, and snaps with a firm spring. The rows keep their own drags.
-    private static var snap: Animation { .spring(response: 0.28, dampingFraction: 0.9) }
+    private static var snap: Animation { .spring(response: 0.34, dampingFraction: 0.88) }
     var body: some View {
         GeometryReader { g in
             let w = g.size.width
@@ -3797,7 +3799,7 @@ struct WindowPager<A: View, B: View>: View {
                 first.frame(width: w)
                 second.frame(width: w)
             }
-            .offset(x: -CGFloat(page) * (w + gap) + dx + nudge)
+            .offset(x: -CGFloat(at ?? page) * (w + gap) + dx + nudge)
             .frame(width: w, alignment: .leading)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 14)
@@ -3805,7 +3807,8 @@ struct WindowPager<A: View, B: View>: View {
                     let x = v.translation.width, y = v.translation.height
                     if axis == 0 { axis = abs(x) > abs(y) * 1.6 ? 1 : 2 }
                     guard axis == 1 else { return }
-                    let away = (page == 0 && x > 0) || (page == 1 && x < 0)   // past the edge: a stiff rubber band
+                    let now = at ?? page
+                    let away = (now == 0 && x > 0) || (now == 1 && x < 0)   // past the edge: a stiff rubber band
                     dx = away ? x * 0.2 : x
                 }
                 .onEnded { v in
@@ -3814,17 +3817,21 @@ struct WindowPager<A: View, B: View>: View {
                     let x = v.translation.width, fling = v.predictedEndTranslation.width
                     let pull = abs(x) > w * 0.33 || (abs(fling) > w * 0.6 && abs(x) > 50)
                     let goal = x < 0 ? 1 : 0
-                    if pull && goal != page { onTurn(); withAnimation(Self.snap) { page = goal; dx = 0 } }
+                    if pull && goal != (at ?? page) { onTurn(); withAnimation(Self.snap) { at = goal; dx = 0 }; page = goal }
                     else { withAnimation(Self.snap) { dx = 0 } }
                 })
         }
         .onAppear {
+            at = page
             guard !hinted else { return }                       // the first time: the window nudges once, to say there's another
             hinted = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { nudge = page == 1 ? 46 : -46 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { nudge = 0 } }
             }
+        }
+        .onChange(of: page) { _, v in                           // a turn from the title tap or a row's end glides too
+            if at != v { withAnimation(Self.snap) { at = v } }
         }
     }
 }
