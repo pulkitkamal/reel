@@ -190,7 +190,8 @@ struct ContentView: View {
                                 // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
                                 else if Self.unified && Self.lookRing { styleRow; lookRingRow; lookPillRow }
                                 // (7 Dec, Pulkit's 2B) the ways to shoot, then one row: gallery, the looks, flip; the look's name under the ring
-                                else if easy && Self.oneMode { easyControlRow.padding(.top, 6); mainRow; shutterRow.padding(.bottom, 8) }   // (7 Dec) looks or camera + film, then a plain shutter   // (7 Dec, Pulkit: "keep it like this for now") the pill row under the looks
+                                else if easy && Self.oneMode && Self.plainShutter { easyControlRow.padding(.top, 6); mainRow; shutterRow.padding(.bottom, 8) }
+                                else if easy && Self.oneMode { easyControlRow.padding(.top, 6); lookFramesRow; lookPillRow.padding(.bottom, 8) }   // the pill layout, kept (Pulkit: "keep the existing layout backed up")   // (7 Dec) looks or camera + film, then a plain shutter   // (7 Dec, Pulkit: "keep it like this for now") the pill row under the looks
                                 else if easy { easyControlRow; if Self.wideFrames { lookFramesRow } else { lookRingRow }; lookPillRow }   // (6 Dec, Pulkit's Figma, left) styles + zoom in one row, as Pro's
                                 else if Self.lookRing { filmRow; easyControlRow; bottomRow }      // (6 Dec) Pro: the same snapping strip as Easy
                                 else { filmRow; controlRow; bottomRow }
@@ -1608,12 +1609,18 @@ struct ContentView: View {
                     let on = i == near
                     lookFrame(it, on: on, w: ws[i], h: Self.circles ? ws[i] : h)
                         .offset(x: lefts[i] + shift)
-                        // (7 Dec) the plain shutter takes the shots now: a tap here only chooses a look
+                        // (7 Dec) with the plain shutter a tap here only chooses a look; in the kept pill layout the middle one shoots
                         .onTapGesture {
-                            if !on { tick(); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
+                            if on { if !Self.plainShutter { shutterTap() } }
+                            else { tick(); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
                         }
+                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                            guard !Self.plainShutter else { return }
+                            if on && recording && easyStyle == "burn" { burstFired = true; Haptics.shutter(); cam.renderer?.burn(); return }
+                            if on && photoMode && !bursting { burstFired = true; startBurst() }
+                        })
                         .accessibilityElement()
-                        .accessibilityLabel(it.name)
+                        .accessibilityLabel(Self.plainShutter || !on ? it.name : (recording ? "Stop" : photoMode ? "Take photo with \(it.name)" : "Record with \(it.name)"))
                         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
             }
@@ -1772,7 +1779,14 @@ struct ContentView: View {
                 Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(on ? R8.accent : R8.text)
                     .frame(width: 30, height: 30).background(Circle().fill(R8.backPillColour))
             }
-            if on && Self.colourLooks {                       // (7 Dec) the chosen look says its name, so you always know which it is
+            if on && !Self.plainShutter {                     // the kept pill layout: the stop square in the middle look
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(R8.accent)
+                    .frame(width: 26, height: 26)
+                    .opacity(recording && stepPrint == 0 ? 1 : 0)
+                    .scaleEffect(recording ? (breathe && !paused ? 0.94 : 1) : 0.3)
+                    .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
+            }
+            if on && Self.colourLooks && Self.plainShutter {  // (7 Dec) the chosen look says its name, so you always know which it is
                 Text(item.id == Self.mineKey ? "Mine" : item.name).font(R8.small).foregroundStyle(.white)
                     .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 10)
                     .shadow(color: .black.opacity(0.6), radius: 3)
@@ -1888,6 +1902,8 @@ struct ContentView: View {
     // simpler", "keep the ui/ux approachable") Above the shutter sit either the looks or the camera and film strips.
     // Looks come first for new people; the round button beside the shutter swaps them, and is remembered. Someone who
     // keeps changing camera and film in the panel is asked once whether to keep those on the main screen.
+    /// true: the plain shutter layout (7 Dec). false: the pill layout before it, kept whole (branch backup-pill-layout too)
+    static let plainShutter = true
     @AppStorage("mainShows") private var mainShows = "looks"         // "looks" or "gear"
     @AppStorage("gearAsked") private var gearAsked = false
     @State private var gearChanges = 0
