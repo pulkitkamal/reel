@@ -665,7 +665,8 @@ struct ContentView: View {
                                 .allowsHitTesting(false)
                         } else {
                             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .strokeBorder(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.10), .white.opacity(0.22)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                                // (7 Dec, Pulkit: "keep it consistent with the overall app style") the same faint rim as the card under it
+                                .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
                                 .opacity(developing ? 0 : 1)
                                 .allowsHitTesting(false)
                         }
