@@ -1617,7 +1617,7 @@ struct ContentView: View {
             let h: CGFloat = tiles ? 100 : 80, gap: CGFloat = Self.circles ? 16 : 8
             let step: Double = tiles ? Double((big + small) / 2 + 8) : Self.circles ? 62 : 64   // (7 Dec) more room, so looks don't touch mid-swipe
             let _ = lookPics
-            let items = ringItems
+            let items = lookList                                   // (7 Dec) the wand's three, or every look
             let mid = items.firstIndex { $0.id == (lookCentre ?? lookNowID) } ?? 0
             let last = Double(max(items.count - 1, 0))
             let p = min(max(Double(frameBase ?? mid) + (frameDrag ?? 0), -0.4), last + 0.4)
@@ -2225,7 +2225,7 @@ struct ContentView: View {
     static let pagedCard = true
     static let lookTiles = true                                         // (7 Dec, Pulkit's drawing) the looks as three tiles across the card
     @AppStorage("cardPage") private var cardPage = 1                    // 0 camera and film, 1 the looks
-    @AppStorage("pagerHinted") private var pagerHinted = false
+    @AppStorage("pagerHinted2") private var pagerHinted = false   // (7 Dec) new key: the nudge came back with the scroll pager
 
     private var pagedOn: Bool { easy && Self.oneMode && Self.pagedCard && !showTweak && !showMore && !developing }
 
@@ -2255,8 +2255,9 @@ struct ContentView: View {
             }
             .frame(height: 100)
             bottomRow
-            HStack {
+            HStack(spacing: 8) {
                 editButton
+                if p == 1 { wandPill }                             // (7 Dec, Pulkit: "1+2") looks for this light, on the looks window
                 Spacer(minLength: 0)
                 pageDots(p)
             }
@@ -2288,6 +2289,31 @@ struct ContentView: View {
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel("Edit \(lookNowName)")
+    }
+    /// (7 Dec) the wand, as a small pill beside Edit: three looks that suit the light come first and the first goes on;
+    /// tapped again, every look is back
+    private var wandPill: some View {
+        let on = suggested != nil
+        return Button {
+            guard !recording else { return }
+            tick()
+            if on { withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { suggested = nil }; return }
+            let pick = sceneLooks()
+            guard !pick.ids.isEmpty else { say("No suggestion for this light yet."); return }
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { suggested = pick.ids; lookCentre = pick.ids.first }
+            say(pick.why)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "wand.and.stars").foregroundStyle(R8.accent)
+                Text(on ? "All looks" : "For this light").foregroundStyle(on ? R8.accent : R8.text)
+            }
+            .font(R8.small)
+            .padding(.horizontal, 12).frame(height: 30)
+            .background(Capsule().fill(on ? R8.selectedPillColour : Color.white.opacity(0.08)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel(on ? "Show every look" : "Suggest looks for this light")
     }
     private func pageDots(_ page: Int) -> some View {
         HStack(spacing: 6) {
@@ -3061,6 +3087,7 @@ struct WindowPager<A: View, B: View>: View {
     let first: A
     let second: B
     @State private var at: Int?
+    @State private var nudge: CGFloat = 0
 
     // (7 Dec, "still janky") the phone's own paging scroll moves the windows, off SwiftUI's per-frame redraws
     var body: some View {
@@ -3070,12 +3097,21 @@ struct WindowPager<A: View, B: View>: View {
                 second.containerRelativeFrame(.horizontal).id(1)
             }
             .scrollTargetLayout()
+            .offset(x: nudge)                                   // the first-time nudge: the window leans toward the other one
         }
         .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.hidden)
         .scrollClipDisabled()                                   // the next window slides in from the screen's edge, not the card's
         .scrollPosition(id: $at)
-        .onAppear { at = page; hinted = true }
+        .onAppear {
+            at = page
+            guard !hinted else { return }                       // the first time: the window nudges once, to say there's another
+            hinted = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { nudge = page == 1 ? 46 : -46 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { nudge = 0 } }
+            }
+        }
         .onChange(of: at) { _, v in
             guard let v, v != page else { return }
             onTurn(); page = v
