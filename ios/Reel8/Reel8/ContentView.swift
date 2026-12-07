@@ -182,6 +182,10 @@ struct ContentView: View {
                             .fixedSize(horizontal: false, vertical: true)    // settings take what they need; the picture takes the rest
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     } else {
+                        Group {
+                        if easy && Self.oneMode && Self.pagedCard && !developing && !showTweak {
+                            pagedCard                            // (7 Dec, "still janky") outside the glass group: moving glass in a group is costly
+                        } else {
                         GlassGroup(spacing: 0) {                 // one group, as Apple asks, so the glass is drawn together
                             VStack(spacing: 16) {
                                 if developing { filmRow; developHint; developRow }
@@ -197,6 +201,8 @@ struct ContentView: View {
                                 else if Self.lookRing { filmRow; easyControlRow; bottomRow }      // (6 Dec) Pro: the same snapping strip as Easy
                                 else { filmRow; controlRow; bottomRow }
                             }
+                        }
+                        }
                         }
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
@@ -3054,47 +3060,28 @@ struct WindowPager<A: View, B: View>: View {
     var onTurn: () -> Void
     let first: A
     let second: B
-    @State private var drag: CGFloat = 0
-    @State private var w: CGFloat = 369
+    @State private var at: Int?
 
+    // (7 Dec, "still janky") the phone's own paging scroll moves the windows, off SwiftUI's per-frame redraws
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            first.frame(width: w)
-                .offset(x: CGFloat(-page) * (w + gap) + drag)
-                .allowsHitTesting(page == 0).accessibilityHidden(page != 0)
-            second.frame(width: w)
-                .offset(x: CGFloat(1 - page) * (w + gap) + drag)
-                .allowsHitTesting(page == 1).accessibilityHidden(page != 1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(GeometryReader { g in
-            Color.clear.onAppear { w = g.size.width }.onChange(of: g.size.width) { _, v in w = v }
-        })
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 16)
-                .onChanged { v in
-                    guard abs(v.translation.width) > abs(v.translation.height) else { return }
-                    var dx = v.translation.width
-                    if (page == 0 && dx > 0) || (page == 1 && dx < 0) { dx *= 0.25 }   // nothing past the ends: it gives a little
-                    var t = Transaction(); t.disablesAnimations = true
-                    withTransaction(t) { drag = dx }
-                }
-                .onEnded { v in
-                    let dx = v.predictedEndTranslation.width
-                    var to = page
-                    if dx < -w * 0.25 { to = 1 } else if dx > w * 0.25 { to = 0 }
-                    if to != page { onTurn() }
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { page = to; drag = 0 }
-                }
-        )
-        .onAppear {
-            guard !hinted else { return }                       // the first time: the window nudges once, to say there's another
-            hinted = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { drag = page == 1 ? 46 : -46 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { drag = 0 } }
+        ScrollView(.horizontal) {
+            HStack(spacing: gap) {
+                first.containerRelativeFrame(.horizontal).id(0)
+                second.containerRelativeFrame(.horizontal).id(1)
             }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()                                   // the next window slides in from the screen's edge, not the card's
+        .scrollPosition(id: $at)
+        .onAppear { at = page; hinted = true }
+        .onChange(of: at) { _, v in
+            guard let v, v != page else { return }
+            onTurn(); page = v
+        }
+        .onChange(of: page) { _, v in
+            if at != v { withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { at = v } }
         }
     }
 }
