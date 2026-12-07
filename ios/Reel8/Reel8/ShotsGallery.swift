@@ -715,7 +715,9 @@ private struct GoneThumb: View {
     }
 }
 
-/// (7 Dec, quality of life) Trim a clip: drag where it starts and ends; the trimmed clip is kept as a new one beside it.
+/// (7 Dec, Pulkit: "Trim clips needs to be revamped") Trim, as the iPhone's Photos does it, in our pieces: the clip on top,
+/// a strip of its frames with an orange handle at each end, a white line for where it is playing. Only the part kept
+/// plays, on a loop. Save keeps the trimmed part as a new clip; the clip itself stays as it was.
 struct TrimSheet: View {
     let shot: Shot
     let done: (URL?) -> Void
@@ -723,47 +725,146 @@ struct TrimSheet: View {
     @State private var length: Double = 0
     @State private var start: Double = 0
     @State private var end: Double = 1
+    @State private var now: Double = 0
+    @State private var playing = true
+    @State private var frames: [UIImage] = []
     @State private var working = false
+    @State private var watcher: Any?
+    @State private var lastTick = -1
     @Environment(\.dismiss) private var dismiss
+    private static let minLen = 0.3
     init(shot: Shot, done: @escaping (URL?) -> Void) {
         self.shot = shot; self.done = done
         _player = State(initialValue: AVPlayer(url: shot.url))
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(spacing: 14) {
             HStack {
-                Text("Trim").font(.title3.weight(.semibold))
+                Button { close() } label: { Text("Cancel").font(.subheadline.weight(.medium)).foregroundStyle(R8.text.opacity(0.75)) }
                 Spacer()
-                Button { player.pause(); dismiss() } label: { Text("Cancel").font(.subheadline.weight(.semibold)).foregroundStyle(R8.text) }
+                Text("Trim").font(.headline)
+                Spacer()
                 Button { save() } label: {
-                    Group { if working { ProgressView().tint(R8.text) } else { Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)) } }
-                        .modifier(RoundAction(fill: R8.accent, glyph: 13))
+                    Group { if working { ProgressView().tint(R8.accent) } else { Text("Save").foregroundStyle(R8.accent) } }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14).frame(height: 32)
+                        .background(Capsule().fill(R8.selectedPillColour))
+                        .overlay(Capsule().strokeBorder(R8.accent.opacity(0.45), lineWidth: 1))
                 }
-                .buttonStyle(GlassPress()).disabled(working || length <= 0).padding(.leading, 10).accessibilityLabel("Save trimmed clip")
+                .buttonStyle(GlassPress()).disabled(working || length <= 0).accessibilityLabel("Save the trimmed clip")
             }
-            VideoPlayer(player: player).clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous)).frame(maxHeight: 360)
-            if length > 0 {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack { Text("Starts").font(.subheadline); Spacer(); Text(Self.t(start)).font(.subheadline).foregroundStyle(R8.accent).monospacedDigit() }
-                    Slider(value: $start, in: 0...length).tint(R8.accent)
-                        .onChange(of: start) { _, v in if v > end - 0.3 { start = max(0, end - 0.3) }; seek(start) }
-                    HStack { Text("Ends").font(.subheadline); Spacer(); Text(Self.t(end)).font(.subheadline).foregroundStyle(R8.accent).monospacedDigit() }
-                    Slider(value: $end, in: 0...length).tint(R8.accent)
-                        .onChange(of: end) { _, v in if v < start + 0.3 { end = min(length, start + 0.3) }; seek(end) }
+            PlayerLayerView(player: player)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay { if !playing { Image(systemName: "play.fill").font(.system(size: 24)).foregroundStyle(.white).frame(width: 56, height: 56).background(Circle().fill(Color.black.opacity(0.45))) } }
+                .overlay(alignment: .bottomTrailing) {
+                    Text(Self.t(max(0, now - start))).font(.caption.monospacedDigit()).foregroundStyle(.white)
+                        .padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(Color.black.opacity(0.5))).padding(10)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { playPause() }
+            HStack(spacing: 10) {
+                Button { playPause() } label: {
+                    Image(systemName: playing ? "pause.fill" : "play.fill").font(R8.iconSmall).foregroundStyle(R8.text)
+                        .frame(width: 40, height: 40).containerGlass(Circle())
+                }
+                .buttonStyle(GlassPress()).accessibilityLabel(playing ? "Pause" : "Play")
+                strip.frame(height: 56)
             }
-            Text("The trimmed clip is kept as a new one; this clip stays as it is.").font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+            HStack {
+                Text(Self.t(start)).foregroundStyle(R8.text.opacity(0.6))
+                Spacer()
+                Text("\(String(format: "%.1f", end - start)) s of \(String(format: "%.1f", length)) s").foregroundStyle(R8.accent)
+                Spacer()
+                Text(Self.t(end)).foregroundStyle(R8.text.opacity(0.6))
+            }
+            .font(.caption.monospacedDigit())
+            Text("Saved as a new clip. This one stays as it is.").font(.footnote).foregroundStyle(R8.text.opacity(0.45))
         }
         .padding(R8.side)
         .foregroundStyle(R8.text)
         .presentationBackground(.black)
+        .presentationDragIndicator(.visible)
         .preferredColorScheme(.dark)
-        .task {
-            let d = (try? await AVURLAsset(url: shot.url).load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
-            if d.isFinite && d > 0 { length = d; end = d }
+        .task { await load() }
+        .onDisappear { player.pause(); if let w = watcher { player.removeTimeObserver(w) } }
+    }
+
+    // the frames, the kept part between the two handles, the line where it plays
+    private var strip: some View {
+        GeometryReader { g in
+            let w = g.size.width, hw: CGFloat = 14
+            let x0 = length > 0 ? CGFloat(start / length) * w : 0, x1 = length > 0 ? CGFloat(end / length) * w : w
+            ZStack(alignment: .leading) {
+                HStack(spacing: 0) {
+                    ForEach(frames.indices, id: \.self) { i in
+                        Image(uiImage: frames[i]).resizable().scaledToFill().frame(width: w / CGFloat(max(frames.count, 1)), height: g.size.height).clipped()
+                    }
+                }
+                .frame(width: w, height: g.size.height)
+                .background(Color.white.opacity(0.06))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Color.black.opacity(0.6).frame(width: max(0, x0)).allowsHitTesting(false)                    // trimmed away
+                Color.black.opacity(0.6).frame(width: max(0, w - x1)).offset(x: x1).allowsHitTesting(false)
+                RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(R8.accent, lineWidth: 3)
+                    .frame(width: max(hw * 2, x1 - x0), height: g.size.height).offset(x: x0).allowsHitTesting(false)
+                if length > 0 {
+                    Capsule().fill(.white).frame(width: 2, height: g.size.height + 8)
+                        .offset(x: CGFloat(min(max(now, start), end) / length) * w - 1).allowsHitTesting(false)
+                }
+                handle(edge: .leading).frame(width: hw + 16, height: g.size.height).offset(x: x0 - 8)
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { v in drag(start: true, x: v.location.x + x0 - 8, w: w) }.onEnded { _ in resume() })
+                handle(edge: .trailing).frame(width: hw + 16, height: g.size.height).offset(x: x1 - hw - 8)
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { v in drag(start: false, x: v.location.x + x1 - hw - 8, w: w) }.onEnded { _ in resume() })
+            }
         }
     }
-    private func seek(_ s: Double) { player.seek(to: CMTime(seconds: s, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
+    private func handle(edge: HorizontalEdge) -> some View {
+        ZStack {
+            UnevenRoundedRectangle(topLeadingRadius: edge == .leading ? 10 : 0, bottomLeadingRadius: edge == .leading ? 10 : 0,
+                                   bottomTrailingRadius: edge == .trailing ? 10 : 0, topTrailingRadius: edge == .trailing ? 10 : 0, style: .continuous)
+                .fill(R8.accent).frame(width: 14)
+            Capsule().fill(Color(red: 0.25, green: 0.14, blue: 0.03)).frame(width: 3, height: 16)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .accessibilityLabel(edge == .leading ? "Start" : "End")
+    }
+    private func drag(start isStart: Bool, x: CGFloat, w: CGFloat) {
+        guard length > 0, w > 0 else { return }
+        player.pause()
+        let t = min(max(Double(x / w) * length, 0), length)
+        if isStart { start = min(t, end - Self.minLen); seek(start) } else { end = max(t, start + Self.minLen); seek(end) }
+        let tick = Int(((isStart ? start : end) * 10).rounded())
+        if tick != lastTick { lastTick = tick; Haptics.tick() }
+    }
+    private func resume() { seek(start); if playing { player.play() } }
+    private func playPause() {
+        playing.toggle()
+        if playing { if now >= end - 0.05 { seek(start) }; player.play() } else { player.pause() }
+    }
+    private func load() async {
+        let a = AVURLAsset(url: shot.url)
+        let d = (try? await a.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
+        guard d.isFinite && d > 0 else { return }
+        length = d; end = d
+        let g = AVAssetImageGenerator(asset: a); g.appliesPreferredTrackTransform = true
+        g.maximumSize = CGSize(width: 160, height: 160)
+        g.requestedTimeToleranceBefore = CMTime(seconds: 0.1, preferredTimescale: 600); g.requestedTimeToleranceAfter = g.requestedTimeToleranceBefore
+        var out: [UIImage] = []
+        for i in 0..<8 {
+            let at = CMTime(seconds: d * (Double(i) + 0.5) / 8, preferredTimescale: 600)
+            if let cg = try? await g.image(at: at).image { out.append(UIImage(cgImage: cg)) }
+        }
+        frames = out
+        // only the kept part plays, round and round
+        watcher = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1.0 / 30, preferredTimescale: 600), queue: .main) { t in
+            now = CMTimeGetSeconds(t)
+            if playing && now >= end { seek(start) }
+        }
+        player.play()
+    }
+    private func seek(_ s: Double) { player.seek(to: CMTime(seconds: s, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero); now = s }
+    private func close() { player.pause(); dismiss() }
     static func t(_ s: Double) -> String { String(format: "%d:%04.1f", Int(s) / 60, s.truncatingRemainder(dividingBy: 60)) }
     private func save() {
         working = true; player.pause()
@@ -780,4 +881,15 @@ struct TrimSheet: View {
             }
         }
     }
+}
+
+/// the clip, drawn by the system's own video layer, with no controls of its own
+struct PlayerLayerView: UIViewRepresentable {
+    let player: AVPlayer
+    final class V: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var pl: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+    func makeUIView(context: Context) -> V { let v = V(); v.pl.player = player; v.pl.videoGravity = .resizeAspect; v.backgroundColor = .black; return v }
+    func updateUIView(_ v: V, context: Context) { if v.pl.player !== player { v.pl.player = player } }
 }
