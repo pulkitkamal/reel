@@ -231,7 +231,7 @@ final class FilmRenderer {
     private let damage = Damage()
     private func R() -> Float { Float.random(in: 0..<1) }
     private static let ROT: [[Float]] = [[1,0,0,1],[0,1,-1,0],[-1,0,0,-1],[0,-1,1,0],[-1,0,0,1],[1,0,0,-1],[0,1,1,0],[0,-1,-1,0]]
-    private static let GM = (gs: Float(0.85), k: Float(0.0685), rho: Float(0.15), skew: Float(0.35), jit: Float(0.5))   // GRAIN[2], the grain he chose
+    private static let GM = (gs: Float(0.85), k: Float(0.0685 * 0.7), rho: Float(0.15), skew: Float(0.35), jit: Float(0.5))   // GRAIN[2], the grain he chose; (7 Dec) 30% less overall
 
     private func wvR() -> Float { WV.seed = WV.seed &* 1664525 &+ 1013904223; return Float(Double(WV.seed) / 4294967296) }
     private func wvG() -> Float { (wvR() + wvR() + wvR() - 1.5) * 2 }
