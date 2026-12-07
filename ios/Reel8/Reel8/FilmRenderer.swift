@@ -695,10 +695,10 @@ final class FilmRenderer {
         // (7 Dec, Pulkit: new cameras) Instant's frame, a date stamp, VHS's tape lines: the film picture goes into a spare
         // picture first and the marks are laid over it on the way to the screen, so clips and photos carry them too
         let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
-        let inst = camNow == "instant", tape = camNow == "vhs", stp = stamp(for: camNow)
+        let inst = camNow == "instant", tape = camNow == "vhs", dv = camNow == "minidv", stp = stamp(for: camNow)
         let gradeTex = Vibes.grade(forRecipe: UserDefaults.standard.string(forKey: "recipeNow") ?? "").flatMap(grade)
         let gr: [Float] = gradeTex != nil ? [1, 1, 0, 0] : [0, 0, 0, 0]
-        if (inst || tape || stp != nil || gradeTex != nil), gpu.has("mark") {
+        if (inst || tape || dv || stp != nil || gradeTex != nil), gpu.has("mark") {
             let mid = gpu.target("premark", W, H)
             _ = gpu.use("film", U); gpu.draw(mid)
             gpu.bind(0, mid.tex); gpu.bind(1, inst ? (paperTex ?? noiseTex) : (stp?.tex ?? noiseTex))   // instant: the paper's own texture
@@ -710,18 +710,20 @@ final class FilmRenderer {
             // (VHS), kept just inside the side buttons and the zoom so they show in the viewfinder too
             let box: [Float] = [left ? 0.19 : 0.83 - bw, 0.05 * Float(W) / Float(H), bw, bh]
             let now = Float(fmod(CACurrentMediaTime(), 600))
-            if tape {
+            if tape || dv {
                 // (7 Dec) VHS is worked out at about the tape's own size (480 lines and a bit), then laid on the screen
                 // softly: that is what tape looks like, and it keeps the ~60 looks-ups per dot cheap on the phone
-                let hv = min(H, 540), wv = max(1, W * hv / max(H, 1))
-                let small = gpu.target("vhstape", wv, hv)
+                // (7 Dec, Pulkit: "minidv's quality is very high") MiniDV the same way, at its 480 lines; its letters were
+                // laid over the picture by the camcorder, so they go on in the second pass, crisp
+                let hv = min(H, dv ? 480 : 540), wv = max(1, W * hv / max(H, 1))
+                let small = gpu.target(dv ? "dvtape" : "vhstape", wv, hv)
                 _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1), "uG": .tex(2), "uGrade": .v(gr),
-                                     "uMark": .v([0, stp?.kind ?? 0, 1, now]),
+                                     "uMark": .v([0, dv ? 0 : (stp?.kind ?? 0), dv ? 2 : 1, now]),
                                      "uBox": .v(box), "uRes": .v([Float(wv), Float(hv)])])
                 gpu.draw(small)
                 gpu.bind(0, small.tex)
                 _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1), "uG": .tex(2), "uGrade": .v([0, 0, 0, 0]),
-                                     "uMark": .v([0, 0, 0, now]), "uBox": .v(box), "uRes": .v([Float(W), Float(H)])])
+                                     "uMark": .v([0, dv ? (stp?.kind ?? 0) : 0, 0, now]), "uBox": .v(box), "uRes": .v([Float(W), Float(H)])])
                 gpu.draw(nil)
             } else {
                 _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1), "uG": .tex(2), "uGrade": .v(gr),
