@@ -1966,14 +1966,20 @@ struct ContentView: View {
             lookFramesRow.transition(.opacity.combined(with: .scale(scale: 0.96)))
         }
     }
-    private var filmCapsule: some View { filmCapsuleBody.containerGlass(Capsule()) }
+    private var filmCapsule: some View { filmCapsuleBody().containerGlass(Capsule()) }
     /// (7 Dec, Pulkit: "i wanted this to be darker") the rows in the card sit on near-black, not glass
     private var darkRow: some View {
         Capsule().fill(Color.black.opacity(0.7)).overlay(Capsule().strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
     }
-    private var filmCapsuleBody: some View {
+    /// (7 Dec, Pulkit: "similar fade ... as filter row as well") in the card the films fade at both ends, as the cameras do;
+    /// the plus stays whole
+    static let edgeFade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
+                                                 .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                                         startPoint: .leading, endPoint: .trailing)
+    private func filmCapsuleBody(fadeEnds: Bool = false) -> some View {
         HStack(spacing: 0) {
             filmStrip.tipAnchor("strip")
+                .mask(Group { if fadeEnds { Self.edgeFade } else { Color.black } }.padding(.vertical, -16))
             if !recording {
                 Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
                 AddFilmButton(inCapsule: true) { showTray = true; tick() }.tipAnchor("films")
@@ -2247,7 +2253,7 @@ struct ContentView: View {
                             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),   // (7 Dec) "right and left edges to be faded"
                                                          .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
                                                  startPoint: .leading, endPoint: .trailing).padding(.vertical, -16))
-                        filmCapsule
+                        filmCapsuleBody(fadeEnds: true).containerGlass(Capsule())
                     }
                 } else {
                     lookFramesRow
