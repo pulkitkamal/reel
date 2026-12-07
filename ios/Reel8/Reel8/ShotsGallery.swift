@@ -139,10 +139,14 @@ struct ShotsGallery: View {
             if selecting { withAnimation(.snappy(duration: 0.15)) { if on { picked.remove(s.id) } else { picked.insert(s.id) } }; Haptics.tick() }
             else { open = s.id }
         } label: {
+            // (7 Dec, Pulkit's second recording: a tap on the instant photo opened the clip under it) a filled picture spills
+            // past its tile, and the spill still caught taps: a tall clip's picture reached up over the tile above it. The
+            // picture now takes no taps and the tile answers only inside its own rounded shape.
             Color(white: 0.1).frame(maxWidth: .infinity).frame(height: h)
-                .overlay { if let t = s.thumb { Image(uiImage: t).resizable().scaledToFill() } }
+                .overlay { if let t = s.thumb { Image(uiImage: t).resizable().scaledToFill().allowsHitTesting(false) } }
                 .onAppear { shots.wantThumb(s) }            // its small picture is fetched as it comes onto the screen
                 .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
                 .overlay(alignment: .bottomTrailing) {
                     if !s.isPhoto {
                         Text(String(format: "%d:%02d", clipSecs(s) / 60, clipSecs(s) % 60))
