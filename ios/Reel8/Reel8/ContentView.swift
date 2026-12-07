@@ -1601,8 +1601,12 @@ struct ContentView: View {
             // middle is always at the exact centre and snaps like the other pickers (a scroll view slid when frames resized)
             // (6 Dec, Pulkit's B, as Instagram's camera) round looks that slide through a fixed shutter ring in the middle,
             // getting smaller towards the edges
-            let big: CGFloat = Self.circles ? 72 : 140, small: CGFloat = Self.circles ? 52 : 58, slim: CGFloat = Self.circles ? 44 : 32
-            let h: CGFloat = 80, gap: CGFloat = Self.circles ? 16 : 8, step: Double = Self.circles ? 62 : 64   // (7 Dec) more room, so looks don't touch mid-swipe
+            let tiles = Self.lookTiles, gw = g.size.width
+            let big: CGFloat = tiles ? (gw * 0.38).rounded() : Self.circles ? 72 : 140
+            let small: CGFloat = tiles ? ((gw - big - 16) / 2).rounded(.down) : Self.circles ? 52 : 58
+            let slim: CGFloat = tiles ? small : Self.circles ? 44 : 32
+            let h: CGFloat = tiles ? 100 : 80, gap: CGFloat = Self.circles ? 16 : 8
+            let step: Double = tiles ? Double((big + small) / 2 + 8) : Self.circles ? 62 : 64   // (7 Dec) more room, so looks don't touch mid-swipe
             let _ = lookPics
             let items = ringItems
             let mid = items.firstIndex { $0.id == (lookCentre ?? lookNowID) } ?? 0
@@ -1627,7 +1631,7 @@ struct ContentView: View {
             ZStack(alignment: .leading) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
                     let on = i == near
-                    lookFrame(it, on: on, w: ws[i], h: Self.circles ? ws[i] : h)
+                    lookFrame(it, on: on, w: ws[i], h: Self.circles ? ws[i] : h, side: i < near ? -1 : i > near ? 1 : 0)
                         .offset(x: lefts[i] + shift)
                         // (7 Dec) with the plain shutter a tap here only chooses a look; in the kept pill layout the middle one shoots
                         .onTapGesture {
@@ -1667,11 +1671,11 @@ struct ContentView: View {
                         frameDrag = nil; frameBase = nil
                     }
                 })
-            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.1),
-                                         .init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
+            .mask(LinearGradient(stops: [.init(color: Self.lookTiles ? .black : .clear, location: 0), .init(color: .black, location: 0.1),
+                                         .init(color: .black, location: 0.9), .init(color: Self.lookTiles ? .black : .clear, location: 1)],
                                  startPoint: .leading, endPoint: .trailing))
         }
-        .frame(height: Self.circles ? 96 : 84)                                          // (7 Dec, Pulkit: "the ring is getting clipped")
+        .frame(height: Self.lookTiles ? 100 : Self.circles ? 96 : 84)                                          // (7 Dec, Pulkit: "the ring is getting clipped")
         .tipAnchor("burst")
         .tipAnchor("wlooks")
         .task { await fillLookPics(); refreshLookPic(lookToken) }
@@ -1766,8 +1770,12 @@ struct ContentView: View {
     /// one frame: the scene through the look (or its name). (6 Dec, Pulkit: "weird white outline. We should follow our
     /// guidelines") the middle one wears the selected pill: its brown and lit rim, the name in orange; the others the back
     /// pill's dark and rim. An orange rim only while filming.
-    private func lookFrame(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), on: Bool, w: CGFloat, h: CGFloat) -> some View {
-        let shape = Capsule()
+    private func lookFrame(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), on: Bool, w: CGFloat, h: CGFloat, side: Int = 0) -> some View {
+        // (7 Dec, Pulkit's drawing "pills for the look mode") tiles: the outer corners follow the card's, the inner ones are tight
+        let cap = min(w, h) / 2, out: CGFloat = Self.lookTiles ? 26 : cap, inn: CGFloat = Self.lookTiles ? 12 : cap
+        let shape = UnevenRoundedRectangle(topLeadingRadius: side < 0 ? out : inn, bottomLeadingRadius: side < 0 ? out : inn,
+                                           bottomTrailingRadius: side > 0 ? out : inn, topTrailingRadius: side > 0 ? out : inn,
+                                           style: .continuous)
         let pic = item.id == Self.mineKey ? FilmPicker.kept[film.id] : item.recipe.flatMap { FilmPicker.kept[$0.film] }
         // (6 Dec, Pulkit: "the button doesn't look like a shutter") the middle one is drawn as a shutter: an orange ring,
         // a dark gap, the picture inside, as the iPhone's own shutter but long. While filming the ring breathes.
@@ -1822,8 +1830,8 @@ struct ContentView: View {
                     .allowsHitTesting(false))
         // (7 Dec, Pulkit: "the orange outline can be liquid glass. our guidelines") the middle pill's ring in our selected glass
         .overlay { if on && !Self.circles && Self.oneMode {
-            DrawnGlass(shape: Capsule(), fill: R8.selectedPillColour, bright: true)
-                .mask(Capsule().strokeBorder(lineWidth: 6))
+            DrawnGlass(shape: shape, fill: R8.selectedPillColour, bright: true)
+                .mask(shape.strokeBorder(lineWidth: 6))
                 .opacity(recording && !paused ? (ringPulse ? 0.45 : 1) : 1)
                 .allowsHitTesting(false)
         } }
@@ -2164,6 +2172,7 @@ struct ContentView: View {
     // ready-made looks, the same pills as before. Swipe the card sideways (anywhere but on a row, which scrubs) or tap the
     // dots. The app opens on the page used last; the looks the first time. The ways to shoot sit on the picture's foot.
     static let pagedCard = true
+    static let lookTiles = true                                         // (7 Dec, Pulkit's drawing) the looks as three tiles across the card
     @AppStorage("cardPage") private var cardPage = 1                    // 0 camera and film, 1 the looks
     @AppStorage("pagerHinted") private var pagerHinted = false
     @State private var pageDrag: CGFloat = 0
@@ -2181,13 +2190,13 @@ struct ContentView: View {
                     }
                     .frame(width: w)
                     .opacity(cardPage == 0 ? 1 : 0.35)
-                    lookFramesRow.frame(width: w, height: 96)
+                    lookFramesRow.frame(width: w, height: 100)
                         .opacity(cardPage == 1 ? 1 : 0.35)
                 }
                 .offset(x: -CGFloat(cardPage) * w + pageDrag)
             }
-            .frame(height: 96)
-            .clipShape(Rectangle().inset(by: -6))
+            .frame(height: 100)
+            .clipShape(Rectangle())
             bottomRow
             HStack {
                 editButton
