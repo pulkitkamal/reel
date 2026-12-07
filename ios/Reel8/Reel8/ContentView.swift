@@ -2,6 +2,7 @@ import SwiftUI
 import Combine
 import AVKit
 import Vision
+import UniformTypeIdentifiers
 
 /// Reel 8, laid out as Pulkit's design (3 Dec): film speed and torch on top, the picture, a strip of films,
 /// one row for zoom, video or photo and the picture's shape, then shots, the shutter and the camera flip.
@@ -83,6 +84,12 @@ struct ContentView: View {
     @State private var autoLit = false                   // the light is on because Auto put it on, for the shot in hand
     @State private var vibesOpen = false                 // (6 Dec) the vibes, pulled out from the picture's left edge
     @State private var vibePull: CGFloat = 0             // how far the finger has pulled them, before letting go
+    @State private var lutImporting = false
+    @State private var luts: [UserLut] = LutStore.all()
+    @AppStorage("lutNow") private var lutNow = ""
+    @AppStorage("lutAmt") private var lutAmt: Double = 1
+    @AppStorage("lutFlat") private var lutFlat = false
+    @AppStorage("lutRightsSeen") private var lutRightsSeen = false
     @State private var showTray = false                  // (5 Dec) the half-height film tray; the picture stays in view above it
     private var camera: ReelCamera { Cameras.named(camID) }
     static let camGap: CGFloat = 16                     // the space between two cameras' cards while one slides to the next
@@ -237,7 +244,20 @@ struct ContentView: View {
             FilmTray(filmIndex: $filmIndex, cam: cam, recording: recording, seeAll: {
                 showTray = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showFilms = true }      // one card goes before the next comes
+            }, importLut: {
+                showTray = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { lutImporting = true }
             })
+        }
+        // (7 Dec, Pulkit: LUTs) a .cube from the Files app, read and kept on the phone; it goes on at once
+        .fileImporter(isPresented: $lutImporting, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .data, .data, .text]) { res in
+            guard case .success(let url) = res else { return }
+            do {
+                let l = try LutStore.importCube(url)
+                luts = LutStore.all(); lutNow = l.id; lutAmt = 1; lutFlat = false
+                say(lutRightsSeen ? "LUT added: \(l.name)" : "LUT added. Use LUTs you have the rights to.")
+                lutRightsSeen = true
+            } catch { say(error.localizedDescription) }
         }
         .sheet(isPresented: $showCameras) { CameraShelf(current: camID) { c in switchTo(c) } }
         .sheet(isPresented: $showRecipes) { RecipesSheet(look: look, film: film, use: useRecipe) }
@@ -814,8 +834,14 @@ struct ContentView: View {
         let vis = visibleFilms
         // (5 Dec, Pulkit: "the auto button automatically changes the filter by itself... people won't like it") the "Auto"
         // name that changed the film by the light is gone. The wand in the film tray fills the row with ten films instead.
-        return FilmScrubber(names: vis.map { Films.all[$0].name }, icons: vis.map { Films.all[$0].icon },
-                     index: Binding(get: { vis.firstIndex(of: filmIndex) ?? 0 }, set: { i in if vis.indices.contains(i) { filmIndex = vis[i]; recipeNow = ""; noteGearChange() } }),   // a film picked by hand: no vibe is on any more
+        // (7 Dec, Pulkit: LUTs) the user's own LUTs follow the films; one goes over the film in use, a film picked takes it off
+        let ls = luts
+        return FilmScrubber(names: vis.map { Films.all[$0].name } + ls.map { $0.name }, icons: vis.map { Films.all[$0].icon } + ls.map { _ in "camera.filters" },
+                     index: Binding(get: { if let j = ls.firstIndex(where: { $0.id == lutNow }) { return vis.count + j }; return vis.firstIndex(of: filmIndex) ?? 0 },
+                                    set: { i in
+                                        if vis.indices.contains(i) { filmIndex = vis[i]; lutNow = ""; recipeNow = ""; noteGearChange() }   // a film picked by hand: no vibe is on any more
+                                        else if ls.indices.contains(i - vis.count) { lutNow = ls[i - vis.count].id; recipeNow = "" }
+                                    }),
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true } })
     }
@@ -1782,10 +1808,17 @@ struct ContentView: View {
     /// pill's dark and rim. An orange rim only while filming.
     private func lookFrame(_ item: (id: String, name: String, recipe: Recipe?, colours: [Color]), on: Bool, w: CGFloat, h: CGFloat, side: Int = 0) -> some View {
         // (7 Dec, Pulkit's drawing "pills for the look mode") tiles: the outer corners follow the card's, the inner ones are tight
-        let cap = min(w, h) / 2, out: CGFloat = Self.lookTiles ? 26 : cap, inn: CGFloat = Self.lookTiles ? 12 : cap
+        // (7 Dec, Pulkit: "the cornering can be improved") corners that sit inside one another: the card is 32 round with 12
+        // inside it, so a tile's outer corners are 20 and sit evenly in the card's; the inner ones are 14; and the picture inside
+        // the chosen tile's ring is that much less again, so ring and picture keep an even band all the way round
+        let cap = min(w, h) / 2, out: CGFloat = Self.lookTiles ? 20 : cap, inn: CGFloat = Self.lookTiles ? 14 : cap
         let shape = UnevenRoundedRectangle(topLeadingRadius: side < 0 ? out : inn, bottomLeadingRadius: side < 0 ? out : inn,
                                            bottomTrailingRadius: side > 0 ? out : inn, topTrailingRadius: side > 0 ? out : inn,
                                            style: .continuous)
+        let band: CGFloat = on ? 6 : 0
+        let picShape = UnevenRoundedRectangle(topLeadingRadius: max((side < 0 ? out : inn) - band, 4), bottomLeadingRadius: max((side < 0 ? out : inn) - band, 4),
+                                              bottomTrailingRadius: max((side > 0 ? out : inn) - band, 4), topTrailingRadius: max((side > 0 ? out : inn) - band, 4),
+                                              style: .continuous)
         let pic = item.id == Self.mineKey ? FilmPicker.kept[film.id] : item.recipe.flatMap { FilmPicker.kept[$0.film] }
         // (6 Dec, Pulkit: "the button doesn't look like a shutter") the middle one is drawn as a shutter: an orange ring,
         // a dark gap, the picture inside, as the iPhone's own shutter but long. While filming the ring breathes.
@@ -1831,8 +1864,8 @@ struct ContentView: View {
             }
         }
         .frame(width: iw, height: ih)
-        .clipShape(shape)
-        .overlay(DrawnGlass(shape: shape, fill: .clear, bright: false).allowsHitTesting(false))
+        .clipShape(picShape)
+        .overlay(DrawnGlass(shape: picShape, fill: .clear, bright: false).allowsHitTesting(false))
         }
         .frame(width: w, height: h)
         .overlay(shape.strokeBorder(R8.accent, lineWidth: 3)
@@ -2564,6 +2597,7 @@ struct ContentView: View {
             // (6 Dec, one mode) Pro's films, with the plus that adds more, at the top of the panel: the same capsule as Pro's row
             if Self.oneMode { cameraRow }
             if Self.oneMode { filmCapsule }
+            if let l = luts.first(where: { $0.id == lutNow }) { lutControls(l) }
             // (6 Dec, Pulkit: "screen to be 50-50") the four sliders two by two, so the panel takes half the screen
             // and the picture keeps the other half
             Grid(horizontalSpacing: 20, verticalSpacing: 6) {
@@ -2602,6 +2636,25 @@ struct ContentView: View {
             TextField("Name", text: $newLookName)
             Button("Save") { saveLook() }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+    /// (7 Dec, Pulkit: LUTs) the LUT in use: how strong, and "Flat" for LUTs made for log footage (they look washed out
+    /// without it); a long press on the name takes the LUT off the phone
+    private func lutControls(_ l: UserLut) -> some View {
+        HStack(spacing: 12) {
+            Label(l.name, systemImage: "camera.filters").font(R8.small).lineLimit(1).frame(maxWidth: 120, alignment: .leading)
+                .contextMenu {
+                    Button("Take off") { lutNow = "" }
+                    Button("Delete LUT", role: .destructive) { LutStore.delete(l.id); luts = LutStore.all(); lutNow = "" }
+                }
+            Slider(value: $lutAmt, in: 0...1).tint(R8.accent).accessibilityLabel("LUT strength")
+            Button { lutFlat.toggle(); tick() } label: {
+                Text("Flat").font(R8.small).foregroundStyle(lutFlat ? R8.accent : R8.text)
+                    .padding(.horizontal, 12).frame(height: 30)
+                    .background(Capsule().fill(lutFlat ? R8.selectedPillColour : Color.white.opacity(0.08)))
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel(lutFlat ? "Flat on: for log LUTs" : "Flat off")
         }
     }
     /// (6 Dec, Pulkit: "this is not consistent slider") the same row as every slider in settings: name, the value in

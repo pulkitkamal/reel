@@ -180,3 +180,95 @@ struct VibeGrid: View {
         }
     }
 }
+
+// MARK: - (7 Dec, Pulkit: "can we import luts?" — "do it") the user's own LUTs.
+// A .cube file is read on the phone, turned into the same 33-step colour table the looks' grades use (a 1089 x 33 strip,
+// x = red + 33 x blue, y = green), and kept in the app's own folder. Only 3D .cube files; nothing leaves the phone.
+struct UserLut: Codable, Identifiable, Equatable { var id: String; var name: String }
+
+enum LutStore {
+    enum Problem: LocalizedError {
+        case notCube, tooBig, broken
+        var errorDescription: String? {
+            switch self {
+            case .notCube: return "That file isn't a 3D .cube LUT."
+            case .tooBig: return "That LUT is too large to use."
+            case .broken: return "That LUT file looks broken."
+            }
+        }
+    }
+    static var dir: URL {
+        let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("LUTs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+    static func file(_ id: String) -> URL { dir.appendingPathComponent(id + ".png") }
+    static func all() -> [UserLut] {
+        guard let d = UserDefaults.standard.data(forKey: "luts"), let l = try? JSONDecoder().decode([UserLut].self, from: d) else { return [] }
+        return l.filter { FileManager.default.fileExists(atPath: file($0.id).path) }
+    }
+    static func save(_ l: [UserLut]) { if let d = try? JSONEncoder().encode(l) { UserDefaults.standard.set(d, forKey: "luts") } }
+    static func delete(_ id: String) {
+        try? FileManager.default.removeItem(at: file(id))
+        save(all().filter { $0.id != id })
+    }
+
+    /// reads a .cube file and keeps it; the name is the file's own, without ".cube"
+    static func importCube(_ url: URL) throws -> UserLut {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size < 40_000_000 else { throw Problem.tooBig }
+        guard let text = (try? String(contentsOf: url, encoding: .utf8)) ?? (try? String(contentsOf: url, encoding: .isoLatin1)) else { throw Problem.broken }
+        var n = 0, lo: [Float] = [0, 0, 0], hi: [Float] = [1, 1, 1]
+        var vals: [Float] = []
+        vals.reserveCapacity(65 * 65 * 65 * 3)
+        for raw in text.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            let parts = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
+            guard let head = parts.first else { continue }
+            switch head.uppercased() {
+            case "LUT_3D_SIZE": n = Int(parts.dropFirst().first ?? "") ?? 0
+            case "LUT_1D_SIZE": throw Problem.notCube
+            case "DOMAIN_MIN": lo = parts.dropFirst().compactMap { Float($0) }
+            case "DOMAIN_MAX": hi = parts.dropFirst().compactMap { Float($0) }
+            case "TITLE", "LUT_3D_INPUT_RANGE", "LUT_1D_INPUT_RANGE": continue
+            default:
+                if parts.count >= 3, let r = Float(parts[0]), let g = Float(parts[1]), let b = Float(parts[2]) { vals += [r, g, b] }
+            }
+        }
+        guard (2...256).contains(n) else { throw Problem.notCube }
+        guard vals.count >= n * n * n * 3, lo.count == 3, hi.count == 3 else { throw Problem.broken }
+        // the table, read at any point: red changes fastest in a .cube file
+        func at(_ r: Int, _ g: Int, _ b: Int, _ c: Int) -> Float { vals[((b * n + g) * n + r) * 3 + c] }
+        func look(_ x: Float, _ y: Float, _ z: Float) -> [Float] {
+            let s = Float(n - 1)
+            let fx = min(max(x, 0), 1) * s, fy = min(max(y, 0), 1) * s, fz = min(max(z, 0), 1) * s
+            let x0 = Int(fx), y0 = Int(fy), z0 = Int(fz), x1 = min(x0 + 1, n - 1), y1 = min(y0 + 1, n - 1), z1 = min(z0 + 1, n - 1)
+            let dx = fx - Float(x0), dy = fy - Float(y0), dz = fz - Float(z0)
+            return (0..<3).map { c in
+                let c00 = at(x0, y0, z0, c) * (1 - dx) + at(x1, y0, z0, c) * dx, c10 = at(x0, y1, z0, c) * (1 - dx) + at(x1, y1, z0, c) * dx
+                let c01 = at(x0, y0, z1, c) * (1 - dx) + at(x1, y0, z1, c) * dx, c11 = at(x0, y1, z1, c) * (1 - dx) + at(x1, y1, z1, c) * dx
+                return (c00 * (1 - dy) + c10 * dy) * (1 - dz) + (c01 * (1 - dy) + c11 * dy) * dz
+            }
+        }
+        let N = 33, w = N * N
+        var px = [UInt8](repeating: 255, count: w * N * 4)
+        for g in 0..<N { for b in 0..<N { for r in 0..<N {
+            let t = { (i: Int, k: Int) in (Float(i) / Float(N - 1) - lo[k]) / max(hi[k] - lo[k], 1e-6) }   // a 0-1 colour, inside the file's domain
+            let o = look(t(r, 0), t(g, 1), t(b, 2))
+            let p = (g * w + r + N * b) * 4
+            for c in 0..<3 { px[p + c] = UInt8(min(max(o[c], 0), 1) * 255 + 0.5) }
+        } } }
+        guard let prov = CGDataProvider(data: Data(px) as CFData),
+              let cg = CGImage(width: w, height: N, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
+                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                               provider: prov, decode: nil, shouldInterpolate: false, intent: .defaultIntent),
+              let png = UIImage(cgImage: cg).pngData() else { throw Problem.broken }
+        let lut = UserLut(id: UUID().uuidString, name: url.deletingPathExtension().lastPathComponent)
+        try png.write(to: file(lut.id))
+        save(all() + [lut])
+        return lut
+    }
+}

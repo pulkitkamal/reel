@@ -696,8 +696,13 @@ final class FilmRenderer {
         // picture first and the marks are laid over it on the way to the screen, so clips and photos carry them too
         let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
         let inst = camNow == "instant", tape = camNow == "vhs", dv = camNow == "minidv", stp = stamp(for: camNow)
-        let gradeTex = Vibes.grade(forRecipe: UserDefaults.standard.string(forKey: "recipeNow") ?? "").flatMap(grade)
-        let gr: [Float] = gradeTex != nil ? [1, 1, 0, 0] : [0, 0, 0, 0]
+        // (7 Dec) the user's own LUT, when one is chosen, takes the place of a look's grade: its strength, and "Flat" for LUTs
+        // made for log footage
+        let ud = UserDefaults.standard, lutID = ud.string(forKey: "lutNow") ?? ""
+        let lutTex = lutID.isEmpty ? nil : userLut(lutID)
+        let gradeTex = lutTex ?? Vibes.grade(forRecipe: ud.string(forKey: "recipeNow") ?? "").flatMap(grade)
+        let gr: [Float] = lutTex != nil ? [1, Float(ud.object(forKey: "lutAmt") as? Double ?? 1), ud.bool(forKey: "lutFlat") ? 1 : 0, 0]
+                        : gradeTex != nil ? [1, 1, 0, 0] : [0, 0, 0, 0]
         if (inst || tape || dv || stp != nil || gradeTex != nil), gpu.has("mark") {
             let mid = gpu.target("premark", W, H)
             _ = gpu.use("film", U); gpu.draw(mid)
@@ -795,6 +800,14 @@ final class FilmRenderer {
 
     /// a look's colour grade table, loaded once by name (7 Dec)
     private var grades: [String: MTLTexture] = [:]
+    private var userLuts: [String: MTLTexture] = [:]
+    private func userLut(_ id: String) -> MTLTexture? {
+        if let t = userLuts[id] { return t }
+        guard let t = try? MTKTextureLoader(device: device).newTexture(URL: LutStore.file(id), options: [.SRGB: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue]) else { return nil }
+        gpu.register(t, .clamp)
+        userLuts[id] = t
+        return t
+    }
     private func grade(_ name: String) -> MTLTexture? {
         if let t = grades[name] { return t }
         guard let url = Bundle.main.url(forResource: name, withExtension: "png"),

@@ -11,7 +11,7 @@ using namespace metal;
 //   uMark.w  time in seconds, for the tape lines to move
 //   uBox     where the stamp sits: left, bottom, width, height, as parts of the picture (bottom = 0)
 //   uRes     the picture's size in dots
-//   uGrade   x on, y amount: a look's own colour grade (uG, a 33-step colour table laid out as 33 slices side by side)
+//   uGrade   x on, y amount, z flat (log first): a look's own colour grade, or the user's LUT (uG, a 33-step colour table laid out as 33 slices side by side)
 struct UB
 {
     float4 uMark;
@@ -297,7 +297,14 @@ fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer
     else if (tape > 0.5) col = vhsTape(uA, uASmplr, uS, uSSmplr, uv, res, t, v.uBox, v.uMark.y > 2.5);   // letters ride the tape
     else col = uA.sample(uASmplr, uv).xyz;
 
-    if (v.uGrade.x > 0.5) col = mix(col, gradeLut(uG, uGSmplr, col), v.uGrade.y);
+    if (v.uGrade.x > 0.5)
+    {
+        // (7 Dec) "Flat": the picture is first turned into log (ARRI's LogC3, the curve most log LUTs are made for), so a LUT
+        // made for flat footage reads it as it expects
+        float3 gi = col;
+        if (v.uGrade.z > 0.5) { float3 lin = pow(clamp(col, 0.0, 1.0), float3(2.2)); gi = 0.247190 * log10(5.555556 * lin + 0.052272) + 0.385537; }
+        col = mix(col, gradeLut(uG, uGSmplr, gi), v.uGrade.y);
+    }
 
     float kind = v.uMark.y;
 
