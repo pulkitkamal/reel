@@ -795,8 +795,17 @@ final class FilmRenderer {
         }
         let key = cam + lines.joined(separator: "|")
         if let c = stampCache, c.key == key { return (c.tex, c.w, c.aspect, c.left, c.kind) }
-        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1; fmt.opaque = false
-        let img: UIImage
+        // (7 Dec, seen in the Simulator: "Image decoding failed") drawn into a plain 8-bit RGBA picture of our own: the
+        // system's drawing picks a grey or wide-colour picture for white-only drawings, which the texture loader refuses
+        func paint(_ size: CGSize, _ body: (CGContext) -> Void) -> CGImage? {
+            let w = Int(ceil(size.width)), h = Int(ceil(size.height))
+            guard let g = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            g.translateBy(x: 0, y: CGFloat(h)); g.scaleBy(x: 1, y: -1)     // top row first, as the shader reads it
+            body(g)
+            return g.makeImage()
+        }
+        let cgOut: CGImage?
         if kind == 1 {
             // seven-bar digits: a top, b top right, c bottom right, d bottom, e bottom left, f top left, g middle
             let segs: [Character: String] = ["0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd",
@@ -804,8 +813,7 @@ final class FilmRenderer {
             let u: CGFloat = 3, cw = 10 * u, ch = 18 * u, th = 2.2 * u, adv = 14 * u, pad = 12 * u
             let text = lines[0]
             let canvas = CGSize(width: ceil(CGFloat(text.count) * adv + 2 * pad), height: ceil(ch + 2 * pad))
-            img = UIGraphicsImageRenderer(size: canvas, format: fmt).image { ctx in
-                let g = ctx.cgContext
+            cgOut = paint(canvas) { g in
                 g.setFillColor(UIColor.white.cgColor)
                 // a bar between two points, with pointed ends, as on the lit panels
                 func bar(_ a: CGPoint, _ b: CGPoint) {
@@ -849,8 +857,7 @@ final class FilmRenderer {
             let u: CGFloat = 6, adv = 6 * u, lineH = 10 * u, pad = 2 * u
             let cols = lines.map { $0.count }.max() ?? 1
             let canvas = CGSize(width: CGFloat(cols) * adv + 2 * pad, height: CGFloat(lines.count) * lineH - 3 * u + 2 * pad)
-            img = UIGraphicsImageRenderer(size: canvas, format: fmt).image { ctx in
-                let g = ctx.cgContext
+            cgOut = paint(canvas) { g in
                 for pass in 0..<2 {        // the black edge first, then the white letters
                     g.setFillColor(pass == 0 ? UIColor(white: 0, alpha: 0.85).cgColor : UIColor.white.cgColor)
                     for (li, line) in lines.enumerated() {
@@ -868,13 +875,12 @@ final class FilmRenderer {
                 }
             }
         }
-        guard let cg = img.cgImage else { print("R8STAMP no cgImage", key); return nil }
+        guard let cg = cgOut else { return nil }
         let tex: MTLTexture
         do { tex = try MTKTextureLoader(device: device).newTexture(cgImage: cg, options: [.SRGB: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue]) }
-        catch { print("R8STAMP texture failed", key, img.size, error); return nil }
+        catch { return nil }
         gpu.register(tex, .clamp)
-        let aspect = Float(img.size.width / max(img.size.height, 1))
-        print("R8STAMP made", key, tex.width, tex.height, kind)
+        let aspect = Float(cg.width) / Float(max(cg.height, 1))
         stampCache = (key, tex, w, aspect, left, kind)
         return (tex, w, aspect, left, kind)
     }
