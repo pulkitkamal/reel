@@ -2185,7 +2185,7 @@ struct ContentView: View {
                 let w = g.size.width
                 HStack(spacing: 0) {
                     VStack(spacing: 8) {
-                        cameraRow.padding(.horizontal, 4).frame(height: R8.round).containerGlass(Capsule())   // (7 Dec, Pulkit: darker rows reverted)
+                        cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
                         filmCapsule
                     }
                     .frame(width: w)
