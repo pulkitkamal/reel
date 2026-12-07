@@ -2722,9 +2722,12 @@ struct ContentView: View {
                 Image(systemName: "wand.and.stars").foregroundStyle(R8.accent)
                 Text(on ? "All looks" : "For this light").foregroundStyle(on ? R8.accent : R8.text)
             }
-            .font(R8.small)
-            .padding(.horizontal, 12).frame(height: 30)
-            .background(Capsule().fill(on ? R8.selectedPillColour : Color.white.opacity(0.08)))
+            // (7 Dec, Pulkit: "these should be in our theme") the same round glass capsule as every control: 44 high, our
+            // type, and the selected lens under it while the suggestions are on
+            .font(R8.body).kerning(R8.bodyKern)
+            .padding(.horizontal, 16).frame(height: R8.round)
+            .background { if on { LensBody(press: 0).padding(4) } }
+            .containerGlass(Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(GlassPress())
@@ -2733,25 +2736,32 @@ struct ContentView: View {
     /// (7 Dec) Camera | Looks: both names, the one showing lit in our selected pill. Tapping changes the rows above;
     /// a swipe across the shutter row still works
     private var pageSwitch: some View {
-        HStack(spacing: 0) {
-            ForEach(0..<2, id: \.self) { i in
-                let on = cardPage == i
-                Text(i == 0 ? "Camera" : "Looks").font(R8.small)
-                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.6))
-                    .padding(.horizontal, 12).frame(height: 26)
-                    .background { if on { Capsule().fill(R8.selectedPillColour) } }
-                    .contentShape(Capsule())
-                    .onTapGesture {
-                        guard !on else { return }
-                        guard !recording else { say("Stop recording to change this."); return }
-                        tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { cardPage = i }
-                    }
-                    .accessibilityElement().accessibilityLabel(i == 0 ? "Camera and film" : "Looks")
-                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        // (7 Dec, Pulkit: "these should be in our theme") built as the zoom row: a glass capsule 44 high, our type, and the
+        // selected lens sliding under the page that shows, its name in orange
+        let w: CGFloat = 84
+        return ZStack(alignment: .leading) {
+            LensBody(press: 0).frame(width: w, height: 36).offset(x: 4 + CGFloat(cardPage) * w)
+            HStack(spacing: 0) {
+                ForEach(0..<2, id: \.self) { i in
+                    let on = cardPage == i
+                    Text(i == 0 ? "Camera" : "Looks").font(R8.body).kerning(R8.bodyKern)
+                        .foregroundStyle(on ? R8.accent : R8.text)
+                        .frame(width: w, height: R8.round)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            guard !on else { return }
+                            guard !recording else { say("Stop recording to change this."); return }
+                            tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = i }
+                        }
+                        .accessibilityElement().accessibilityLabel(i == 0 ? "Camera and film" : "Looks")
+                        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                }
             }
+            .padding(.horizontal, 4)
         }
-        .padding(2)
-        .background(Capsule().fill(Color.white.opacity(0.08)))
+        .frame(width: 2 * w + 8, height: R8.round)
+        .containerGlass(Capsule())
+        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: cardPage)
     }
     private func pageDots(_ page: Int) -> some View {
         HStack(spacing: 6) {
