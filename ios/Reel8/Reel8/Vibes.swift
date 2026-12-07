@@ -42,13 +42,13 @@ enum Vibes {
              "Deep blue, warm lights", Color(red: 0.12, green: 0.31, blue: 0.60), Color(red: 0.85, green: 0.70, blue: 0.35)),
         // low sun through a soft lens: haze, bloom and a faded, home-movie feel
         make(3, "Sun haze", film: "K64", cam: "super8",
-             ["fi": 35, "ye": 20, "bl": 65, "ha": 50, "df": 45, "ag": 15, "gr": 15, "bd": 1],
+             ["fi": 60, "ye": 35, "bl": 75, "ha": 60, "df": 50, "ag": 5, "gr": 15, "bd": 1],
              "Hazy low sun", Color(red: 0.37, green: 0.56, blue: 0.59), Color(red: 0.91, green: 0.66, blue: 0.35)),
         make(4, "Clean", film: "EKTAR", cam: "reel",
              ["gr": -60, "du": -100, "wo": -100, "fl": -100, "co": -60],
              "Natural colour, little grain", Color(red: 0.55, green: 0.55, blue: 0.53), Color(red: 0.86, green: 0.80, blue: 0.72)),
         make(5, "Cool day", film: "50D", cam: "16mm",                       // (seen: on 200T it was Blue hour's twin)
-             ["fi": -45, "ye": -20, "pc": 25, "wo": -60, "fl": -90, "du": -44],
+             ["fi": -80, "ye": -45, "pc": 30, "wo": -60, "fl": -90, "du": -44],
              "Crisp and cool", Color(red: 0.36, green: 0.55, blue: 0.65), Color(red: 0.82, green: 0.86, blue: 0.86)),
         make(6, "Silver", film: "BW", cam: "16mm",
              ["pc": 20, "gr": -20, "wo": -60, "fl": -90, "du": -44],
@@ -63,20 +63,20 @@ enum Vibes {
         // each gets five. First drafts, from the sliders the app has, not yet seen on the phone.
         // Reel 8: the app's own steady, clean picture
         make(9, "Faded print", film: "K64", cam: "reel",
-             ["ag": 60, "ma": 25, "fi": 15, "pc": -20, "df": 10, "gr": -30, "du": -100, "wo": -100, "fl": -100, "co": -40],
+             ["ag": 55, "ma": 50, "cy": -20, "fi": 5, "pc": -25, "df": 10, "gr": -30, "du": -100, "wo": -100, "fl": -100, "co": -40],
              "Soft, faded colour", Color(red: 0.62, green: 0.55, blue: 0.48), Color(red: 0.88, green: 0.80, blue: 0.68)),
         make(10, "Night street", film: "500T", cam: "reel",
-             ["pu": 35, "fi": -35, "cy": 20, "ha": 55, "bl": 40, "co": 35, "gr": -20, "du": -100, "wo": -100, "fl": -100],
+             ["pu": 70, "fi": -60, "cy": 35, "ye": -20, "ha": 60, "bl": 45, "co": 60, "gr": -10, "du": -100, "wo": -100, "fl": -100],
              "Cool night, glowing lamps", Color(red: 0.10, green: 0.18, blue: 0.30), Color(red: 0.90, green: 0.66, blue: 0.38)),
         make(11, "Golden hour", film: "GOLD", cam: "reel",
              ["fi": 35, "ye": 25, "pc": 20, "bl": 35, "ha": 35, "gr": -40, "du": -100, "wo": -100, "fl": -100, "co": -50],
              "Warm, low sun", Color(red: 0.60, green: 0.38, blue: 0.20), Color(red: 0.96, green: 0.78, blue: 0.45)),
         // Super 8: soft, grainy, wobbly home movies, with the frame's edge
-        make(12, "Home movie", film: "K64", cam: "super8",                  // (6 Dec, Pulkit picked option A: was Sun haze's twin)
-             ["fi": 25, "pc": 40, "ye": 15, "co": 25, "gr": 15, "bd": 1],
+        make(12, "Home movie", film: "250D", cam: "super8",                  // (6 Dec, Pulkit picked option A: was Sun haze's twin)
+             ["fi": 20, "pc": 60, "ye": 10, "ma": 10, "co": 30, "gr": 20, "bd": 1],
              "Bright, saturated home movie", Color(red: 0.48, green: 0.40, blue: 0.30), Color(red: 0.86, green: 0.74, blue: 0.56)),
         make(13, "Rainy window", film: "500T", cam: "super8",
-             ["fi": -35, "df": 55, "ha": 30, "by": 30, "pc": -15, "ls": 25, "gr": 20, "bd": 1],
+             ["fi": -60, "ye": -30, "df": 65, "ha": 35, "by": 35, "pc": -20, "ls": 35, "gr": 20, "bd": 1],
              "Cool, rainy, lamps on", Color(red: 0.20, green: 0.28, blue: 0.36), Color(red: 0.70, green: 0.72, blue: 0.70)),
         make(14, "Garden", film: "VELVIA", cam: "super8",
              ["pc": 35, "ma": -25, "fi": -5, "gr": 10, "bd": 1],

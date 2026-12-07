@@ -1110,6 +1110,7 @@ struct ContentView: View {
     /// Zoom, free flowing: the grey pill sits wherever the zoom is (anywhere from the first stop to the last, no stopping
     /// on the numbers) and slides under the finger as you drag along the row; it shows the exact zoom. Tap a number to
     /// glide there. The numbers stay put; the one the pill covers fades away under it.
+    @State private var zoomTickAt = -1                                       // the zoom stop last ticked for
     static let sideAlign: Alignment = oneMode ? .bottomLeading : .bottomTrailing
     static let noteAlign: Alignment = oneMode ? .topLeading : .bottomLeading
     static let sideInner: HorizontalAlignment = oneMode ? .leading : .trailing
@@ -1143,7 +1144,7 @@ struct ContentView: View {
                     .frame(width: cell, height: cell)
                     .background { if on { LensOnly() } }
                     .contentShape(Rectangle())
-                    .onTapGesture { zoomGoal = n; tick() }
+                    .onTapGesture { zoomGoal = n; zoomTickAt = i; tick() }
                     .accessibilityElement().accessibilityLabel("Zoom \(zoomName(n))")
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { zoomGoal = n }
@@ -1159,6 +1160,9 @@ struct ContentView: View {
                 let u = zoomPlace(d.1) - (v.location.y - d.0) / (cell + gap)        // up = longer
                 let z = zoomAt(u)
                 zoomGoal = nil; zoom = z; cam.setZoom(z)
+                // (7 Dec, Pulkit: "haptics are missing from zoom slider") a tick each time the zoom passes a stop
+                let near = Int(zoomPlace(z).rounded())
+                if near != zoomTickAt { zoomTickAt = near; Haptics.tick() }
             }
             .onEnded { _ in zoomDrag = nil })
     }
