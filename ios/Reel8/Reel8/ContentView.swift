@@ -2638,7 +2638,7 @@ struct ContentView: View {
         guard !recording else { return }
         let goal = d > 0 ? 1 : 0
         guard goal != cardPage else { return }
-        tick(); withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { cardPage = goal }
+        tick(); withAnimation(.spring(response: 0.24, dampingFraction: 0.94)) { cardPage = goal }
     }
     private func openEdit() {
         guard !recording else { say("Stop recording to edit."); return }
@@ -2778,7 +2778,7 @@ struct ContentView: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 guard !recording else { say("Stop recording to change this."); return }
-                tick(); withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { cardPage = p == 0 ? 1 : 0 }
+                tick(); withAnimation(.spring(response: 0.24, dampingFraction: 0.94)) { cardPage = p == 0 ? 1 : 0 }
             }
             .accessibilityElement().accessibilityLabel(p == 0 ? "Camera and film. Show looks" : "Looks. Show camera and film")
             .accessibilityAddTraits(.isButton)
@@ -3791,7 +3791,7 @@ struct WindowPager<A: View, B: View>: View {
     // (7 Dec, Pulkit: "card swiping can be tighter... i dont want false swipes") our own drag again, not the phone's paging
     // scroll: it waits for a clear sideways move, sticks to the finger, needs a real pull (a third of the card, or a fast
     // flick that has already gone 50 pt) to turn, and snaps with a firm spring. The rows keep their own drags.
-    private static var snap: Animation { .spring(response: 0.34, dampingFraction: 0.88) }
+    private static var snap: Animation { .spring(response: 0.24, dampingFraction: 0.94) }   // (7 Dec, "more tighter")
     var body: some View {
         GeometryReader { g in
             let w = g.size.width
@@ -3809,7 +3809,7 @@ struct WindowPager<A: View, B: View>: View {
                     guard axis == 1 else { return }
                     let now = at ?? page
                     let away = (now == 0 && x > 0) || (now == 1 && x < 0)   // past the edge: a stiff rubber band
-                    dx = away ? x * 0.2 : x
+                    dx = away ? x * 0.1 : x
                 }
                 .onEnded { v in
                     defer { axis = 0 }
