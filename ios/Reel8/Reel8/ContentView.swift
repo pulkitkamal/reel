@@ -562,9 +562,8 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (7 Dec, Pulkit's drawing) the ways to shoot, on frosted glass
                         if pagedOn {                                     // (7 Dec, Pulkit: "zoom in centre") the zoom lies flat in the middle of the foot
-                            // (7 Dec, Pulkit: "look at the zoom slider") stops about 63 apart, not 52: with the pill as wide as a stop, a zoom
-                            // between two stops hid both numbers beside it (0.6x showed as "0.6x  _  2x 4x", 1x gone)
-                            zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 60 + 8)
+                            // (7 Dec, Pulkit: "looks hideous this wide. keep it how it was") back to 52 a stop
+                            zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)
                                 .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
                                 .padding(.bottom, 12).transition(.opacity)
                         }
@@ -1322,8 +1321,8 @@ struct ContentView: View {
             let at = zoomPlace(zoom)
             let px = first + slot * at
             let label = zoomName(zoom)
-            // a number hides only while the pill really covers it: pill half (26) plus about half a number (12), in stops
-            let hideAt = 38 / max(slot, 1), fadeOver = 8 / max(slot, 1)
+            // a number hides only once the pill reaches it (pill half 26, plus 4), in stops: at 0.6x the 1x stays
+            let hideAt = 30 / max(slot, 1), fadeOver = 6 / max(slot, 1)
             let zPress: CGFloat = zoomDrag?.moved == true ? 1 : 0
             ZStack(alignment: .topLeading) {
                 LensBody(press: zPress).frame(width: pw, height: 36)
