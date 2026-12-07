@@ -37,7 +37,7 @@ enum Vibes {
     // dust -44; the plastic camera's corners, soft edges and still frame. Grain counts from that camera's own.
     /// (7 Dec, Pulkit: "yes add") four looks get a colour grade on top, from t3mujinpack (João Almeida, MIT): Golden hour
     /// richer gold, Toy camera punchier with hot reds, Beach day teal and lush green, Documentary gentle and true.
-    static let grades: [Int: String] = [11: "grade_golden", 16: "grade_toy", 17: "grade_beach", 20: "grade_doc"]
+    static let grades: [Int: String] = [10: "grade_nightlamp", 11: "grade_golden", 16: "grade_toy", 17: "grade_beach", 18: "grade_fog", 20: "grade_doc"]
     /// the grade of the look that is on (its id, as kept in "recipeNow"), if it has one
     static func grade(forRecipe id: String) -> String? {
         let pre = "5EE18000-0000-4000-8000-"
@@ -78,9 +78,11 @@ enum Vibes {
         make(9, "Faded print", film: "ROSEL", cam: "reel",
              ["ag": 55, "ma": 50, "cy": -20, "fi": 5, "pc": -25, "df": 10, "gr": -30, "du": -100, "wo": -100, "fl": -100, "co": -40],
              "Soft, faded colour", Color(red: 0.62, green: 0.55, blue: 0.48), Color(red: 0.88, green: 0.80, blue: 0.68)),
-        make(10, "Night street", film: "500T", cam: "reel",
-             ["pu": 70, "fi": -60, "cy": 35, "ye": -20, "ha": 60, "bl": 45, "co": 60, "gr": -10, "du": -100, "wo": -100, "fl": -100],
-             "Cool night, glowing lamps", Color(red: 0.10, green: 0.18, blue: 0.30), Color(red: 0.90, green: 0.66, blue: 0.38)),
+        // (7 Dec, Pulkit picked A "Street lamps") dark, amber lamps, teal shadows: the darkness and colour come from its
+        // own grade (grade_nightlamp, ours), the glow round lamps from halation and bloom
+        make(10, "Night street", film: "EKTAR", cam: "reel",
+             ["ha": 60, "bl": 45, "co": 50, "gr": -20, "du": -100, "wo": -100, "fl": -100],
+             "Dark street, amber lamps", Color(red: 0.10, green: 0.18, blue: 0.30), Color(red: 0.90, green: 0.66, blue: 0.38)),
         make(11, "Golden hour", film: "GOLD", cam: "reel",
              ["fi": 35, "ye": 25, "pc": 20, "bl": 35, "ha": 35, "gr": -40, "du": -100, "wo": -100, "fl": -100, "co": -50],
              "Warm, low sun", Color(red: 0.60, green: 0.38, blue: 0.20), Color(red: 0.96, green: 0.78, blue: 0.45)),
@@ -105,9 +107,10 @@ enum Vibes {
         make(17, "Beach day", film: "GOLD", cam: "plastic",
              ["cr": 40, "pc": 20, "co": 25, "cy": 15, "fi": 10],
              "Bright, sunny, a little faded", Color(red: 0.36, green: 0.62, blue: 0.70), Color(red: 0.95, green: 0.84, blue: 0.62)),
-        make(18, "Grey morning", film: "50D", cam: "plastic",              // (6 Dec, Pulkit picked option C: properly grey)
-             ["by": 60, "fi": -30, "df": 40, "ag": 25, "co": 30],
-             "Misty and pale", Color(red: 0.42, green: 0.46, blue: 0.50), Color(red: 0.80, green: 0.82, blue: 0.82)),
+        // (7 Dec, Pulkit picked A "Fog") milky and low in contrast from its own grade (grade_fog, ours); soft from diffusion
+        make(18, "Grey morning", film: "EKTAR", cam: "plastic",
+             ["gr": -70, "du": -90, "wo": -100, "fl": -100, "co": 25, "ls": 25, "df": 45, "bl": 15],
+             "Fog, milky and soft", Color(red: 0.42, green: 0.46, blue: 0.50), Color(red: 0.80, green: 0.82, blue: 0.82)),
         // (Pulkit: "highlights like this, can make a dreamy sequence")
         make(19, "Daydream", film: "P400", cam: "plastic",                 // (6 Dec, Pulkit picked option B: was Fair night's twin)
              ["df": 80, "bl": 70, "ha": 10, "ag": 30],
