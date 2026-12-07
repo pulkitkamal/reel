@@ -695,17 +695,17 @@ final class FilmRenderer {
         // (7 Dec, Pulkit: new cameras) Instant's frame, a date stamp, VHS's tape lines: the film picture goes into a spare
         // picture first and the marks are laid over it on the way to the screen, so clips and photos carry them too
         let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
-        let inst = camNow == "instant", tape = camNow == "vhs", st = stamp(for: camNow)
-        if (inst || tape || st != nil), gpu.has("mark") {
+        let inst = camNow == "instant", tape = camNow == "vhs", stp = stamp(for: camNow)
+        if (inst || tape || stp != nil), gpu.has("mark") {
             let mid = gpu.target("premark", W, H)
             _ = gpu.use("film", U); gpu.draw(mid)
-            gpu.bind(0, mid.tex); gpu.bind(1, st?.tex ?? noiseTex)
-            let fw = st?.w ?? 0.4, aspect = st?.aspect ?? 4
+            gpu.bind(0, mid.tex); gpu.bind(1, stp?.tex ?? noiseTex)
+            let fw = stp?.w ?? 0.4, aspect = stp?.aspect ?? 4
             let bw = Float(fw), bh = bw * Float(W) / (aspect * Float(H))
-            let left = st?.left ?? false
+            let left = stp?.left ?? false
             let box: [Float] = [left ? 0.05 : 0.95 - bw, 0.05 * Float(W) / Float(H), bw, bh]
             _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1),
-                                 "uMark": .v([inst ? 1 : 0, st != nil ? 1 : 0, tape ? 1 : 0, Float(fmod(CACurrentMediaTime(), 600))]),
+                                 "uMark": .v([inst ? 1 : 0, stp != nil ? 1 : 0, tape ? 1 : 0, Float(fmod(CACurrentMediaTime(), 600))]),
                                  "uBox": .v(box), "uRes": .v([Float(W), Float(H)])])
             gpu.draw(nil)
         } else {
