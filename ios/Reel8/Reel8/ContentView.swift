@@ -2701,7 +2701,7 @@ struct ContentView: View {
         guard !recording, bothPages else { return }
         let goal = d > 0 ? 1 : 0
         guard goal != cardPage else { return }
-        tick(); withAnimation(.spring(response: 0.24, dampingFraction: 0.94)) { cardPage = goal }
+        tick(); withAnimation(.spring(response: 0.17, dampingFraction: 1.0)) { cardPage = goal }
     }
     private func openEdit() {
         guard !recording else { say("Stop recording to edit."); return }
@@ -2851,14 +2851,15 @@ struct ContentView: View {
             .onTapGesture {
                 guard !recording else { say("Stop recording to change this."); return }
                 switchWords = true
-                tick(); withAnimation(.spring(response: 0.24, dampingFraction: 0.94)) { cardPage = p == 0 ? 1 : 0 }
+                tick(); withAnimation(.spring(response: 0.17, dampingFraction: 1.0)) { cardPage = p == 0 ? 1 : 0 }
             }
             .accessibilityElement().accessibilityLabel(p == 0 ? "Camera and film. Show looks" : "Looks. Show camera and film")
             .accessibilityAddTraits(.isButton)
             }
             Spacer(minLength: 0)
-            if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
+            // (8 Dec, Pulkit: "exchange places of save and wand") the wand first, Save at the far right
             if p == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))) }
+            if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
         }
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: cardPage)
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: canQuickSave)
@@ -3865,7 +3866,7 @@ struct WindowPager<A: View, B: View>: View {
     // (7 Dec, Pulkit: "card swiping can be tighter... i dont want false swipes") our own drag again, not the phone's paging
     // scroll: it waits for a clear sideways move, sticks to the finger, needs a real pull (a third of the card, or a fast
     // flick that has already gone 50 pt) to turn, and snaps with a firm spring. The rows keep their own drags.
-    private static var snap: Animation { .spring(response: 0.24, dampingFraction: 0.94) }   // (7 Dec, "more tighter")
+    private static var snap: Animation { .spring(response: 0.17, dampingFraction: 1.0) }   // (8 Dec, Pulkit: "9.6 tight") quick, no give
     var body: some View {
         GeometryReader { g in
             let w = g.size.width
@@ -3883,7 +3884,7 @@ struct WindowPager<A: View, B: View>: View {
                     guard axis == 1 else { return }
                     let now = at ?? page
                     let away = (now == 0 && x > 0) || (now == 1 && x < 0)   // past the edge: a stiff rubber band
-                    dx = away ? x * 0.1 : x
+                    dx = away ? x * 0.05 : x
                 }
                 .onEnded { v in
                     defer { axis = 0 }
