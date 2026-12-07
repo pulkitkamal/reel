@@ -60,11 +60,11 @@ enum Cameras {
                sharp: false, fps: 24, films: ["GOLD", "C200", "P800"]),
         // MiniDV: 2000s tape video; no grain, steady, crisp edges with halos, colour smear
         ReelCamera(id: "minidv", name: "MiniDV", about: "2000s tape video. Crisp and steady.", icon: "video",
-               vals: ["gr": -100, "du": -100, "wo": -100, "fl": -100, "ed": 55, "se": 35, "co": -60],
+               vals: ["gr": -100, "du": -100, "wo": -100, "fl": -100, "ed": 55, "co": -60],   // (7 Dec) digital tape: crisp edges, no smear
                sharp: true, fps: 24, films: ["EKTAR", "200T"]),
         // VHS: home video tape; soft, colour bleeding, noise, a little jitter, faded
         ReelCamera(id: "vhs", name: "VHS", about: "Home video tape. Soft, bleeding colour.", icon: "tv",
-               vals: ["ed": 30, "se": 75, "lf": 45, "ls": 40, "gr": 35, "fl": -40, "wo": -50, "ag": 25, "du": -100],
+               vals: ["gr": -100, "fl": -100, "wo": -100, "du": -100, "ls": 10, "ag": 20],   // (7 Dec) the tape itself (ntsc-rs method) now smears, bleeds and fizzes
                sharp: false, fps: 24, films: ["200T", "CORTADO"]),
     ]
     /// the ones you can shoot with, in the order a swipe goes through them

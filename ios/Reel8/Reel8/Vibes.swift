@@ -122,18 +122,18 @@ enum Vibes {
         make(26, "Night out", film: "P800", cam: "disposable", ["pu": 40, "gr": 70, "co": 50, "ha": 35],
              "Dark, grainy, glowing lights", Color(red: 0.14, green: 0.12, blue: 0.16), Color(red: 0.86, green: 0.48, blue: 0.24)),
         // MiniDV: crisp 2000s video
-        make(27, "Skate tape", film: "EKTAR", cam: "minidv", ["ed": 75, "pc": 30, "se": 30],
+        make(27, "Skate tape", film: "EKTAR", cam: "minidv", ["ed": 75, "pc": 30],
              "Crisp, punchy, sharp edges", Color(red: 0.18, green: 0.22, blue: 0.28), Color(red: 0.86, green: 0.62, blue: 0.30)),
-        make(28, "Family video", film: "CHAI", cam: "minidv", ["ed": 45, "se": 40, "bl": 15],
+        make(28, "Family video", film: "CHAI", cam: "minidv", ["ed": 45, "bl": 15],
              "Warm living-room video", Color(red: 0.50, green: 0.34, blue: 0.20), Color(red: 0.94, green: 0.78, blue: 0.56)),
-        make(29, "Mall", film: "MATCHA", cam: "minidv", ["ed": 55, "se": 35, "fi": -15],
+        make(29, "Mall", film: "MATCHA", cam: "minidv", ["ed": 55, "fi": -15],
              "Cool, teal, fluorescent", Color(red: 0.24, green: 0.44, blue: 0.44), Color(red: 0.78, green: 0.90, blue: 0.86)),
         // VHS: soft, bleeding colour, tape lines
-        make(30, "Home tape", film: "200T", cam: "vhs", ["se": 75, "lf": 45, "gr": 35],
+        make(30, "Home tape", film: "200T", cam: "vhs", ["gr": -100],
              "Soft home video", Color(red: 0.26, green: 0.36, blue: 0.44), Color(red: 0.80, green: 0.78, blue: 0.70)),
-        make(31, "Rewind", film: "ROSEL", cam: "vhs", ["se": 80, "lf": 50, "ag": 40],
+        make(31, "Rewind", film: "ROSEL", cam: "vhs", ["gr": -100, "ag": 40],
              "Worn tape, faded pink", Color(red: 0.56, green: 0.42, blue: 0.48), Color(red: 0.92, green: 0.80, blue: 0.80)),
-        make(32, "Late night", film: "NOCTAR", cam: "vhs", ["se": 70, "lf": 45, "gr": 45, "ha": 30],
+        make(32, "Late night", film: "NOCTAR", cam: "vhs", ["gr": -100, "ha": 30],
              "Blue late-night tape", Color(red: 0.12, green: 0.14, blue: 0.36), Color(red: 0.62, green: 0.48, blue: 0.86)),
     ]
     // (7 Dec, clean-up) the trial looks (Home movie A-C, Daydream A-C, Grey morning A-C) are gone; the picks live above
