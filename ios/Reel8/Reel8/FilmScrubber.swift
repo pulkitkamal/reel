@@ -22,6 +22,7 @@ struct FilmScrubber: View {
     /// (7 Dec, Pulkit: "i want the Photo to fade out") icons only: 1 shows the chosen one's name, 0 leaves just its sign;
     /// the pill narrows to the sign as the name fades
     var nameK: CGFloat = 1
+    var hugLeft = false                           // (7 Dec, Pulkit's sketch) icons only: the group sits at the left, not the middle
 
     @State private var f: CGFloat = -1            // which name is in the middle, with fractions while moving
     @State private var dragFrom: CGFloat?
@@ -98,7 +99,7 @@ struct FilmScrubber: View {
         let total = lastC + (base(t, n - 1) + extra(t, n - 1) * share(n - 1, f)) / 2
         _ = lastT
         let padL = 14 * (1 - share(0, f)), padR = 14 * (1 - share(n - 1, f))     // a bare name keeps a little air; the pill sits at the edge
-        if total + padL + padR <= width { return (iconsOnly ? (width - total) / 2 : padL, total) }   // (7 Dec) the signs sit together in the middle
+        if total + padL + padR <= width { return (iconsOnly && !hugLeft ? (width - total) / 2 : padL, total) }   // (7 Dec) the signs sit together in the middle
         return (min(padL, max(width - padR - total, centred)), total)
     }
     /// where name i sits: moved right by half the icon's room as it comes into the pill, so icon and name stay centred

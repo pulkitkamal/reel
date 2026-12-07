@@ -505,7 +505,7 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (7 Dec, Pulkit's drawing) the ways to shoot, on frosted glass
                         if pagedOn {                                     // (7 Dec, Pulkit: "no fill") no glass behind them; after the aperture button
-                            easyControlRow.padding(.horizontal, 12)   // (7 Dec) the aperture went top right: the ways have the whole foot
+                            easyControlRow.padding(.leading, 12).padding(.trailing, 70)   // (7 Dec, Pulkit's sketch) from the left, up to the zoom
                                 .padding(.bottom, 12).transition(.opacity)
                         }
                     }
@@ -528,7 +528,7 @@ struct ContentView: View {
                             zoomPills.frame(width: CGFloat(zoomShown.count) * 56 + 8).padding(.bottom, 12).transition(.opacity)
                         }
                     }
-                    .overlay(alignment: .bottomTrailing) { zoomStack.padding(.bottom, pagedOn ? 52 : 0) }   // (7 Dec) above the ways to shoot  // (7 Dec, Pulkit: "move the zoom to right side", "all the way to 4x")
+                    .overlay(alignment: .bottomTrailing) { zoomStack }   // (7 Dec, Pulkit's sketch) the zoom back in the bottom right corner, the ways beside it  // (7 Dec, Pulkit: "move the zoom to right side", "all the way to 4x")
                     .overlay(alignment: .bottom) {                       // (6 Dec) just saved: Share for a few seconds, without opening Gallery
                         if Self.sharePill, let u = shareURL, !recording, !showMore, !developing {   // (6 Dec, Pulkit) off
                             ShareLink(item: u) {
@@ -1090,7 +1090,7 @@ struct ContentView: View {
                                         set: { i in if ways.indices.contains(i) { pickStyle(ways[i]) } }),
                          locked: recording || bursting,
                          onLocked: { say("Stop recording to change how you shoot.") },
-                         iconsOnly: true, label: "Way to shoot", nameK: pagedOn && !waysNamed ? 0 : 1)
+                         iconsOnly: true, label: "Way to shoot", nameK: pagedOn && !waysNamed ? 0 : 1, hugLeft: pagedOn)
                 .padding(.horizontal, 4)
                 .frame(height: 44)
                 // (6 Dec) kept off the zoom, but with room round it: a pressed pill swells like a lens, and a trim right at
