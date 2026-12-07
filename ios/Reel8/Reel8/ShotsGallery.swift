@@ -148,14 +148,25 @@ struct ShotsGallery: View {
                 .onAppear { shots.wantThumb(s) }            // its small picture is fetched as it comes onto the screen
                 .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
-                .overlay(alignment: .bottomTrailing) {
-                    if !s.isPhoto {
-                        Text(String(format: "%d:%02d", clipSecs(s) / 60, clipSecs(s) % 60))
-                            .font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
-                            .shadow(radius: 2).padding(8)
+                // (7 Dec, Pulkit's screenshot: the names and the length sat on the date stamp) they moved to the top, where no
+                // camera puts its date, on a soft shade so they read on a bright sky
+                .overlay(alignment: .top) {
+                    if !s.tag.isEmpty || !s.isPhoto || s.saved {
+                        LinearGradient(colors: [.black.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom).frame(height: 44)
+                            .clipShape(UnevenRoundedRectangle(topLeadingRadius: R8.cornerCard, topTrailingRadius: R8.cornerCard, style: .continuous))
+                            .allowsHitTesting(false)
                     }
                 }
-                .overlay(alignment: .bottomLeading) {
+                .overlay(alignment: .topTrailing) {                 // saved to Photos (a small tick), then a clip's length
+                    if !selecting && (s.saved || !s.isPhoto) {
+                        HStack(spacing: 5) {
+                            if s.saved { Image(systemName: "checkmark.circle.fill").font(.caption) }
+                            if !s.isPhoto { Text(String(format: "%d:%02d", clipSecs(s) / 60, clipSecs(s) % 60)).font(.caption2.weight(.semibold).monospacedDigit()) }
+                        }
+                        .foregroundStyle(.white).shadow(radius: 2).padding(8)
+                    }
+                }
+                .overlay(alignment: .topLeading) {
                     // (6 Dec) what it was shot with: the look in the duration's type, then camera and film smaller
                     if !s.tag.isEmpty {
                         let parts = s.tag.split(separator: "\n", maxSplits: 1).map(String.init)
@@ -164,11 +175,8 @@ struct ShotsGallery: View {
                             if parts.count > 1 { Text(parts[1]).font(.system(size: 10)).opacity(0.8) }
                         }
                         .foregroundStyle(.white).lineLimit(1).shadow(color: .black.opacity(0.6), radius: 2)
-                        .padding(8).padding(.trailing, s.isPhoto ? 0 : 36)
+                        .padding(8).padding(.trailing, (s.isPhoto ? 0 : 36) + (s.saved ? 18 : 0))
                     }
-                }
-                .overlay(alignment: .topLeading) {
-                    if s.saved && !selecting { Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(.white).shadow(radius: 2).padding(8) }
                 }
                 .overlay(alignment: .topTrailing) {                 // while selecting: a ring on every shot, an orange tick on the chosen
                     if selecting {
@@ -222,13 +230,13 @@ struct ShotsGallery: View {
                     } else {
                         // (4 Dec) bring in a photo from your library; it gets the film that is chosen on the camera
                         // (7 Dec, quality of life) it says what it does: "Import", not a bare plus
+                        // (7 Dec, Pulkit's screenshot: "Im-port" broke over two lines) a round button like the filter, its sign
+                        // in orange; the empty gallery still says "Import a photo" in words
                         PhotosPicker(selection: $picked1, matching: .images) {
-                            HStack(spacing: 6) {
+                            Group {
                                 if importing { ProgressView().tint(R8.text) } else { Image(systemName: "photo.badge.plus").foregroundStyle(R8.accent) }
-                                Text("Import").foregroundStyle(R8.text)
                             }
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14).frame(height: R8.round).containerGlass(Capsule())
+                            .modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
                         }
                         .disabled(importing)
                         .padding(.trailing, 2)
