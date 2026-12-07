@@ -2638,7 +2638,7 @@ struct ContentView: View {
         guard !recording else { return }
         let goal = d > 0 ? 1 : 0
         guard goal != cardPage else { return }
-        tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = goal }
+        tick(); withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { cardPage = goal }
     }
     private func openEdit() {
         guard !recording else { say("Stop recording to edit."); return }
@@ -2778,7 +2778,7 @@ struct ContentView: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 guard !recording else { say("Stop recording to change this."); return }
-                tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = p == 0 ? 1 : 0 }
+                tick(); withAnimation(.spring(response: 0.28, dampingFraction: 0.9)) { cardPage = p == 0 ? 1 : 0 }
             }
             .accessibilityElement().accessibilityLabel(p == 0 ? "Camera and film. Show looks" : "Looks. Show camera and film")
             .accessibilityAddTraits(.isButton)
@@ -3782,38 +3782,49 @@ struct WindowPager<A: View, B: View>: View {
     var onTurn: () -> Void
     let first: A
     let second: B
-    @State private var at: Int?
+    @State private var dx: CGFloat = 0
+    @State private var axis: Int = 0                     // 0 undecided, 1 sideways (ours), 2 up and down (not ours)
     @State private var nudge: CGFloat = 0
 
-    // (7 Dec, "still janky") the phone's own paging scroll moves the windows, off SwiftUI's per-frame redraws
+    // (7 Dec, Pulkit: "card swiping can be tighter... i dont want false swipes") our own drag again, not the phone's paging
+    // scroll: it waits for a clear sideways move, sticks to the finger, needs a real pull (a third of the card, or a fast
+    // flick that has already gone 50 pt) to turn, and snaps with a firm spring. The rows keep their own drags.
+    private static var snap: Animation { .spring(response: 0.28, dampingFraction: 0.9) }
     var body: some View {
-        ScrollView(.horizontal) {
+        GeometryReader { g in
+            let w = g.size.width
             HStack(spacing: gap) {
-                first.containerRelativeFrame(.horizontal).id(0)
-                second.containerRelativeFrame(.horizontal).id(1)
+                first.frame(width: w)
+                second.frame(width: w)
             }
-            .scrollTargetLayout()
-            .offset(x: nudge)                                   // the first-time nudge: the window leans toward the other one
+            .offset(x: -CGFloat(page) * (w + gap) + dx + nudge)
+            .frame(width: w, alignment: .leading)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 14)
+                .onChanged { v in
+                    let x = v.translation.width, y = v.translation.height
+                    if axis == 0 { axis = abs(x) > abs(y) * 1.6 ? 1 : 2 }
+                    guard axis == 1 else { return }
+                    let away = (page == 0 && x > 0) || (page == 1 && x < 0)   // past the edge: a stiff rubber band
+                    dx = away ? x * 0.2 : x
+                }
+                .onEnded { v in
+                    defer { axis = 0 }
+                    guard axis == 1 else { dx = 0; return }
+                    let x = v.translation.width, fling = v.predictedEndTranslation.width
+                    let pull = abs(x) > w * 0.33 || (abs(fling) > w * 0.6 && abs(x) > 50)
+                    let goal = x < 0 ? 1 : 0
+                    if pull && goal != page { onTurn(); withAnimation(Self.snap) { page = goal; dx = 0 } }
+                    else { withAnimation(Self.snap) { dx = 0 } }
+                })
         }
-        .scrollTargetBehavior(.viewAligned)
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()                                   // the next window slides in from the screen's edge, not the card's
-        .scrollPosition(id: $at)
         .onAppear {
-            at = page
             guard !hinted else { return }                       // the first time: the window nudges once, to say there's another
             hinted = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { nudge = page == 1 ? 46 : -46 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { nudge = 0 } }
             }
-        }
-        .onChange(of: at) { _, v in
-            guard let v, v != page else { return }
-            onTurn(); page = v
-        }
-        .onChange(of: page) { _, v in
-            if at != v { withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { at = v } }
         }
     }
 }
