@@ -2522,8 +2522,7 @@ struct ContentView: View {
             // anywhere on it slides the whole card away and the other one in, like windows; the rows take taps only
             WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 16, onTurn: { tick() },
                         first: cardWindow(0), second: cardWindow(1))
-                .frame(height: 100 + R8.round + 10 + 20)
-                .padding(.horizontal, 12)
+                .frame(height: 100 + R8.round + 10 + 20)     // (7 Dec, "left space on the left") no extra side padding: the card lines up with the picture
             // (7 Dec, "not working") the rows are all sliders that keep a sideways finger for themselves, so the swipe between
             // windows comes from the still part under them: swipe across the shutter row or Edit row and the rows above turn
             // (7 Dec, Pulkit: "it would make a lot of sense") Edit, the wand and Camera | Looks sit right under the card they
