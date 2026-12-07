@@ -504,8 +504,9 @@ struct ContentView: View {
                         }
                     }
                     .overlay(alignment: .bottom) {                       // (7 Dec, Pulkit's drawing) the ways to shoot, on frosted glass
-                        if pagedOn {                                     // (7 Dec, Pulkit: "no fill") no glass behind them; after the aperture button
-                            easyControlRow.padding(.leading, 12).padding(.trailing, 70)   // (7 Dec, Pulkit's sketch) from the left, up to the zoom
+                        if pagedOn {                                     // (7 Dec, Pulkit: "zoom in centre") the zoom lies flat in the middle of the foot
+                            zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)
+                                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
                                 .padding(.bottom, 12).transition(.opacity)
                         }
                     }
@@ -1144,9 +1145,9 @@ struct ContentView: View {
     /// on the numbers) and slides under the finger as you drag along the row; it shows the exact zoom. Tap a number to
     /// glide there. The numbers stay put; the one the pill covers fades away under it.
     @State private var zoomTickAt = -1                                       // the zoom stop last ticked for
-    static let sideAlign: Alignment = pagedCard ? .topTrailing : oneMode ? .bottomLeading : .bottomTrailing   // (7 Dec, Pulkit: "this can live top right")
+    static let sideAlign: Alignment = oneMode ? .bottomLeading : .bottomTrailing   // (7 Dec, Pulkit: "aperture on left")
     static let noteAlign: Alignment = oneMode ? .topLeading : .bottomLeading
-    static let sideInner: HorizontalAlignment = pagedCard ? .trailing : oneMode ? .leading : .trailing
+    static let sideInner: HorizontalAlignment = oneMode ? .leading : .trailing
     /// the buttons on the picture: shape, film speed, light, lock, flash. (6 Dec, one mode) not while the look's panel is
     /// open: with the films row the picture is too short for the five buttons, and the top one was cut off
     /// (7 Dec, Pulkit: "i'd like these to collapse into a relevant icon when the phone/activity is idle") the side
@@ -1160,7 +1161,7 @@ struct ContentView: View {
                         if Self.lookRing { shapeButton }            // (6 Dec, Pulkit) the shape stands above the film speed
                         quickControls; torchButton
                     }
-                    .transition(.scale(scale: 0.3, anchor: Self.pagedCard ? .top : .bottom).combined(with: .opacity))
+                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
                 } else {
                     sideFolded.transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
@@ -1190,7 +1191,8 @@ struct ContentView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: w)
     }
     @ViewBuilder private var zoomStack: some View {
-        if Self.oneMode && Self.lookRing && !showMore && !developing && !showTweak {
+        if pagedOn { waysColumn.padding(12).transition(.opacity) }     // (7 Dec, Pulkit: swap) the ways stand on the right
+        else if Self.oneMode && Self.lookRing && !showMore && !developing && !showTweak {
             zoomColumn.padding(12).transition(.opacity)
         }
     }
@@ -2171,6 +2173,32 @@ struct ContentView: View {
         let w = DispatchWorkItem { withAnimation(.easeInOut(duration: 0.5)) { waysNamed = false } }
         waysNameTimer = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: w)
+    }
+    /// (7 Dec, Pulkit: "put this vertical on the right") the ways to shoot as a column, built like the zoom column was: a glass
+    /// capsule, each way a sign, the chosen one on our selected glass in orange. Only the ways this camera has.
+    private var waysColumn: some View {
+        let ways = waysShown
+        return VStack(spacing: 4) {
+            ForEach(ways, id: \.id) { w in
+                let on = w.id == easyStyle
+                Image(systemName: w.icon).font(R8.iconSmall)
+                    .foregroundStyle(on ? R8.accent : R8.text)
+                    .frame(width: 36, height: 36)
+                    .background { if on { LensOnly() } }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        guard !recording, !bursting else { say("Stop recording to change how you shoot."); return }
+                        pickStyle(w)
+                    }
+                    .accessibilityElement().accessibilityLabel(w.name)
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(4)
+        .containerGlass(Capsule())
+        .onAppear { fitWay() }
+        .onChange(of: camID) { _, _ in fitWay() }
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: easyStyle)
     }
     private func fitWay() {
         let ways = waysShown
