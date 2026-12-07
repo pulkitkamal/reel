@@ -221,7 +221,9 @@ struct FilmScrubber: View {
                     guard !locked, let from = dragFrom, n > 0 else { if abs(v.translation.width) > 20 { onLocked() }; return }
                     let raw = from - dir * v.translation.width / step
                     if let past = onPastEnd {                                          // pulled well past an end: hand the swipe on
-                        if raw > CGFloat(n - 1) + 0.6 { past(1) } else if raw < -0.6 { past(-1) }
+                        // (7 Dec, "a lot of false swipes") only when the row already sat at that end before this drag, and a long pull
+                        if from > CGFloat(n - 1) - 0.05 && raw > CGFloat(n - 1) + 1.1 { past(1) }
+                        else if from < 0.05 && raw < -1.1 { past(-1) }
                     }
                     let target = Int(max(0, min(CGFloat(n - 1), from - dir * (follow ? v.translation.width : v.predictedEndTranslation.width) / step)).rounded())
                     if target != lastTick { Haptics.tick() }

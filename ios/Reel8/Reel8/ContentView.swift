@@ -1827,7 +1827,7 @@ struct ContentView: View {
                 }
                 .onEnded { v in
                     guard let base = frameBase else { return }
-                    if Double(base) - Double(v.translation.width) / step < -0.6 { cardPastEnd(-1) }   // (7 Dec) past the first look: back to Camera
+                    if base == 0 && Double(base) - Double(v.translation.width) / step < -1.1 { cardPastEnd(-1) }   // (7 Dec) only from the first look already, and a long pull   // (7 Dec) past the first look: back to Camera
                     let goal = Int(min(max((Double(base) - Double(v.predictedEndTranslation.width) / step).rounded(), 0), last))
                     withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
                         if items.indices.contains(goal) { lookCentre = items[goal].id }
