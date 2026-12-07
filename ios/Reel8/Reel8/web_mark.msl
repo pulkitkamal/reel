@@ -226,10 +226,8 @@ fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer
         float2 loP = float2((res.x - p) * 0.5, res.y - bd - p);
         float2 lo = loP / res, hi = (loP + p) / res;
         float2 iuv = (uv - lo) / (hi - lo);
-        // (7 Dec) real paper: the scan's fibres and tooth (uS holds it for the instant camera), mirrored if the frame
-        // is taller than the scan; a little lighter towards the top, as a print lying under a lamp
-        float2 tq = float2(uv.x, (1.0 - uv.y) * res.y / res.x);
-        tq = 1.0 - abs(fract(tq * 0.5) * 2.0 - 1.0);
+        // (7 Dec) real paper: the scan's fibres and tooth (uS holds it for the instant camera), one scan across the frame; a little lighter towards the top, as a print lying under a lamp
+        float2 tq = float2(uv.x * res.x / max(res.x, res.y), (1.0 - uv.y) * res.y / max(res.x, res.y));   // one scan over the frame, no seam
         float tooth = uS.sample(uSSmplr, tq).x - 0.5;
         float3 paper = float3(0.95, 0.935, 0.90) * (1.0 + tooth * 0.11) * (0.985 + 0.02 * uv.y);
         if (all(iuv >= 0.0) && all(iuv <= 1.0))
