@@ -2177,7 +2177,10 @@ struct ContentView: View {
     /// (7 Dec, Pulkit: "put this vertical on the right") the ways to shoot as a column, built like the zoom column was: a glass
     /// capsule, each way a sign, the chosen one on our selected glass in orange. Only the ways this camera has.
     private var waysColumn: some View {
-        let ways = waysShown
+        // (7 Dec, Pulkit: "should this auto collapse" — yes) it folds with the left stack: after a few seconds with no touch,
+        // and while filming, only the chosen way shows; any touch on the screen opens it again
+        let open = sideOpen && !recording
+        let ways = open ? waysShown : waysShown.filter { $0.id == easyStyle }
         return VStack(spacing: 4) {
             ForEach(ways, id: \.id) { w in
                 let on = w.id == easyStyle
@@ -2188,8 +2191,10 @@ struct ContentView: View {
                     .contentShape(Rectangle())
                     .onTapGesture {
                         guard !recording, !bursting else { say("Stop recording to change how you shoot."); return }
-                        pickStyle(w)
+                        if !open { sideWake(); return }               // folded: the first tap opens it
+                        pickStyle(w); sideWake()
                     }
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
                     .accessibilityElement().accessibilityLabel(w.name)
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
@@ -2199,6 +2204,7 @@ struct ContentView: View {
         .onAppear { fitWay() }
         .onChange(of: camID) { _, _ in fitWay() }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: easyStyle)
+        .animation(.spring(response: 0.42, dampingFraction: 0.84), value: open)
     }
     private func fitWay() {
         let ways = waysShown
