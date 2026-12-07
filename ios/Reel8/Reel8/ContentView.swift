@@ -22,6 +22,8 @@ struct ContentView: View {
         if UserDefaults.standard.string(forKey: "cam") == "instant" { return "4:3" }     // (7 Dec) instant is always 4:3
         return s == "Full" ? "4:3" : s
     }()
+    @State private var sideOpen = true                  // (7 Dec) the side buttons, open or folded into one
+    @State private var sideTimer: DispatchWorkItem?
     @AppStorage("fpsNow") private var fps = 18          // (5 Dec) kept between launches: each camera sets its own
     // (5 Dec) cameras: the one in use, the viewfinder's slide while swiping to the next, the shelf
     @AppStorage("cam") private var camID = "reel"
@@ -1119,13 +1121,44 @@ struct ContentView: View {
     static let sideInner: HorizontalAlignment = oneMode ? .leading : .trailing
     /// the buttons on the picture: shape, film speed, light, lock, flash. (6 Dec, one mode) not while the look's panel is
     /// open: with the films row the picture is too short for the five buttons, and the top one was cut off
+    /// (7 Dec, Pulkit: "i'd like these to collapse into a relevant icon when the phone/activity is idle") the side
+    /// buttons fold into one camera-settings button after a few seconds with no touch on them, and while filming. A tap
+    /// on it opens them again; each touch on them starts the wait again.
     @ViewBuilder private var sideStack: some View {
         if !showMore && !developing && !(Self.oneMode && showTweak) {
             VStack(alignment: Self.sideInner, spacing: 8) {
-                if Self.lookRing { shapeButton }            // (6 Dec, Pulkit) the shape stands above the film speed
-                quickControls; torchButton
-            }.padding(12).transition(.opacity)
+                if sideOpen && !recording {
+                    VStack(alignment: Self.sideInner, spacing: 8) {
+                        if Self.lookRing { shapeButton }            // (6 Dec, Pulkit) the shape stands above the film speed
+                        quickControls; torchButton
+                    }
+                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+                } else {
+                    sideFolded.transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .simultaneousGesture(TapGesture().onEnded { sideWake() })
+            .onAppear { sideWake() }
+            .padding(12).transition(.opacity)
         }
+    }
+    private var sideFolded: some View {
+        Button { sideWake() } label: {
+            Image(systemName: "camera.aperture").font(R8.iconFont).foregroundStyle(cam.torch ? R8.accent : R8.text)
+                .frame(width: R8.round, height: R8.round)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Camera settings")
+        .accessibilityHint("Shows picture shape, film speed, light colour, exposure lock and flash")
+    }
+    private func sideWake() {
+        if !sideOpen { tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { sideOpen = true } }
+        sideTimer?.cancel()
+        let w = DispatchWorkItem { withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) { sideOpen = false } }
+        sideTimer = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: w)
     }
     @ViewBuilder private var zoomStack: some View {
         if Self.oneMode && Self.lookRing && !showMore && !developing && !showTweak {
