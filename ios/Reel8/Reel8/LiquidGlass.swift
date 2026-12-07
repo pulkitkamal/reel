@@ -301,7 +301,8 @@ struct DrawnGlass<S: InsettableShape>: View {
 
 extension View {
     /// (4 Dec, from Apple's Liquid Glass guide) The floating bar's glass: only lightly tinted, so what scrolls under it shows through.
-    func barGlass<S: InsettableShape>(_ shape: S) -> some View {
+    func barGlass<S: InsettableShape>(_ shape: S) -> some View { modifier(BarGlassMod(shape: shape)) }
+    fileprivate func barGlassPlain<S: InsettableShape>(_ shape: S) -> some View {
         Group {
             // (4 Dec, Pulkit: "No Liquid Glass?") real glass with only a light tint and nothing painted over it, so what is under it shows through and bends
             if R8.realGlass { self.background { R8GlassBase(shape: shape) } } else { self.background(BackPill(shape: shape)) }
@@ -344,7 +345,6 @@ struct R8GlassBase<S: InsettableShape>: View {
             default: Color.clear.glass(shape, tint: R8.backPillColour.opacity(d))
             }
         }
-        .r8MorphID(morph)
         .allowsHitTesting(false)
     }
 }
@@ -437,6 +437,27 @@ struct R8MorphGroup<C: View>: View {
         if #available(iOS 26.0, *) { GlassEffectContainer(spacing: spacing) { content() } } else { content() }
         #else
         content()
+        #endif
+    }
+}
+
+/// (7 Dec, the morph's first try left the side buttons as empty discs: glass drawn behind a control, inside a glass
+/// container, is lifted above the icon) a control that morphs carries its glass on itself, Apple's way, so the icon
+/// stays on top; every other control keeps the glass behind it as before.
+private struct BarGlassMod<S: InsettableShape>: ViewModifier {
+    let shape: S
+    @Environment(\.r8Morph) private var morph
+    @AppStorage("glassDark") private var dark = 0.3
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), R8.realGlass, let m = morph {
+            content.glassEffect(Glass.regular.tint(R8.backPillColour.opacity(dark)).interactive(), in: shape)
+                .glassEffectID(m.id, in: m.ns)
+        } else {
+            content.barGlassPlain(shape)
+        }
+        #else
+        content.barGlassPlain(shape)
         #endif
     }
 }
