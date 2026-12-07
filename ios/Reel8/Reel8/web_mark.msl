@@ -183,7 +183,12 @@ static float3 vhsTape(texture2d<float> uA, sampler sA, texture2d<float> uS, samp
     float fromFoot = LINES - 1.0 - line;                                  // 0 on the last line
 
     // sideways slips, in samples
-    float wave = fbm1(line * 0.05 + fr * 0.2, 3.0) * 0.9;                 // edge wave, all of the signal
+    // (7 Dec, check: "VHS noise creeps up") every seed below was line x a + frame x b, so a frame's noise was the last
+    // frame's moved up a line or two: it crept up the picture. Now each line and frame gets its own number, and the slow
+    // edge wave eases from one shape to the next in place instead of scrolling
+    float tw = fr * 0.2, tw0 = floor(tw);
+    float wave = mix(fbm1(line * 0.05, 3.0 + tw0 * 7.0), fbm1(line * 0.05, 10.0 + tw0 * 7.0), smoothstep(0.0, 1.0, tw - tw0)) * 0.9;   // edge wave, all of the signal
+    float lf = vh(float2(line, fr)) * 4096.0;                             // this line, this frame
     float lumaOnly = 0.0;
     float yAdd = 0.0, cAdd = 0.0;
     if (fromFoot < 5.0)                                                   // head switching (8 lines, 3 hidden)
@@ -202,13 +207,13 @@ static float3 vhsTape(texture2d<float> uA, sampler sA, texture2d<float> uS, samp
     if (tr > 0.0)
     {
         lumaOnly += fbm1(line * 0.5, fr + 7.0) * tr * 15.0 * 0.25;
-        yAdd += fbm1(xs * 0.25, line * 13.0 + fr) * tr * tr * 0.25;
+        yAdd += fbm1(xs * 0.25, lf + 13.0) * tr * tr * 0.25;
         // speckles: short ringing bursts along the line
         float seg = floor(xs / 24.0);
         float h = vh(float2(seg + line * 97.0, fr));
         if (h < 0.025 * 8.0 * tr * tr)
         {
-            float x0 = (seg + vh(float2(seg, line + fr)) * 0.5) * 24.0, x = xs - x0, len = 8.0 + 40.0 * vh(float2(line, seg));
+            float x0 = (seg + vh(float2(seg + fr * 31.0, line)) * 0.5) * 24.0, x = xs - x0, len = 8.0 + 40.0 * vh(float2(line, seg));
             if (x > 0.0 && x < len) yAdd += cos(x * 3.14159 / (len * 0.25)) * pow(1.0 - x / len, 2.0) * (vh(float2(x0, fr)) * 3.0 - 1.0) * 0.5;
         }
     }
@@ -230,9 +235,9 @@ static float3 vhsTape(texture2d<float> uA, sampler sA, texture2d<float> uS, samp
         Q += kQw[k] * toYIQ(recorded(uA, sA, uS, sS, float2((xs - kQo[k] - wave) * px, cy), box, letters)).z;
 
     // noise on the signal
-    Y += fbm1(xs * 0.5, line * 7.0 + fr * 3.0) * 0.0125 + fbm1(xs * 0.5, line * 5.0 + fr * 11.0) * 0.0025 + yAdd;
-    I += fbm1(xs * 0.05, line * 3.0 + fr * 5.0) * 0.025;
-    Q += fbm1(xs * 0.05, line * 4.0 + fr * 2.0) * 0.025;
+    Y += fbm1(xs * 0.5, lf + 31.0) * 0.0125 + fbm1(xs * 0.5, lf + 53.0) * 0.0025 + yAdd;
+    I += fbm1(xs * 0.05, lf + 71.0) * 0.025;
+    Q += fbm1(xs * 0.05, lf + 97.0) * 0.025;
     float ph = (vh(float2(line, fr * 1.3)) - 0.5) * 2.0 * 0.002 * 6.28318;
     float2 iq = float2(I * cos(ph) - Q * sin(ph), I * sin(ph) + Q * cos(ph));
     return clamp(fromYIQ(float3(Y, iq)), 0.0, 1.0);
