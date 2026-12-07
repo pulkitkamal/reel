@@ -17,6 +17,8 @@ struct FilmScrubber: View {
     /// (7 Dec, Pulkit: "edit can appear next to ember after a second or two, then pressing this acts as editing") when set,
     /// the chosen one's icon turns into this sign once the strip has been still a moment; a tap on the chosen one then edits
     var editIcon: String? = nil
+    /// (7 Dec, Pulkit: "card should be swipable") a swipe that carries on past the last (+1) or the first (-1) name
+    var onPastEnd: ((Int) -> Void)? = nil
     @State private var showEdit = false
     /// (7 Dec, Pulkit: "setting pill inside the filter pill") 0...1: how far the small edit pill has come into the chosen pill
     var editK: CGFloat = 0
@@ -215,6 +217,10 @@ struct FilmScrubber: View {
                 }
                 .onEnded { v in
                     guard !locked, let from = dragFrom, n > 0 else { if abs(v.translation.width) > 20 { onLocked() }; return }
+                    let raw = from - dir * v.translation.width / step
+                    if let past = onPastEnd {                                          // pulled well past an end: hand the swipe on
+                        if raw > CGFloat(n - 1) + 0.6 { past(1) } else if raw < -0.6 { past(-1) }
+                    }
                     let target = Int(max(0, min(CGFloat(n - 1), from - dir * (follow ? v.translation.width : v.predictedEndTranslation.width) / step)).rounded())
                     if target != lastTick { Haptics.tick() }
                     atEdge = false

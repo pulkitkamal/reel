@@ -880,7 +880,8 @@ struct ContentView: View {
                                     }),
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { openEdit() },
-                     editIcon: showTweak ? nil : "slider.horizontal.3")   // (7 Dec) not inside Edit itself: it would only open Edit again
+                     editIcon: showTweak ? nil : "slider.horizontal.3",
+                     onPastEnd: showTweak ? nil : { d in cardPastEnd(d) })   // (7 Dec) not inside Edit itself: it would only open Edit again
     }
 
     /// (5 Dec, Pulkit: "aspect ratio selector on the left - flash on right") The picture's shape, on the picture's bottom
@@ -1823,6 +1824,7 @@ struct ContentView: View {
                 }
                 .onEnded { v in
                     guard let base = frameBase else { return }
+                    if Double(base) - Double(v.translation.width) / step < -0.6 { cardPastEnd(-1) }   // (7 Dec) past the first look: back to Camera
                     let goal = Int(min(max((Double(base) - Double(v.predictedEndTranslation.width) / step).rounded(), 0), last))
                     withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
                         if items.indices.contains(goal) { lookCentre = items[goal].id }
@@ -2622,6 +2624,13 @@ struct ContentView: View {
         "pu": "push", "pc": "colour punch", "ag": "expired", "by": "bleach bypass", "cr": "cross process", "ro": "roll-off",
         "ed": "edge outline", "se": "colour smear", "lb": "lens bend", "lf": "fringing", "ls": "soft edges", "lp": "purple fringing",
     ]
+    /// (7 Dec) a row swiped on past its end turns the card: past the last on Camera goes to Looks, past the first on Looks back
+    private func cardPastEnd(_ d: Int) {
+        guard !recording else { return }
+        let goal = d > 0 ? 1 : 0
+        guard goal != cardPage else { return }
+        tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = goal }
+    }
     private func openEdit() {
         guard !recording else { say("Stop recording to edit."); return }
         tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }
@@ -2996,7 +3005,8 @@ struct ContentView: View {
         return FilmScrubber(names: cams.map { $0.name }, icons: cams.map { $0.icon },
                             index: Binding(get: { cams.firstIndex { $0.id == camID } ?? 0 },
                                            set: { i in if cams.indices.contains(i), cams[i].id != camID { switchTo(cams[i]); noteGearChange() } }),
-                            locked: recording, onLocked: { say("Stop recording to change camera.") }, label: "Camera")
+                            locked: recording, onLocked: { say("Stop recording to change camera.") },
+                            onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Camera")
     }
 
     /// Depth 2: four sliders that matter, Reset, Save as mine, and the way to every setting.
