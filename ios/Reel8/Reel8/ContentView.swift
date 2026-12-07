@@ -2729,7 +2729,9 @@ struct ContentView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "wand.and.stars").foregroundStyle(R8.accent)
-                Text(on ? "All looks" : "For this light").foregroundStyle(on ? R8.accent : R8.text)
+                if !canQuickSave {                       // (7 Dec) with Save beside it the wand keeps only its sign, so the row fits
+                    Text(on ? "All looks" : "For this light").foregroundStyle(on ? R8.accent : R8.text)
+                }
             }
             // (7 Dec, Pulkit: "these should be in our theme") the same round glass capsule as every control: 44 high, our
             // type, and the selected lens under it while the suggestions are on
