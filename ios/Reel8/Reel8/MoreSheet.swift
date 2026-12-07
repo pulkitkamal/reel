@@ -85,6 +85,7 @@ struct MoreSheet: View {
             Toggle(name, isOn: on).labelsHidden().tint(R8.accent).fixedSize()
         }
         .frame(height: inline ? 60 : Self.rowH)
+        .modifier(SoftTopEdge())
     }
     private var bodyH: CGFloat { inline ? Self.inlineBodyH + Self.barH + 14 : Self.labH }
 
@@ -184,10 +185,8 @@ struct MoreSheet: View {
             if !inline { tabs; Spacer().frame(height: 8) }
             if inline {
                 ScrollView(.vertical) { tabContent.padding(.horizontal, 11).padding(.bottom, 14) }
-                    // (8 Dec, Pulkit's recording of Claude's app: text going under the top bar softens and blurs away) a soft
-                    // frosted band at the top and foot: what scrolls under it blurs and dims, then the fade takes it
-                    .overlay(alignment: .top) { edgeBlur(top: true) }
-                    .overlay(alignment: .bottom) { edgeBlur(top: false) }
+                    // (8 Dec, Pulkit's recording of Claude's app; "bad execution" of a frosted band, which showed as a grey box)
+                    // each row itself blurs and dims as it rises into the top edge — see SoftTopEdge
                     .mask(fade)                                     // the fade first: put on after the widening, it cut the knob at the margin
                     .padding(.horizontal, -11)                      // the scroll view reaches into the margin, so a knob at the far end is whole
                     // (5 Dec, Pulkit: "the entire sliders can be merged with the bottom pane, making it one section") the
@@ -225,18 +224,10 @@ struct MoreSheet: View {
         default: sliders(Self.effects[tab] ?? [])
         }
     }
-    /// (8 Dec) a frosted band that is strongest at the card's edge and clears toward the middle
-    private func edgeBlur(top: Bool) -> some View {
-        Rectangle().fill(.ultraThinMaterial)
-            .overlay(Color(white: 0.04).opacity(0.35))
-            .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear], startPoint: top ? .top : .bottom, endPoint: top ? .bottom : .top))
-            .frame(height: 44)
-            .allowsHitTesting(false)
-    }
     private var fade: some View {
         // (8 Dec, Pulkit: "the ellipse is merging") a longer fade at the top, so a knob scrolling up melts away before the
         // card's rounded top instead of sitting on its edge
-        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.03), .init(color: .black, location: 0.14),
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06),
                                .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
@@ -425,6 +416,7 @@ struct MoreSheet: View {
                 }
         }
         .frame(height: inline ? 68 : Self.settingH, alignment: .bottom)      // (4 Dec) 8 more between sliders: it looked crowded
+        .modifier(SoftTopEdge())
     }
 
     private func label(_ e: Effect, _ v: Float) -> String {
@@ -532,6 +524,7 @@ struct MoreSheet: View {
                 .opacity(recording ? 0.5 : 1)
         }
         .frame(height: inline ? 60 : Self.rowH)
+        .modifier(SoftTopEdge())
     }
 
     private func tick() { Haptics.tick() }
@@ -1171,5 +1164,16 @@ struct GlassChoices: View {
 extension View {
     @ViewBuilder func floatingBarIf<B: View>(_ on: Bool, @ViewBuilder _ bar: () -> B) -> some View {
         if on { self.floatingBar(bar) } else { self }
+    }
+}
+
+/// (8 Dec, as Claude's app: text scrolling under the top softens) a row that rises into the top edge of its scroll blurs,
+/// dims and shrinks a touch; at rest and coming up from below it is untouched
+struct SoftTopEdge: ViewModifier {
+    func body(content: Content) -> some View {
+        content.scrollTransition(.interactive, axis: .vertical) { c, phase in
+            let k = phase.value < 0 ? min(1, -phase.value) : 0
+            return c.blur(radius: 7 * k).opacity(1 - 0.75 * k).scaleEffect(1 - 0.03 * k)
+        }
     }
 }
