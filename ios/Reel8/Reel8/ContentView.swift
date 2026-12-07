@@ -2224,41 +2224,23 @@ struct ContentView: View {
 
     private var pagedOn: Bool { easy && Self.oneMode && Self.pagedCard && !showTweak && !showMore && !developing }
 
+    // (7 Dec, Pulkit: "it can move like windows", as the picture did between cameras) each page is its own window, the
+    // shutter row with it; while the finger moves them the next window slides in from the side, a gap between them
+    @State private var cardW: CGFloat = 369
     private var pagedCard: some View {
-        VStack(spacing: 12) {
-            GeometryReader { g in
-                let w = g.size.width
-                HStack(spacing: 0) {
-                    VStack(spacing: 8) {
-                        cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
-                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),   // (7 Dec) "right and left edges to be faded"
-                                                         .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
-                                                 startPoint: .leading, endPoint: .trailing).padding(.vertical, -16))
-                        filmCapsule
-                    }
-                    .frame(width: w)
-                    .opacity(cardPage == 0 ? 1 : 0.35)
-                    lookFramesRow.frame(width: w, height: 100)
-                        .opacity(cardPage == 1 ? 1 : 0.35)
-                }
-                .offset(x: -CGFloat(cardPage) * w + pageDrag)
+        let gap = Self.camGap
+        return ZStack(alignment: .topLeading) {
+            ForEach(0..<2, id: \.self) { p in
+                cardWindow(p)
+                    .offset(x: CGFloat(p - cardPage) * (cardW + gap) + pageDrag)
+                    .allowsHitTesting(p == cardPage)
+                    .accessibilityHidden(p != cardPage)
             }
-            .frame(height: 100)
-            .clipShape(Rectangle())
-            bottomRow
-            HStack {
-                editButton
-                Spacer(minLength: 0)
-                pageDots
-            }
-            .padding(.horizontal, 4)
         }
-        .padding(12)
-        // (7 Dec, Pulkit: "make the back panel fill dark") near-black behind the rows, so their glass reads; a faint rim
-        .background {
-            RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
-                .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GeometryReader { g in
+            Color.clear.onAppear { cardW = g.size.width }.onChange(of: g.size.width) { _, v in cardW = v }
+        })
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 20)
@@ -2277,13 +2259,47 @@ struct ContentView: View {
                 }
         )
         .onAppear {
-            guard !pagerHinted else { return }                  // the first time: the card nudges once, to say there's another page
+            guard !pagerHinted else { return }                  // the first time: the window nudges once, to say there's another
             pagerHinted = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { pageDrag = cardPage == 1 ? 46 : -46 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { pageDrag = 0 } }
             }
         }
+    }
+    /// one window: its rows (camera and film, or the looks), the shutter row, Edit and the dots
+    private func cardWindow(_ p: Int) -> some View {
+        VStack(spacing: 12) {
+            Group {
+                if p == 0 {
+                    VStack(spacing: 8) {
+                        cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
+                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),   // (7 Dec) "right and left edges to be faded"
+                                                         .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                                                 startPoint: .leading, endPoint: .trailing).padding(.vertical, -16))
+                        filmCapsule
+                    }
+                } else {
+                    lookFramesRow
+                }
+            }
+            .frame(height: 100)
+            bottomRow
+            HStack {
+                editButton
+                Spacer(minLength: 0)
+                pageDots(p)
+            }
+            .padding(.horizontal, 4)
+        }
+        .padding(12)
+        .frame(width: cardW)
+        // (7 Dec, Pulkit: "make the back panel fill dark") near-black behind the rows, so their glass reads; a faint rim
+        .background {
+            RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
+                .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
     }
     /// (7 Dec, Pulkit: "the edit option is missing") the sliders for whatever is on: the look, or the camera and film
     private var editButton: some View {
@@ -2303,13 +2319,13 @@ struct ContentView: View {
         .buttonStyle(GlassPress())
         .accessibilityLabel("Edit \(lookNowName)")
     }
-    private var pageDots: some View {
+    private func pageDots(_ page: Int) -> some View {
         HStack(spacing: 6) {
-            Text(cardPage == 0 ? "Looks" : "Camera").font(R8.small).foregroundStyle(R8.text.opacity(0.6))   // (7 Dec, UI/UX) names the other page
+            Text(page == 0 ? "Looks" : "Camera").font(R8.small).foregroundStyle(R8.text.opacity(0.6))   // (7 Dec, UI/UX) names the other page
                 .contentTransition(.opacity)
             ForEach(0..<2, id: \.self) { i in
-                Capsule().fill(R8.text.opacity(cardPage == i ? 0.8 : 0.3))
-                    .frame(width: cardPage == i ? 22 : 8, height: 8)
+                Capsule().fill(R8.text.opacity(page == i ? 0.8 : 0.3))       // each window shows its own place
+                    .frame(width: page == i ? 22 : 8, height: 8)
             }
         }
         .padding(8)
