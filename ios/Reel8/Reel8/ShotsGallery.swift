@@ -407,8 +407,9 @@ struct ShotPager: View {
     /// used to be worked out again each time the shots list changed (a small picture arriving, a save), and the page view
     /// then jumped to another shot. Only a delete changes them now.
     @State private var pages: [Shot]
+    @State private var pos: UUID?                       // the page the row is on
     init(shots: Shots, start: UUID, order: [UUID] = [], say: @escaping (String) -> Void) {
-        self.shots = shots; self._current = State(initialValue: start); self.say = say
+        self.shots = shots; self._current = State(initialValue: start); self._pos = State(initialValue: start); self.say = say
         var byID: [UUID: Shot] = [:]
         for s in shots.list { byID[s.id] = s }
         self._pages = State(initialValue: order.isEmpty ? shots.list : order.compactMap { byID[$0] })
@@ -480,12 +481,24 @@ struct ShotPager: View {
     var body: some View {
         VStack(spacing: 0) {
             if chrome { header.opacity(1 - Double(pullK) * 2).transition(.opacity) }
-            TabView(selection: $current) {
-                ForEach(pages) { s in
-                    ShotPage(shot: s, active: s.id == current).tag(s.id)
+            // (7 Dec, Pulkit's recording: tapping the instant photo opened the building photo, then a clip) the page view
+            // moved itself to another page as it first laid out, and took the open shot with it. Now a plain paging row
+            // that starts on the tapped shot, and only a swipe (or a delete) changes which one is open.
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(pages) { s in
+                        ShotPage(shot: s, active: s.id == current)
+                            .containerRelativeFrame([.horizontal, .vertical])
+                            .id(s.id)
+                    }
                 }
+                .scrollTargetLayout()
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
+            .scrollTargetBehavior(.paging)
+            .scrollIndicators(.hidden)
+            .scrollPosition(id: $pos)
+            .onChange(of: pos) { _, n in if let n, n != current { current = n } }
+            .onChange(of: current) { _, n in if pos != n { pos = n } }
             .scaleEffect(1 - 0.4 * pullK).offset(y: pull * 0.9).opacity(pull > 600 ? 0 : 1)
             .onTapGesture { withAnimation(.easeInOut(duration: 0.25)) { chrome.toggle() } }    // tap the shot: just the shot
             .simultaneousGesture(pullDown)
