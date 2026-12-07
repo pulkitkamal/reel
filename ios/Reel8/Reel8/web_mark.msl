@@ -84,6 +84,127 @@ static float3 osdOver(float3 col, texture2d<float> t, sampler sm, float2 q, floa
     return o;
 }
 
+// ============================================================================================================
+// VHS, rebuilt (7 Dec, Pulkit: "use open source... no restraints, within our licence") on the method of ntsc-rs
+// by valadaptive (https://github.com/ntsc-rs/ntsc-rs, MIT / Apache-2.0 / ISC), itself after composite-video-simulator
+// and ntscqt. Written again here for the phone's GPU; the numbers are theirs:
+//  - the picture becomes a video signal: brightness (Y) and two colour parts (I, Q), each line a row of samples
+//    at four times the colour carrier (14.3 MHz), 480 lines
+//  - brightness: smeared (0.5), then the tape's 1.9 MHz limit (LP speed, three one-way filters), then the deck's
+//    sharpening (1.6): edges trail to the right and get a faint bright rim
+//  - colour: broadcast limits (1.3 / 0.6 MHz), then the tape's 0.3 MHz limit: colour runs well to the right of shapes
+//  - edge wave: every line slips sideways a little, slowly changing
+//  - head switching: the last lines jump sideways (brightness only, so colour no longer lines up there)
+//  - tracking noise at the foot: lines wobble, fizz and speckle more towards the bottom
+//  - fine noise on the signal, slow colour blotches along lines, a little hue jitter per line
+// The filters run one way along each line in the original; here each is written out as its response, worked out
+// once (weights below: kY brightness, kI/kQ colour, offsets in samples, positive = from the left).
+constant float kY[17] = {0.04947, 0.10596, 0.14149, 0.15064, 0.13979, 0.11803, 0.09288, 0.06907, 0.04897, 0.03324, 0.02163, 0.01345, 0.00794, 0.00436, 0.00213, 0.00083, 0.00010};
+constant float kIo[18] = {-4.74613, 0.37269, 5.88948, 11.63911, 17.49862, 23.41348, 29.35841, 35.32075, 41.29374, 47.27359, 53.25805, 59.24574, 65.23577, 71.22752, 77.22061, 83.21472, 89.20966, 94.79772};
+constant float kIw[18] = {0.00174, 0.02761, 0.09396, 0.15671, 0.17838, 0.16222, 0.12805, 0.09195, 0.06179, 0.03954, 0.02438, 0.01461, 0.00855, 0.00491, 0.00278, 0.00155, 0.00085, 0.00041};
+constant float kQo[22] = {-8.63646, -3.38015, 2.15533, 7.88086, 13.70745, 19.59044, 25.50732, 31.44593, 37.39919, 43.36275, 49.33379, 55.31041, 61.29127, 67.27544, 73.26219, 79.25101, 85.24150, 91.23334, 97.22629, 103.22016, 109.21479, 113.00000};
+constant float kQw[22] = {0.00011, 0.00319, 0.01940, 0.05474, 0.09855, 0.13268, 0.14606, 0.13891, 0.11835, 0.09260, 0.06774, 0.04695, 0.03114, 0.01992, 0.01236, 0.00748, 0.00443, 0.00257, 0.00147, 0.00083, 0.00046, 0.00005};
+
+static float vh(float2 p) { return hash12(p); }
+static float vnoise1(float x, float seed)
+{
+    float i = floor(x), f = fract(x);
+    float a = vh(float2(i, seed)), b = vh(float2(i + 1.0, seed));
+    return mix(a, b, f * f * (3.0 - 2.0 * f)) * 2.0 - 1.0;
+}
+static float fbm1(float x, float seed) { return vnoise1(x, seed) + 0.5 * vnoise1(x * 2.0, seed + 17.0); }
+
+static float3 toYIQ(float3 c)
+{
+    return float3(dot(c, float3(0.299, 0.587, 0.114)), dot(c, float3(0.5959, -0.2746, -0.3213)), dot(c, float3(0.2115, -0.5227, 0.3112)));
+}
+static float3 fromYIQ(float3 y)
+{
+    return float3(y.x + 0.956 * y.y + 0.619 * y.z, y.x - 0.272 * y.y - 0.647 * y.z, y.x - 1.106 * y.y + 1.703 * y.z);
+}
+
+// what was recorded at a point: the picture, with the camcorder's date letters already on it (they go through the tape too)
+static float3 recorded(texture2d<float> uA, sampler sA, texture2d<float> uS, sampler sS, float2 uv, float4 box, bool letters)
+{
+    if (uv.x < 0.0) return float3(0.0);                                   // the signal starts from black at the left
+    float3 c = uA.sample(sA, float2(min(uv.x, 1.0), uv.y)).xyz;
+    if (letters)
+    {
+        float2 q = (uv - box.xy) / box.zw;
+        if (all(q >= 0.0) && all(q <= 1.0))
+        {
+            float4 s = uS.sample(sS, float2(q.x, 1.0 - q.y));
+            c = c * (1.0 - s.w) + s.xyz;
+        }
+    }
+    return c;
+}
+
+static float3 vhsTape(texture2d<float> uA, sampler sA, texture2d<float> uS, sampler sS, float2 uv, float2 res, float t, float4 box, bool letters)
+{
+    const float LINES = 480.0;
+    float S = 754.0 * min(1.0, (res.x / res.y) / (4.0 / 3.0));            // samples across: a 4:3 line, cut to the picture
+    float line = floor((1.0 - uv.y) * LINES);                             // from the top
+    float fr = floor(t * 29.97);
+    float xs = uv.x * S;
+    float fromFoot = LINES - 1.0 - line;                                  // 0 on the last line
+
+    // sideways slips, in samples
+    float wave = fbm1(line * 0.05 + fr * 0.2, 3.0) * 0.9;                 // edge wave, all of the signal
+    float lumaOnly = 0.0;
+    float yAdd = 0.0, cAdd = 0.0;
+    if (fromFoot < 5.0)                                                   // head switching (8 lines, 3 hidden)
+    {
+        float idx = fromFoot + 1.0;
+        lumaOnly = 72.0 * pow((idx + 3.0) / 8.0, 1.5) + (vh(float2(idx, fr)) - 0.5);
+        if (idx >= 5.0 && xs < S * (0.95 + (vh(float2(fr, 9.0)) - 0.5) * 0.03)) lumaOnly = 0.0;   // the first line only jumps near its end
+    }
+    // tracking noise: the bottom 12 lines, worse towards the bottom; and now and then the tracking drifts and a band
+    // of it rolls up the picture for a few seconds
+    float tz = clamp(1.0 - fromFoot / 12.0, 0.0, 1.0);
+    float cyc = fract(t / 23.0), on = smoothstep(0.0, 0.03, cyc) * smoothstep(0.2, 0.15, cyc);
+    float bandLine = (1.0 - cyc / 0.2) * LINES * 1.1;
+    float bz = on * clamp(1.0 - abs(line - bandLine) / 10.0, 0.0, 1.0);
+    float tr = max(tz, bz);
+    if (tr > 0.0)
+    {
+        lumaOnly += fbm1(line * 0.5, fr + 7.0) * tr * 15.0 * 0.25;
+        yAdd += fbm1(xs * 0.25, line * 13.0 + fr) * tr * tr * 0.25;
+        // speckles: short ringing bursts along the line
+        float seg = floor(xs / 24.0);
+        float h = vh(float2(seg + line * 97.0, fr));
+        if (h < 0.025 * 8.0 * tr * tr)
+        {
+            float x0 = (seg + vh(float2(seg, line + fr)) * 0.5) * 24.0, x = xs - x0, len = 8.0 + 40.0 * vh(float2(line, seg));
+            if (x > 0.0 && x < len) yAdd += cos(x * 3.14159 / (len * 0.25)) * pow(1.0 - x / len, 2.0) * (vh(float2(x0, fr)) * 3.0 - 1.0) * 0.5;
+        }
+    }
+
+    float px = 1.0 / S;
+    // brightness
+    float Y = 0.0;
+    for (int k = 0; k < 17; k++)
+    {
+        float2 p = float2((xs - float(k) - wave - lumaOnly) * px, uv.y);
+        Y += kY[k] * toYIQ(recorded(uA, sA, uS, sS, p, box, letters)).x;
+    }
+    // colour
+    float I = 0.0, Q = 0.0;
+    float cy = 1.0 - (floor(line * 0.5) * 2.0 + 1.0) / LINES;             // colour holds for two lines, as the tape blends them
+    for (int k = 0; k < 18; k++)
+        I += kIw[k] * toYIQ(recorded(uA, sA, uS, sS, float2((xs - kIo[k] - wave) * px, cy), box, letters)).y;
+    for (int k = 0; k < 22; k++)
+        Q += kQw[k] * toYIQ(recorded(uA, sA, uS, sS, float2((xs - kQo[k] - wave) * px, cy), box, letters)).z;
+
+    // noise on the signal
+    Y += fbm1(xs * 0.5, line * 7.0 + fr * 3.0) * 0.0125 + fbm1(xs * 0.5, line * 5.0 + fr * 11.0) * 0.0025 + yAdd;
+    I += fbm1(xs * 0.05, line * 3.0 + fr * 5.0) * 0.025;
+    Q += fbm1(xs * 0.05, line * 4.0 + fr * 2.0) * 0.025;
+    float ph = (vh(float2(line, fr * 1.3)) - 0.5) * 2.0 * 0.002 * 6.28318;
+    float2 iq = float2(I * cos(ph) - Q * sin(ph), I * sin(ph) + Q * cos(ph));
+    return clamp(fromYIQ(float3(Y, iq)), 0.0, 1.0);
+}
+
 fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uS [[texture(2)]], sampler uASmplr [[sampler(1)]], sampler uSSmplr [[sampler(2)]])
 {
     fs_mark_out out = {};
@@ -91,18 +212,7 @@ fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer
     float2 res = max(v.uRes, float2(1.0));
     float t = v.uMark.w;
 
-    // ---- VHS: the picture slips sideways a little inside the tracking band and in the foot strip
     float tape = v.uMark.z;
-    float band = 0.0, foot = 0.0;
-    if (tape > 0.5)
-    {
-        float bc = fract(t * 0.045) * 1.3 - 0.15;                         // the band rolls slowly up the picture
-        band = smoothstep(0.035, 0.0, abs(uv.y - bc));
-        foot = smoothstep(0.035, 0.0, uv.y);                               // head-switching noise along the bottom
-        float row = floor(uv.y * res.y * 0.5);
-        float jit = (hash12(float2(row, floor(t * 30.0))) - 0.5);
-        uv.x += jit * (0.012 * band + 0.02 * foot) + 0.0008 * sin(uv.y * 40.0 + t * 3.0);
-    }
 
     // ---- Instant: the picture sits inside a cream frame, the foot of the frame wider
     float inst = v.uMark.x;
@@ -129,22 +239,10 @@ fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer
         }
         else col = paper;
     }
+    else if (tape > 0.5) col = vhsTape(uA, uASmplr, uS, uSSmplr, uv, res, t, v.uBox, v.uMark.y > 2.5);   // letters ride the tape
     else col = uA.sample(uASmplr, uv).xyz;
 
     float kind = v.uMark.y;
-    if (kind > 2.5)
-    {
-        // on VHS the letters were recorded with the picture: they wobble with the tape and smear sideways
-        float2 q = (uv - v.uBox.xy) / v.uBox.zw;
-        if (all(q >= -0.05) && all(q <= 1.05)) col = osdOver(col, uS, uSSmplr, float2(q.x, 1.0 - q.y), 2.2);
-    }
-
-    if (tape > 0.5)
-    {
-        float n = hash12(float2(floor(in.vUv.x * res.x * 0.5), floor(in.vUv.y * res.y * 0.5) + floor(t * 30.0)));
-        col = mix(col, float3(n), 0.45 * band + 0.6 * foot);
-        col *= 0.95 + 0.05 * sin(in.vUv.y * res.y * 3.14159);              // faint scan lines
-    }
 
     // ---- the date
     if (kind > 0.5 && kind < 2.5)

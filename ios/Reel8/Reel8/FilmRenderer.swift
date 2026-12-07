@@ -706,10 +706,26 @@ final class FilmRenderer {
             // (7 Dec) where the real ones sit: film dates in the bottom right, camcorder letters bottom right (Sony) or left
             // (VHS), kept just inside the side buttons and the zoom so they show in the viewfinder too
             let box: [Float] = [left ? 0.19 : 0.83 - bw, 0.05 * Float(W) / Float(H), bw, bh]
-            _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1),
-                                 "uMark": .v([inst ? 1 : 0, stp?.kind ?? 0, tape ? 1 : 0, Float(fmod(CACurrentMediaTime(), 600))]),
-                                 "uBox": .v(box), "uRes": .v([Float(W), Float(H)])])
-            gpu.draw(nil)
+            let now = Float(fmod(CACurrentMediaTime(), 600))
+            if tape {
+                // (7 Dec) VHS is worked out at about the tape's own size (480 lines and a bit), then laid on the screen
+                // softly: that is what tape looks like, and it keeps the ~60 looks-ups per dot cheap on the phone
+                let hv = min(H, 540), wv = max(1, W * hv / max(H, 1))
+                let small = gpu.target("vhstape", wv, hv)
+                _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1),
+                                     "uMark": .v([0, stp?.kind ?? 0, 1, now]),
+                                     "uBox": .v(box), "uRes": .v([Float(wv), Float(hv)])])
+                gpu.draw(small)
+                gpu.bind(0, small.tex)
+                _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1),
+                                     "uMark": .v([0, 0, 0, now]), "uBox": .v(box), "uRes": .v([Float(W), Float(H)])])
+                gpu.draw(nil)
+            } else {
+                _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1),
+                                     "uMark": .v([inst ? 1 : 0, stp?.kind ?? 0, 0, now]),
+                                     "uBox": .v(box), "uRes": .v([Float(W), Float(H)])])
+                gpu.draw(nil)
+            }
         } else {
             _ = gpu.use("film", U); gpu.draw(nil)
         }
