@@ -2528,9 +2528,10 @@ struct ContentView: View {
             VStack(spacing: 16) {
             HStack(spacing: 8) {
                 // (7 Dec, Pulkit) Edit lives on the chosen film or look now: its sign appears there after a moment
+                // (7 Dec, Pulkit: "save on the left side of the frame") Save leads the row on the left
+                if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading))) }
                 if cardPage == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9))) }   // looks for this light, with the looks
                 Spacer(minLength: 0)
-                if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
                 pageSwitch      // (7 Dec, Pulkit: "maybe looks can be a button instead of sliding") tap Camera or Looks
             }
             .padding(.horizontal, 4)
