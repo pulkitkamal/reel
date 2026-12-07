@@ -1942,21 +1942,22 @@ struct ContentView: View {
                     .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
             }
             if on && Self.colourLooks && Self.plainShutter {  // (7 Dec) the chosen look says its name, so you always know which it is
-                HStack(spacing: 6) {
+                // (7 Dec, Pulkit: "B but make it better") the name sits bottom left, like a caption; a moment after the row
+                // stops, a small edit pill comes into the top right corner, the same gap from both edges. A dot on it: you've
+                // changed this look. Hold the pill to see the look as it came; a tap edits.
+                ZStack {
                     Text(item.id == Self.mineKey ? "Mine" : item.name).font(R8.small).foregroundStyle(.white)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                    if false && lookEditShown && !recording {   // (7 Dec, Pulkit: "i don't like the edit button on looks mode") off; a tap on the chosen look still edits
-                        ZStack {                              // the same small edit pill as on the chosen film
-                            Circle().fill(R8.selectedPillColour)
-                            Circle().strokeBorder(R8.accent.opacity(0.35), lineWidth: 1)
-                            Image(systemName: "slider.horizontal.3").font(.system(size: 11, weight: .semibold)).foregroundStyle(R8.accent)
-                        }
-                        .frame(width: 26, height: 26)
-                        .transition(.opacity.combined(with: .scale(scale: 0.5)))
+                        .shadow(color: .black.opacity(0.6), radius: 3)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .padding(.leading, 9).padding(.bottom, 7)
+                    if lookEditShown && !recording {
+                        lookEditPill
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                            .padding(6)
+                            .transition(.opacity.combined(with: .scale(scale: 0.5, anchor: .topTrailing)))
                     }
                 }
-                .padding(.horizontal, 10)
-                .shadow(color: .black.opacity(0.6), radius: 3)
             }
         }
         .frame(width: iw, height: ih)
@@ -2518,6 +2519,70 @@ struct ContentView: View {
             lookFramesRow.frame(height: 100)
         }
     }
+    /// (7 Dec) the chosen look's recipe, and whether you have changed it since
+    private var lookRecipeNow: Recipe? { ringItems.first { $0.id == lookNowID }?.recipe }
+    private var lookEdited: Bool {
+        guard let r = lookRecipeNow else { return false }
+        return RecipeCode.values(RecipeCode.apply(r.vals, to: look)) != RecipeCode.values(look) || r.film != film.id
+    }
+    private var lookEditPill: some View {
+        ZStack(alignment: .topTrailing) {
+            ZStack {
+                Circle().fill(R8.selectedPillColour)
+                Circle().strokeBorder(R8.accent.opacity(0.35), lineWidth: 1)
+                Image(systemName: "slider.horizontal.3").font(.system(size: 11, weight: .semibold)).foregroundStyle(R8.accent)
+            }
+            .frame(width: 26, height: 26)
+            if lookEdited {
+                Circle().fill(R8.accent).frame(width: 7, height: 7)
+                    .overlay(Circle().strokeBorder(.black, lineWidth: 1))
+                    .offset(x: 1, y: -1)
+            }
+        }
+        .contentShape(Circle().inset(by: -8))
+        .onTapGesture { openEdit() }
+        .onLongPressGesture(minimumDuration: 0.2, maximumDistance: 30, perform: {}, onPressingChanged: { down in
+            guard lookEdited, let r = lookRecipeNow else { return }
+            if down { Haptics.compare(); cam.renderer?.look = RecipeCode.apply(r.vals, to: look) } else { cam.renderer?.look = look }
+        })
+        .accessibilityElement().accessibilityLabel(lookEdited ? "Edit your version. Hold to see the look as it came" : "Edit this look")
+        .accessibilityAddTraits(.isButton)
+    }
+    /// (7 Dec, Pulkit: "show a + b = night out") what a look is made of: film + camera, then its changes with their numbers
+    @ViewBuilder private var recipeLine: some View {
+        if let r = lookRecipeNow {
+            let filmName = Films.all.first { $0.id == r.film }?.name ?? r.film
+            let camName = r.cam.flatMap { c in Cameras.usable.first { $0.id == c }?.name }
+            let changes = r.vals.sorted { $0.key < $1.key }.compactMap { k, v in Self.ingredient[k].map { "\($0) \(v)" } }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    recipePill(filmName) { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = false; cardPage = 0 } }
+                    if let camName {
+                        Text("+").font(R8.small).foregroundStyle(R8.text.opacity(0.5))
+                        recipePill(camName) { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = false; cardPage = 0 } }
+                    }
+                    Spacer(minLength: 0)
+                }
+                if !changes.isEmpty {
+                    Text("+ " + changes.joined(separator: ", ")).font(.footnote).foregroundStyle(R8.text.opacity(0.6))
+                }
+            }
+        }
+    }
+    private func recipePill(_ name: String, _ go: @escaping () -> Void) -> some View {
+        Button { tick(); go() } label: {
+            Text(name).font(R8.small).foregroundStyle(R8.accent)
+                .padding(.horizontal, 12).frame(height: 28)
+                .background(Capsule().fill(R8.selectedPillColour))
+        }
+        .buttonStyle(GlassPress())
+    }
+    static let ingredient: [String: String] = [
+        "df": "diffusion", "bl": "bloom", "ha": "halo", "gr": "grain", "fi": "warmth", "co": "dark corners", "fl": "flicker",
+        "wo": "wobble", "du": "dust", "sm": "smudge", "we": "wear", "gl": "halation", "cy": "cyan", "ma": "magenta", "ye": "yellow",
+        "pu": "push", "pc": "colour punch", "ag": "expired", "by": "bleach bypass", "cr": "cross process", "ro": "roll-off",
+        "ed": "edge outline", "se": "colour smear", "lb": "lens bend", "lf": "fringing", "ls": "soft edges", "lp": "purple fringing",
+    ]
     private func openEdit() {
         guard !recording else { say("Stop recording to edit."); return }
         tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }
@@ -2819,6 +2884,7 @@ struct ContentView: View {
                 }
                 .buttonStyle(GlassPress()).accessibilityLabel("Done").padding(.leading, 8)
             }
+            recipeLine                          // (7 Dec) what this look is made of
             // (6 Dec, one mode) Pro's films, with the plus that adds more, at the top of the panel: the same capsule as Pro's row
             if Self.oneMode { cameraRow }
             if Self.oneMode { filmCapsule }
