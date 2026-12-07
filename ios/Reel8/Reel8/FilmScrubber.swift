@@ -209,8 +209,10 @@ struct FilmScrubber: View {
                     if dragFrom == nil { dragFrom = fp; lastTick = Int(fp.rounded()); Haptics.prepare() }
                     var q = (dragFrom ?? fp) - dir * v.translation.width / step
                     let past = q < 0 || q > CGFloat(n - 1)
-                    if q < 0 { q *= 0.3 }                                              // stretch at the ends
-                    if q > CGFloat(n - 1) { q = CGFloat(n - 1) + (q - CGFloat(n - 1)) * 0.3 }
+                    // stretch at the ends — (8 Dec, Pulkit's screenshot: kiwi's pill slid off the row's end and was cut flat while
+                    // pulling past it) a short, firm give that never takes the pill past the row's edge
+                    if q < 0 { q = -min(-q * 0.12, 0.12) }
+                    if q > CGFloat(n - 1) { q = CGFloat(n - 1) + min((q - CGFloat(n - 1)) * 0.12, 0.12) }
                     if past && !atEdge { Haptics.edge() }                              // a soft bump: no more films that way
                     atEdge = past
                     f = q
