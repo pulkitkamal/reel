@@ -880,7 +880,7 @@ struct ContentView: View {
                                     }),
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { openEdit() },
-                     editIcon: "slider.horizontal.3")
+                     editIcon: showTweak ? nil : "slider.horizontal.3")   // (7 Dec) not inside Edit itself: it would only open Edit again
     }
 
     /// (5 Dec, Pulkit: "aspect ratio selector on the left - flash on right") The picture's shape, on the picture's bottom
