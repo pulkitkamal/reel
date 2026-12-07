@@ -2415,36 +2415,22 @@ struct ContentView: View {
     // (7 Dec, Pulkit: "it can move like windows", as the picture did between cameras) each page is its own window, the
     // shutter row with it; while the finger moves them the next window slides in from the side, a gap between them
     private var pagedCard: some View {
-        // (7 Dec, Pulkit: "moves very jankily") the swipe lives in its own small view, so a moving finger redraws only the
-        // two windows and not the whole camera screen
-        WindowPager(page: $cardPage, hinted: $pagerHinted, gap: Self.camGap, onTurn: { tick() },
-                    first: cardWindow(0), second: cardWindow(1))
-    }
-    /// one window: its rows (camera and film, or the looks), the shutter row, Edit and the dots
-    private func cardWindow(_ p: Int) -> some View {
+        // (7 Dec, Pulkit: "should we just group it till the first two rows, the preview - shutter and flip stays static")
+        // only the rows swipe; the shutter row, Edit and the dots stay where your thumb is. The swipe lives in its own small
+        // view, so a moving finger redraws only the rows and not the whole camera screen
         VStack(spacing: 12) {
-            Group {
-                if p == 0 {
-                    VStack(spacing: 8) {
-                        cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
-                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),   // (7 Dec) "right and left edges to be faded"
-                                                         .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
-                                                 startPoint: .leading, endPoint: .trailing).padding(.vertical, -16))
-                        filmCapsuleBody(fadeEnds: true).containerGlass(Capsule())
-                    }
-                } else {
-                    lookFramesRow
-                }
-            }
-            .frame(height: 100)
+            WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 24, onTurn: { tick() },
+                        first: cardRows(0), second: cardRows(1))
+                .frame(height: 100)
             bottomRow
             HStack(spacing: 8) {
                 editButton
-                if p == 1 { wandPill }                             // (7 Dec, Pulkit: "1+2") looks for this light, on the looks window
+                if cardPage == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9))) }   // looks for this light, with the looks
                 Spacer(minLength: 0)
-                pageDots(p)
+                pageDots(cardPage)
             }
             .padding(.horizontal, 4)
+            .animation(.spring(response: 0.38, dampingFraction: 0.88), value: cardPage)
         }
         .padding(12)
         .frame(maxWidth: .infinity)
@@ -2453,7 +2439,22 @@ struct ContentView: View {
             RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
                 .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))     // the other window's rows slide in from the card's edge
+    }
+    /// one window's rows: camera and film, or the looks
+    @ViewBuilder private func cardRows(_ p: Int) -> some View {
+        if p == 0 {
+            VStack(spacing: 8) {
+                cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),   // (7 Dec) "right and left edges to be faded"
+                                                 .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                                         startPoint: .leading, endPoint: .trailing).padding(.vertical, -16))
+                filmCapsuleBody(fadeEnds: true).containerGlass(Capsule())
+            }
+            .frame(height: 100)
+        } else {
+            lookFramesRow.frame(height: 100)
+        }
     }
     /// (7 Dec, Pulkit: "the edit option is missing") the sliders for whatever is on: the look, or the camera and film
     private var editButton: some View {
