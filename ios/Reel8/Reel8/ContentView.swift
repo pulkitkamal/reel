@@ -190,7 +190,7 @@ struct ContentView: View {
                                 // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
                                 else if Self.unified && Self.lookRing { styleRow; lookRingRow; lookPillRow }
                                 // (7 Dec, Pulkit's 2B) the ways to shoot, then one row: gallery, the looks, flip; the look's name under the ring
-                                else if easy && Self.oneMode { easyControlRow.padding(.top, 6); lookFramesRow; lookPillRow.padding(.bottom, 8) }   // (7 Dec, Pulkit: "keep it like this for now") the pill row under the looks
+                                else if easy && Self.oneMode { easyControlRow.padding(.top, 6); mainRow; shutterRow.padding(.bottom, 8) }   // (7 Dec) looks or camera + film, then a plain shutter   // (7 Dec, Pulkit: "keep it like this for now") the pill row under the looks
                                 else if easy { easyControlRow; if Self.wideFrames { lookFramesRow } else { lookRingRow }; lookPillRow }   // (6 Dec, Pulkit's Figma, left) styles + zoom in one row, as Pro's
                                 else if Self.lookRing { filmRow; easyControlRow; bottomRow }      // (6 Dec) Pro: the same snapping strip as Easy
                                 else { filmRow; controlRow; bottomRow }
@@ -329,6 +329,7 @@ struct ContentView: View {
         // anywhere opens the folded side buttons and starts their wait again
         // Watched on the window itself, so it never takes a touch from a button, a swipe or a scroll.
         .background(TouchWatcher(touch: touchSeen))
+        .overlay { if gearAsk { gearAskPanel } }
     }
 
     private func push() {
@@ -1607,16 +1608,12 @@ struct ContentView: View {
                     let on = i == near
                     lookFrame(it, on: on, w: ws[i], h: Self.circles ? ws[i] : h)
                         .offset(x: lefts[i] + shift)
+                        // (7 Dec) the plain shutter takes the shots now: a tap here only chooses a look
                         .onTapGesture {
-                            if on { shutterTap() }
-                            else { tick(); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
+                            if !on { tick(); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
                         }
-                        .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
-                            if on && recording && easyStyle == "burn" { burstFired = true; Haptics.shutter(); cam.renderer?.burn(); return }
-                            if on && photoMode && !bursting { burstFired = true; startBurst() }
-                        })
                         .accessibilityElement()
-                        .accessibilityLabel(on ? (recording ? "Stop" : photoMode ? "Take photo with \(it.name)" : "Record with \(it.name)") : it.name)
+                        .accessibilityLabel(it.name)
                         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
             }
@@ -1775,12 +1772,10 @@ struct ContentView: View {
                 Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(on ? R8.accent : R8.text)
                     .frame(width: 30, height: 30).background(Circle().fill(R8.backPillColour))
             }
-            if on {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(R8.accent)
-                    .frame(width: 26, height: 26)
-                    .opacity(recording && stepPrint == 0 ? 1 : 0)
-                    .scaleEffect(recording ? (breathe && !paused ? 0.94 : 1) : 0.3)
-                    .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
+            if on && Self.colourLooks {                       // (7 Dec) the chosen look says its name, so you always know which it is
+                Text(item.id == Self.mineKey ? "Mine" : item.name).font(R8.small).foregroundStyle(.white)
+                    .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 10)
+                    .shadow(color: .black.opacity(0.6), radius: 3)
             }
         }
         .frame(width: iw, height: ih)
@@ -1889,6 +1884,125 @@ struct ContentView: View {
     }
 
     /// Shots, the look's name (tap for the four sliders), turn the camera round.
+    // MARK: - (7 Dec, Pulkit: "the default mode stays like this + a shutter button... kind of like pro and easy mode but
+    // simpler", "keep the ui/ux approachable") Above the shutter sit either the looks or the camera and film strips.
+    // Looks come first for new people; the round button beside the shutter swaps them, and is remembered. Someone who
+    // keeps changing camera and film in the panel is asked once whether to keep those on the main screen.
+    @AppStorage("mainShows") private var mainShows = "looks"         // "looks" or "gear"
+    @AppStorage("gearAsked") private var gearAsked = false
+    @State private var gearChanges = 0
+    @State private var gearAsk = false
+
+    private var mainRow: some View {
+        mainRowBody
+            .onChange(of: camID) { _, _ in noteGearChange() }
+            .onChange(of: filmIndex) { _, _ in noteGearChange() }
+            .onChange(of: showTweak) { _, open in
+                if !open && gearChanges >= 3 && !gearAsked && mainShows == "looks" {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { gearAsk = true } }
+                }
+            }
+    }
+    @ViewBuilder private var mainRowBody: some View {
+        if mainShows == "gear" {
+            VStack(spacing: 8) {
+                cameraRow.frame(height: R8.round)
+                filmCapsule
+            }
+            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+        } else {
+            lookFramesRow.transition(.opacity.combined(with: .scale(scale: 0.96)))
+        }
+    }
+    private var filmCapsule: some View {
+        HStack(spacing: 0) {
+            filmStrip.tipAnchor("strip")
+            if !recording {
+                Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
+                AddFilmButton(inCapsule: true) { showTray = true; tick() }.tipAnchor("films")
+            }
+        }
+        .padding(.horizontal, 4)
+        .frame(height: R8.round)
+        .containerGlass(Capsule())
+    }
+    /// the gallery, the swap, the shutter, the look's settings, the flip: five round things, the shutter in the middle
+    private var shutterRow: some View {
+        HStack(spacing: 14) {
+            Spacer(minLength: 0)
+            shotsButton
+            swapButton
+            shutter
+            adjustButton
+            flipButton
+            Spacer(minLength: 0)
+        }
+        .frame(height: 80)
+    }
+    private var swapButton: some View {
+        Button {
+            guard !recording else { say("Stop recording to switch."); return }
+            tick()
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { mainShows = mainShows == "gear" ? "looks" : "gear" }
+            say(mainShows == "gear" ? "Camera and film" : "Looks")
+        } label: {
+            Image(systemName: mainShows == "gear" ? "sparkles" : "film").font(R8.iconFont).foregroundStyle(R8.text)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 44, height: 44).containerGlass(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel(mainShows == "gear" ? "Show looks" : "Show camera and film")
+    }
+    private var adjustButton: some View {
+        Button {
+            guard !recording else { return }
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }; tick()
+        } label: {
+            Image(systemName: "slider.horizontal.3").font(R8.iconFont).foregroundStyle(R8.text)
+                .frame(width: 44, height: 44).containerGlass(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .tipAnchor("wmore")
+        .accessibilityLabel("Adjust \(ringNowName)")
+    }
+    /// counts camera and film changes made in the panel while the looks are on the main screen
+    private func noteGearChange() {
+        guard showTweak, mainShows == "looks", !gearAsked else { return }
+        gearChanges += 1
+    }
+    private var gearAskPanel: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.55).ignoresSafeArea().onTapGesture { answerGear(false) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Keep camera and film on the main screen?").font(.headline)
+                Text("You change them often. The film button beside the shutter swaps back to looks any time.")
+                    .font(.subheadline).foregroundStyle(R8.text.opacity(0.55)).padding(.top, 6)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button { answerGear(false) } label: {
+                        Text("Not now").font(.body.weight(.medium)).foregroundStyle(R8.text)
+                            .frame(maxWidth: .infinity).frame(height: R8.round).background(Capsule().fill(Color.white.opacity(0.1)))
+                    }
+                    Button { answerGear(true) } label: {
+                        Text("Keep them").font(.body.weight(.semibold)).foregroundStyle(R8.accent)
+                            .frame(maxWidth: .infinity).frame(height: R8.round).background(Capsule().fill(R8.selectedPillColour))
+                    }
+                }
+                .buttonStyle(GlassPress())
+                .padding(.top, 18)
+            }
+            .foregroundStyle(R8.text)
+            .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 18)
+            .barGlass(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))
+            .padding(.horizontal, 12).padding(.bottom, 8)
+        }
+        .transition(.opacity)
+    }
+    private func answerGear(_ yes: Bool) {
+        gearAsked = true; tick()
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { gearAsk = false; if yes { mainShows = "gear" } }
+    }
+
     private var lookPillRow: some View {
         HStack(spacing: 12) {
             // (6 Dec, Pulkit: "bring the gallery and flip icons closer to the pill, consistent spacing") the three sit
@@ -2001,18 +2115,7 @@ struct ContentView: View {
             }
             // (6 Dec, one mode) Pro's films, with the plus that adds more, at the top of the panel: the same capsule as Pro's row
             if Self.oneMode { cameraRow }
-            if Self.oneMode {
-                HStack(spacing: 0) {
-                    filmStrip.tipAnchor("strip")
-                    if !recording {
-                        Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
-                        AddFilmButton(inCapsule: true) { showTray = true; tick() }.tipAnchor("films")
-                    }
-                }
-                .padding(.horizontal, 4)
-                .frame(height: R8.round)
-                .containerGlass(Capsule())
-            }
+            if Self.oneMode { filmCapsule }
             // (6 Dec, Pulkit: "screen to be 50-50") the four sliders two by two, so the panel takes half the screen
             // and the picture keeps the other half
             Grid(horizontalSpacing: 20, verticalSpacing: 6) {
