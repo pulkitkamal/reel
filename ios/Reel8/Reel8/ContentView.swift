@@ -2422,6 +2422,9 @@ struct ContentView: View {
             WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 24, onTurn: { tick() },
                         first: cardRows(0), second: cardRows(1))
                 .frame(height: 100)
+            // (7 Dec, "not working") the rows are all sliders that keep a sideways finger for themselves, so the swipe between
+            // windows comes from the still part under them: swipe across the shutter row or Edit row and the rows above turn
+            VStack(spacing: 12) {
             bottomRow
             HStack(spacing: 8) {
                 editButton
@@ -2431,6 +2434,15 @@ struct ContentView: View {
             }
             .padding(.horizontal, 4)
             .animation(.spring(response: 0.38, dampingFraction: 0.88), value: cardPage)
+            }
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in
+                let dx = v.translation.width, dy = v.translation.height
+                guard abs(dx) > 50, abs(dx) > abs(dy) * 1.5, !recording else { return }
+                let goal = dx < 0 ? 1 : 0
+                guard goal != cardPage else { return }
+                tick(); cardPage = goal                        // the pager glides the rows across
+            })
         }
         .padding(12)
         .frame(maxWidth: .infinity)
