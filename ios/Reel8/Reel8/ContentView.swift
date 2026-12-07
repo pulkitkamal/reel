@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import AVKit
+import Vision
 
 /// Reel 8, laid out as Pulkit's design (3 Dec): film speed and torch on top, the picture, a strip of films,
 /// one row for zoom, video or photo and the picture's shape, then shots, the shutter and the camera flip.
@@ -2138,12 +2139,60 @@ struct ContentView: View {
     }
     /// (7 Dec, first version) what the light says: how dark it is (the camera's own exposure), how warm (its white
     /// balance), and the hour. Three looks that suit it. Next: what is in the picture (sky, faces, water, green).
-    private func sceneLooks() -> (ids: [String], why: String) {
+    /// (7 Dec, the next round: "the wand reads the scene") a still from the camera goes through Apple's own picture labels, on
+    /// the phone, nothing sent anywhere; the answer is a short word for the scene, or nil when nothing is clear
+    private func readScene(_ done: @escaping (String?) -> Void) {
+        guard let r = cam.renderer, !recording else { done(nil); return }
+        let once = Once()
+        let finish: (String?) -> Void = { v in if once.take() { DispatchQueue.main.async { done(v) } } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { finish(nil) }      // the light alone, if the picture is slow
+        r.takePeek { im in
+            guard let cg = im?.cgImage else { finish(nil); return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let req = VNClassifyImageRequest()
+                try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([req])
+                let seen = (req.results ?? []).filter { $0.confidence > 0.3 }.map { $0.identifier.lowercased() }
+                finish(Self.sceneWord(seen))
+            }
+        }
+    }
+    /// Apple's labels, grouped into the few scenes the looks are made for; the first that matches wins
+    static func sceneWord(_ seen: [String]) -> String? {
+        let groups: [(String, [String])] = [
+            ("beach", ["beach", "shore", "ocean", "sea", "sand", "coast", "surf"]),
+            ("snow", ["snow", "ice", "ski", "winter"]),
+            ("food", ["food", "dish", "meal", "dessert", "drink", "coffee", "baked", "fruit", "vegetable"]),
+            ("people", ["people", "person", "adult", "child", "baby", "portrait", "selfie", "crowd", "wedding"]),
+            ("plants", ["plant", "flower", "tree", "garden", "grass", "foliage", "forest", "leaf"]),
+            ("sky", ["sky", "cloud", "sunset", "sunrise", "dusk"]),
+            ("street", ["street", "road", "city", "building", "car", "architecture", "skyscraper", "vehicle"]),
+            ("indoors", ["interior", "room", "furniture", "kitchen", "bedroom", "living", "office", "indoor"]),
+        ]
+        for (word, keys) in groups where seen.contains(where: { s in keys.contains { s.contains($0) } }) { return word }
+        return nil
+    }
+    private func sceneLooks(_ scene: String? = nil) -> (ids: [String], why: String) {
         let byName: (String) -> String? = { n in Vibes.all.first { $0.recipe.name == n }?.id.uuidString }
         let l = cam.light, work = l?.work ?? 0.5, k = l?.kelvin ?? 5500
         let hour = Calendar.current.component(.hour, from: Date())
+        let night = work > 4, warm = k < 4300
         let names: [String], why: String
-        if work > 4 {
+        switch scene {                                             // what's in the picture first, the light shading it
+        case "beach"?: names = warm ? ["Golden hour", "Beach day", "Sun haze"] : ["Beach day", "Holiday", "Sun haze"]; why = "The beach"
+        case "snow"?: names = ["Cold flash", "Cool day", "Silver"]; why = "Snow"
+        case "food"?: names = night || warm ? ["Home movie", "Golden hour", "Snapshot"] : ["Snapshot", "Daydream", "Clean"]; why = "Food on the table"
+        case "people"?: names = night ? ["Party", "Night out", "Family video"] : warm ? ["Golden hour", "Family video", "Pink fade"] : ["Snapshot", "Family video", "Pink fade"]; why = "People"
+        case "plants"?: names = warm ? ["Golden hour", "Garden", "Daydream"] : ["Garden", "Daydream", "Faded print"]; why = "Plants and green"
+        case "sky"?: names = warm ? ["Golden hour", "Sun haze", "Blue hour"] : ["Blue hour", "Cool day", "Grey morning"]; why = "The sky"
+        case "street"?: names = night ? ["Night street", "Violet city", "Late night"] : ["Old city", "Documentary", "Silver"]; why = night ? "The street at night" : "The street"
+        case "indoors"?: names = warm ? ["Home movie", "Home tape", "Faded print"] : ["Documentary", "Faded print", "Home tape"]; why = "Indoors"
+        default: return lightLooks(byName, night: night, k: k, hour: hour)
+        }
+        return (names.compactMap(byName), "Suggested for: " + why.lowercased())
+    }
+    private func lightLooks(_ byName: (String) -> String?, night: Bool, k: Double, hour: Int) -> (ids: [String], why: String) {
+        let names: [String], why: String
+        if night {
             if k < 4000 { names = ["Night street", "Fair night", "Home movie"]; why = "Warm lights at night" }
             else { names = ["Violet city", "Night street", "Tape moon"]; why = "Cool light at night" }
         } else if k < 4300 && (hour >= 16 || hour <= 8) {
@@ -2188,6 +2237,8 @@ struct ContentView: View {
     }
     /// (7 Dec, Pulkit: "put this vertical on the right") the ways to shoot as a column, built like the zoom column was: a glass
     /// capsule, each way a sign, the chosen one on our selected glass in orange. Only the ways this camera has.
+    @AppStorage("waysHinted") private var waysHinted = false
+    @State private var wayNamesShown = false
     private var waysColumn: some View {
         // (7 Dec, Pulkit: "should this auto collapse" — yes) it folds with the left stack: after a few seconds with no touch,
         // and while filming, only the chosen way shows; any touch on the screen opens it again
@@ -2207,13 +2258,35 @@ struct ContentView: View {
                         pickStyle(w); sideWake()
                     }
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    // (7 Dec, the next round) the first time, each sign says its name beside it for a few seconds
+                    .overlay(alignment: .trailing) {
+                        if wayNamesShown && open {
+                            Text(w.name).font(R8.small).foregroundStyle(on ? R8.accent : R8.text)
+                                .fixedSize()
+                                .padding(.horizontal, 10).frame(height: 28)
+                                .background(Capsule().fill(Color.black.opacity(0.55)))
+                                .offset(x: -48)
+                                .transition(.opacity.combined(with: .offset(x: 10)))
+                                .allowsHitTesting(false)
+                        }
+                    }
                     .accessibilityElement().accessibilityLabel(w.name)
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
         .padding(4)
         .containerGlass(Capsule())
-        .onAppear { fitWay() }
+        .onAppear {
+            fitWay()
+            guard !waysHinted else { return }
+            waysHinted = true
+            sideWake()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                withAnimation(.easeOut(duration: 0.3)) { wayNamesShown = true }
+                sideWake()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { withAnimation(.easeIn(duration: 0.4)) { wayNamesShown = false } }
+            }
+        }
         .onChange(of: camID) { _, _ in fitWay() }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: easyStyle)
         .animation(.spring(response: 0.42, dampingFraction: 0.84), value: open)
@@ -2304,10 +2377,12 @@ struct ContentView: View {
             guard !recording else { return }
             tick()
             if on { withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { suggested = nil }; return }
-            let pick = sceneLooks()
-            guard !pick.ids.isEmpty else { say("No suggestion for this light yet."); return }
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { suggested = pick.ids; lookCentre = pick.ids.first }
-            say(pick.why)
+            readScene { seen in                                    // (7 Dec) what's in the picture, then the light
+                let pick = sceneLooks(seen)
+                guard !pick.ids.isEmpty else { say("No suggestion for this light yet."); return }
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { suggested = pick.ids; lookCentre = pick.ids.first }
+                say(pick.why)
+            }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "wand.and.stars").foregroundStyle(R8.accent)
