@@ -6,6 +6,40 @@ import UIKit
 /// Press and hold the film's name at the top left of the picture to make one. The picture on screen holds still for
 /// the few seconds it takes; nothing else about the app changes.
 enum TestSheet {
+    /// (7 Dec, colour sign-off) The same sheet made from a known picture instead of the camera: the 24-patch colour chart
+    /// (test_chart.png, 4 across, 6 down) goes through every film with the sliders at rest and no recipe grade, so what each
+    /// film does to known colours can be measured exactly. The first cell is the chart with no film at all.
+    static func makeChart(cam: CameraModel, current: Film, look: Look, title: String) async -> UIImage? {
+        guard let r = cam.renderer, let url = Bundle.main.url(forResource: "test_chart", withExtension: "png"),
+              let chart = UIImage(contentsOfFile: url.path) else { return nil }
+        let ud = UserDefaults.standard, recipeWas = ud.string(forKey: "recipeNow"), lutWas = ud.string(forKey: "lutNow"), stampWas = ud.object(forKey: "dateStamp")
+        ud.set("", forKey: "recipeNow"); ud.set("", forKey: "lutNow"); ud.set(false, forKey: "dateStamp")
+        var rest = Look(); rest.leak = false; rest.autoExposure = false
+        r.look = rest
+        guard await MainActor.run(body: { cam.beginDevelop(chart) }) != nil else { r.look = look; return nil }
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        var cells: [(Film, UIImage)] = []
+        var none = rest; none.compare = true
+        r.look = none
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        if let im = await r.grab(), let small = await im.byPreparingThumbnail(ofSize: CGSize(width: 330, height: 440)) {
+            cells.append((Film(id: "NONE", name: "no film", about: "", family: "classic"), small))
+        }
+        r.look = rest
+        for f in Films.all {
+            r.film = f
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            if let im = await r.grab(), let small = await im.byPreparingThumbnail(ofSize: CGSize(width: 330, height: 440)) { cells.append((f, small)) }
+        }
+        await MainActor.run { cam.endDevelop() }
+        r.film = current; r.look = look
+        if let recipeWas { ud.set(recipeWas, forKey: "recipeNow") }
+        if let lutWas { ud.set(lutWas, forKey: "lutNow") }
+        if let stampWas { ud.set(stampWas, forKey: "dateStamp") } else { ud.removeObject(forKey: "dateStamp") }
+        guard !cells.isEmpty else { return nil }
+        return draw(cells, title: title + "  ·  colour chart")
+    }
+
     static func make(cam: CameraModel, current: Film, title: String) async -> UIImage? {
         guard let r = cam.renderer else { return nil }
         cam.pause(true)

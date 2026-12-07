@@ -83,7 +83,14 @@ def film(src, st, ch, opts):
     g = g / np.power(1 + np.power(g * st['sh'], 4), 0.25)
     g = np.minimum(g, 1.2)
     kc = np.array(st['kc']) * st['k']
-    g = np.stack([sig(g[..., i], kc[i]) for i in range(3)], -1)
+    gs = np.stack([sig(g[..., i], kc[i]) for i in range(3)], -1)
+    if opts.get('lum'):   # (7 Dec) contrast on brightness, colours scaled together: hue and saturation hold; a share of each colour's own curve keeps the film's character
+        y = np.maximum(g @ Y6, 1e-4); ky = float(kc @ Y6)
+        t = sig(y, ky); gl = g * (t / y)[..., None]
+        gl = np.where(gl.max(-1, keepdims=True) > 1.0, gl + (t[..., None] - gl) * np.clip((gl.max(-1, keepdims=True) - 1.0) / 0.25, 0, 1), gl)
+        g = gl + (gs - gl) * opts.get('keep', 0.25)
+    else:
+        g = gs
     le = g @ Y6
     g = g + (le[..., None] - g) * (ss(0.72, 1.05, le) * st['hd'])[..., None]
     g = np.array(st['black']) + g * (np.array(st['white']) - np.array(st['black']))

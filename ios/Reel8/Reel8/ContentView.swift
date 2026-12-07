@@ -922,6 +922,23 @@ struct ContentView: View {
         let z: CGFloat = min(hi, max(lo, zoom))
         if z != zoom { zoomGoal = nil; zoom = z; cam.setZoom(z) }
     }
+    private func makeChartSheet() {
+        guard !recording, !developing, !testing else { return }
+        testing = true
+        Haptics.compare()
+        say("Making the colour chart sheet")
+        let title = "\(camera.name), chart"
+        Task {
+            let sheet = await TestSheet.makeChart(cam: cam, current: film, look: look, title: title)
+            await MainActor.run {
+                testing = false
+                cam.renderer?.film = film; cam.renderer?.look = look
+                guard let sheet else { say("Could not make the chart sheet."); return }
+                shots.addPhoto(sheet, film: "test sheet")
+                Recorder.saveToPhotos(image: sheet) { ok in DispatchQueue.main.async { say(ok ? "Chart sheet saved to Gallery and Photos" : "Chart sheet saved to Gallery") } }
+            }
+        }
+    }
     private func makeTestSheet() {
         guard !recording, !developing, !testing else { return }
         testing = true
@@ -1486,7 +1503,7 @@ struct ContentView: View {
         let fpsBinding = Binding<Int>(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) })
         let done: () -> Void = { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } }
         return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
-                         shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction)
+                         shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() })
     }
     private var testSheetAction: (() -> Void)? {
         guard Self.oneMode else { return nil }

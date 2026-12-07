@@ -18,6 +18,7 @@ struct MoreSheet: View {
     var onDone: (() -> Void)? = nil
     /// (6 Dec, one mode) the film test sheet, which was a press and hold on Pro's readout
     var onTestSheet: (() -> Void)? = nil
+    var onChartSheet: (() -> Void)? = nil      // (7 Dec) every film on the colour chart, for the colour sign-off
     @AppStorage("showNumbersV2") private var showNumbers = false    // (6 Dec) off by default, a choice in Lab
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
@@ -344,6 +345,19 @@ struct MoreSheet: View {
                     }
                     .buttonStyle(GlassPress()).disabled(recording)
                     .accessibilityHint("Every film on what the camera sees now, as one picture")
+                }
+                if let onChartSheet {
+                    divider
+                    Button { onChartSheet(); tick() } label: {
+                        HStack(spacing: 8) {
+                            named("Colour chart sheet")
+                            Spacer()
+                            Image(systemName: "swatchpalette").font(R8.iconRow).foregroundStyle(R8.accent)
+                        }
+                        .frame(height: inline ? 60 : Self.rowH).contentShape(Rectangle())
+                    }
+                    .buttonStyle(GlassPress()).disabled(recording)
+                    .accessibilityHint("Every film on a known colour chart, to check the colours")
                 }
             }
             // the credit must stay in sight (CC BY-SA): the films' own line sat on the Camera tab, which is gone (5 Dec)
