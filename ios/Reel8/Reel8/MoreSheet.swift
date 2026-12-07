@@ -184,6 +184,10 @@ struct MoreSheet: View {
             if !inline { tabs; Spacer().frame(height: 8) }
             if inline {
                 ScrollView(.vertical) { tabContent.padding(.horizontal, 11).padding(.bottom, 14) }
+                    // (8 Dec, Pulkit's recording of Claude's app: text going under the top bar softens and blurs away) a soft
+                    // frosted band at the top and foot: what scrolls under it blurs and dims, then the fade takes it
+                    .overlay(alignment: .top) { edgeBlur(top: true) }
+                    .overlay(alignment: .bottom) { edgeBlur(top: false) }
                     .mask(fade)                                     // the fade first: put on after the widening, it cut the knob at the margin
                     .padding(.horizontal, -11)                      // the scroll view reaches into the margin, so a knob at the far end is whole
                     // (5 Dec, Pulkit: "the entire sliders can be merged with the bottom pane, making it one section") the
@@ -220,6 +224,14 @@ struct MoreSheet: View {
         case .look: VStack(spacing: 0) { sliders(Self.effects[.look] ?? []); stepPick }
         default: sliders(Self.effects[tab] ?? [])
         }
+    }
+    /// (8 Dec) a frosted band that is strongest at the card's edge and clears toward the middle
+    private func edgeBlur(top: Bool) -> some View {
+        Rectangle().fill(.ultraThinMaterial)
+            .overlay(Color(white: 0.04).opacity(0.35))
+            .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear], startPoint: top ? .top : .bottom, endPoint: top ? .bottom : .top))
+            .frame(height: 44)
+            .allowsHitTesting(false)
     }
     private var fade: some View {
         // (8 Dec, Pulkit: "the ellipse is merging") a longer fade at the top, so a knob scrolling up melts away before the
