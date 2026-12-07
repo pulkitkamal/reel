@@ -2512,10 +2512,14 @@ struct ContentView: View {
         VStack(spacing: 12) {
             // (7 Dec, Pulkit: "i want the card/box to end below the filter row") the dark card holds only the rows; the shutter
             // row and Edit sit on the black below it
-            WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 24, onTurn: { tick() },
-                        first: cardRows(0), second: cardRows(1))
-                .frame(height: 100)
-                .padding(12)
+            // (7 Dec, Pulkit picked B) Camera | Looks are tabs along the card's top: the card says what it holds
+            VStack(spacing: 10) {
+                cardTabs
+                WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 24, onTurn: { tick() },
+                            first: cardRows(0), second: cardRows(1))
+                    .frame(height: 100)
+            }
+                .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 10)
                 .background {
                     RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
                         .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
@@ -2532,8 +2536,8 @@ struct ContentView: View {
                 if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading))) }
                 if cardPage == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9))) }   // looks for this light, with the looks
                 Spacer(minLength: 0)
-                pageSwitch      // (7 Dec, Pulkit: "maybe looks can be a button instead of sliding") tap Camera or Looks
             }
+            .frame(height: R8.round)                     // keeps its place when empty, so the shutter never jumps
             .padding(.horizontal, 4)
             .animation(.spring(response: 0.38, dampingFraction: 0.88), value: cardPage)
             bottomRow
@@ -2729,9 +2733,7 @@ struct ContentView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "wand.and.stars").foregroundStyle(R8.accent)
-                if !canQuickSave {                       // (7 Dec) with Save beside it the wand keeps only its sign, so the row fits
-                    Text(on ? "All looks" : "For this light").foregroundStyle(on ? R8.accent : R8.text)
-                }
+                Text(on ? "All looks" : "For this light").foregroundStyle(on ? R8.accent : R8.text)
             }
             // (7 Dec, Pulkit: "these should be in our theme") the same round glass capsule as every control: 44 high, our
             // type, and the selected lens under it while the suggestions are on
@@ -2746,6 +2748,36 @@ struct ContentView: View {
     }
     /// (7 Dec) Camera | Looks: both names, the one showing lit in our selected pill. Tapping changes the rows above;
     /// a swipe across the shutter row still works
+    /// (7 Dec) the card's two tabs: our type, the chosen one orange with a short orange line under it that slides across
+    @Namespace private var tabNS
+    private var cardTabs: some View {
+        HStack(spacing: 22) {
+            ForEach(0..<2, id: \.self) { i in
+                let on = cardPage == i
+                VStack(spacing: 5) {
+                    Text(i == 0 ? "Camera" : "Looks").font(R8.body).kerning(R8.bodyKern)
+                        .foregroundStyle(on ? R8.accent : R8.text.opacity(0.55))
+                    ZStack {
+                        if on { Capsule().fill(R8.accent).frame(height: 2).matchedGeometryEffect(id: "tabline", in: tabNS) }
+                        else { Capsule().fill(.clear).frame(height: 2) }
+                    }
+                }
+                .fixedSize()
+                .padding(.top, 4)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard !on else { return }
+                    guard !recording else { say("Stop recording to change this."); return }
+                    tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = i }
+                }
+                .accessibilityElement().accessibilityLabel(i == 0 ? "Camera and film" : "Looks")
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: cardPage)
+    }
     private var pageSwitch: some View {
         // (7 Dec, Pulkit: "these should be in our theme") built as the zoom row: a glass capsule 44 high, our type, and the
         // selected lens sliding under the page that shows, its name in orange
