@@ -1785,7 +1785,10 @@ struct ContentView: View {
                 let cl = lefts[lo] + ws[lo] / 2, ch = lefts[hi] + ws[hi] / 2
                 return hi == lo ? cl + CGFloat(q - Double(lo)) * (ws[lo] + gap) : cl + (ch - cl) * CGFloat(q - Double(lo))
             }
-            let shift = g.size.width / 2 - centreAt(p)
+            // (7 Dec, Pulkit: "empty space bothers me") at the first or last look the row hugs the card's edge, no empty third
+            let total = (lefts.last ?? 0) + (ws.last ?? 0)
+            let free = g.size.width / 2 - centreAt(p)
+            let shift = tiles && total > g.size.width ? min(0, max(g.size.width - total, free)) : free
             ZStack(alignment: .leading) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
                     let on = i == near
