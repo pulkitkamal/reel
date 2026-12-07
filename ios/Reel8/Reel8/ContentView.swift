@@ -505,7 +505,7 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (7 Dec, Pulkit's drawing) the ways to shoot, on frosted glass
                         if pagedOn {                                     // (7 Dec, Pulkit: "no fill") no glass behind them; after the aperture button
-                            easyControlRow.padding(.leading, 56).padding(.horizontal, 12)
+                            easyControlRow.padding(.horizontal, 12)   // (7 Dec) the aperture went top right: the ways have the whole foot
                                 .padding(.bottom, 12).transition(.opacity)
                         }
                     }
@@ -1144,9 +1144,9 @@ struct ContentView: View {
     /// on the numbers) and slides under the finger as you drag along the row; it shows the exact zoom. Tap a number to
     /// glide there. The numbers stay put; the one the pill covers fades away under it.
     @State private var zoomTickAt = -1                                       // the zoom stop last ticked for
-    static let sideAlign: Alignment = oneMode ? .bottomLeading : .bottomTrailing
+    static let sideAlign: Alignment = pagedCard ? .topTrailing : oneMode ? .bottomLeading : .bottomTrailing   // (7 Dec, Pulkit: "this can live top right")
     static let noteAlign: Alignment = oneMode ? .topLeading : .bottomLeading
-    static let sideInner: HorizontalAlignment = oneMode ? .leading : .trailing
+    static let sideInner: HorizontalAlignment = pagedCard ? .trailing : oneMode ? .leading : .trailing
     /// the buttons on the picture: shape, film speed, light, lock, flash. (6 Dec, one mode) not while the look's panel is
     /// open: with the films row the picture is too short for the five buttons, and the top one was cut off
     /// (7 Dec, Pulkit: "i'd like these to collapse into a relevant icon when the phone/activity is idle") the side
@@ -1160,7 +1160,7 @@ struct ContentView: View {
                         if Self.lookRing { shapeButton }            // (6 Dec, Pulkit) the shape stands above the film speed
                         quickControls; torchButton
                     }
-                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+                    .transition(.scale(scale: 0.3, anchor: Self.pagedCard ? .top : .bottom).combined(with: .opacity))
                 } else {
                     sideFolded.transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
