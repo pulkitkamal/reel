@@ -26,6 +26,8 @@ enum Vibes {
                                 "photo", "lamp.street", "sun.horizon", "film", "cloud.rain", "leaf", "building.2",
                                 "camera", "beach.umbrella", "cloud.fog", "sparkle", "video"]
     // (6 Dec, Pulkit: "keep the fair night, blue hour, sun haze", and of the first five, "a lot of them lean into warm")
+    // (7 Dec, Pulkit: "retune the twins") twelve looks pushed apart after the 20-look sheet: grey four, washed two,
+    // warm two, plain two, and Night street / Rainy window that did not feel like their names.
     // Eight looks, balanced: two warm (Fair night, Sun haze), one plain, four cool (Blue hour, Cool day, Violet city,
     // Tape moon), one black and white. Night cab and Postcard dusk, both warm, are gone.
     // A look's numbers replace its camera's own, so each carries its camera's steadiness: 16mm wobble -60, flicker -90,
@@ -40,13 +42,13 @@ enum Vibes {
              "Deep blue, warm lights", Color(red: 0.12, green: 0.31, blue: 0.60), Color(red: 0.85, green: 0.70, blue: 0.35)),
         // low sun through a soft lens: haze, bloom and a faded, home-movie feel
         make(3, "Sun haze", film: "K64", cam: "super8",
-             ["df": 55, "bl": 55, "ha": 40, "ag": 30, "gr": 15, "bd": 1],
+             ["fi": 35, "ye": 20, "bl": 65, "ha": 50, "df": 45, "ag": 15, "gr": 15, "bd": 1],
              "Hazy low sun", Color(red: 0.37, green: 0.56, blue: 0.59), Color(red: 0.91, green: 0.66, blue: 0.35)),
         make(4, "Clean", film: "EKTAR", cam: "reel",
              ["gr": -60, "du": -100, "wo": -100, "fl": -100, "co": -60],
              "Natural colour, little grain", Color(red: 0.55, green: 0.55, blue: 0.53), Color(red: 0.86, green: 0.80, blue: 0.72)),
         make(5, "Cool day", film: "50D", cam: "16mm",                       // (seen: on 200T it was Blue hour's twin)
-             ["fi": -20, "pc": 10, "wo": -60, "fl": -90, "du": -44],
+             ["fi": -45, "ye": -20, "pc": 25, "wo": -60, "fl": -90, "du": -44],
              "Crisp and cool", Color(red: 0.36, green: 0.55, blue: 0.65), Color(red: 0.82, green: 0.86, blue: 0.86)),
         make(6, "Silver", film: "BW", cam: "16mm",
              ["pc": 20, "gr": -20, "wo": -60, "fl": -90, "du": -44],
@@ -61,23 +63,23 @@ enum Vibes {
         // each gets five. First drafts, from the sliders the app has, not yet seen on the phone.
         // Reel 8: the app's own steady, clean picture
         make(9, "Faded print", film: "K64", cam: "reel",
-             ["ag": 45, "fi": 10, "df": 15, "gr": -30, "du": -100, "wo": -100, "fl": -100, "co": -40],
+             ["ag": 60, "ma": 25, "fi": 15, "pc": -20, "df": 10, "gr": -30, "du": -100, "wo": -100, "fl": -100, "co": -40],
              "Soft, faded colour", Color(red: 0.62, green: 0.55, blue: 0.48), Color(red: 0.88, green: 0.80, blue: 0.68)),
         make(10, "Night street", film: "500T", cam: "reel",
-             ["fi": -20, "ha": 45, "bl": 30, "gr": -20, "du": -100, "wo": -100, "fl": -100, "co": -40],
+             ["pu": 35, "fi": -35, "cy": 20, "ha": 55, "bl": 40, "co": 35, "gr": -20, "du": -100, "wo": -100, "fl": -100],
              "Cool night, glowing lamps", Color(red: 0.10, green: 0.18, blue: 0.30), Color(red: 0.90, green: 0.66, blue: 0.38)),
         make(11, "Golden hour", film: "GOLD", cam: "reel",
-             ["fi": 20, "bl": 30, "ha": 25, "gr": -40, "du": -100, "wo": -100, "fl": -100, "co": -50],
+             ["fi": 35, "ye": 25, "pc": 20, "bl": 35, "ha": 35, "gr": -40, "du": -100, "wo": -100, "fl": -100, "co": -50],
              "Warm, low sun", Color(red: 0.60, green: 0.38, blue: 0.20), Color(red: 0.96, green: 0.78, blue: 0.45)),
         // Super 8: soft, grainy, wobbly home movies, with the frame's edge
-        make(12, "Home movie", film: "50D", cam: "super8",                  // (6 Dec, Pulkit picked option A: was Sun haze's twin)
-             ["pc": 30, "gr": 15, "ag": 10, "bd": 1],
+        make(12, "Home movie", film: "K64", cam: "super8",                  // (6 Dec, Pulkit picked option A: was Sun haze's twin)
+             ["fi": 25, "pc": 40, "ye": 15, "co": 25, "gr": 15, "bd": 1],
              "Bright, saturated home movie", Color(red: 0.48, green: 0.40, blue: 0.30), Color(red: 0.86, green: 0.74, blue: 0.56)),
         make(13, "Rainy window", film: "500T", cam: "super8",
-             ["fi": -25, "ha": 35, "df": 25, "gr": 20, "bd": 1],
+             ["fi": -35, "df": 55, "ha": 30, "by": 30, "pc": -15, "ls": 25, "gr": 20, "bd": 1],
              "Cool, rainy, lamps on", Color(red: 0.20, green: 0.28, blue: 0.36), Color(red: 0.70, green: 0.72, blue: 0.70)),
-        make(14, "Garden", film: "50D", cam: "super8",
-             ["pc": 20, "ag": 10, "gr": 5, "bd": 1],
+        make(14, "Garden", film: "VELVIA", cam: "super8",
+             ["pc": 35, "ma": -25, "fi": -5, "gr": 10, "bd": 1],
              "Fresh greens, bright day", Color(red: 0.24, green: 0.42, blue: 0.24), Color(red: 0.82, green: 0.86, blue: 0.60)),
         // (Pulkit's mood pictures of 1990s New York: we keep the feeling, not the pictures)
         make(15, "Old city", film: "P400", cam: "super8",                  // (seen: 200T turned it blue in daylight)
@@ -85,13 +87,13 @@ enum Vibes {
              "Faded city streets", Color(red: 0.30, green: 0.32, blue: 0.34), Color(red: 0.80, green: 0.66, blue: 0.50)),
         // Plastic cam: one plastic lens, dark corners, soft edges
         make(16, "Toy camera", film: "C200", cam: "plastic",
-             ["pc": 35, "co": 20, "gr": -20],
+             ["cr": 60, "pc": 40, "co": 55, "ls": 30, "lf": 20, "gr": -20],
              "Punchy colour, dark corners", Color(red: 0.16, green: 0.30, blue: 0.52), Color(red: 0.92, green: 0.56, blue: 0.30)),
         make(17, "Beach day", film: "GOLD", cam: "plastic",
-             ["fi": 15, "bl": 25, "ag": 15],
+             ["cr": 40, "pc": 20, "co": 25, "cy": 15, "fi": 10],
              "Bright, sunny, a little faded", Color(red: 0.36, green: 0.62, blue: 0.70), Color(red: 0.95, green: 0.84, blue: 0.62)),
         make(18, "Grey morning", film: "50D", cam: "plastic",              // (6 Dec, Pulkit picked option C: properly grey)
-             ["fi": -40, "df": 35, "ag": 35],
+             ["by": 60, "fi": -30, "df": 40, "ag": 25, "co": 30],
              "Misty and pale", Color(red: 0.42, green: 0.46, blue: 0.50), Color(red: 0.80, green: 0.82, blue: 0.82)),
         // (Pulkit: "highlights like this, can make a dreamy sequence")
         make(19, "Daydream", film: "P400", cam: "plastic",                 // (6 Dec, Pulkit picked option B: was Fair night's twin)
@@ -99,7 +101,7 @@ enum Vibes {
              "Milky white glow", Color(red: 0.70, green: 0.56, blue: 0.62), Color(red: 0.96, green: 0.88, blue: 0.80)),
         // 16mm: sharper and steadier
         make(20, "Documentary", film: "VERITA", cam: "16mm",
-             ["pc": 10, "gr": -30, "wo": -60, "fl": -90, "du": -44],
+             ["by": 45, "pc": 25, "fi": -10, "gr": 10, "wo": -60, "fl": -90, "du": -44],
              "Plain and true, like a film crew", Color(red: 0.36, green: 0.36, blue: 0.32), Color(red: 0.78, green: 0.74, blue: 0.66)),
     ]
     // (7 Dec, clean-up) the trial looks (Home movie A-C, Daydream A-C, Grey morning A-C) are gone; the picks live above
