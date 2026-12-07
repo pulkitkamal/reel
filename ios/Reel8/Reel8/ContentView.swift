@@ -2578,6 +2578,13 @@ struct ContentView: View {
             }
                 .frame(height: headerShown(bothPages ? cardPage : onlyPage) || bothPages ? 100 + R8.round + 10 + 20 : 100 + 20)
                 .onAppear { if !bothPages { cardPage = onlyPage } }
+                .animation(.spring(response: 0.42, dampingFraction: 0.86), value: switchWords)
+                .task(id: cardPage) {                                  // (8 Dec) after 3 s still, the titles fold to signs; a turn wakes them
+                    switchWords = true
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    guard !Task.isCancelled else { return }
+                    switchWords = false
+                }
                 .onChange(of: bothPages) { _, b in if !b { cardPage = onlyPage } }     // (7 Dec, "left space on the left") no extra side padding: the card lines up with the picture
             // (7 Dec, "not working") the rows are all sliders that keep a sideways finger for themselves, so the swipe between
             // windows comes from the still part under them: swipe across the shutter row or Edit row and the rows above turn
@@ -2821,9 +2828,17 @@ struct ContentView: View {
         HStack(spacing: 8) {
             if bothPages {
             HStack(spacing: 8) {
-                Text(p == 0 ? "Camera" : "Looks").font(R8.body.weight(.semibold)).kerning(R8.bodyKern)
-                    .foregroundStyle(R8.text)
-                    .contentTransition(.opacity)
+                // (8 Dec, Pulkit: "camera and looks turn into icons after few seconds") the word, then only its sign
+                ZStack(alignment: .leading) {
+                    if switchWords {
+                        Text(p == 0 ? "Camera" : "Looks").font(R8.body.weight(.semibold)).kerning(R8.bodyKern)
+                            .fixedSize().transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
+                    } else {
+                        Image(systemName: p == 0 ? "camera" : "swatchpalette").font(R8.iconSmall)
+                            .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
+                    }
+                }
+                .foregroundStyle(R8.text)
                 HStack(spacing: 4) {
                     ForEach(0..<2, id: \.self) { i in
                         Capsule().fill(p == i ? R8.accent : R8.text.opacity(0.3))
@@ -2835,6 +2850,7 @@ struct ContentView: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 guard !recording else { say("Stop recording to change this."); return }
+                switchWords = true
                 tick(); withAnimation(.spring(response: 0.24, dampingFraction: 0.94)) { cardPage = p == 0 ? 1 : 0 }
             }
             .accessibilityElement().accessibilityLabel(p == 0 ? "Camera and film. Show looks" : "Looks. Show camera and film")
