@@ -2186,6 +2186,9 @@ struct ContentView: View {
                 HStack(spacing: 0) {
                     VStack(spacing: 8) {
                         cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
+                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),   // (7 Dec) "right and left edges to be faded"
+                                                         .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                                                 startPoint: .leading, endPoint: .trailing).padding(.vertical, -16))
                         filmCapsule
                     }
                     .frame(width: w)
