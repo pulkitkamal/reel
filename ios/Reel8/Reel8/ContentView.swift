@@ -1193,7 +1193,9 @@ struct ContentView: View {
     /// long lens is left off until the zoom goes past 2x, then it slides in at the end
     private var zoomShown: [CGFloat] {
         let all = cam.zoomStops
-        guard !Self.oneMode, all.count > 2, let top = all.last, top > 2.05, zoom <= 2.01 else { return all }   // (7 Dec) one mode: every stop, to 4x   // (6 Dec, Pulkit) both modes: to 2x, then the rest
+        // (7 Dec, Pulkit: "4x in zoom should only show while scrubbing") the long lens joins the row only while a finger is on it
+        // (or while you are zoomed past 2x)
+        guard all.count > 2, let top = all.last, top > 2.05, zoom <= 2.01, zoomDrag?.moved != true else { return all }   // (7 Dec) one mode: every stop, to 4x   // (6 Dec, Pulkit) both modes: to 2x, then the rest
         return all.filter { $0 <= 2.01 }
     }
     private var zoomMin: CGFloat { cam.zoomStops.first ?? 1 }
