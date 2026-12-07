@@ -138,6 +138,11 @@ final class Recorder {
         if stripe == nil, let fd = CMSampleBufferGetFormatDescription(sb), let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee {
             stripe = SoundStripe(rate: asbd.mSampleRate, whirr: soundCfg.whirr, fps: soundCfg.fps)
         }
+        // (7 Dec, quality of life) Settings > Lab > "Record sound" off: the microphone is silenced, the camera whirr still plays
+        if !(UserDefaults.standard.object(forKey: "recordSound") as? Bool ?? true), let bb = CMSampleBufferGetDataBuffer(sb) {
+            let n = CMBlockBufferGetDataLength(bb)
+            if n > 0 { CMBlockBufferFillDataBytes(with: 0, blockBuffer: bb, offsetIntoDestination: 0, dataLength: n) }
+        }
         stripe?.process(sb)
         var out = sb
         if offset != .zero {                            // after a pause: the sound is moved back by the same time as the pictures

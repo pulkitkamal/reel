@@ -829,6 +829,7 @@ final class FilmRenderer {
     /// kind: 1 light on film, 2 camcorder letters (clean, digital tape), 3 camcorder letters on VHS.
     private func stamp(for cam: String) -> (tex: MTLTexture, w: Double, aspect: Float, left: Bool, kind: Float)? {
         guard ["disposable", "minidv", "vhs"].contains(cam) else { return nil }
+        guard UserDefaults.standard.object(forKey: "dateStamp") as? Bool ?? true else { return nil }   // (7 Dec) Settings > Lab > "Date stamp"
         let now = Date(), cal = Calendar(identifier: .gregorian)
         let d = cal.dateComponents([.year, .month, .day, .hour, .minute, .second], from: now)
         let months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]

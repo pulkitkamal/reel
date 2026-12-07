@@ -91,6 +91,18 @@ struct ContentView: View {
     @AppStorage("timerSecs") private var timerSecs = 0                 // 0 off, 3 or 10
     @AppStorage("lookFront") private var lookFront = ""                 // favourite looks, first in the row (ids, comma-separated)
     @State private var countdown: Int?
+    @State private var darkTipShown = false
+    /// (7 Dec, quality of life) once a session, a word when it's dark
+    private func darkWatch() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            if !darkTipShown && cam.isDark && !recording && !developing && !showMore && countdown == nil {
+                darkTipShown = true
+                say(flashMode == 0 && cam.hasLight ? "It's dark. Try the flash, or 24 fps." : "It's dark. 24 fps lets in more light.")
+                return
+            }
+        }
+    }
     @State private var countToken = 0
     @StateObject private var phoneTurn = PhoneTurn()
     private var turnAngle: Angle { .degrees(Double(phoneTurn.value)) }
@@ -239,7 +251,14 @@ struct ContentView: View {
             if cam.denied { deniedCard.frame(maxHeight: .infinity) }
         }
         .preferredColorScheme(.dark)
-        .onAppear { phoneTurn.start() }
+        .onAppear {
+            phoneTurn.start()
+            // (7 Dec, quality of life) the zoom as it was left
+            let z = UserDefaults.standard.double(forKey: "zoomLast")
+            if z > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { let c = min(zoomMax, max(zoomMin, CGFloat(z))); zoom = c; cam.setZoom(c) } }
+        }
+        .onChange(of: zoom) { _, z in UserDefaults.standard.set(Double(z), forKey: "zoomLast") }
+        .task { await darkWatch() }
         // (7 Dec, sideways shooting) the way the phone is held is noted for the next photo or clip; a clip keeps the way it started
         .onChange(of: phoneTurn.value) { _, v in if !recording { UserDefaults.standard.set(v, forKey: "shootTurn") } }
         .modifier(CaptureButton { shutterTap() })            // the volume buttons and Camera Control's press take the shot
@@ -539,12 +558,7 @@ struct ContentView: View {
                     }
                     .overlay { pictureHelpers }                          // (7 Dec, quality of life) grid, level, the timer's count
                     .overlay {                                           // (7 Dec, creative director) a new look says its name, like a title card
-                        if let n = lookTitle {
-                            Text(n).font(.title2.weight(.semibold)).foregroundStyle(.white)
-                                .shadow(color: .black.opacity(0.75), radius: 8, y: 1)
-                                .transition(.opacity.combined(with: .scale(scale: 0.94)))
-                                .allowsHitTesting(false).id(n)
-                        }
+                        if let n = lookTitle { lookTitleCard(n) }
                     }
                     .overlay(alignment: .bottom) {                       // (7 Dec, Pulkit's drawing) the ways to shoot, on frosted glass
                         if pagedOn {                                     // (7 Dec, Pulkit: "zoom in centre") the zoom lies flat in the middle of the foot
@@ -1520,6 +1534,7 @@ struct ContentView: View {
     }
     private func putOnLook(_ id: String) {
         guard id != lookNowID, !recording else { return }
+        lookBefore = lookNowID                                // (7 Dec) for Undo
         if Self.pagedCard, let n = ringItems.first(where: { $0.id == id })?.name { showLookTitle(n) }
         if lookNowID == Self.mineKey {                     // leaving your own settings: keep them for the way back
             let mine = Recipe(id: Self.mineID, name: "Mine", film: film.id, vals: RecipeCode.values(look), cam: camID)
@@ -2283,6 +2298,15 @@ struct ContentView: View {
     }
 
     @State private var lookTitle: String?
+    @State private var lookBefore: String?
+    /// (7 Dec, quality of life) Undo, under the new look's name: back to the one before
+    private func undoLook() {
+        guard let b = lookBefore, b != lookNowID else { return }
+        lookTitleTimer?.cancel()
+        putOnLook(b); lookCentre = b; lookBefore = nil
+        withAnimation(.easeOut(duration: 0.2)) { lookTitle = nil }
+        tick()
+    }
     @State private var lookTitleTimer: DispatchWorkItem?
     /// (7 Dec, Pulkit: "only in the looks mode", and when the picture is swiped) the name shows for a moment, then fades
     private func showLookTitle(_ n: String) {
@@ -2290,7 +2314,7 @@ struct ContentView: View {
         lookTitleTimer?.cancel()
         let w = DispatchWorkItem { withAnimation(.easeOut(duration: 0.5)) { lookTitle = nil } }
         lookTitleTimer = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1, execute: w)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2, execute: w)   // (7 Dec) a little longer: there's an Undo under it
     }
 
     // MARK: - (7 Dec, Pulkit's drawing) Each camera offers only the ways to shoot that suit it: Instant and Disposable take
@@ -2444,6 +2468,24 @@ struct ContentView: View {
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel("Edit \(lookNowName)")
+    }
+    private func lookTitleCard(_ n: String) -> some View {
+        VStack(spacing: 10) {
+            Text(n).font(.title2.weight(.semibold)).foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.75), radius: 8, y: 1)
+                .allowsHitTesting(false)
+            if lookBefore != nil {
+                Button { undoLook() } label: {
+                    Label("Undo", systemImage: "arrow.uturn.backward").font(R8.small).foregroundStyle(.white)
+                        .padding(.horizontal, 12).frame(height: 30)
+                        .background(Capsule().fill(Color.black.opacity(0.45)))
+                }
+                .buttonStyle(GlassPress())
+            }
+        }
+        .rotationEffect(turnAngle)
+        .transition(.opacity.combined(with: .scale(scale: 0.94)))
+        .id(n)
     }
     /// (7 Dec, quality of life) the grid, the level and the self-timer's count, drawn over the picture (one view, so the
     /// picture's long chain of layers stays quick for the compiler)
@@ -2963,10 +3005,11 @@ struct ContentView: View {
             if lit { cam.setTorch(true) }
             DispatchQueue.main.asyncAfter(deadline: .now() + (lit ? 0.35 : 0)) {
                 cam.renderer?.takePhoto { img in
+                    let orig = img == nil ? nil : cam.original()           // (7 Dec) the untouched picture, for "Change look" later
                     DispatchQueue.main.async {
                         if lit { cam.setTorch(false) }
                         guard let img else { say("Could not take the photo."); return }
-                        shots.addPhoto(img, film: name)
+                        shots.addPhoto(img, film: name, original: orig)
                     }
                 }
             }

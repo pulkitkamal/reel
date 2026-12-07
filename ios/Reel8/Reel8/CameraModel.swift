@@ -1,5 +1,6 @@
 import AVFoundation
 import ImageIO
+import CoreImage
 import UIKit
 
 /// The phone's camera and microphone. Picks a 3:4 picture with HDR (HLG, 10 bit) when the phone has it,
@@ -105,7 +106,8 @@ final class CameraModel: NSObject, ObservableObject,
         try? audio.setActive(true)
         session.sessionPreset = .inputPriority
         let isFront = facingFront
-        renderer?.mirror = isFront
+        // (7 Dec, quality of life) Settings > Lab > "Mirror selfies": off, the front camera's pictures come out as others see you
+        renderer?.mirror = isFront && (UserDefaults.standard.object(forKey: "mirrorFront") as? Bool ?? true)
         guard let dev = isFront ? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) : backCamera(),
               let input = try? AVCaptureDeviceInput(device: dev), session.canAddInput(input) else {
             session.commitConfiguration(); return
@@ -372,6 +374,24 @@ final class CameraModel: NSObject, ObservableObject,
     private let holdLock = NSLock()
     private var holding = false
     private var held: CVPixelBuffer?
+    private var lastPB: CVPixelBuffer?                    // (7 Dec) the camera's latest picture, untouched, for "Change look" later
+    /// (7 Dec, quality of life: "change the look afterwards") the camera's own picture, before any film: upright, cut to
+    /// the picture's shape, mirrored as the shot was. Kept beside the photo so another look can be put on it later.
+    func original() -> UIImage? {
+        holdLock.lock(); let pb = lastPB; holdLock.unlock()
+        guard let pb else { return nil }
+        let mirror = UserDefaults.standard.object(forKey: "mirrorFront") as? Bool ?? true
+        var ci = CIImage(cvPixelBuffer: pb).oriented(facingFront ? (mirror ? .leftMirrored : .left) : .right)
+        let e = ci.extent
+        var aspect: CGFloat = 3.0 / 4.0
+        if let r = renderer { aspect = CGFloat(r.fullSize.0) / CGFloat(max(r.fullSize.1, 1)) }
+        var cut = e
+        if e.width / e.height > aspect { cut.size.width = e.height * aspect; cut.origin.x += (e.width - cut.width) / 2 }
+        else { cut.size.height = e.width / aspect; cut.origin.y += (e.height - cut.height) / 2 }
+        ci = ci.cropped(to: cut)
+        guard let cg = CIContext().createCGImage(ci, from: ci.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
     /// (6 Dec, Pulkit: "camera doesn't work") The screen is paused (held still, not drawn) while the app makes pictures for
     /// itself: the film tray's previews, the test sheet, the looks' pictures. These used to each switch the pause on and
     /// off on their own, so one could switch it off under another, or one that never finished left the camera frozen. Now
@@ -425,7 +445,7 @@ final class CameraModel: NSObject, ObservableObject,
         if output === videoOut {
             guard var pb = CMSampleBufferGetImageBuffer(sb) else { return }
             holdLock.lock()
-            if holding { if held == nil { held = pb }; if let h = held { pb = h } }
+            if holding { if held == nil { held = pb }; if let h = held { pb = h } } else { lastPB = pb }
             holdLock.unlock()
             // the camera's real exposure for this picture (shutter time x boost), from the picture's own notes; else the camera's settings
             var gain: Double? = nil

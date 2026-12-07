@@ -122,7 +122,7 @@ struct ShotsGallery: View {
             Text(title).font(.system(size: 10.5))
         }
         .foregroundStyle(tint)
-        .frame(width: 76, height: 60).contentShape(Rectangle())
+        .frame(width: 64, height: 60).contentShape(Rectangle())        // (7 Dec) five fit: Share, Save, Look, Crop or Trim, Delete
         .accessibilityElement(children: .ignore).accessibilityLabel(title)
     }
 
@@ -355,7 +355,9 @@ struct ShotsGallery: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             // (5 Dec, audit) the open shot pages through the shots as the grid shows them (its filter, its order), not all of them
-            .navigationDestination(item: $open) { id in ShotPager(shots: shots, start: id, order: shown.map { $0.id }, say: tell) }
+            .navigationDestination(item: $open) { id in
+                ShotPager(shots: shots, start: id, order: shown.map { $0.id }, say: tell, changeLook: { im in importPhoto(im) { _ in } })
+            }
             // (5 Dec) and a swipe in from the left edge closes it, the way Back works everywhere on the phone
             .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { v in
                 if v.startLocation.x < 30 && v.translation.width > 70 && abs(v.translation.height) < 70 && !selecting { dismiss() }
@@ -427,8 +429,12 @@ struct ShotPager: View {
     /// then jumped to another shot. Only a delete changes them now.
     @State private var pages: [Shot]
     @State private var pos: UUID?                       // the page the row is on
-    init(shots: Shots, start: UUID, order: [UUID] = [], say: @escaping (String) -> Void) {
+    var changeLook: (UIImage) -> Void = { _ in }
+    @State private var trimming: Shot?
+    @State private var cropping = false
+    init(shots: Shots, start: UUID, order: [UUID] = [], say: @escaping (String) -> Void, changeLook: @escaping (UIImage) -> Void = { _ in }) {
         self.shots = shots; self._current = State(initialValue: start); self._pos = State(initialValue: start); self.say = say
+        self.changeLook = changeLook
         var byID: [UUID: Shot] = [:]
         for s in shots.list { byID[s.id] = s }
         self._pages = State(initialValue: order.isEmpty ? shots.list : order.compactMap { byID[$0] })
@@ -444,7 +450,7 @@ struct ShotPager: View {
             Text(title).font(.system(size: 10.5))
         }
         .foregroundStyle(tint)
-        .frame(width: 76, height: 60).contentShape(Rectangle())
+        .frame(width: 64, height: 60).contentShape(Rectangle())        // (7 Dec) five fit: Share, Save, Look, Crop or Trim, Delete
         .accessibilityElement(children: .ignore).accessibilityLabel(title)
     }
 
@@ -488,6 +494,16 @@ struct ShotPager: View {
                 } label: { pill(s.saved ? "Saved" : "Save", s.saved ? "checkmark" : "square.and.arrow.down", tint: s.saved ? R8.accent : R8.text) }
                 .disabled(s.saved)
                 .accessibilityLabel(s.saved ? "Saved to Photos" : "Save to Photos")
+                // (7 Dec, quality of life) another look on a photo, a new shape for it, or a shorter clip
+                if s.isPhoto, FileManager.default.fileExists(atPath: Shots.originalURL(s.url).path) {
+                    Button {
+                        guard let im = UIImage(contentsOfFile: Shots.originalURL(s.url).path) else { say("Could not open the picture."); return }
+                        changeLook(im)
+                    } label: { pill("Look", "camera.filters") }
+                    .accessibilityLabel("Change the look")
+                }
+                if s.isPhoto { Button { cropping = true } label: { pill("Crop", "crop") } }
+                else { Button { trimming = s } label: { pill("Trim", "timeline.selection") } }
                 Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { asking = true } } label: { pill("Delete", "trash", tint: Color(red: 1, green: 0.42, blue: 0.38)) }
             }
         }
@@ -527,6 +543,16 @@ struct ShotPager: View {
         .background(Color.black.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar, .bottomBar)
         .statusBarHidden(!chrome)
+        .sheet(item: $trimming) { s in
+            TrimSheet(shot: s) { url in
+                if let url { shots.addTrimmed(url, from: s); say("Trimmed clip saved") } else { say("Could not trim the clip.") }
+            }
+        }
+        .confirmationDialog("New shape", isPresented: $cropping, titleVisibility: .visible) {
+            ForEach([("1:1", CGFloat(1)), ("4:3", CGFloat(3) / 4), ("16:9", CGFloat(9) / 16)], id: \.0) { name, r in
+                Button(name) { if let s = shot { say(shots.addCropped(s, ratio: r) ? "Saved a \(name) copy" : "Could not crop the photo.") } }
+            }
+        }
         .overlay {
             if asking {
                 ConfirmPanel(title: "Delete this shot?", message: "Kept in Recently deleted for 30 days. If you saved it to Photos, it stays there.", action: "Delete",
@@ -685,6 +711,73 @@ private struct GoneThumb: View {
             guard g.isPhoto else { return }
             let u = g.url
             im = await Task.detached { Shots.smallFromFile(u) }.value
+        }
+    }
+}
+
+/// (7 Dec, quality of life) Trim a clip: drag where it starts and ends; the trimmed clip is kept as a new one beside it.
+struct TrimSheet: View {
+    let shot: Shot
+    let done: (URL?) -> Void
+    @State private var player: AVPlayer
+    @State private var length: Double = 0
+    @State private var start: Double = 0
+    @State private var end: Double = 1
+    @State private var working = false
+    @Environment(\.dismiss) private var dismiss
+    init(shot: Shot, done: @escaping (URL?) -> Void) {
+        self.shot = shot; self.done = done
+        _player = State(initialValue: AVPlayer(url: shot.url))
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Trim").font(.title3.weight(.semibold))
+                Spacer()
+                Button { player.pause(); dismiss() } label: { Text("Cancel").font(.subheadline.weight(.semibold)).foregroundStyle(R8.text) }
+                Button { save() } label: {
+                    Group { if working { ProgressView().tint(R8.text) } else { Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)) } }
+                        .modifier(RoundAction(fill: R8.accent, glyph: 13))
+                }
+                .buttonStyle(GlassPress()).disabled(working || length <= 0).padding(.leading, 10).accessibilityLabel("Save trimmed clip")
+            }
+            VideoPlayer(player: player).clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous)).frame(maxHeight: 360)
+            if length > 0 {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack { Text("Starts").font(.subheadline); Spacer(); Text(Self.t(start)).font(.subheadline).foregroundStyle(R8.accent).monospacedDigit() }
+                    Slider(value: $start, in: 0...length).tint(R8.accent)
+                        .onChange(of: start) { _, v in if v > end - 0.3 { start = max(0, end - 0.3) }; seek(start) }
+                    HStack { Text("Ends").font(.subheadline); Spacer(); Text(Self.t(end)).font(.subheadline).foregroundStyle(R8.accent).monospacedDigit() }
+                    Slider(value: $end, in: 0...length).tint(R8.accent)
+                        .onChange(of: end) { _, v in if v < start + 0.3 { end = min(length, start + 0.3) }; seek(end) }
+                }
+            }
+            Text("The trimmed clip is kept as a new one; this clip stays as it is.").font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+        }
+        .padding(R8.side)
+        .foregroundStyle(R8.text)
+        .presentationBackground(.black)
+        .preferredColorScheme(.dark)
+        .task {
+            let d = (try? await AVURLAsset(url: shot.url).load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
+            if d.isFinite && d > 0 { length = d; end = d }
+        }
+    }
+    private func seek(_ s: Double) { player.seek(to: CMTime(seconds: s, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
+    static func t(_ s: Double) -> String { String(format: "%d:%04.1f", Int(s) / 60, s.truncatingRemainder(dividingBy: 60)) }
+    private func save() {
+        working = true; player.pause()
+        let out = Shots.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 10))-trim.mov")
+        guard let ex = AVAssetExportSession(asset: AVURLAsset(url: shot.url), presetName: AVAssetExportPresetPassthrough) else { working = false; return }
+        ex.outputURL = out; ex.outputFileType = .mov
+        ex.timeRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), end: CMTime(seconds: end, preferredTimescale: 600))
+        ex.exportAsynchronously {
+            DispatchQueue.main.async {
+                working = false
+                let ok = ex.status == .completed
+                done(ok ? out : nil)
+                if ok { dismiss() }
+            }
         }
     }
 }

@@ -25,6 +25,9 @@ struct MoreSheet: View {
     @AppStorage("gridOn") private var gridOn = false
     @AppStorage("levelOn") private var levelOn = false
     @AppStorage("shutterBuzz") private var shutterBuzz = true
+    @AppStorage("dateStamp") private var dateStamp = true
+    @AppStorage("recordSound") private var recordSound = true
+    @AppStorage("mirrorFront") private var mirrorFront = true
     @AppStorage("sharpPicture") private var sharpPicture = false
     @AppStorage("stepPrint") private var stepPrint = 0
     @AppStorage("stepStrength") private var stepStrength = 2
@@ -42,7 +45,8 @@ struct MoreSheet: View {
         "Frame rate": "speedometer", "Picture": "sparkles.rectangle.stack", "Shape": "rectangle", "White balance": "sun.min", "Auto exposure": "plusminus.circle",
         "Light leak when a clip starts": "bolt", "Film frame": "rectangle.inset.filled", "Camera whirr": "gearshape.2",
         "Films in the strip": "square.stack", "Show numbers": "number", "Save to Photos too": "photo.on.rectangle", "Grid": "grid",
-        "Level": "level", "Shutter vibration": "iphone.radiowaves.left.and.right",
+        "Level": "level", "Shutter vibration": "iphone.radiowaves.left.and.right", "Date stamp": "calendar", "Record sound": "mic",
+        "Mirror selfies": "person.crop.rectangle",
     ]
     private func icon(_ name: String) -> some View {
         Image(systemName: Self.icons[name] ?? "slider.horizontal.3").font(R8.iconRow)
@@ -296,6 +300,12 @@ struct MoreSheet: View {
                 switchRow("Level", $levelOn).tint(R8.accent)
                 divider
                 switchRow("Shutter vibration", $shutterBuzz).tint(R8.accent)
+                divider
+                switchRow("Date stamp", $dateStamp).tint(R8.accent)
+                divider
+                switchRow("Record sound", $recordSound).tint(R8.accent)
+                divider
+                switchRow("Mirror selfies", $mirrorFront).tint(R8.accent)
                 if let onTestSheet {
                     divider
                     Button { onTestSheet(); tick() } label: {

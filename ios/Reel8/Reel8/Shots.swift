@@ -230,8 +230,37 @@ final class Shots: ObservableObject {
         }
     }
 
-    func addPhoto(_ im0: UIImage, film: String) {
-        let im = Self.upright(im0, turn: UserDefaults.standard.integer(forKey: "shootTurn"))
+    /// (7 Dec) the untouched picture kept beside a photo, for "Change look" later
+    static let originals: URL = {
+        let u = folder.appendingPathComponent("Originals", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }()
+    static func originalURL(_ shot: URL) -> URL { originals.appendingPathComponent(shot.lastPathComponent) }
+    /// (7 Dec, quality of life) a trimmed clip or a recropped photo: kept as a new shot, with what it was shot with
+    func addTrimmed(_ url: URL, from s: Shot) {
+        var n = Shot(url: url, isPhoto: false, secs: 0, film: s.film, fps: s.fps, date: Date())
+        n.tag = s.tag
+        list.insert(n, at: 0); saveInfo(); makeThumb(n)
+    }
+    func addCropped(_ s: Shot, ratio: CGFloat) -> Bool {
+        guard let im = UIImage(contentsOfFile: s.url.path), let cg = im.cgImage else { return false }
+        let w = CGFloat(cg.width), h = CGFloat(cg.height)
+        var r = CGRect(x: 0, y: 0, width: w, height: h)
+        if w / h > ratio { r.size.width = (h * ratio).rounded(); r.origin.x = ((w - r.width) / 2).rounded() }
+        else { r.size.height = (w / ratio).rounded(); r.origin.y = ((h - r.height) / 2).rounded() }
+        guard let c = cg.cropping(to: r) else { return false }
+        let u = Self.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 100))-crop.jpg")
+        let out = UIImage(cgImage: c)
+        guard Self.writeJPEG(out, to: u, date: Date(), film: s.film) else { return false }
+        var n = Shot(url: u, isPhoto: true, secs: 0, film: s.film, fps: 0, date: Date())
+        n.tag = s.tag; n.ratio = r.width / max(r.height, 1)
+        list.insert(n, at: 0); setThumb(Self.small(out), n); saveInfo()
+        return true
+    }
+    func addPhoto(_ im0: UIImage, film: String, original: UIImage? = nil) {
+        let turn = UserDefaults.standard.integer(forKey: "shootTurn")
+        let im = Self.upright(im0, turn: turn)
         // (5 Dec, audit small) hundredths of a second and never a name already taken: two quick photos shared one name, and the second replaced the first
         var u = Self.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 100)).jpg")
         var n = 1
@@ -246,8 +275,10 @@ final class Shots: ObservableObject {
         saveInfo()
         // (audit 9, 13) the file is written off to the side, so a photo no longer hitches the screen, and it carries
         // when it was taken, the app and the film, as a camera's photo should
+        let orig = original.map { Self.upright($0, turn: turn) }
         DispatchQueue.global(qos: .userInitiated).async {
             if !Self.writeJPEG(im, to: u, date: now, film: film), let data = im.jpegData(compressionQuality: 0.92) { try? data.write(to: u) }
+            if let orig, let d = orig.jpegData(compressionQuality: 0.9) { try? d.write(to: Self.originalURL(u)) }
             DispatchQueue.main.async { self.autoSave(s) }                  // once the file is on disk
         }
     }
@@ -299,7 +330,9 @@ final class Shots: ObservableObject {
     private static func readGone() -> [Gone] {
         let all = (try? Data(contentsOf: goneInfo)).flatMap { try? JSONDecoder().decode([Gone].self, from: $0) } ?? []
         let keep = all.filter { $0.daysLeft > 0 && FileManager.default.fileExists(atPath: $0.url.path) }
-        for g in all where !keep.contains(g) { try? FileManager.default.removeItem(at: g.url) }   // past 30 days: gone for good
+        for g in all where !keep.contains(g) {                             // past 30 days: gone for good
+            try? FileManager.default.removeItem(at: g.url); try? FileManager.default.removeItem(at: goneFolder.appendingPathComponent(g.file + ".orig"))
+        }
         return keep.sorted { $0.deleted > $1.deleted }
     }
     private func writeGone() { if let d = try? JSONEncoder().encode(gone) { try? d.write(to: Self.goneInfo) } }
@@ -310,6 +343,10 @@ final class Shots: ObservableObject {
         if !s.isPhoto { try? fm.removeItem(at: Burst.gifURL(for: s.url)) }     // a burst's GIF goes with it (made again if wanted)
         let to = Self.goneFolder.appendingPathComponent(s.url.lastPathComponent)
         try? fm.removeItem(at: to)
+        if fm.fileExists(atPath: Self.originalURL(s.url).path) {          // its untouched picture waits with it
+            let o = Self.goneFolder.appendingPathComponent(s.url.lastPathComponent + ".orig")
+            try? fm.removeItem(at: o); try? fm.moveItem(at: Self.originalURL(s.url), to: o)
+        }
         if (try? fm.moveItem(at: s.url, to: to)) != nil {
             gone.insert(Gone(file: s.url.lastPathComponent, isPhoto: s.isPhoto, film: s.film, fps: s.fps, secs: s.secs, ratio: Double(s.ratio),
                              tag: s.tag, taken: s.date, deleted: Date()), at: 0)
@@ -322,6 +359,7 @@ final class Shots: ObservableObject {
     func restore(_ g: Gone) {
         let to = Self.folder.appendingPathComponent(g.file)
         guard (try? FileManager.default.moveItem(at: g.url, to: to)) != nil else { return }
+        try? FileManager.default.moveItem(at: Self.goneFolder.appendingPathComponent(g.file + ".orig"), to: Self.originalURL(to))
         var s = Shot(url: to, isPhoto: g.isPhoto, secs: g.secs, film: g.film, fps: g.fps, date: g.taken)
         s.ratio = CGFloat(g.ratio); s.tag = g.tag
         let i = list.firstIndex { $0.date < g.taken } ?? list.count
@@ -331,6 +369,7 @@ final class Shots: ObservableObject {
     }
     func deleteForGood(_ g: Gone) {
         try? FileManager.default.removeItem(at: g.url)
+        try? FileManager.default.removeItem(at: Self.goneFolder.appendingPathComponent(g.file + ".orig"))
         gone.removeAll { $0 == g }
         writeGone()
     }
