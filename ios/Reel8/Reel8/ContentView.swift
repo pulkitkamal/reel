@@ -1728,7 +1728,9 @@ struct ContentView: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity).padding(.horizontal, 8)
             }
-            if item.id == Self.mineKey {                     // your own settings: the slider mark on a small dark disc, over the picture
+            // (7 Dec, Pulkit: "no need to have this icon in the shutter button, it confuses") the mark stays only while
+            // "Mine" waits in the row; as the shutter it is a plain shutter, like every look
+            if item.id == Self.mineKey && !on {              // your own settings: the slider mark on a small dark disc, over the picture
                 Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(on ? R8.accent : R8.text)
                     .frame(width: 30, height: 30).background(Circle().fill(R8.backPillColour))
             }
