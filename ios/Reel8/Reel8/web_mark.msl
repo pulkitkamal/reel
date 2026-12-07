@@ -11,11 +11,13 @@ using namespace metal;
 //   uMark.w  time in seconds, for the tape lines to move
 //   uBox     where the stamp sits: left, bottom, width, height, as parts of the picture (bottom = 0)
 //   uRes     the picture's size in dots
+//   uGrade   x on, y amount: a look's own colour grade (uG, a 33-step colour table laid out as 33 slices side by side)
 struct UB
 {
     float4 uMark;
     float4 uBox;
     float2 uRes;
+    float4 uGrade;
 };
 
 struct fs_mark_out
@@ -205,7 +207,20 @@ static float3 vhsTape(texture2d<float> uA, sampler sA, texture2d<float> uS, samp
     return clamp(fromYIQ(float3(Y, iq)), 0.0, 1.0);
 }
 
-fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uS [[texture(2)]], sampler uASmplr [[sampler(1)]], sampler uSSmplr [[sampler(2)]])
+// (7 Dec, Pulkit: "yes add") a look's colour grade, from t3mujinpack by João Almeida (MIT): its colour tables,
+// cut to 33 steps. x = red + 33 x blue slice, y = green.
+static float3 gradeLut(texture2d<float> g, sampler s, float3 c)
+{
+    const float N = 33.0;
+    c = clamp(c, 0.0, 1.0);
+    float b = c.b * (N - 1.0), b0 = floor(b), f = b - b0, b1 = min(b0 + 1.0, N - 1.0);
+    float x = c.r * (N - 1.0) + 0.5, y = (c.g * (N - 1.0) + 0.5) / N;
+    float3 lo = g.sample(s, float2((x + b0 * N) / (N * N), y)).xyz;
+    float3 hi = g.sample(s, float2((x + b1 * N) / (N * N), y)).xyz;
+    return mix(lo, hi, f);
+}
+
+fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uS [[texture(2)]], texture2d<float> uG [[texture(3)]], sampler uASmplr [[sampler(1)]], sampler uSSmplr [[sampler(2)]], sampler uGSmplr [[sampler(3)]])
 {
     fs_mark_out out = {};
     float2 uv = in.vUv;
@@ -244,6 +259,8 @@ fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer
     }
     else if (tape > 0.5) col = vhsTape(uA, uASmplr, uS, uSSmplr, uv, res, t, v.uBox, v.uMark.y > 2.5);   // letters ride the tape
     else col = uA.sample(uASmplr, uv).xyz;
+
+    if (v.uGrade.x > 0.5) col = mix(col, gradeLut(uG, uGSmplr, col), v.uGrade.y);
 
     float kind = v.uMark.y;
 

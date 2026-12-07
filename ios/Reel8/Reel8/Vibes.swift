@@ -35,6 +35,16 @@ enum Vibes {
     // Tape moon), one black and white. Night cab and Postcard dusk, both warm, are gone.
     // A look's numbers replace its camera's own, so each carries its camera's steadiness: 16mm wobble -60, flicker -90,
     // dust -44; the plastic camera's corners, soft edges and still frame. Grain counts from that camera's own.
+    /// (7 Dec, Pulkit: "yes add") four looks get a colour grade on top, from t3mujinpack (João Almeida, MIT): Golden hour
+    /// richer gold, Toy camera punchier with hot reds, Beach day teal and lush green, Documentary gentle and true.
+    static let grades: [Int: String] = [11: "grade_golden", 16: "grade_toy", 17: "grade_beach", 20: "grade_doc"]
+    /// the grade of the look that is on (its id, as kept in "recipeNow"), if it has one
+    static func grade(forRecipe id: String) -> String? {
+        let pre = "5EE18000-0000-4000-8000-"
+        guard id.uppercased().hasPrefix(pre), let n = Int(id.dropFirst(pre.count)) else { return nil }
+        return grades[n]
+    }
+
     static let all: [Vibe] = [
         // from Pulkit's clips at the fair: night, string lights glowing, soft edges, close faces; kept from going orange
         make(1, "Fair night", film: "400H", cam: "plastic",

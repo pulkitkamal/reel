@@ -297,7 +297,7 @@ struct MoreSheet: View {
                 }
             }
             // the credit must stay in sight (CC BY-SA): the films' own line sat on the Camera tab, which is gone (5 Dec)
-            Text("Film colours and prints use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0). The VHS camera follows ntsc-rs by valadaptive (MIT).")
+            Text("Film colours and prints use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0). The VHS camera follows ntsc-rs by valadaptive (MIT). Some looks use colour grades from t3mujinpack by João Almeida (MIT).")
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
                 .padding(.vertical, 12)
         }

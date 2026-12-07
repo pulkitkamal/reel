@@ -696,10 +696,13 @@ final class FilmRenderer {
         // picture first and the marks are laid over it on the way to the screen, so clips and photos carry them too
         let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
         let inst = camNow == "instant", tape = camNow == "vhs", stp = stamp(for: camNow)
-        if (inst || tape || stp != nil), gpu.has("mark") {
+        let gradeTex = Vibes.grade(forRecipe: UserDefaults.standard.string(forKey: "recipeNow") ?? "").flatMap(grade)
+        let gr: [Float] = gradeTex != nil ? [1, 1, 0, 0] : [0, 0, 0, 0]
+        if (inst || tape || stp != nil || gradeTex != nil), gpu.has("mark") {
             let mid = gpu.target("premark", W, H)
             _ = gpu.use("film", U); gpu.draw(mid)
             gpu.bind(0, mid.tex); gpu.bind(1, inst ? (paperTex ?? noiseTex) : (stp?.tex ?? noiseTex))   // instant: the paper's own texture
+            gpu.bind(2, gradeTex ?? noiseTex)
             let fw = stp?.w ?? 0.4, aspect = stp?.aspect ?? 4
             let bw = Float(fw), bh = bw * Float(W) / (aspect * Float(H))
             let left = stp?.left ?? false
@@ -712,16 +715,16 @@ final class FilmRenderer {
                 // softly: that is what tape looks like, and it keeps the ~60 looks-ups per dot cheap on the phone
                 let hv = min(H, 540), wv = max(1, W * hv / max(H, 1))
                 let small = gpu.target("vhstape", wv, hv)
-                _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1),
+                _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1), "uG": .tex(2), "uGrade": .v(gr),
                                      "uMark": .v([0, stp?.kind ?? 0, 1, now]),
                                      "uBox": .v(box), "uRes": .v([Float(wv), Float(hv)])])
                 gpu.draw(small)
                 gpu.bind(0, small.tex)
-                _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1),
+                _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1), "uG": .tex(2), "uGrade": .v([0, 0, 0, 0]),
                                      "uMark": .v([0, 0, 0, now]), "uBox": .v(box), "uRes": .v([Float(W), Float(H)])])
                 gpu.draw(nil)
             } else {
-                _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1),
+                _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1), "uG": .tex(2), "uGrade": .v(gr),
                                      "uMark": .v([inst ? 1 : 0, stp?.kind ?? 0, 0, now]),
                                      "uBox": .v(box), "uRes": .v([Float(W), Float(H)])])
                 gpu.draw(nil)
@@ -787,6 +790,17 @@ final class FilmRenderer {
         gpu.register(t, .clamp)
         return t
     }()
+
+    /// a look's colour grade table, loaded once by name (7 Dec)
+    private var grades: [String: MTLTexture] = [:]
+    private func grade(_ name: String) -> MTLTexture? {
+        if let t = grades[name] { return t }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
+              let t = try? MTKTextureLoader(device: device).newTexture(URL: url, options: [.SRGB: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue]) else { return nil }
+        gpu.register(t, .clamp)
+        grades[name] = t
+        return t
+    }
 
     private var stampCache: (key: String, tex: MTLTexture, w: Double, aspect: Float, left: Bool, kind: Float)?
 

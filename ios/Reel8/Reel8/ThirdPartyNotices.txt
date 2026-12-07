@@ -6,6 +6,10 @@ Film colour and print tables made with spektrafilm. Licensed CC BY-SA 4.0
 
 Paper001, from ambientCG (https://ambientcg.com), CC0 1.0: the paper texture of the instant frame.
 
+t3mujinpack, by João Almeida (https://github.com/t3mujinpack/t3mujinpack)
+Colour grades of four looks (Golden hour, Toy camera, Beach day, Documentary), cut from its colour tables.
+MIT License. Copyright (c) 2017 João Almeida. The full MIT text is the same as below.
+
 ntsc-rs, by valadaptive (https://github.com/ntsc-rs/ntsc-rs)
 The VHS camera's tape simulation (filter numbers, head switching, tracking noise, edge wave and noise settings)
 follows ntsc-rs, rewritten for Metal in web_mark.msl.
