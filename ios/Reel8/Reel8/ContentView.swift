@@ -1128,7 +1128,9 @@ struct ContentView: View {
     /// filled signs, the chosen one bright; picking one draws it back into a circle. While filming it stays a plain switch.
     @ViewBuilder private var torchButton: some View {
         if flashOpen && !recording && cam.hasLight {
-            HStack(spacing: 0) {
+            // (7 Dec, Pulkit: "flash extension card clashes with the zoom slider") the three choices stand upward, in the
+            // side buttons' own column, so nothing reaches across to the zoom
+            VStack(spacing: 0) {
                 ForEach(0..<3, id: \.self) { m in
                     let on = flashMode == m
                     Button {
