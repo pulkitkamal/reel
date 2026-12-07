@@ -158,13 +158,18 @@ static float3 dvTape(texture2d<float> uA, sampler sA, float2 uv, float2 res, flo
     float3 n4 = uA.sample(sA, uv - float2(px.x, 0.0)).xyz + uA.sample(sA, uv + float2(px.x, 0.0)).xyz
               + uA.sample(sA, uv - float2(0.0, px.y)).xyz + uA.sample(sA, uv + float2(0.0, px.y)).xyz;
     float y = dot(c0, L);
-    y += (y - dot(n4, L) * 0.25) * 0.9;                             // the camcorder's sharpening: bright rims on edges
-    float3 col = y + (cs - dot(cs, L)) * 1.12;                      // the shared colour, a little richer, as DV's was
-    float hi = smoothstep(0.80, 0.96, y);                           // video burns to white quickly
-    col = mix(col, float3(1.0), hi * 0.85);
-    col = min(col * 1.04, float3(1.0));
-    float2 blk = floor(p / 8.0);                                    // the squeeze's 8 x 8 blocks, a hair apart, each frame anew
-    col += (hash12(blk + floor(t * 30.0)) - 0.5) * 0.018;
+    y += (y - dot(n4, L) * 0.25) * 0.5;                             // the camcorder's sharpening: a modest rim on edges
+    float3 col = y + (cs - dot(cs, L)) * 1.08;                      // the shared colour, a little richer, as DV's was
+    // (7 Dec, Pulkit: "looks like emulation") only the brightest parts clip, as a small video chip did; a lit wall keeps detail
+    float hi = smoothstep(0.9, 1.0, y);
+    col = mix(col, float3(1.0), hi * 0.7);
+    // the chip's own noise: fine, in the shadows, new each frame and never sliding (the 8 x 8 blocks drifted corner to corner,
+    // which no camera does: gone)
+    float f = floor(t * 30.0);
+    float2 seed = p + float2(f * 17.13, f * 41.77);
+    float sh = (1.0 - y) * (1.0 - y);
+    col += (hash12(seed) - 0.5) * 0.045 * sh;
+    col += (float3(hash12(seed + 3.1), 0.0, hash12(seed + 7.7)) - 0.5) * 0.02 * sh;   // a little colour in the dark noise
     return clamp(col, 0.0, 1.0);
 }
 
