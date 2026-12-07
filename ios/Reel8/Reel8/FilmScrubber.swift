@@ -14,6 +14,10 @@ struct FilmScrubber: View {
     var locked: Bool = false
     var onLocked: () -> Void = {}
     var onTapCurrent: () -> Void = {}
+    /// (7 Dec, Pulkit: "edit can appear next to ember after a second or two, then pressing this acts as editing") when set,
+    /// the chosen one's icon turns into this sign once the strip has been still a moment; a tap on the chosen one then edits
+    var editIcon: String? = nil
+    @State private var showEdit = false
     /// (6 Dec, Pulkit: "the burst, photo, and video toggle doesn't follow our magnetic snapping") the same strip for Easy's
     /// ways of shooting: those not chosen show only their sign; the chosen one its sign and name in the pill
     var iconsOnly = false
@@ -119,6 +123,12 @@ struct FilmScrubber: View {
                 .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
                 .frame(width: 14, height: 14)
                 .frame(width: 16, height: 20)
+        } else if let e = editIcon, showEdit, i == index {
+            Image(systemName: e)
+                .font(R8.iconSmall)
+                .foregroundStyle(R8.accent)
+                .frame(width: 16, height: 20)
+                .transition(.opacity.combined(with: .scale(scale: 0.6)))
         } else {
             Image(systemName: icons.indices.contains(i) ? icons[i] : "film")
                 .font(R8.iconSmall)
@@ -244,6 +254,15 @@ struct FilmScrubber: View {
             .accessibilityAction(named: "Settings") { onTapCurrent() }
         }
         .frame(height: Self.height)
+        // the edit sign comes in once the strip has been still for a moment, and goes as soon as a finger moves it
+        .task(id: "\(index) \(touching) \(locked)") {
+            guard editIcon != nil else { return }
+            if showEdit { withAnimation(.easeOut(duration: 0.15)) { showEdit = false } }
+            guard !touching, !locked else { return }
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { showEdit = true }
+        }
     }
 
     func name(_ i: Int, color: Color) -> some View {

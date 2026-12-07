@@ -876,7 +876,8 @@ struct ContentView: View {
                                         else if ls.indices.contains(i - vis.count) { lutNow = ls[i - vis.count].id; recipeNow = "" }
                                     }),
                      locked: recording,
-                     onLocked: { say("Stop recording to change film.") }, onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true } })
+                     onLocked: { say("Stop recording to change film.") }, onTapCurrent: { openEdit() },
+                     editIcon: "slider.horizontal.3")
     }
 
     /// (5 Dec, Pulkit: "aspect ratio selector on the left - flash on right") The picture's shape, on the picture's bottom
@@ -1752,7 +1753,7 @@ struct ContentView: View {
                         .offset(x: lefts[i] + shift)
                         // (7 Dec) with the plain shutter a tap here only chooses a look; in the kept pill layout the middle one shoots
                         .onTapGesture {
-                            if on { if !Self.plainShutter { shutterTap() } }
+                            if on { if !Self.plainShutter { shutterTap() } else { openEdit() } }   // (7 Dec) the chosen look: tap to edit
                             else { tick(); withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = it.id } }
                         }
                         .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
@@ -1867,6 +1868,7 @@ struct ContentView: View {
     static let liveLookPics = false
     static let sharePill = false
     static let shootHint = false                        // (6 Dec) the welcome's "Tap to shoot" says it; the ring shows it                        // (6 Dec, Pulkit: "Remove the share pill")
+    @State private var lookEditShown = false             // (7 Dec) the chosen look's edit sign, shown once the row has been still
     @State private var undoShot: Shot?                  // (7 Dec, quality of life) the shot just taken, for a few seconds: Undo
     @State private var shareURL: URL?                   // (6 Dec) the shot just saved, offered for sharing for a few seconds
     @State private var shareToken = 0
@@ -1940,9 +1942,16 @@ struct ContentView: View {
                     .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
             }
             if on && Self.colourLooks && Self.plainShutter {  // (7 Dec) the chosen look says its name, so you always know which it is
-                Text(item.id == Self.mineKey ? "Mine" : item.name).font(R8.small).foregroundStyle(.white)
-                    .lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 10)
-                    .shadow(color: .black.opacity(0.6), radius: 3)
+                HStack(spacing: 6) {
+                    Text(item.id == Self.mineKey ? "Mine" : item.name).font(R8.small).foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    if lookEditShown && !recording {        // (7 Dec) after a moment the chosen look offers Edit: tap it
+                        Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(R8.accent)
+                            .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                    }
+                }
+                .padding(.horizontal, 10)
+                .shadow(color: .black.opacity(0.6), radius: 3)
             }
         }
         .frame(width: iw, height: ih)
@@ -2470,7 +2479,7 @@ struct ContentView: View {
             // change; the shutter row goes last, nearest the thumb
             VStack(spacing: 16) {
             HStack(spacing: 8) {
-                editButton
+                // (7 Dec, Pulkit) Edit lives on the chosen film or look now: its sign appears there after a moment
                 if cardPage == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9))) }   // looks for this light, with the looks
                 Spacer(minLength: 0)
                 pageSwitch      // (7 Dec, Pulkit: "maybe looks can be a button instead of sliding") tap Camera or Looks
@@ -2503,6 +2512,10 @@ struct ContentView: View {
         } else {
             lookFramesRow.frame(height: 100)
         }
+    }
+    private func openEdit() {
+        guard !recording else { say("Stop recording to edit."); return }
+        tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }
     }
     /// (7 Dec, Pulkit: "the edit option is missing") the sliders for whatever is on: the look, or the camera and film
     private var editButton: some View {
@@ -2906,6 +2919,13 @@ struct ContentView: View {
     private var qolWatch: some View {
         Color.clear
             // (7 Dec, quality of life) a new shot: for four seconds the gallery button offers Undo
+            .task(id: "\(lookCentre ?? lookNowID) \(frameDrag == nil)") {
+                if lookEditShown { withAnimation(.easeOut(duration: 0.15)) { lookEditShown = false } }
+                guard frameDrag == nil else { return }
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard !Task.isCancelled else { return }
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { lookEditShown = true }
+            }
             .onChange(of: shots.list.first?.id) { _, _ in
                 guard let f = shots.list.first, f.date > Date().addingTimeInterval(-6) else { return }
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { undoShot = f }
