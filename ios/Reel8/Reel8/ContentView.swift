@@ -2530,6 +2530,7 @@ struct ContentView: View {
                 // (7 Dec, Pulkit) Edit lives on the chosen film or look now: its sign appears there after a moment
                 if cardPage == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9))) }   // looks for this light, with the looks
                 Spacer(minLength: 0)
+                if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
                 pageSwitch      // (7 Dec, Pulkit: "maybe looks can be a button instead of sliding") tap Camera or Looks
             }
             .padding(.horizontal, 4)
@@ -3047,6 +3048,42 @@ struct ContentView: View {
                 }
         }
         .frame(height: 56, alignment: .bottom)
+    }
+    /// (7 Dec, Pulkit: quick save on the main screen, "on the left side of camera and looks") shown only once something
+    /// has changed: a look you've edited, or your own settings moved from where they start
+    private var canQuickSave: Bool {
+        if lookRecipeNow != nil { return lookEdited }
+        return !RecipeCode.values(look).isEmpty
+    }
+    private var quickSavePill: some View {
+        Button { quickSave() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "bookmark").font(R8.iconSmall).foregroundStyle(R8.accent)
+                Text("Save").font(R8.body).kerning(R8.bodyKern).foregroundStyle(R8.text)
+            }
+            .padding(.horizontal, 16).frame(height: R8.round)
+            .containerGlass(Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Save these settings as a new look")
+    }
+    /// one tap: the camera, film and settings become a new look, named after what it started from ("Ember 1")
+    private func quickSave() {
+        guard !recording else { return }
+        let base = (lookRecipeNow?.name ?? film.name).capitalized
+        let taken = Set(RecipeBox.load().map { $0.name })
+        var k = 1
+        while taken.contains("\(base) \(k)") { k += 1 }
+        let r = Recipe(name: "\(base) \(k)", film: film.id, vals: RecipeCode.values(look), cam: camID)
+        var all = RecipeBox.load(); all.insert(r, at: 0); RecipeBox.save(Array(all.prefix(RecipeBox.most)))
+        Haptics.shutter()
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            savedLooks = RecipeBox.load()
+            recipeNow = r.id.uuidString
+            lookCentre = recipeNow
+        }
+        say("Saved as \(r.name) in Looks")
     }
     private func saveLook() {
         let name = RecipeCode.clean(newLookName)
