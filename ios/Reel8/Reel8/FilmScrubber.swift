@@ -18,6 +18,11 @@ struct FilmScrubber: View {
     /// the chosen one's icon turns into this sign once the strip has been still a moment; a tap on the chosen one then edits
     var editIcon: String? = nil
     @State private var showEdit = false
+    /// (7 Dec, Pulkit: "setting pill inside the filter pill") 0...1: how far the small edit pill has come into the chosen pill
+    var editK: CGFloat = 0
+    static let editRoom: CGFloat = 30
+    func edited(_ k: CGFloat) -> FilmScrubber { var c = self; c.editK = k; return c }
+    func editW(_ i: Int) -> CGFloat { i == index ? Self.editRoom * editK : 0 }
     /// (6 Dec, Pulkit: "the burst, photo, and video toggle doesn't follow our magnetic snapping") the same strip for Easy's
     /// ways of shooting: those not chosen show only their sign; the chosen one its sign and name in the pill
     var iconsOnly = false
@@ -61,7 +66,7 @@ struct FilmScrubber: View {
     static let signW: CGFloat = 16
     /// an item's width outside the pill, and what it gains inside it
     func base(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? Self.signW : t[i] }
-    func extra(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? (6 + t[i]) * nameK + 2 * Self.pillPad : 2 * Self.pillPad + iconRoom }
+    func extra(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? (6 + t[i]) * nameK + 2 * Self.pillPad : 2 * Self.pillPad + iconRoom + editW(i) }
     /// Centre of each name along the strip, with the pill's extra room given to whichever name is under it.
     /// (6 Dec, Pulkit: "too much blank space on the right") the icons-only strip, when all of it fits, spreads its
     /// signs evenly across the whole capsule instead of bunching them on the left.
@@ -110,11 +115,11 @@ struct FilmScrubber: View {
     /// where name i sits: moved right by half the icon's room as it comes into the pill, so icon and name stay centred
     func nameX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat {
         if iconsOnly { let k = share(i, f) * nameK, w = Self.signW + (6 + t[i]) * k; return c[i] - w / 2 + Self.signW + 6 + t[i] / 2 }
-        return c[i] + iconRoom * share(i, f) / 2
+        return c[i] + iconRoom * share(i, f) / 2 - editW(i) * share(i, f) / 2
     }
     func iconX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat {
         if iconsOnly { let k = share(i, f) * nameK, w = Self.signW + (6 + t[i]) * k; return c[i] - w / 2 + Self.signW / 2 }
-        return c[i] - (t[i] + iconRoom * share(i, f)) / 2 + 8
+        return c[i] - (t[i] + iconRoom * share(i, f)) / 2 + 8 - editW(i) * share(i, f) / 2
     }
     @ViewBuilder func icon(_ i: Int, color: Color = R8.accent) -> some View {
         if dots.indices.contains(i), !dots[i].isEmpty {
@@ -123,12 +128,6 @@ struct FilmScrubber: View {
                 .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
                 .frame(width: 14, height: 14)
                 .frame(width: 16, height: 20)
-        } else if let e = editIcon, showEdit, i == index {
-            Image(systemName: e)
-                .font(R8.iconSmall)
-                .foregroundStyle(R8.accent)
-                .frame(width: 16, height: 20)
-                .transition(.opacity.combined(with: .scale(scale: 0.6)))
         } else {
             Image(systemName: icons.indices.contains(i) ? icons[i] : "film")
                 .font(R8.iconSmall)
@@ -159,7 +158,7 @@ struct FilmScrubber: View {
             let dir: CGFloat = follow ? -1 : 1
             let step = follow && n > 1 ? max(20, (c[n - 1] - c[0]) / CGFloat(n - 1)) : spacing
 
-            StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, k: nameK, size: g.size)
+            StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, k: nameK, e: showEdit && editIcon != nil ? 1 : 0, size: g.size)
             .frame(width: g.size.width, height: g.size.height)        // not clipped: a pressed lens may swell past the strip
             // the icons-only strip clears a little more at an end where its arrow sits, so the arrow has its own room
             .mask(LinearGradient(stops: [.init(color: moreLeft ? .clear : .black, location: 0),
@@ -282,14 +281,15 @@ private struct StripDrawing: View, Animatable {
     var f: CGFloat
     var press: CGFloat                    // 0..1, a finger on the strip (animated, so the lens swells smoothly)
     var k: CGFloat                        // the chosen name's share, animated as it fades
+    var e: CGFloat                        // (7 Dec) the edit pill coming in
     let size: CGSize
-    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
-        get { .init(.init(f, press), k) }
-        set { f = newValue.first.first; press = newValue.first.second; k = newValue.second }
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+        get { .init(.init(f, press), .init(k, e)) }
+        set { f = newValue.first.first; press = newValue.first.second; k = newValue.second.first; e = newValue.second.second }
     }
 
     var body: some View {
-        let s = scrubber.named(k)
+        let s = scrubber.named(k).edited(e)
         let t = s.textW, n = s.names.count
         let c = s.centres(t, f, size.width), shift = s.place(c, t, f, size.width).shift, mid = s.centreAt(c, f) + shift     // the lens rides on the chosen film
         let pw = s.pillWidth(t, f), h = FilmScrubber.pillH
@@ -343,6 +343,19 @@ private struct StripDrawing: View, Animatable {
                 .mask(pill.fill(.black))
                 .layerEffect(ShaderLibrary.r8Lens(.float4(Float(mid), Float(size.height / 2), Float(pw / 2), Float(h / 2)), .float(9), .float(Float(press))),
                              maxSampleOffset: CGSize(width: 24, height: 24))
+                // (7 Dec) the small edit pill, inside the chosen pill's right end
+                if e > 0.01, let sign = s.editIcon {
+                    let d: CGFloat = 26, sh = s.share(s.index, f)
+                    ZStack {
+                        Circle().fill(R8.selectedPillColour)
+                        Circle().strokeBorder(R8.accent.opacity(0.35), lineWidth: 1)
+                        Image(systemName: sign).font(.system(size: 11, weight: .semibold)).foregroundStyle(R8.accent)
+                    }
+                    .frame(width: d, height: d)
+                    .scaleEffect(0.5 + 0.5 * e)
+                    .opacity(Double(e * sh))
+                    .position(x: mid + pw / 2 - 5 - d / 2, y: size.height / 2)
+                }
             }
             .frame(width: size.width, height: size.height)
             .allowsHitTesting(false)

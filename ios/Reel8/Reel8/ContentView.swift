@@ -1946,8 +1946,13 @@ struct ContentView: View {
                     Text(item.id == Self.mineKey ? "Mine" : item.name).font(R8.small).foregroundStyle(.white)
                         .lineLimit(1).minimumScaleFactor(0.7)
                     if lookEditShown && !recording {        // (7 Dec) after a moment the chosen look offers Edit: tap it
-                        Image(systemName: "slider.horizontal.3").font(R8.iconSmall).foregroundStyle(R8.accent)
-                            .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                        ZStack {                              // the same small edit pill as on the chosen film
+                            Circle().fill(R8.selectedPillColour)
+                            Circle().strokeBorder(R8.accent.opacity(0.35), lineWidth: 1)
+                            Image(systemName: "slider.horizontal.3").font(.system(size: 11, weight: .semibold)).foregroundStyle(R8.accent)
+                        }
+                        .frame(width: 26, height: 26)
+                        .transition(.opacity.combined(with: .scale(scale: 0.5)))
                     }
                 }
                 .padding(.horizontal, 10)
