@@ -818,7 +818,7 @@ final class FilmRenderer {
                 // a bar between two points, with pointed ends, as on the lit panels
                 func bar(_ a: CGPoint, _ b: CGPoint) {
                     let dx = b.x - a.x, dy = b.y - a.y, l = max(hypot(dx, dy), 0.001), ux = dx / l, uy = dy / l, nx = -uy * th / 2, ny = ux * th / 2
-                    let a2 = CGPoint(x: a.x + ux * th * 0.6, y: a.y + uy * th * 0.6), b2 = CGPoint(x: b.x - ux * th * 0.6, y: b.y - uy * th * 0.6)
+                    let a2 = CGPoint(x: a.x + ux * th * 0.12, y: a.y + uy * th * 0.12), b2 = CGPoint(x: b.x - ux * th * 0.12, y: b.y - uy * th * 0.12)   // (7 Dec) bars nearly meet, as on the lit panels
                     g.beginPath(); g.move(to: a2); g.addLine(to: CGPoint(x: a2.x + nx + ux * th / 2, y: a2.y + ny + uy * th / 2))
                     g.addLine(to: CGPoint(x: b2.x + nx - ux * th / 2, y: b2.y + ny - uy * th / 2)); g.addLine(to: b2)
                     g.addLine(to: CGPoint(x: b2.x - nx - ux * th / 2, y: b2.y - ny - uy * th / 2))
