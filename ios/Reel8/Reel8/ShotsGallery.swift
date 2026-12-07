@@ -31,6 +31,8 @@ struct ShotsGallery: View {
     private var chosen: [Shot] { shots.list.filter { picked.contains($0.id) } }
 
     // (5 Dec, Pulkit: "filter by, sort by, date of shoot, type of film used") one button, one menu
+    /// (7 Dec, quality of life) a film counter: how many shots were taken today
+    private var todayCount: Int { shots.list.filter { Calendar.current.isDateInToday($0.date) }.count }
     @State private var space = ""                   // (5 Dec, audit 12) how much room the shots take, beside their count
     @State private var oldestFirst = false
     @State private var kind = 0                     // 0 all, 1 photos, 2 clips
@@ -217,7 +219,7 @@ struct ShotsGallery: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Gallery").font(.title2.weight(.semibold))
                         Text(selecting ? (picked.isEmpty ? "Tap or drag across shots" : "\(picked.count) selected")
-                                       : (shots.list.isEmpty ? "Nothing yet" : filtering ? "\(shown.count) of \(shots.list.count) shots" : (shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots") + (space.isEmpty ? "" : " · \(space)")))
+                                       : (shots.list.isEmpty ? "Nothing yet" : filtering ? "\(shown.count) of \(shots.list.count) shots" : (shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots") + (todayCount > 0 ? " · \(todayCount) today" : "") + (space.isEmpty ? "" : " · \(space)")))
                             .font(.footnote).foregroundStyle(selecting && !picked.isEmpty ? R8.accent : R8.text.opacity(0.55))
                     }
                     Spacer()

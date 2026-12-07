@@ -258,6 +258,17 @@ struct ContentView: View {
             if z > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { let c = min(zoomMax, max(zoomMin, CGFloat(z))); zoom = c; cam.setZoom(c) } }
         }
         .onChange(of: zoom) { _, z in UserDefaults.standard.set(Double(z), forKey: "zoomLast") }
+        // (7 Dec, quality of life) a new shot: for four seconds the gallery button offers Undo
+        .onChange(of: shots.list.first?.id) { _, _ in
+            guard let f = shots.list.first, f.date > Date().addingTimeInterval(-6) else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { undoShot = f }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if undoShot?.id == f.id { withAnimation(.easeOut(duration: 0.25)) { undoShot = nil } } }
+        }
+        // (7 Dec, quality of life) battery saver: Low Power Mode, or under 20% and not charging, lightens the film's work
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in saverCheck() }
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in saverCheck() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in DispatchQueue.main.async { saverCheck() } }
+        .task { UIDevice.current.isBatteryMonitoringEnabled = true; saverCheck() }
         .task { await darkWatch() }
         // (7 Dec, sideways shooting) the way the phone is held is noted for the next photo or clip; a clip keeps the way it started
         .onChange(of: phoneTurn.value) { _, v in if !recording { UserDefaults.standard.set(v, forKey: "shootTurn") } }
@@ -1848,6 +1859,7 @@ struct ContentView: View {
     static let liveLookPics = false
     static let sharePill = false
     static let shootHint = false                        // (6 Dec) the welcome's "Tap to shoot" says it; the ring shows it                        // (6 Dec, Pulkit: "Remove the share pill")
+    @State private var undoShot: Shot?                  // (7 Dec, quality of life) the shot just taken, for a few seconds: Undo
     @State private var shareURL: URL?                   // (6 Dec) the shot just saved, offered for sharing for a few seconds
     @State private var shareToken = 0
     private func offerShare(_ shot: Shot?) {
@@ -2869,6 +2881,34 @@ struct ContentView: View {
         say("Saved. It is with the circles now")
     }
 
+    private func saverCheck() {
+        let d = UIDevice.current, b = d.batteryLevel, charging = d.batteryState == .charging || d.batteryState == .full
+        FilmRenderer.saver = ProcessInfo.processInfo.isLowPowerModeEnabled || (b >= 0 && b < 0.2 && !charging)
+    }
+    /// (7 Dec, quality of life) "Undo" over the gallery button for four seconds after a shot: it goes to Recently deleted
+    @ViewBuilder private var undoPill: some View {
+        if let u = undoShot, !recording {
+            Button {
+                tick(); shots.delete(u)
+                withAnimation(.easeOut(duration: 0.2)) { undoShot = nil }
+                say("Moved to Recently deleted")
+            } label: {
+                Text("Undo").font(R8.small).foregroundStyle(R8.accent)
+                    .padding(.horizontal, 10).frame(height: 26)
+                    .background(Capsule().fill(R8.selectedPillColour))
+            }
+            .buttonStyle(GlassPress())
+            .fixedSize()
+            .offset(y: -40)
+            .transition(.scale(scale: 0.7).combined(with: .opacity))
+            .accessibilityLabel("Undo the last shot")
+        }
+    }
+    /// (7 Dec, quality of life) hold the gallery button: the last shot, big, without opening the gallery
+    private func peekImage(_ s: Shot) -> UIImage? {
+        if s.isPhoto, let im = UIImage(contentsOfFile: s.url.path) { return im }
+        return s.thumb
+    }
     private var shotsButton: some View {
         Button {
             // (5 Dec) while filming this is the pause button: Shots cannot open then (the clip went on behind the card)
@@ -2896,6 +2936,17 @@ struct ContentView: View {
         // (6 Dec, Pulkit's screenshot: an empty ring) the newest shot's small picture is asked for here too, not only
         // when Gallery closes, so the button always shows it
         .task(id: shots.list.first?.id) { if let f = shots.list.first, f.thumb == nil { shots.wantThumb(f) } }
+        .overlay(alignment: .top) { undoPill }
+        .contextMenu {
+            if let f = shots.list.first, !recording {
+                Button("Open gallery", systemImage: "photo.on.rectangle") { showShots = true }
+                Button("Delete", systemImage: "trash", role: .destructive) { shots.delete(f); say("Moved to Recently deleted") }
+            }
+        } preview: {
+            if let f = shots.list.first, let im = peekImage(f) {
+                Image(uiImage: im).resizable().scaledToFit().frame(maxWidth: 360, maxHeight: 480)
+            } else { Color.black.frame(width: 1, height: 1) }
+        }
         .accessibilityLabel(recording ? (paused ? "Go on recording" : "Pause recording") : "Open clips and photos")
     }
     private var flipButton: some View {

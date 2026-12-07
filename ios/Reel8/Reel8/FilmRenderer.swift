@@ -283,6 +283,8 @@ final class FilmRenderer {
     private var lastCheck = 0.0
     /// the phone is hot: lighter work until it cools (see camFrame)
     private var easy = false
+    /// (7 Dec, quality of life) set on the main thread: Low Power Mode, or battery under 20% and not charging
+    static var saver = false
     static let speedLog = false      // speed lines in Xcode's console (3 Dec lag hunt)
     static let mathsCheck = false    // quick vs full-precision maths, pass by pass (3 Dec: final picture at most 1/255 apart in 0.04% of values)
     // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
@@ -361,7 +363,7 @@ final class FilmRenderer {
             // left for the buttons and animations. While the phone is hot each film frame is made from one camera
             // picture instead of two or three mixed, which takes about a third of the work away. Moving things lose a
             // little of their smear until it cools. It never changes in the middle of a clip.
-            if !(recorder?.isRecording ?? false) { easy = ProcessInfo.processInfo.thermalState.rawValue >= 1 }      // from "warm" on, so it seldom reaches hot at all
+            if !(recorder?.isRecording ?? false) { easy = ProcessInfo.processInfo.thermalState.rawValue >= 1 || Self.saver }   // (7 Dec) or the battery saver      // from "warm" on, so it seldom reaches hot at all
             // (6 Dec, lag hunt: the speed lines showed the chip 129% busy with the phone cool, and blending the camera
             // pictures was the largest single cost) The picture on the screen is now always made from one camera picture.
             // Clips still blend them, for the movement's smear, unless the phone was warm as the clip began.
