@@ -2843,8 +2843,9 @@ struct ContentView: View {
                 .foregroundStyle(R8.text)
                 HStack(spacing: 4) {
                     ForEach(0..<2, id: \.self) { i in
-                        Capsule().fill(p == i ? R8.accent : R8.text.opacity(0.3))
-                            .frame(width: p == i ? 14 : 6, height: 6)
+                        // (8 Dec, Pulkit: "make these muted, too much attention") quiet greys, no orange
+                        Capsule().fill(R8.text.opacity(p == i ? 0.45 : 0.18))
+                            .frame(width: p == i ? 10 : 5, height: 5)
                     }
                 }
             }
