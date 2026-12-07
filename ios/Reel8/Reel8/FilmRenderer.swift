@@ -699,7 +699,7 @@ final class FilmRenderer {
         if (inst || tape || stp != nil), gpu.has("mark") {
             let mid = gpu.target("premark", W, H)
             _ = gpu.use("film", U); gpu.draw(mid)
-            gpu.bind(0, mid.tex); gpu.bind(1, stp?.tex ?? noiseTex)
+            gpu.bind(0, mid.tex); gpu.bind(1, inst ? (paperTex ?? noiseTex) : (stp?.tex ?? noiseTex))   // instant: the paper's own texture
             let fw = stp?.w ?? 0.4, aspect = stp?.aspect ?? 4
             let bw = Float(fw), bh = bw * Float(W) / (aspect * Float(H))
             let left = stp?.left ?? false
@@ -779,6 +779,15 @@ final class FilmRenderer {
 
     /// (7 Dec) the date stamp each camera prints, drawn once a minute into a small picture: its words, colours and glow.
     /// w: its width as a part of the picture's; aspect: its width over height; left: in the bottom left, else bottom right.
+    /// (7 Dec) the instant frame's paper: a real paper scan, Paper001 from ambientCG (CC0), turned into a grey
+    /// detail map (paper_instant.png); the frame's cream colour stays ours
+    private lazy var paperTex: MTLTexture? = {
+        guard let url = Bundle.main.url(forResource: "paper_instant", withExtension: "png"),
+              let t = try? MTKTextureLoader(device: device).newTexture(URL: url, options: [.SRGB: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue]) else { return nil }
+        gpu.register(t, .clamp)
+        return t
+    }()
+
     private var stampCache: (key: String, tex: MTLTexture, w: Double, aspect: Float, left: Bool, kind: Float)?
 
     /// (7 Dec, Pulkit: "ours look digital... i want hyper realism") Each date is made the way the real camera made it.

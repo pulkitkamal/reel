@@ -4,6 +4,8 @@ spektrafilm, by Andrea Volpato
 Film colour and print tables made with spektrafilm. Licensed CC BY-SA 4.0
 (https://creativecommons.org/licenses/by-sa/4.0/).
 
+Paper001, from ambientCG (https://ambientcg.com), CC0 1.0: the paper texture of the instant frame.
+
 ntsc-rs, by valadaptive (https://github.com/ntsc-rs/ntsc-rs)
 The VHS camera's tape simulation (filter numbers, head switching, tracking noise, edge wave and noise settings)
 follows ntsc-rs, rewritten for Metal in web_mark.msl.
