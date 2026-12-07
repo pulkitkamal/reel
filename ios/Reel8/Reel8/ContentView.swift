@@ -495,10 +495,17 @@ struct ContentView: View {
                             .accessibilityElement(children: .combine)
                         }
                     }
+                    .overlay {                                           // (7 Dec, creative director) a new look says its name, like a title card
+                        if let n = lookTitle {
+                            Text(n).font(.title2.weight(.semibold)).foregroundStyle(.white)
+                                .shadow(color: .black.opacity(0.75), radius: 8, y: 1)
+                                .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                                .allowsHitTesting(false).id(n)
+                        }
+                    }
                     .overlay(alignment: .bottom) {                       // (7 Dec, Pulkit's drawing) the ways to shoot, on frosted glass
-                        if pagedOn {
-                            easyControlRow.frame(maxWidth: waysShown.count > 3 ? 230 : CGFloat(waysShown.count) * 58 + 16)
-                                .padding(.horizontal, 4).containerGlass(Capsule())
+                        if pagedOn {                                     // (7 Dec, Pulkit: "no fill") no glass behind them; after the aperture button
+                            easyControlRow.padding(.leading, 56).padding(.horizontal, 12)
                                 .padding(.bottom, 12).transition(.opacity)
                         }
                     }
@@ -521,7 +528,7 @@ struct ContentView: View {
                             zoomPills.frame(width: CGFloat(zoomShown.count) * 56 + 8).padding(.bottom, 12).transition(.opacity)
                         }
                     }
-                    .overlay(alignment: .bottomTrailing) { zoomStack }  // (7 Dec, Pulkit: "move the zoom to right side", "all the way to 4x")
+                    .overlay(alignment: .bottomTrailing) { zoomStack.padding(.bottom, pagedOn ? 52 : 0) }   // (7 Dec) above the ways to shoot  // (7 Dec, Pulkit: "move the zoom to right side", "all the way to 4x")
                     .overlay(alignment: .bottom) {                       // (6 Dec) just saved: Share for a few seconds, without opening Gallery
                         if Self.sharePill, let u = shareURL, !recording, !showMore, !developing {   // (6 Dec, Pulkit) off
                             ShareLink(item: u) {
@@ -1432,9 +1439,11 @@ struct ContentView: View {
         guard items.indices.contains(j) else { Haptics.tick(); return }
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { lookCentre = items[j].id }
         tick()
+        if Self.pagedCard { showLookTitle(items[j].name) }   // (7 Dec) a swipe on the picture names the look, on either page
     }
     private func putOnLook(_ id: String) {
         guard id != lookNowID, !recording else { return }
+        if Self.pagedCard, let n = ringItems.first(where: { $0.id == id })?.name { showLookTitle(n) }
         if lookNowID == Self.mineKey {                     // leaving your own settings: keep them for the way back
             let mine = Recipe(id: Self.mineID, name: "Mine", film: film.id, vals: RecipeCode.values(look), cam: camID)
             if let d = try? JSONEncoder().encode(mine) { UserDefaults.standard.set(d, forKey: "mineLook") }
@@ -1940,7 +1949,12 @@ struct ContentView: View {
             lookFramesRow.transition(.opacity.combined(with: .scale(scale: 0.96)))
         }
     }
-    private var filmCapsule: some View {
+    private var filmCapsule: some View { filmCapsuleBody.containerGlass(Capsule()) }
+    /// (7 Dec, Pulkit: "i wanted this to be darker") the rows in the card sit on near-black, not glass
+    private var darkRow: some View {
+        Capsule().fill(Color.black.opacity(0.7)).overlay(Capsule().strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
+    }
+    private var filmCapsuleBody: some View {
         HStack(spacing: 0) {
             filmStrip.tipAnchor("strip")
             if !recording {
@@ -1950,7 +1964,6 @@ struct ContentView: View {
         }
         .padding(.horizontal, 4)
         .frame(height: R8.round)
-        .containerGlass(Capsule())
     }
     /// the gallery, the swap, the shutter, the look's settings, the flip: five round things, the shutter in the middle
     private var shutterRow: some View {
@@ -2122,6 +2135,17 @@ struct ContentView: View {
         return (names.compactMap(byName), "Suggested for: " + why.lowercased())
     }
 
+    @State private var lookTitle: String?
+    @State private var lookTitleTimer: DispatchWorkItem?
+    /// (7 Dec, Pulkit: "only in the looks mode", and when the picture is swiped) the name shows for a moment, then fades
+    private func showLookTitle(_ n: String) {
+        withAnimation(.easeOut(duration: 0.18)) { lookTitle = n }
+        lookTitleTimer?.cancel()
+        let w = DispatchWorkItem { withAnimation(.easeOut(duration: 0.5)) { lookTitle = nil } }
+        lookTitleTimer = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1, execute: w)
+    }
+
     // MARK: - (7 Dec, Pulkit's drawing) Each camera offers only the ways to shoot that suit it: Instant and Disposable take
     // photos, VHS films, MiniDV does both, the rest do everything. Picking a camera that can't do the current way moves to its first.
     private var waysShown: [(id: String, note: Int, name: String, icon: String)] {
@@ -2152,8 +2176,8 @@ struct ContentView: View {
                 let w = g.size.width
                 HStack(spacing: 0) {
                     VStack(spacing: 8) {
-                        cameraRow.padding(.horizontal, 4).frame(height: R8.round).containerGlass(Capsule())
-                        filmCapsule
+                        cameraRow.padding(.horizontal, 4).frame(height: R8.round).background(darkRow)
+                        filmCapsuleBody.background(darkRow)
                     }
                     .frame(width: w)
                     .opacity(cardPage == 0 ? 1 : 0.35)
@@ -2165,9 +2189,14 @@ struct ContentView: View {
             .frame(height: 96)
             .clipShape(Rectangle().inset(by: -6))
             bottomRow
+            HStack {
+                editButton
+                Spacer(minLength: 0)
+                pageDots
+            }
+            .padding(.horizontal, 4)
         }
-        .padding(12).padding(.bottom, 6)
-        .overlay(alignment: .bottomTrailing) { pageDots.padding(.trailing, 18).padding(.bottom, 12) }
+        .padding(12)
         .containerGlass(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .contentShape(Rectangle())
         .gesture(
@@ -2195,8 +2224,28 @@ struct ContentView: View {
             }
         }
     }
+    /// (7 Dec, Pulkit: "the edit option is missing") the sliders for whatever is on: the look, or the camera and film
+    private var editButton: some View {
+        Button {
+            guard !recording else { say("Stop recording to edit."); return }
+            tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "slider.horizontal.3").foregroundStyle(R8.accent)
+                Text("Edit").foregroundStyle(R8.text)
+            }
+            .font(R8.small)
+            .padding(.horizontal, 12).frame(height: 30)
+            .background(Capsule().fill(Color.white.opacity(0.08)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Edit \(lookNowName)")
+    }
     private var pageDots: some View {
         HStack(spacing: 6) {
+            Text(cardPage == 0 ? "Looks" : "Camera").font(R8.small).foregroundStyle(R8.text.opacity(0.6))   // (7 Dec, UI/UX) names the other page
+                .contentTransition(.opacity)
             ForEach(0..<2, id: \.self) { i in
                 Capsule().fill(R8.text.opacity(cardPage == i ? 0.8 : 0.3))
                     .frame(width: cardPage == i ? 22 : 8, height: 8)
