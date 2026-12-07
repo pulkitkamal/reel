@@ -1,0 +1,101 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (7 Dec, Pulkit: new cameras) the marks a camera leaves on its picture, drawn last over the finished film picture:
+//   uMark.x  Instant: the white instant-photo frame, with the picture inside it
+//   uMark.y  a date stamp (its words and colours are drawn into uS on the phone; here it is only laid on)
+//   uMark.z  VHS: tape lines (a tracking band that rolls slowly, the noisy strip at the foot, faint scan lines)
+//   uMark.w  time in seconds, for the tape lines to move
+//   uBox     where the stamp sits: left, bottom, width, height, as parts of the picture (bottom = 0)
+//   uRes     the picture's size in dots
+struct UB
+{
+    float4 uMark;
+    float4 uBox;
+    float2 uRes;
+};
+
+struct fs_mark_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_mark_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+static float hash12(float2 p)
+{
+    float3 p3 = fract(float3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uS [[texture(2)]], sampler uASmplr [[sampler(1)]], sampler uSSmplr [[sampler(2)]])
+{
+    fs_mark_out out = {};
+    float2 uv = in.vUv;
+    float2 res = max(v.uRes, float2(1.0));
+    float t = v.uMark.w;
+
+    // ---- VHS: the picture slips sideways a little inside the tracking band and in the foot strip
+    float tape = v.uMark.z;
+    float band = 0.0, foot = 0.0;
+    if (tape > 0.5)
+    {
+        float bc = fract(t * 0.045) * 1.3 - 0.15;                         // the band rolls slowly up the picture
+        band = smoothstep(0.035, 0.0, abs(uv.y - bc));
+        foot = smoothstep(0.035, 0.0, uv.y);                               // head-switching noise along the bottom
+        float row = floor(uv.y * res.y * 0.5);
+        float jit = (hash12(float2(row, floor(t * 30.0))) - 0.5);
+        uv.x += jit * (0.012 * band + 0.02 * foot) + 0.0008 * sin(uv.y * 40.0 + t * 3.0);
+    }
+
+    // ---- Instant: the picture sits inside a cream frame, the foot of the frame wider
+    float inst = v.uMark.x;
+    float3 col;
+    if (inst > 0.5)
+    {
+        float side = 0.06;                                                 // side, as a part of the width
+        float sx = side, sy = side * res.x / res.y;                        // the same thickness in dots on all three sides
+        float footH = 0.22 * res.x / res.y;                                // the wide strip at the bottom
+        float2 lo = float2(sx, footH), hi = float2(1.0 - sx, 1.0 - sy);
+        float2 iuv = (uv - lo) / (hi - lo);
+        float3 paper = float3(0.95, 0.935, 0.90) * (0.985 + 0.03 * hash12(floor(uv * res * 0.5)));
+        if (all(iuv >= 0.0) && all(iuv <= 1.0))
+        {
+            // the picture fills the window without being squashed (cut to fit, as a print would be)
+            float rP = res.x / res.y, rI = (hi.x - lo.x) * res.x / ((hi.y - lo.y) * res.y);
+            float2 s = rI > rP ? float2(1.0, rP / rI) : float2(rI / rP, 1.0);
+            col = uA.sample(uASmplr, 0.5 + (iuv - 0.5) * s).xyz;
+            // a faint shadow where the picture meets the frame
+            float2 e = min(iuv, 1.0 - iuv) * (hi - lo) * res;
+            col *= mix(0.9, 1.0, smoothstep(0.0, 3.0, min(e.x, e.y)));
+        }
+        else col = paper;
+    }
+    else col = uA.sample(uASmplr, uv).xyz;
+
+    if (tape > 0.5)
+    {
+        float n = hash12(float2(floor(in.vUv.x * res.x * 0.5), floor(in.vUv.y * res.y * 0.5) + floor(t * 30.0)));
+        col = mix(col, float3(n), 0.45 * band + 0.6 * foot);
+        col *= 0.95 + 0.05 * sin(in.vUv.y * res.y * 3.14159);              // faint scan lines
+    }
+
+    // ---- the date stamp
+    if (v.uMark.y > 0.5)
+    {
+        float2 q = (in.vUv - v.uBox.xy) / v.uBox.zw;
+        if (all(q >= 0.0) && all(q <= 1.0))
+        {
+            float4 s = uS.sample(uSSmplr, float2(q.x, 1.0 - q.y));         // the stamp was drawn top row first
+            col = mix(col, s.xyz / max(s.w, 0.0001), s.w);
+        }
+    }
+    out.oColor = float4(col, 1.0);
+    return out;
+}

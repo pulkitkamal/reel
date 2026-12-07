@@ -692,7 +692,25 @@ final class FilmRenderer {
         U["uShT"] = .v(ch.shT)
         U["uHiT"] = .v(ch.hiT)
         U["uCh"] = .v(ch.ch)
-        _ = gpu.use("film", U); gpu.draw(nil)
+        // (7 Dec, Pulkit: new cameras) Instant's frame, a date stamp, VHS's tape lines: the film picture goes into a spare
+        // picture first and the marks are laid over it on the way to the screen, so clips and photos carry them too
+        let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
+        let inst = camNow == "instant", tape = camNow == "vhs", st = stamp(for: camNow)
+        if (inst || tape || st != nil), gpu.has("mark") {
+            let mid = gpu.target("premark", W, H)
+            _ = gpu.use("film", U); gpu.draw(mid)
+            gpu.bind(0, mid.tex); gpu.bind(1, st?.tex ?? noiseTex)
+            let fw = st?.w ?? 0.4, aspect = st?.aspect ?? 4
+            let bw = Float(fw), bh = bw * Float(W) / (aspect * Float(H))
+            let left = st?.left ?? false
+            let box: [Float] = [left ? 0.05 : 0.95 - bw, 0.05 * Float(W) / Float(H), bw, bh]
+            _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1),
+                                 "uMark": .v([inst ? 1 : 0, st != nil ? 1 : 0, tape ? 1 : 0, Float(fmod(CACurrentMediaTime(), 600))]),
+                                 "uBox": .v(box), "uRes": .v([Float(W), Float(H)])])
+            gpu.draw(nil)
+        } else {
+            _ = gpu.use("film", U); gpu.draw(nil)
+        }
         frames += 1
         finish(cb: cb, keep: keep, time: time)
     }
@@ -739,6 +757,47 @@ final class FilmRenderer {
         else if st == 1 && now - fxHoldT > 1.2 { b.copy(from: screen, to: hold); fxHoldT = now } // split: a new moment every 1.2 s
         b.copy(from: out, to: screen)
         b.endEncoding()
+    }
+
+    /// (7 Dec) the date stamp each camera prints, drawn once a minute into a small picture: its words, colours and glow.
+    /// w: its width as a part of the picture's; aspect: its width over height; left: in the bottom left, else bottom right.
+    private var stampCache: (key: String, tex: MTLTexture, w: Double, aspect: Float, left: Bool)?
+    private func stamp(for cam: String) -> (tex: MTLTexture, w: Double, aspect: Float, left: Bool)? {
+        guard ["disposable", "minidv", "vhs"].contains(cam) else { return nil }
+        let now = Date(), f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        let text: String, colour: UIColor, glow: UIColor, font: UIFont, left: Bool, w: Double
+        switch cam {
+        case "disposable":                       // the orange numbers of a 90s point-and-shoot: '26 12 7
+            f.dateFormat = "''yy  M  d"; text = f.string(from: now)
+            colour = UIColor(red: 1, green: 0.55, blue: 0.15, alpha: 1); glow = UIColor(red: 1, green: 0.35, blue: 0.05, alpha: 0.9)
+            font = UIFont.monospacedDigitSystemFont(ofSize: 64, weight: .semibold); left = false; w = 0.34
+        case "minidv":                           // a camcorder's date and time in white
+            f.dateFormat = "MMM d yyyy   h:mm a"; text = f.string(from: now).uppercased()
+            colour = .white; glow = UIColor(white: 0, alpha: 0.8)
+            font = UIFont.monospacedDigitSystemFont(ofSize: 56, weight: .medium); left = false; w = 0.5
+        default:                                 // VHS: blocky white, bottom left
+            f.dateFormat = "h:mm a   MMM.dd yyyy"; text = f.string(from: now).uppercased()
+            colour = .white; glow = UIColor(white: 0, alpha: 0.9)
+            font = UIFont.monospacedSystemFont(ofSize: 56, weight: .bold); left = true; w = 0.55
+        }
+        let key = cam + text
+        if let c = stampCache, c.key == key { return (c.tex, c.w, c.aspect, c.left) }
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: colour]
+        let size = (text as NSString).size(withAttributes: attrs)
+        let pad: CGFloat = 16
+        let canvas = CGSize(width: ceil(size.width + pad * 2), height: ceil(size.height + pad * 2))
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1; fmt.opaque = false
+        let img = UIGraphicsImageRenderer(size: canvas, format: fmt).image { ctx in
+            ctx.cgContext.setShadow(offset: .zero, blur: cam == "disposable" ? 10 : 4, color: glow.cgColor)
+            (text as NSString).draw(at: CGPoint(x: pad, y: pad), withAttributes: attrs)
+        }
+        guard let cg = img.cgImage,
+              let tex = try? MTKTextureLoader(device: device).newTexture(cgImage: cg, options: [.SRGB: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue]) else { return nil }
+        gpu.register(tex, .clamp)
+        let aspect = Float(canvas.width / canvas.height)
+        stampCache = (key, tex, w, aspect, left)
+        return (tex, w, aspect, left)
     }
 
     private func finish(cb: MTLCommandBuffer, keep: (CVMetalTexture?, CVMetalTexture?), time: CMTime) {

@@ -24,7 +24,9 @@ enum Vibes {
     // flicker -90, dust -44) and count their grain from 16mm's -44: -34 is a little more grain than plain 16mm.
     private static let icons = ["sparkles", "moon.stars", "sun.haze", "circle", "snowflake", "circle.lefthalf.filled", "moon.haze", "tv",
                                 "photo", "lamp.street", "sun.horizon", "film", "cloud.rain", "leaf", "building.2",
-                                "camera", "beach.umbrella", "cloud.fog", "sparkle", "video"]
+                                "camera", "beach.umbrella", "cloud.fog", "sparkle", "video",
+                                "photo", "heart", "bolt", "party.popper", "sun.max", "moon.stars", "figure.skating", "sofa", "building.2",
+                                "tv", "backward", "moon"]
     // (6 Dec, Pulkit: "keep the fair night, blue hour, sun haze", and of the first five, "a lot of them lean into warm")
     // (7 Dec, Pulkit: "retune the twins") twelve looks pushed apart after the 20-look sheet: grey four, washed two,
     // warm two, plain two, and Night street / Rainy window that did not feel like their names. Round two: the colour
@@ -104,6 +106,35 @@ enum Vibes {
         make(20, "Documentary", film: "VERITA", cam: "16mm",
              ["by": 45, "pc": 25, "fi": -10, "gr": 10, "wo": -60, "fl": -90, "du": -44],
              "Plain and true, like a film crew", Color(red: 0.36, green: 0.36, blue: 0.32), Color(red: 0.78, green: 0.74, blue: 0.66)),
+        // (7 Dec, Pulkit: new cameras) three looks each for Instant, Disposable, MiniDV and VHS; first versions
+        // Instant: soft, creamy, a white frame
+        make(21, "Snapshot", film: "400H", cam: "instant", ["ag": 20, "df": 20, "bl": 15],
+             "Creamy, soft instant colour", Color(red: 0.62, green: 0.70, blue: 0.66), Color(red: 0.95, green: 0.93, blue: 0.86)),
+        make(22, "Pink fade", film: "ROSEL", cam: "instant", ["ag": 45, "df": 25, "bl": 20],
+             "Old instant photo, gone pink", Color(red: 0.72, green: 0.55, blue: 0.60), Color(red: 0.96, green: 0.86, blue: 0.84)),
+        make(23, "Cold flash", film: "100D", cam: "instant", ["pc": 20, "ag": 15, "co": 35],
+             "Blue-white, flash at night", Color(red: 0.40, green: 0.52, blue: 0.66), Color(red: 0.88, green: 0.92, blue: 0.96)),
+        // Disposable: grain, dark corners, a date stamp
+        make(24, "Party", film: "GOLD", cam: "disposable", ["pc": 35, "co": 45, "gr": 50],
+             "Flash, grain, warm faces", Color(red: 0.55, green: 0.30, blue: 0.14), Color(red: 0.98, green: 0.78, blue: 0.40)),
+        make(25, "Holiday", film: "C200", cam: "disposable", ["pc": 25, "co": 30, "gr": 35, "bl": 15],
+             "Sunny trip, bright colour", Color(red: 0.20, green: 0.48, blue: 0.62), Color(red: 0.96, green: 0.84, blue: 0.52)),
+        make(26, "Night out", film: "P800", cam: "disposable", ["pu": 40, "gr": 70, "co": 50, "ha": 35],
+             "Dark, grainy, glowing lights", Color(red: 0.14, green: 0.12, blue: 0.16), Color(red: 0.86, green: 0.48, blue: 0.24)),
+        // MiniDV: crisp 2000s video
+        make(27, "Skate tape", film: "EKTAR", cam: "minidv", ["ed": 75, "pc": 30, "se": 30],
+             "Crisp, punchy, sharp edges", Color(red: 0.18, green: 0.22, blue: 0.28), Color(red: 0.86, green: 0.62, blue: 0.30)),
+        make(28, "Family video", film: "CHAI", cam: "minidv", ["ed": 45, "se": 40, "bl": 15],
+             "Warm living-room video", Color(red: 0.50, green: 0.34, blue: 0.20), Color(red: 0.94, green: 0.78, blue: 0.56)),
+        make(29, "Mall", film: "MATCHA", cam: "minidv", ["ed": 55, "se": 35, "fi": -15],
+             "Cool, teal, fluorescent", Color(red: 0.24, green: 0.44, blue: 0.44), Color(red: 0.78, green: 0.90, blue: 0.86)),
+        // VHS: soft, bleeding colour, tape lines
+        make(30, "Home tape", film: "200T", cam: "vhs", ["se": 75, "lf": 45, "gr": 35],
+             "Soft home video", Color(red: 0.26, green: 0.36, blue: 0.44), Color(red: 0.80, green: 0.78, blue: 0.70)),
+        make(31, "Rewind", film: "ROSEL", cam: "vhs", ["se": 80, "lf": 50, "ag": 40],
+             "Worn tape, faded pink", Color(red: 0.56, green: 0.42, blue: 0.48), Color(red: 0.92, green: 0.80, blue: 0.80)),
+        make(32, "Late night", film: "NOCTAR", cam: "vhs", ["se": 70, "lf": 45, "gr": 45, "ha": 30],
+             "Blue late-night tape", Color(red: 0.12, green: 0.14, blue: 0.36), Color(red: 0.62, green: 0.48, blue: 0.86)),
     ]
     // (7 Dec, clean-up) the trial looks (Home movie A-C, Daydream A-C, Grey morning A-C) are gone; the picks live above
 }
