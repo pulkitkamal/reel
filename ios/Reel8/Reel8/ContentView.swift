@@ -512,6 +512,24 @@ struct ContentView: View {
                     }
                     .animation(.easeOut(duration: 0.2), value: dialShown)
                     .overlay(alignment: .top) { finderControls.padding(12) }         // 18 fps and the torch in the top corners
+                    // (7 Dec, Pulkit: "brightness and contrast nos ... on the screen all the time, faded on top left and right. c20, e-1")
+                    // contrast on the left (its slide's side), light on the right, quiet white numbers
+                    .overlay(alignment: .top) {
+                        if !showMore && !developing {
+                            HStack {
+                                Text(Self.contrastWord(look.contrast))
+                                Spacer()
+                                Text(Self.lightWord(look.ev))
+                            }
+                            .font(R8.body.weight(.medium).monospacedDigit()).kerning(R8.bodyKern)
+                            .foregroundStyle(.white.opacity(0.45))
+                            .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
+                            .contentTransition(.numericText())
+                            .padding(.horizontal, 18).padding(.top, 14)
+                            .allowsHitTesting(false)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
                     // (5 Dec, Pulkit) the camera and film row left the picture: it sits under it now, above the zoom row,
                     // and the dark fade that stood behind it went with it. The picture is clear to its foot.
                     // (4 Dec) where the two finger tips point: the right side for light, the middle for holding
@@ -723,6 +741,15 @@ struct ContentView: View {
         .frame(maxHeight: .infinity)
     }
 
+    /// (7 Dec) the corner numbers: "C20", "C−15", "E−1", "E0.5"
+    static func contrastWord(_ c: Float) -> String {
+        let n = Int((c * 100).rounded()); return n < 0 ? "C−\(-n)" : "C\(n)"
+    }
+    static func lightWord(_ e: Float) -> String {
+        let t = (abs(e) * 10).rounded() / 10
+        let v = t == t.rounded() ? String(Int(t)) : String(format: "%.1f", t)
+        return e < -0.04 ? "E−" + v : "E" + v
+    }
     private func slid(_ s: PreviewUIView.Slide, _ d: Float) {
         let before = s == .contrast ? look.contrast : look.ev
         defer { slideHaptic(s, before, s == .contrast ? look.contrast : look.ev) }
