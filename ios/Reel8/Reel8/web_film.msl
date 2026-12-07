@@ -449,7 +449,10 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     {
         float3 param_11 = pow(fast::clamp(cl, float3(0.0), float3(1.0)), float3(0.4545454680919647216796875));
         float3 _1131 = lut3(param_11, uLut, uLutSmplr);
-        g = _1131 + 0.18 * _1131 * _1131 * _1131;   // (3 Dec) the tables stop near 80% grey: let the brightest parts reach close to white
+        // (3 Dec) the tables stop near 80% grey: let the brightest parts reach close to white. (7 Dec) on brightness, all colours
+        // together: done colour by colour it pushed red past white first and turned bright skies and lamps orange
+        float ty = dot(_1131, float3(0.299, 0.587, 0.114));
+        g = _1131 * (1.0 + 0.18 * ty * ty * ty);
         le = dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
     }
     if (v_179.uBw < 0.5)
@@ -465,7 +468,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     }
     if (v_179.uShoulder > 0.0)
     {
-        float3 W_1 = float3(1.0, 0.97200000286102294921875, 0.925000011920928955078125);
+        float3 W_1 = float3(1.0, 0.99, 0.975);   // (7 Dec) the shoulder rolls into a near-neutral white, not cream
         float3 kn = float3(0.800000011920928955078125);
         float3 o = kn + ((W_1 - kn) * (float3(1.0) - exp((-fast::max(g - kn, float3(0.0))) / (W_1 - kn))));
         g = mix(g, mix(g, o, step(kn, g)), float3(v_179.uShoulder));
@@ -500,7 +503,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         // picture's own brightness (no lifting, so detail stays), and goes softer.
         float hw = smoothstep(0.88, 0.98, hMn) * smoothstep(0.94, 0.995, hMx);
         float lw = dot(g, float3(0.299, 0.587, 0.114));
-        float3 paper = mix(float3(1.0, 0.965, 0.9), float3(0.97), float3(v_179.uBw));
+        float3 paper = mix(float3(1.0, 0.99, 0.975), float3(0.97), float3(v_179.uBw));   // (7 Dec) near-neutral, not cream
         g = mix(g, paper * lw, float3(hw * 0.6));
     }
     g = labFx(g, v_179.uLab, v_179.uLab2);
@@ -518,7 +521,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         // (7 Dec) a light source burns through: the looks' tables and curves stop near 80% grey, so lamps were grey discs
         // with the most grain on them. Within the last few steps of the camera's range the picture goes to a warm white
         float hot = smoothstep(0.86, 0.985, srcL) * 0.92;
-        float3 burn = mix(float3(1.0, 0.975, 0.93), float3(1.0), float3(v_179.uBw));
+        float3 burn = mix(float3(1.0, 0.995, 0.985), float3(1.0), float3(v_179.uBw));   // (7 Dec) clean white
         g = mix(g, fast::max(g, burn), float3(hot));
         le = dot(g, float3(0.299, 0.587, 0.114));
     }

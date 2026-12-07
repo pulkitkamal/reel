@@ -213,6 +213,12 @@ final class FilmRenderer {
     private func clamp01(_ x: Float) -> Float { max(0, min(1, x)) }
     /// (3 Dec, Pulkit: "looks too over exposed") the films lifted middle grey about half a stop: start half a stop down
     static let evBase: Float = -0.5
+    /// (7 Dec) look -> the measured film table it now stands on (tools/lookbench.py: each passes grey, skin and colour checks)
+    static let measured: [String: String] = [
+        "50D": "50D", "100D": "100D", "K64": "K64", "VELVIA": "VELVIA", "400H": "400H", "P400": "P400", "GOLD": "GOLD",
+        "EKTAR": "EKTAR", "PEACH": "P400", "SAGE": "400H", "ZEST": "GOLD",
+        "MOCHA": "EKTAR", "CHAI": "EKTAR", "MATCHA": "EKTAR", "ESPRESSO": "EKTAR", "CORTADO": "EKTAR",
+    ]
 
     // ---------------------------------------------------------------- the web's frame-to-frame state
     private struct Dyn { var breath: Float = 0, ae: Float = 0, aeRef: Float = 0, aeN = 0, aeT: Double = 0, aeF: Double = 0, aeX: Float = 0, aeY: Float = 0 }
@@ -432,9 +438,13 @@ final class FilmRenderer {
         let f0 = WebData.filters[s.filter], f = [f0[0] * s.cmy[0], f0[1] * s.cmy[1], f0[2] * s.cmy[2]]
         let off1 = [R(), R()], off2 = [R(), R()], seed = R() * 10
         guard let st = WebData.stocks[s.stock] ?? PhoneFilms.stocks[s.stock], let ch0 = WebData.char[s.stock] ?? PhoneFilms.char[s.stock] else { firstCB.commit(); return }
-        let lutKey = st.lut ?? s.stock
-        var lt: MTLTexture? = st.sf ? (sfLut[lutKey] ?? table(lutKey)) : nil      // S.colour is 0: only the films that are made with a table use one
-        var ch = ch0
+        // (7 Dec, colour sign-off, Pulkit: "use the open source stocks") the everyday looks are rebuilt on the measured film
+        // (spektrafilm) they were tuned from, with nothing hand-tuned on top: the hand tuning is what turned greys cream and
+        // skin orange. Each look's own character comes back later as small, checked changes.
+        let measured = Self.measured[s.stock]
+        let lutKey = measured ?? st.lut ?? s.stock
+        var lt: MTLTexture? = (st.sf || measured != nil) ? (sfLut[lutKey] ?? table(lutKey)) : nil      // S.colour is 0: only the films that are made with a table use one
+        var ch = measured != nil ? PhoneFilms.plain : ch0
         // the Lab's print (3 Dec): the same negative printed on another print film or paper, straight from spektrafilm
         if s.lab.print > 0, s.lab.print < Lab.prints.count, let neg = Lab.negative[s.stock], let t = table("pr_\(neg)_\(Lab.prints[s.lab.print].tag)") {
             if !st.sf { ch = PhoneFilms.plain }         // a film drawn without a table had its own colour tuning; the print replaces it
