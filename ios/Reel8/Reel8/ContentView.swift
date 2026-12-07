@@ -1389,11 +1389,13 @@ struct ContentView: View {
                     .position(x: px, y: g.size.height / 2).allowsHitTesting(false)
                 ZStack(alignment: .topLeading) {
                 ForEach(Array(stops.enumerated()), id: \.offset) { i, n in
+                    let d: CGFloat = abs(CGFloat(i) - at) - (26 + halfW(n)) / max(slot, 1)     // how far the pill is from this number's edge, in stops
+                    let near: CGFloat = max(0, 1 - abs(d) / 0.6)
                     Text(zoomName(n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit().lineLimit(1).fixedSize()   // never cut to "0…"
                         // (6 Dec, Pulkit's "0.55x") hidden as soon as the pill starts to cover it, back once it is clear
-                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(i) - at) - (26 + halfW(n)) / max(slot, 1)) / fadeOver)))))
-                        .scaleEffect(1 + 0.12 * max(0, 1 - abs(abs(CGFloat(i) - at) - (26 + halfW(n)) / max(slot, 1)) / 0.6))       // lifts a little as the lens comes near
-                        .offset(y: -2 * max(0, 1 - abs(abs(CGFloat(i) - at) - (26 + halfW(n)) / max(slot, 1)) / 0.6))
+                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, d / fadeOver)))))
+                        .scaleEffect(1 + 0.12 * near)       // lifts a little as the lens comes near
+                        .offset(y: -2 * near)
                         .position(x: first + slot * CGFloat(i), y: g.size.height / 2)
                         .accessibilityElement().accessibilityLabel("Zoom \(zoomName(n))").accessibilityAddTraits(.isButton)
                         .accessibilityAction { zoomGoal = n }
