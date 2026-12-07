@@ -2458,8 +2458,9 @@ struct ContentView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))     // the other window's rows slide in from the card's edge
             // (7 Dec, "not working") the rows are all sliders that keep a sideways finger for themselves, so the swipe between
             // windows comes from the still part under them: swipe across the shutter row or Edit row and the rows above turn
-            VStack(spacing: 12) {
-            bottomRow
+            // (7 Dec, Pulkit: "it would make a lot of sense") Edit, the wand and Camera | Looks sit right under the card they
+            // change; the shutter row goes last, nearest the thumb
+            VStack(spacing: 16) {
             HStack(spacing: 8) {
                 editButton
                 if cardPage == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9))) }   // looks for this light, with the looks
@@ -2468,6 +2469,7 @@ struct ContentView: View {
             }
             .padding(.horizontal, 4)
             .animation(.spring(response: 0.38, dampingFraction: 0.88), value: cardPage)
+            bottomRow
             }
             .contentShape(Rectangle())
             .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { v in
