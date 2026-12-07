@@ -28,6 +28,8 @@ struct ContentView: View {
     /// (7 Dec, Pulkit: "the zoom to have the 4:3 font style with same size... a bit smaller") one type for every label on
     /// the picture's side buttons and the zoom: condensed, semibold, 2 smaller than the 17 it was
     static let sideFont = Font.system(size: 15, weight: .semibold).width(.condensed)
+    @Namespace private var sideNS                       // (7 Dec) the side buttons' glass morphs within this
+    @State private var flashOpen = false                // (7 Dec) the flash button stretched into its three choices
     @State private var sideOpen = true                  // (7 Dec) the side buttons, open or folded into one
     @State private var sideTimer: DispatchWorkItem?
     @AppStorage("fpsNow") private var fps = 18          // (5 Dec) kept between launches: each camera sets its own
@@ -1058,6 +1060,7 @@ struct ContentView: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(GlassPress())
+                .morph("fps", sideNS)
                 .accessibilityLabel("Film speed \(fps) frames a second. Press for the next speed")
                 .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
                 quick(1, label: "Colour of the light", value: ["Auto", "Sun", "Cloud", "Lamp"][min(max(whiteBalance, 0), 3)]) {
@@ -1112,6 +1115,7 @@ struct ContentView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(GlassPress())
+        .morph("q\(i)", sideNS)
         .keyframeAnimator(initialValue: CGFloat(1), trigger: quickBump[i]) { v, k in v.scaleEffect(k) } keyframes: { _ in
             SpringKeyframe(1.14, duration: 0.14, spring: .snappy)
             SpringKeyframe(1.0, duration: 0.3, spring: .bouncy)
@@ -1120,7 +1124,35 @@ struct ContentView: View {
         .accessibilityValue(value)
     }
 
-    private var torchButton: some View {
+    /// (7 Dec, Pulkit: "the icons also look nice, flash ones") a tap on the flash stretches it into off, auto and on, Apple's
+    /// filled signs, the chosen one bright; picking one draws it back into a circle. While filming it stays a plain switch.
+    @ViewBuilder private var torchButton: some View {
+        if flashOpen && !recording && cam.hasLight {
+            HStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { m in
+                    let on = flashMode == m
+                    Button {
+                        flashMode = m; cam.setTorch(m == 2); tick()
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { flashOpen = false }
+                    } label: {
+                        Image(systemName: ["bolt.slash.fill", "bolt.badge.automatic.fill", "bolt.fill"][m]).font(R8.iconFont)
+                            .foregroundStyle(on ? (m == 2 ? R8.accent : R8.text) : R8.text.opacity(0.35))
+                            .rotationEffect(turnAngle)
+                            .frame(width: R8.round, height: R8.round)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(GlassPress())
+                    .accessibilityLabel(["Flash off", "Flash auto", "Flash on"][m])
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+            .barGlass(Capsule())
+            .transition(.opacity)
+        } else {
+            torchSingle
+        }
+    }
+    private var torchSingle: some View {
         Button {
             // (5 Dec, audit) the front camera has no light: say so, where the button used to claim "Flash on" with nothing lit
             guard cam.hasLight else { say("No flash on the front camera"); return }
@@ -1130,11 +1162,9 @@ struct ContentView: View {
                 autoLit = false; flashMode = on ? 2 : 0
                 cam.setTorch(on); tick(); return
             }
-            flashMode = (flashMode + 1) % 3
-            cam.setTorch(flashMode == 2); tick()
-            say(flashMode == 0 ? "Flash off" : flashMode == 1 ? "Flash auto" : "Flash on")
+            tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { flashOpen = true }   // (7 Dec) open the three choices
         } label: {
-            Image(systemName: flashMode == 0 ? "bolt.slash" : flashMode == 1 ? "bolt.badge.automatic" : "bolt").font(R8.iconFont)   // off, auto, on: orange while the light is lit
+            Image(systemName: flashMode == 0 ? "bolt.slash.fill" : flashMode == 1 ? "bolt.badge.automatic.fill" : "bolt.fill").font(R8.iconFont)   // off, auto, on: orange while the light is lit
                 .foregroundStyle(cam.torch ? R8.accent : R8.text)
                 .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
                 .contentTransition(.symbolEffect(.replace))
@@ -1254,16 +1284,18 @@ struct ContentView: View {
     /// on it opens them again; each touch on them starts the wait again.
     @ViewBuilder private var sideStack: some View {
         if !showMore && !developing && !(Self.oneMode && showTweak) {
+            R8MorphGroup(spacing: 8) {
             VStack(alignment: Self.sideInner, spacing: 8) {
                 if sideOpen && !recording {
                     VStack(alignment: Self.sideInner, spacing: 8) {
-                        if Self.lookRing { shapeButton }            // (6 Dec, Pulkit) the shape stands above the film speed
-                        quickControls; torchButton
+                        if Self.lookRing { shapeButton.morph("shape", sideNS) }            // (6 Dec, Pulkit) the shape stands above the film speed
+                        quickControls; torchButton.morph("flash", sideNS)
                     }
-                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+                    .transition(.opacity)                    // (7 Dec) the glass itself grows out of the folded button
                 } else {
-                    sideFolded.transition(.scale(scale: 0.6).combined(with: .opacity))
+                    sideFolded.morph("flash", sideNS).transition(.opacity)
                 }
+            }
             }
             .simultaneousGesture(TapGesture().onEnded { sideWake() })
             .onAppear { sideWake() }
@@ -1286,7 +1318,7 @@ struct ContentView: View {
     private func sideWake() {
         if !sideOpen { tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { sideOpen = true } }
         sideTimer?.cancel()
-        let w = DispatchWorkItem { withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) { sideOpen = false } }
+        let w = DispatchWorkItem { withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) { sideOpen = false; flashOpen = false } }
         sideTimer = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: w)
     }

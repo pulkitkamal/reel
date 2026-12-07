@@ -332,6 +332,7 @@ struct R8GlassBase<S: InsettableShape>: View {
     var dark: Double? = nil
     @AppStorage("glassStyle") private var chosen = 0
     @AppStorage("glassDark") private var chosenDark = 0.3
+    @Environment(\.r8Morph) private var morph
     var body: some View {
         let st = style ?? chosen, d = dark ?? chosenDark
         ZStack {
@@ -343,6 +344,7 @@ struct R8GlassBase<S: InsettableShape>: View {
             default: Color.clear.glass(shape, tint: R8.backPillColour.opacity(d))
             }
         }
+        .r8MorphID(morph)
         .allowsHitTesting(false)
     }
 }
@@ -404,5 +406,37 @@ struct TouchWatcher: UIViewRepresentable {
             w.addGestureRecognizer(g)
             added = g
         }
+    }
+}
+
+// MARK: - (7 Dec, Pulkit's screen recording of Apple's menu: "why can't we have smooth animations like this?")
+// Glass that morphs: buttons inside one R8MorphGroup, each with its own id, melt into one another as they appear and
+// go (the folded aperture button grows into the side stack, the flash button stretches into its three choices).
+// iOS 26 only; before it, the views simply fade as they did.
+struct R8MorphKey: EnvironmentKey { static let defaultValue: R8Morph? = nil }
+struct R8Morph { let id: String; let ns: Namespace.ID }
+extension EnvironmentValues {
+    var r8Morph: R8Morph? { get { self[R8MorphKey.self] } set { self[R8MorphKey.self] = newValue } }
+}
+extension View {
+    /// gives the glass drawn inside this view (R8GlassBase) an identity, so it morphs with the glass it replaces
+    func morph(_ id: String, _ ns: Namespace.ID) -> some View { environment(\.r8Morph, R8Morph(id: id, ns: ns)) }
+    @ViewBuilder func r8MorphID(_ m: R8Morph?) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), let m { self.glassEffectID(m.id, in: m.ns) } else { self }
+        #else
+        self
+        #endif
+    }
+}
+struct R8MorphGroup<C: View>: View {
+    var spacing: CGFloat = 8
+    @ViewBuilder var content: () -> C
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { GlassEffectContainer(spacing: spacing) { content() } } else { content() }
+        #else
+        content()
+        #endif
     }
 }
