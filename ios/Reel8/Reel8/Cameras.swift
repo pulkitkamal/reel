@@ -47,7 +47,25 @@ enum Cameras {
         ReelCamera(id: "plastic", name: "Plastic cam", about: "Dark corners and soft edges from one plastic lens.", icon: "camera.macro",
                vals: ["gr": -90, "du": -90, "wo": -100, "fl": -100, "co": 40, "ls": 25, "lf": 10, "lb": -10],
                sharp: false, fps: 24, films: ["C200", "GOLD", "ZEST", "P400"]),
-        ReelCamera(id: "vcr", name: "VCR", about: "Tape lines and a date stamp.", icon: "tv", vals: nil, sharp: false, fps: 24, films: [], soon: true),
+        // (7 Dec, Pulkit: "add cams like polaroid, minidv and more", picked 1 to 4) first versions, from the sliders the app
+        // already has. Still to come for each: Instant's white frame and square picture, the date stamp on Disposable,
+        // MiniDV and VHS, and VHS's tape lines. No brand names: the instant camera is "Instant".
+        // Instant: a still, so nothing moves; soft, creamy, faded, lifted blacks, a little bloom
+        ReelCamera(id: "instant", name: "Instant", about: "Soft, creamy instant photos.", icon: "photo.on.rectangle",
+               vals: ["gr": -70, "du": -80, "wo": -100, "fl": -100, "ag": 30, "df": 25, "co": 25, "bl": 20, "ls": 20],
+               sharp: false, fps: 24, films: ["400H", "CORTADO", "P400"]),
+        // Disposable: cheap plastic 35mm; grainy, dark corners, soft edges, colour fringes, punchy
+        ReelCamera(id: "disposable", name: "Disposable", about: "A cheap throwaway camera. Grain and dark corners.", icon: "camera",
+               vals: ["gr": 40, "co": 35, "ls": 25, "lf": 20, "pc": 20, "wo": -100, "fl": -100, "du": -50],
+               sharp: false, fps: 24, films: ["GOLD", "C200", "P800"]),
+        // MiniDV: 2000s tape video; no grain, steady, crisp edges with halos, colour smear
+        ReelCamera(id: "minidv", name: "MiniDV", about: "2000s tape video. Crisp and steady.", icon: "video",
+               vals: ["gr": -100, "du": -100, "wo": -100, "fl": -100, "ed": 55, "se": 35, "co": -60],
+               sharp: true, fps: 24, films: ["EKTAR", "200T"]),
+        // VHS: home video tape; soft, colour bleeding, noise, a little jitter, faded
+        ReelCamera(id: "vhs", name: "VHS", about: "Home video tape. Soft, bleeding colour.", icon: "tv",
+               vals: ["ed": 30, "se": 75, "lf": 45, "ls": 40, "gr": 35, "fl": -40, "wo": -50, "ag": 25, "du": -100],
+               sharp: false, fps: 24, films: ["200T", "CORTADO"]),
     ]
     /// the ones you can shoot with, in the order a swipe goes through them
     static let usable: [ReelCamera] = all.filter { !$0.soon }

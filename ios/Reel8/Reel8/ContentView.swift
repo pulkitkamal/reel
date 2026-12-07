@@ -1359,7 +1359,7 @@ struct ContentView: View {
         + savedLooks.map { ($0.id.uuidString, $0.name, $0, [Color(white: 0.35), Color(white: 0.6)]) }
     }
     static let lookOrder: [Vibe] = {
-        let rank = ["reel": 0, "super8": 1, "16mm": 2, "plastic": 3]
+        let rank = ["reel": 0, "super8": 1, "16mm": 2, "plastic": 3, "instant": 4, "disposable": 5, "minidv": 6, "vhs": 7]
         return Vibes.all.enumerated().sorted { (rank[$0.element.recipe.cam ?? ""] ?? 9, $0.offset) < (rank[$1.element.recipe.cam ?? ""] ?? 9, $1.offset) }.map { $0.element }
     }()
     private var lookNowID: String { ringItems.contains { $0.id == recipeNow } ? recipeNow : Self.mineKey }
@@ -1925,29 +1925,14 @@ struct ContentView: View {
     }
 
     /// (6 Dec, Pulkit's B) the cameras, by name, at the top of the look's panel: the one place a camera is chosen
+    // (7 Dec, Pulkit: "scrubbing doesn't work while shifting from reel 8 <> super 8 <> 16mm <> Plastic cam") the cameras
+    // as the same strip as the films: drag along it and it ticks through them, tap one, settles on the nearest
     private var cameraRow: some View {
-        HStack(spacing: 0) {
-            ForEach(Cameras.usable) { c in
-                let on = c.id == camID
-                Button {
-                    guard !recording else { say("Stop recording to change camera."); return }
-                    guard !on else { return }
-                    switchTo(c); tick()
-                } label: {
-                    Text(c.name).font(R8.body).kerning(R8.bodyKern).lineLimit(1).minimumScaleFactor(0.8)
-                        .foregroundStyle(on ? R8.accent : R8.text.opacity(0.8))
-                        .frame(maxWidth: .infinity).frame(height: R8.round - 8)
-                        .background { if on { LensOnly() } }                       // the same selected pill as the films and zoom
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(GlassPress())
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, 4)
-        .frame(height: R8.round)
-        .containerGlass(Capsule())
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: camID)
+        let cams = Cameras.usable
+        return FilmScrubber(names: cams.map { $0.name }, icons: cams.map { $0.icon },
+                            index: Binding(get: { cams.firstIndex { $0.id == camID } ?? 0 },
+                                           set: { i in if cams.indices.contains(i), cams[i].id != camID { switchTo(cams[i]) } }),
+                            locked: recording, onLocked: { say("Stop recording to change camera.") }, label: "Camera")
     }
 
     /// Depth 2: four sliders that matter, Reset, Save as mine, and the way to every setting.
