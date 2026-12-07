@@ -792,7 +792,7 @@ struct ContentView: View {
         // (5 Dec, Pulkit: "the auto button automatically changes the filter by itself... people won't like it") the "Auto"
         // name that changed the film by the light is gone. The wand in the film tray fills the row with ten films instead.
         return FilmScrubber(names: vis.map { Films.all[$0].name }, icons: vis.map { Films.all[$0].icon },
-                     index: Binding(get: { vis.firstIndex(of: filmIndex) ?? 0 }, set: { i in if vis.indices.contains(i) { filmIndex = vis[i]; recipeNow = "" } }),   // a film picked by hand: no vibe is on any more
+                     index: Binding(get: { vis.firstIndex(of: filmIndex) ?? 0 }, set: { i in if vis.indices.contains(i) { filmIndex = vis[i]; recipeNow = ""; noteGearChange() } }),   // a film picked by hand: no vibe is on any more
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showMore = true } })
     }
@@ -1910,11 +1910,10 @@ struct ContentView: View {
     @State private var gearAsk = false
 
     private var mainRow: some View {
+        // the panel takes this row's place while it is open, so the question waits for the row to come back
         mainRowBody
-            .onChange(of: camID) { _, _ in noteGearChange() }
-            .onChange(of: filmIndex) { _, _ in noteGearChange() }
-            .onChange(of: showTweak) { _, open in
-                if !open && gearChanges >= 3 && !gearAsked && mainShows == "looks" {
+            .onAppear {
+                if gearChanges >= 3 && !gearAsked && mainShows == "looks" {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { gearAsk = true } }
                 }
             }
@@ -2107,7 +2106,7 @@ struct ContentView: View {
         let cams = Cameras.usable
         return FilmScrubber(names: cams.map { $0.name }, icons: cams.map { $0.icon },
                             index: Binding(get: { cams.firstIndex { $0.id == camID } ?? 0 },
-                                           set: { i in if cams.indices.contains(i), cams[i].id != camID { switchTo(cams[i]) } }),
+                                           set: { i in if cams.indices.contains(i), cams[i].id != camID { switchTo(cams[i]); noteGearChange() } }),
                             locked: recording, onLocked: { say("Stop recording to change camera.") }, label: "Camera")
     }
 
