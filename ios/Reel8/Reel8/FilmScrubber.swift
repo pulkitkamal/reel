@@ -22,7 +22,8 @@ struct FilmScrubber: View {
     /// (7 Dec, Pulkit: "i want the Photo to fade out") icons only: 1 shows the chosen one's name, 0 leaves just its sign;
     /// the pill narrows to the sign as the name fades
     var nameK: CGFloat = 1
-    var hugLeft = false                           // (7 Dec, Pulkit's sketch) icons only: the group sits at the left, not the middle
+    var hugLeft = false
+    func named(_ k: CGFloat) -> FilmScrubber { var c = self; c.nameK = k; return c }                           // (7 Dec, Pulkit's sketch) icons only: the group sits at the left, not the middle
 
     @State private var f: CGFloat = -1            // which name is in the middle, with fractions while moving
     @State private var dragFrom: CGFloat?
@@ -269,8 +270,7 @@ private struct StripDrawing: View, Animatable {
     }
 
     var body: some View {
-        var s = scrubber
-        s.nameK = k
+        let s = scrubber.named(k)
         let t = s.textW, n = s.names.count
         let c = s.centres(t, f, size.width), shift = s.place(c, t, f, size.width).shift, mid = s.centreAt(c, f) + shift     // the lens rides on the chosen film
         let pw = s.pillWidth(t, f), h = FilmScrubber.pillH
