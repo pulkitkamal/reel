@@ -2206,7 +2206,11 @@ struct ContentView: View {
             .padding(.horizontal, 4)
         }
         .padding(12)
-        .containerGlass(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        // (7 Dec, Pulkit: "make the back panel fill dark") near-black behind the rows, so their glass reads; a faint rim
+        .background {
+            RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
+                .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        }
         .contentShape(Rectangle())
         .gesture(
             DragGesture(minimumDistance: 20)
