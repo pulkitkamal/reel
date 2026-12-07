@@ -1945,7 +1945,7 @@ struct ContentView: View {
                 HStack(spacing: 6) {
                     Text(item.id == Self.mineKey ? "Mine" : item.name).font(R8.small).foregroundStyle(.white)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                    if lookEditShown && !recording {        // (7 Dec) after a moment the chosen look offers Edit: tap it
+                    if false && lookEditShown && !recording {   // (7 Dec, Pulkit: "i don't like the edit button on looks mode") off; a tap on the chosen look still edits
                         ZStack {                              // the same small edit pill as on the chosen film
                             Circle().fill(R8.selectedPillColour)
                             Circle().strokeBorder(R8.accent.opacity(0.35), lineWidth: 1)
