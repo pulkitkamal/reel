@@ -19,6 +19,9 @@ struct FilmScrubber: View {
     var iconsOnly = false
     var label = "Film"
     var dots: [[Color]] = []                      // (7 Dec) looks: each one's colours, shown in place of an icon
+    /// (7 Dec, Pulkit: "i want the Photo to fade out") icons only: 1 shows the chosen one's name, 0 leaves just its sign;
+    /// the pill narrows to the sign as the name fades
+    var nameK: CGFloat = 1
 
     @State private var f: CGFloat = -1            // which name is in the middle, with fractions while moving
     @State private var dragFrom: CGFloat?
@@ -52,7 +55,7 @@ struct FilmScrubber: View {
     static let signW: CGFloat = 16
     /// an item's width outside the pill, and what it gains inside it
     func base(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? Self.signW : t[i] }
-    func extra(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? 6 + t[i] + 2 * Self.pillPad : 2 * Self.pillPad + iconRoom }
+    func extra(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? (6 + t[i]) * nameK + 2 * Self.pillPad : 2 * Self.pillPad + iconRoom }
     /// Centre of each name along the strip, with the pill's extra room given to whichever name is under it.
     /// (6 Dec, Pulkit: "too much blank space on the right") the icons-only strip, when all of it fits, spreads its
     /// signs evenly across the whole capsule instead of bunching them on the left.
@@ -100,11 +103,11 @@ struct FilmScrubber: View {
     }
     /// where name i sits: moved right by half the icon's room as it comes into the pill, so icon and name stay centred
     func nameX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat {
-        if iconsOnly { let k = share(i, f), w = Self.signW + (6 + t[i]) * k; return c[i] - w / 2 + Self.signW + 6 + t[i] / 2 }
+        if iconsOnly { let k = share(i, f) * nameK, w = Self.signW + (6 + t[i]) * k; return c[i] - w / 2 + Self.signW + 6 + t[i] / 2 }
         return c[i] + iconRoom * share(i, f) / 2
     }
     func iconX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat {
-        if iconsOnly { let k = share(i, f), w = Self.signW + (6 + t[i]) * k; return c[i] - w / 2 + Self.signW / 2 }
+        if iconsOnly { let k = share(i, f) * nameK, w = Self.signW + (6 + t[i]) * k; return c[i] - w / 2 + Self.signW / 2 }
         return c[i] - (t[i] + iconRoom * share(i, f)) / 2 + 8
     }
     @ViewBuilder func icon(_ i: Int, color: Color = R8.accent) -> some View {
@@ -144,7 +147,7 @@ struct FilmScrubber: View {
             let dir: CGFloat = follow ? -1 : 1
             let step = follow && n > 1 ? max(20, (c[n - 1] - c[0]) / CGFloat(n - 1)) : spacing
 
-            StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, size: g.size)
+            StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, k: nameK, size: g.size)
             .frame(width: g.size.width, height: g.size.height)        // not clipped: a pressed lens may swell past the strip
             // the icons-only strip clears a little more at an end where its arrow sits, so the arrow has its own room
             .mask(LinearGradient(stops: [.init(color: moreLeft ? .clear : .black, location: 0),
@@ -257,11 +260,17 @@ private struct StripDrawing: View, Animatable {
     let scrubber: FilmScrubber
     var f: CGFloat
     var press: CGFloat                    // 0..1, a finger on the strip (animated, so the lens swells smoothly)
+    var k: CGFloat                        // the chosen name's share, animated as it fades
     let size: CGSize
-    var animatableData: AnimatablePair<CGFloat, CGFloat> { get { .init(f, press) } set { f = newValue.first; press = newValue.second } }
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
+        get { .init(.init(f, press), k) }
+        set { f = newValue.first.first; press = newValue.first.second; k = newValue.second }
+    }
 
     var body: some View {
-        let s = scrubber, t = s.textW, n = s.names.count
+        var s = scrubber
+        s.nameK = k
+        let t = s.textW, n = s.names.count
         let c = s.centres(t, f, size.width), shift = s.place(c, t, f, size.width).shift, mid = s.centreAt(c, f) + shift     // the lens rides on the chosen film
         let pw = s.pillWidth(t, f), h = FilmScrubber.pillH
         let pill = Capsule().size(width: pw, height: h).offset(x: mid - pw / 2, y: (size.height - h) / 2)
@@ -297,7 +306,7 @@ private struct StripDrawing: View, Animatable {
                             s.icon(i).position(x: s.iconX(c, t, i, f) + shift, y: size.height / 2)
                             // (6 Dec, Pulkit: "the pill is getting clipped") while the pill slides only the signs move;
                             // the name comes in over the last part of the way, when the pill is wide enough to hold it
-                            s.name(i, color: R8.accent).opacity(Double(max(0, (s.share(i, f) - 0.7) / 0.3)))
+                            s.name(i, color: R8.accent).opacity(Double(max(0, (s.share(i, f) - 0.7) / 0.3) * s.nameK))
                                 .position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
                         } else {
                             s.name(i, color: R8.accent).position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)

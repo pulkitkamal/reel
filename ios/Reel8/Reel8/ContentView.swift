@@ -1090,7 +1090,7 @@ struct ContentView: View {
                                         set: { i in if ways.indices.contains(i) { pickStyle(ways[i]) } }),
                          locked: recording || bursting,
                          onLocked: { say("Stop recording to change how you shoot.") },
-                         iconsOnly: true, label: "Way to shoot")
+                         iconsOnly: true, label: "Way to shoot", nameK: pagedOn && !waysNamed ? 0 : 1)
                 .padding(.horizontal, 4)
                 .frame(height: 44)
                 // (6 Dec) kept off the zoom, but with room round it: a pressed pill swells like a lens, and a trim right at
@@ -1098,8 +1098,9 @@ struct ContentView: View {
                 .clipShape(Capsule().inset(by: -8))
                 .containerGlass(Capsule(), when: !Self.oneMode)                 // (7 Dec, 2B) no band behind it; the chosen one keeps its pill
                 .id(camID)                                       // a new camera, a new set of ways: the strip starts afresh
-                .onAppear { fitWay() }
-                .onChange(of: camID) { _, _ in fitWay() }
+                .onAppear { fitWay(); nameWay() }
+                .onChange(of: camID) { _, _ in fitWay(); nameWay() }
+                .onChange(of: easyStyle) { _, _ in nameWay() }
             if !Self.oneMode {                                                         // (6 Dec, B) one mode: zoom is on the picture
                 zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)        // (6 Dec) as wide as its stops: no empty gap
                     .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
@@ -2160,6 +2161,16 @@ struct ContentView: View {
         let only: [String]? = ["instant": ["photo"], "disposable": ["photo"], "minidv": ["video", "photo"], "vhs": ["video"]][camID]
         guard let only else { return Self.styles }
         return Self.styles.filter { only.contains($0.id) }
+    }
+    @State private var waysNamed = true
+    @State private var waysNameTimer: DispatchWorkItem?
+    /// (7 Dec, Pulkit: "i want the Photo to fade out") the chosen way says its name, then after a moment only its sign stays
+    private func nameWay() {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { waysNamed = true }
+        waysNameTimer?.cancel()
+        let w = DispatchWorkItem { withAnimation(.easeInOut(duration: 0.5)) { waysNamed = false } }
+        waysNameTimer = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: w)
     }
     private func fitWay() {
         let ways = waysShown
