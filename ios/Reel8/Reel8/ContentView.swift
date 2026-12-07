@@ -2220,52 +2220,16 @@ struct ContentView: View {
     static let lookTiles = true                                         // (7 Dec, Pulkit's drawing) the looks as three tiles across the card
     @AppStorage("cardPage") private var cardPage = 1                    // 0 camera and film, 1 the looks
     @AppStorage("pagerHinted") private var pagerHinted = false
-    @State private var pageDrag: CGFloat = 0
 
     private var pagedOn: Bool { easy && Self.oneMode && Self.pagedCard && !showTweak && !showMore && !developing }
 
     // (7 Dec, Pulkit: "it can move like windows", as the picture did between cameras) each page is its own window, the
     // shutter row with it; while the finger moves them the next window slides in from the side, a gap between them
-    @State private var cardW: CGFloat = 369
     private var pagedCard: some View {
-        let gap = Self.camGap
-        return ZStack(alignment: .topLeading) {
-            ForEach(0..<2, id: \.self) { p in
-                cardWindow(p)
-                    .offset(x: CGFloat(p - cardPage) * (cardW + gap) + pageDrag)
-                    .allowsHitTesting(p == cardPage)
-                    .accessibilityHidden(p != cardPage)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(GeometryReader { g in
-            Color.clear.onAppear { cardW = g.size.width }.onChange(of: g.size.width) { _, v in cardW = v }
-        })
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 20)
-                .onChanged { v in
-                    guard abs(v.translation.width) > abs(v.translation.height) else { return }
-                    var dx = v.translation.width
-                    if (cardPage == 0 && dx > 0) || (cardPage == 1 && dx < 0) { dx *= 0.25 }   // nothing past the ends: it gives a little
-                    pageDrag = dx
-                }
-                .onEnded { v in
-                    let dx = v.predictedEndTranslation.width
-                    var to = cardPage
-                    if dx < -80 { to = 1 } else if dx > 80 { to = 0 }
-                    if to != cardPage { tick() }
-                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { cardPage = to; pageDrag = 0 }
-                }
-        )
-        .onAppear {
-            guard !pagerHinted else { return }                  // the first time: the window nudges once, to say there's another
-            pagerHinted = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { pageDrag = cardPage == 1 ? 46 : -46 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { pageDrag = 0 } }
-            }
-        }
+        // (7 Dec, Pulkit: "moves very jankily") the swipe lives in its own small view, so a moving finger redraws only the
+        // two windows and not the whole camera screen
+        WindowPager(page: $cardPage, hinted: $pagerHinted, gap: Self.camGap, onTurn: { tick() },
+                    first: cardWindow(0), second: cardWindow(1))
     }
     /// one window: its rows (camera and film, or the looks), the shutter row, Edit and the dots
     private func cardWindow(_ p: Int) -> some View {
@@ -2293,7 +2257,7 @@ struct ContentView: View {
             .padding(.horizontal, 4)
         }
         .padding(12)
-        .frame(width: cardW)
+        .frame(maxWidth: .infinity)
         // (7 Dec, Pulkit: "make the back panel fill dark") near-black behind the rows, so their glass reads; a faint rim
         .background {
             RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
@@ -3078,4 +3042,59 @@ private struct ModeCard: View {
 final class Once: @unchecked Sendable {
     private let lock = NSLock(); private var done = false
     func take() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
+}
+
+
+/// (7 Dec, Pulkit: "it can move like windows") two windows side by side with a gap; the finger slides them, and on letting
+/// go the nearer one settles. The drag is kept here, so only these two windows redraw while it moves.
+struct WindowPager<A: View, B: View>: View {
+    @Binding var page: Int
+    @Binding var hinted: Bool
+    var gap: CGFloat
+    var onTurn: () -> Void
+    let first: A
+    let second: B
+    @State private var drag: CGFloat = 0
+    @State private var w: CGFloat = 369
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            first.frame(width: w)
+                .offset(x: CGFloat(-page) * (w + gap) + drag)
+                .allowsHitTesting(page == 0).accessibilityHidden(page != 0)
+            second.frame(width: w)
+                .offset(x: CGFloat(1 - page) * (w + gap) + drag)
+                .allowsHitTesting(page == 1).accessibilityHidden(page != 1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GeometryReader { g in
+            Color.clear.onAppear { w = g.size.width }.onChange(of: g.size.width) { _, v in w = v }
+        })
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 16)
+                .onChanged { v in
+                    guard abs(v.translation.width) > abs(v.translation.height) else { return }
+                    var dx = v.translation.width
+                    if (page == 0 && dx > 0) || (page == 1 && dx < 0) { dx *= 0.25 }   // nothing past the ends: it gives a little
+                    var t = Transaction(); t.disablesAnimations = true
+                    withTransaction(t) { drag = dx }
+                }
+                .onEnded { v in
+                    let dx = v.predictedEndTranslation.width
+                    var to = page
+                    if dx < -w * 0.25 { to = 1 } else if dx > w * 0.25 { to = 0 }
+                    if to != page { onTurn() }
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { page = to; drag = 0 }
+                }
+        )
+        .onAppear {
+            guard !hinted else { return }                       // the first time: the window nudges once, to say there's another
+            hinted = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { drag = page == 1 ? 46 : -46 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { drag = 0 } }
+            }
+        }
+    }
 }
