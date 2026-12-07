@@ -2072,10 +2072,23 @@ struct ContentView: View {
     static let edgeFade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
                                                  .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
                                          startPoint: .leading, endPoint: .trailing)
+    /// (7 Dec, Pulkit: "gradient overlay on reel 8 and islands (left side) looks weird") an end fades only when there is
+    /// more past it: the first item rests at the left edge, so that edge stays clear; the last, the right
+    static func edgeFade(left: Bool, right: Bool) -> LinearGradient {
+        LinearGradient(stops: [.init(color: left ? .clear : .black, location: 0), .init(color: .black, location: 0.12),
+                               .init(color: .black, location: 0.88), .init(color: right ? .clear : .black, location: 1)],
+                       startPoint: .leading, endPoint: .trailing)
+    }
+    private var filmPos: (i: Int, n: Int) {
+        let vis = visibleFilms, ls = Self.lutsOn ? luts : []
+        let i = ls.firstIndex(where: { $0.id == lutNow }).map { vis.count + $0 } ?? (vis.firstIndex(of: filmIndex) ?? 0)
+        return (i, vis.count + ls.count)
+    }
     private func filmCapsuleBody(fadeEnds: Bool = false) -> some View {
-        HStack(spacing: 0) {
+        let fp = filmPos
+        return HStack(spacing: 0) {
             filmStrip.tipAnchor("strip")
-                .mask(Group { if fadeEnds { Self.edgeFade } else { Color.black } }.padding(.vertical, -16))
+                .mask(Group { if fadeEnds { Self.edgeFade(left: fp.i > 0, right: fp.i < fp.n - 1) } else { Color.black } }.padding(.vertical, -16))
             if !recording {
                 Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
                 AddFilmButton(inCapsule: true) { showTray = true; tick() }.tipAnchor("films")
@@ -2439,7 +2452,7 @@ struct ContentView: View {
                 editButton
                 if cardPage == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9))) }   // looks for this light, with the looks
                 Spacer(minLength: 0)
-                pageDots(cardPage)
+                pageSwitch      // (7 Dec, Pulkit: "maybe looks can be a button instead of sliding") tap Camera or Looks
             }
             .padding(.horizontal, 4)
             .animation(.spring(response: 0.38, dampingFraction: 0.88), value: cardPage)
@@ -2461,9 +2474,7 @@ struct ContentView: View {
         if p == 0 {
             VStack(spacing: 8) {
                 cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),   // (7 Dec) "right and left edges to be faded"
-                                                 .init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
-                                         startPoint: .leading, endPoint: .trailing).padding(.vertical, -16))
+                    .mask(Self.edgeFade(left: camPos.i > 0, right: camPos.i < camPos.n - 1).padding(.vertical, -16))   // (7 Dec) faded edges, only where cut
                 filmCapsuleBody(fadeEnds: true).containerGlass(Capsule())
             }
             .frame(height: 100)
@@ -2566,6 +2577,29 @@ struct ContentView: View {
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel(on ? "Show every look" : "Suggest looks for this light")
+    }
+    /// (7 Dec) Camera | Looks: both names, the one showing lit in our selected pill. Tapping changes the rows above;
+    /// a swipe across the shutter row still works
+    private var pageSwitch: some View {
+        HStack(spacing: 0) {
+            ForEach(0..<2, id: \.self) { i in
+                let on = cardPage == i
+                Text(i == 0 ? "Camera" : "Looks").font(R8.small)
+                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.6))
+                    .padding(.horizontal, 12).frame(height: 26)
+                    .background { if on { Capsule().fill(R8.selectedPillColour) } }
+                    .contentShape(Capsule())
+                    .onTapGesture {
+                        guard !on else { return }
+                        guard !recording else { say("Stop recording to change this."); return }
+                        tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { cardPage = i }
+                    }
+                    .accessibilityElement().accessibilityLabel(i == 0 ? "Camera and film" : "Looks")
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(2)
+        .background(Capsule().fill(Color.white.opacity(0.08)))
     }
     private func pageDots(_ page: Int) -> some View {
         HStack(spacing: 6) {
@@ -2706,6 +2740,7 @@ struct ContentView: View {
     /// (6 Dec, Pulkit's B) the cameras, by name, at the top of the look's panel: the one place a camera is chosen
     // (7 Dec, Pulkit: "scrubbing doesn't work while shifting from reel 8 <> super 8 <> 16mm <> Plastic cam") the cameras
     // as the same strip as the films: drag along it and it ticks through them, tap one, settles on the nearest
+    private var camPos: (i: Int, n: Int) { let c = Cameras.usable; return (c.firstIndex { $0.id == camID } ?? 0, c.count) }
     private var cameraRow: some View {
         let cams = Cameras.usable
         return FilmScrubber(names: cams.map { $0.name }, icons: cams.map { $0.icon },
