@@ -537,17 +537,7 @@ struct ContentView: View {
                             .accessibilityElement(children: .combine)
                         }
                     }
-                    .overlay { if gridOn && !showMore && !developing { ThirdsGrid() } }          // (7 Dec, quality of life)
-                    .overlay { if levelOn && !showMore && !developing && !recording { LevelLine(turn: phoneTurn.value) } }
-                    .overlay {                                           // (7 Dec) the self-timer counting down
-                        if let n = countdown {
-                            Text("\(n)").font(.system(size: 96, weight: .semibold, design: .rounded)).foregroundStyle(.white)
-                                .shadow(color: .black.opacity(0.6), radius: 10)
-                                .rotationEffect(turnAngle)
-                                .contentTransition(.numericText(countsDown: true))
-                                .allowsHitTesting(false)
-                        }
-                    }
+                    .overlay { pictureHelpers }                          // (7 Dec, quality of life) grid, level, the timer's count
                     .overlay {                                           // (7 Dec, creative director) a new look says its name, like a title card
                         if let n = lookTitle {
                             Text(n).font(.title2.weight(.semibold)).foregroundStyle(.white)
@@ -1719,12 +1709,7 @@ struct ContentView: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
                     let on = i == near
                     lookFrame(it, on: on, w: ws[i], h: Self.circles ? ws[i] : h, side: i < near ? -1 : i > near ? 1 : 0)
-                        .contextMenu {                                // (7 Dec, quality of life) hold a look: make it a favourite
-                            if it.id != Self.mineKey {
-                                let fav = lookFront.split(separator: ",").contains(Substring(it.id))
-                                Button(fav ? "Remove from favourites" : "Favourite: show first", systemImage: fav ? "star.slash" : "star") { toggleFavourite(it.id) }
-                            }
-                        }
+                        .contextMenu { favMenu(it.id) }               // (7 Dec, quality of life) hold a look: make it a favourite
                         .offset(x: lefts[i] + shift)
                         // (7 Dec) with the plain shutter a tap here only chooses a look; in the kept pill layout the middle one shoots
                         .onTapGesture {
@@ -2459,6 +2444,28 @@ struct ContentView: View {
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel("Edit \(lookNowName)")
+    }
+    /// (7 Dec, quality of life) the grid, the level and the self-timer's count, drawn over the picture (one view, so the
+    /// picture's long chain of layers stays quick for the compiler)
+    @ViewBuilder private var pictureHelpers: some View {
+        ZStack {
+            if gridOn && !showMore && !developing { ThirdsGrid() }
+            if levelOn && !showMore && !developing && !recording { LevelLine(turn: phoneTurn.value) }
+            if let n = countdown { countdownNumber(n) }
+        }
+    }
+    private func countdownNumber(_ n: Int) -> some View {
+        Text("\(n)").font(.system(size: 96, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.6), radius: 10)
+            .rotationEffect(turnAngle)
+            .contentTransition(.numericText(countsDown: true))
+            .allowsHitTesting(false)
+    }
+    @ViewBuilder private func favMenu(_ id: String) -> some View {
+        if id != Self.mineKey {
+            let fav = lookFront.split(separator: ",").contains(Substring(id))
+            Button(fav ? "Remove from favourites" : "Favourite: show first", systemImage: fav ? "star.slash" : "star") { toggleFavourite(id) }
+        }
     }
     /// (7 Dec, quality of life) before a clip: a gentle word when space or battery is low, so a clip doesn't cut off halfway
     private func lowWarning() {
