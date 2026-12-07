@@ -327,9 +327,8 @@ struct ContentView: View {
         }
         // (7 Dec, Pulkit: "the collapse should uncollapse as soon as you show any activity on the screen") any touch
         // anywhere opens the folded side buttons and starts their wait again
-        .simultaneousGesture(DragGesture(minimumDistance: 0)
-            .onChanged { _ in if !sideOpen { sideWake() } }
-            .onEnded { _ in sideWake() })
+        // Watched on the window itself, so it never takes a touch from a button, a swipe or a scroll.
+        .background(TouchWatcher { began in if began { if !sideOpen { sideWake() } } else { sideWake() } })
     }
 
     private func push() {
