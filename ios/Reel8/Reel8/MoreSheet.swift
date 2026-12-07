@@ -21,6 +21,10 @@ struct MoreSheet: View {
     @AppStorage("showNumbersV2") private var showNumbers = false    // (6 Dec) off by default, a choice in Lab
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
+    @AppStorage("autoPhotos") private var autoPhotos = false
+    @AppStorage("gridOn") private var gridOn = false
+    @AppStorage("levelOn") private var levelOn = false
+    @AppStorage("shutterBuzz") private var shutterBuzz = true
     @AppStorage("sharpPicture") private var sharpPicture = false
     @AppStorage("stepPrint") private var stepPrint = 0
     @AppStorage("stepStrength") private var stepStrength = 2
@@ -37,7 +41,8 @@ struct MoreSheet: View {
         "Edge outline": "square.dashed", "Colour smear": "paintbrush.pointed", "Print": "photo",
         "Frame rate": "speedometer", "Picture": "sparkles.rectangle.stack", "Shape": "rectangle", "White balance": "sun.min", "Auto exposure": "plusminus.circle",
         "Light leak when a clip starts": "bolt", "Film frame": "rectangle.inset.filled", "Camera whirr": "gearshape.2",
-        "Films in the strip": "square.stack", "Show numbers": "number",
+        "Films in the strip": "square.stack", "Show numbers": "number", "Save to Photos too": "photo.on.rectangle", "Grid": "grid",
+        "Level": "level", "Shutter vibration": "iphone.radiowaves.left.and.right",
     ]
     private func icon(_ name: String) -> some View {
         Image(systemName: Self.icons[name] ?? "slider.horizontal.3").font(R8.iconRow)
@@ -282,6 +287,15 @@ struct MoreSheet: View {
             if !developing {
                 divider
                 switchRow("Show numbers", $showNumbers).tint(R8.accent)
+                // (7 Dec, quality of life) the camera's own habits
+                divider
+                switchRow("Save to Photos too", $autoPhotos).tint(R8.accent)
+                divider
+                switchRow("Grid", $gridOn).tint(R8.accent)
+                divider
+                switchRow("Level", $levelOn).tint(R8.accent)
+                divider
+                switchRow("Shutter vibration", $shutterBuzz).tint(R8.accent)
                 if let onTestSheet {
                     divider
                     Button { onTestSheet(); tick() } label: {

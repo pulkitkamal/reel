@@ -68,6 +68,12 @@ final class Recorder {
                                               AVVideoExpectedSourceFrameRateKey: fps],
         ])
         v.expectsMediaDataInRealTime = true
+        // (7 Dec, sideways shooting) a clip started with the phone on its side plays the right way up
+        switch UserDefaults.standard.integer(forKey: "shootTurn") {
+        case 90: v.transform = CGAffineTransform(rotationAngle: -.pi / 2)
+        case -90: v.transform = CGAffineTransform(rotationAngle: .pi / 2)
+        default: break
+        }
         let ad = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: v, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,

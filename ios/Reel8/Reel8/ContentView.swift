@@ -3,6 +3,7 @@ import Combine
 import AVKit
 import Vision
 import UniformTypeIdentifiers
+import CoreMotion
 
 /// Reel 8, laid out as Pulkit's design (3 Dec): film speed and torch on top, the picture, a strip of films,
 /// one row for zoom, video or photo and the picture's shape, then shots, the shutter and the camera flip.
@@ -51,7 +52,7 @@ struct ContentView: View {
     @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
     @State private var shapeWord = false                        // "shape" beside the picture's shape, the same way
     @State private var fpsWord = false                          // "fps" beside the speed, for two seconds after a tap
-    @State private var quickBump = [0, 0, 0]                    // each quick control hops when it is tapped
+    @State private var quickBump = [0, 0, 0, 0]                    // each quick control hops when it is tapped
     @State private var testing = false                        // a test sheet is being made
     @State private var paused = false                        // (5 Dec) a clip is paused
     @State private var pausedTotal: TimeInterval = 0
@@ -84,6 +85,15 @@ struct ContentView: View {
     @State private var autoLit = false                   // the light is on because Auto put it on, for the shot in hand
     @State private var vibesOpen = false                 // (6 Dec) the vibes, pulled out from the picture's left edge
     @State private var vibePull: CGFloat = 0             // how far the finger has pulled them, before letting go
+    // (7 Dec, Pulkit: "all of them") quality of life
+    @AppStorage("gridOn") private var gridOn = false
+    @AppStorage("levelOn") private var levelOn = false
+    @AppStorage("timerSecs") private var timerSecs = 0                 // 0 off, 3 or 10
+    @AppStorage("lookFront") private var lookFront = ""                 // favourite looks, first in the row (ids, comma-separated)
+    @State private var countdown: Int?
+    @State private var countToken = 0
+    @StateObject private var phoneTurn = PhoneTurn()
+    private var turnAngle: Angle { .degrees(Double(phoneTurn.value)) }
     /// (7 Dec, Pulkit: "let's keep luts for next release") built and kept, switched off: no button, no LUTs in the row
     static let lutsOn = false
     @State private var lutImporting = false
@@ -229,6 +239,9 @@ struct ContentView: View {
             if cam.denied { deniedCard.frame(maxHeight: .infinity) }
         }
         .preferredColorScheme(.dark)
+        .onAppear { phoneTurn.start() }
+        // (7 Dec, sideways shooting) the way the phone is held is noted for the next photo or clip; a clip keeps the way it started
+        .onChange(of: phoneTurn.value) { _, v in if !recording { UserDefaults.standard.set(v, forKey: "shootTurn") } }
         .modifier(CaptureButton { shutterTap() })            // the volume buttons and Camera Control's press take the shot
         // (5 Dec, Pulkit: "go back by swiping... or the shots can open as a card") Shots is a card now: pull it down to close
         .sheet(isPresented: $showShots) {
@@ -522,6 +535,17 @@ struct ContentView: View {
                             .allowsHitTesting(false)
                             .transition(.opacity)
                             .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .overlay { if gridOn && !showMore && !developing { ThirdsGrid() } }          // (7 Dec, quality of life)
+                    .overlay { if levelOn && !showMore && !developing && !recording { LevelLine(turn: phoneTurn.value) } }
+                    .overlay {                                           // (7 Dec) the self-timer counting down
+                        if let n = countdown {
+                            Text("\(n)").font(.system(size: 96, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                                .shadow(color: .black.opacity(0.6), radius: 10)
+                                .rotationEffect(turnAngle)
+                                .contentTransition(.numericText(countsDown: true))
+                                .allowsHitTesting(false)
                         }
                     }
                     .overlay {                                           // (7 Dec, creative director) a new look says its name, like a title card
@@ -1036,6 +1060,16 @@ struct ContentView: View {
                     .foregroundStyle(look.autoExposure ? R8.text : R8.accent)
                     .contentTransition(.symbolEffect(.replace))
             }
+            if !recording {                                       // (7 Dec, quality of life) the self-timer: off, 3 s, 10 s
+                quick(3, label: "Self-timer", value: timerSecs == 0 ? "Off" : "\(timerSecs) seconds") {
+                    timerSecs = timerSecs == 0 ? 3 : timerSecs == 3 ? 10 : 0
+                    say(timerSecs == 0 ? "Timer off" : "Timer: \(timerSecs) seconds")
+                } content: {
+                    if timerSecs == 0 { Image(systemName: "timer").font(R8.iconFont).foregroundStyle(R8.text) }
+                    else { Text("\(timerSecs)s").font(Self.sideFont).foregroundStyle(R8.accent) }
+                }
+                .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+            }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.75), value: recording)
     }
@@ -1046,6 +1080,7 @@ struct ContentView: View {
             tick()
         } label: {
             content()
+                .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
                 .frame(width: R8.round, height: R8.round)
                 .barGlass(Circle())
                 .contentShape(Circle())
@@ -1075,6 +1110,7 @@ struct ContentView: View {
         } label: {
             Image(systemName: flashMode == 0 ? "bolt.slash" : flashMode == 1 ? "bolt.badge.automatic" : "bolt").font(R8.iconFont)   // off, auto, on: orange while the light is lit
                 .foregroundStyle(cam.torch ? R8.accent : R8.text)
+                .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: cam.torch)
                 .shadow(color: R8.accent.opacity(cam.torch ? 0.8 : 0), radius: 6)        // the bolt lights up
@@ -1209,6 +1245,7 @@ struct ContentView: View {
     private var sideFolded: some View {
         Button { sideWake() } label: {
             Image(systemName: "camera.aperture").font(R8.iconFont).foregroundStyle(cam.torch ? R8.accent : R8.text)
+                .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
                 .frame(width: R8.round, height: R8.round)
                 .barGlass(Circle())
                 .contentShape(Circle())
@@ -1453,6 +1490,18 @@ struct ContentView: View {
     private static let mineKey = "mine"
     /// every circle: "Mine" first (whatever was set by hand), then the app's looks, then the person's own saved looks
     private var ringItems: [(id: String, name: String, recipe: Recipe?, colours: [Color])] {
+        // (7 Dec, quality of life) favourites come first, after Mine, in the order they were marked
+        let all = allLookItems, front = lookFront.split(separator: ",").map(String.init)
+        let favs = front.compactMap { id in all.first { $0.id == id } }
+        return Array(all.prefix(1)) + favs + all.dropFirst().filter { !front.contains($0.id) }
+    }
+    private func toggleFavourite(_ id: String) {
+        var front = lookFront.split(separator: ",").map(String.init)
+        if let i = front.firstIndex(of: id) { front.remove(at: i); say("Removed from favourites") } else { front.append(id); say("Favourite: shows first") }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { lookFront = front.joined(separator: ",") }
+        tick()
+    }
+    private var allLookItems: [(id: String, name: String, recipe: Recipe?, colours: [Color])] {
         [(Self.mineKey, "Mine", nil, [Color(white: 0.3), Color(white: 0.55)])]
         // (6 Dec, Pulkit: "if we are in 16mm then the filters should be of 16mm") only this camera's looks, so scrolling the
         // looks never changes the camera; your own saved looks show on the camera they were made on (older ones everywhere)
@@ -1670,6 +1719,12 @@ struct ContentView: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
                     let on = i == near
                     lookFrame(it, on: on, w: ws[i], h: Self.circles ? ws[i] : h, side: i < near ? -1 : i > near ? 1 : 0)
+                        .contextMenu {                                // (7 Dec, quality of life) hold a look: make it a favourite
+                            if it.id != Self.mineKey {
+                                let fav = lookFront.split(separator: ",").contains(Substring(it.id))
+                                Button(fav ? "Remove from favourites" : "Favourite: show first", systemImage: fav ? "star.slash" : "star") { toggleFavourite(it.id) }
+                            }
+                        }
                         .offset(x: lefts[i] + shift)
                         // (7 Dec) with the plain shutter a tap here only chooses a look; in the kept pill layout the middle one shoots
                         .onTapGesture {
@@ -2284,6 +2339,7 @@ struct ContentView: View {
                 let on = w.id == easyStyle
                 Image(systemName: w.icon).font(R8.iconSmall)
                     .foregroundStyle(on ? R8.accent : R8.text)
+                    .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
                     .frame(width: 36, height: 36)
                     .background { if on { LensOnly() } }
                     .contentShape(Rectangle())
@@ -2404,6 +2460,17 @@ struct ContentView: View {
         .buttonStyle(GlassPress())
         .accessibilityLabel("Edit \(lookNowName)")
     }
+    /// (7 Dec, quality of life) before a clip: a gentle word when space or battery is low, so a clip doesn't cut off halfway
+    private func lowWarning() {
+        let mb = Recorder.freeMB()
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let b = UIDevice.current.batteryLevel, charging = UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full
+        var w: [String] = []
+        if mb < 2000 { w.append("space for about \(max(1, Int(Double(mb) / 180))) min of video") }      // about 3 MB a second
+        if b >= 0 && b < 0.15 && !charging { w.append("battery at \(Int((b * 100).rounded()))%") }
+        if !w.isEmpty { say("Low: " + w.joined(separator: ", ")) }
+    }
+
     /// (7 Dec) the wand, as a small pill beside Edit: three looks that suit the light come first and the first goes on;
     /// tapped again, every look is back
     private var wandPill: some View {
@@ -2733,7 +2800,7 @@ struct ContentView: View {
             withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { flipTurns += 1 }
         } label: {
             Image(systemName: "arrow.triangle.2.circlepath").font(R8.iconFont).foregroundStyle(R8.text)
-                .rotationEffect(.degrees(flipTurns * 180))
+                .rotationEffect(.degrees(flipTurns * 180) + turnAngle)
                 .frame(width: 44, height: 44).containerGlass(Circle())
         }
         .buttonStyle(GlassPress())
@@ -2853,7 +2920,24 @@ struct ContentView: View {
         step(0)
     }
 
-    private func shutterTap() {
+    private func shutterTap() { shutterTap(timed: false) }
+    /// (7 Dec, quality of life) with the self-timer on, the shot (or the clip's start) waits, counting down on the picture;
+    /// a second press while it counts calls it off
+    private func shutterTap(timed: Bool) {
+        if countdown != nil { countToken += 1; withAnimation(.easeOut(duration: 0.2)) { countdown = nil }; say("Timer stopped"); return }
+        if !timed && timerSecs > 0 && !recording && !bursting && !burstFired && !switching {
+            countToken += 1
+            let t = countToken
+            func step(_ n: Int) {
+                guard t == countToken else { return }
+                if n == 0 { withAnimation(.easeOut(duration: 0.15)) { countdown = nil }; shutterTap(timed: true); return }
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { countdown = n }
+                Haptics.tick()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { step(n - 1) }
+            }
+            step(timerSecs)
+            return
+        }
         if !shootHintSeen { withAnimation(.easeOut(duration: 0.3)) { shootHintSeen = true } }
         if burstFired { burstFired = false; return }          // the finger lifting after a burst is not a photo
         if bursting { return }
@@ -2898,6 +2982,7 @@ struct ContentView: View {
         } else {
             // (5 Dec, audit 2) no room, no clip: say so before starting, not after losing it
             if Recorder.freeMB() < 200 { say("Not enough space to record. Free some storage."); Haptics.reset(); Recorder.checkRoom(); return }
+            lowWarning()
             look.compare = false
             if flashMode == 1 && !cam.torch && cam.isDark { cam.setTorch(true); autoLit = true }     // Auto: lit for this clip
             // (4 Dec) the button answers at once; the movie file is set up off to the side, so the screen never freezes
@@ -3255,5 +3340,83 @@ struct WindowPager<A: View, B: View>: View {
         .onChange(of: page) { _, v in
             if at != v { withAnimation(.spring(response: 0.38, dampingFraction: 0.88)) { at = v } }
         }
+    }
+}
+
+/// (7 Dec, sideways shooting) Which way up the phone is held, from the motion sensor: 0 upright, 90 on its side with the
+/// top to the left, -90 with the top to the right. It changes only after a clear turn, and never while lying flat.
+final class PhoneTurn: ObservableObject {
+    @Published var value = 0
+    private let m = CMMotionManager()
+    func start() {
+        guard m.isDeviceMotionAvailable, !m.isDeviceMotionActive else { return }
+        m.deviceMotionUpdateInterval = 1.0 / 10
+        m.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in
+            guard let self, let g = d?.gravity, abs(g.z) < 0.8 else { return }
+            var t = self.value
+            if g.x < -0.7 { t = 90 } else if g.x > 0.7 { t = -90 } else if g.y < -0.7 { t = 0 }
+            if t != self.value { self.value = t }
+        }
+    }
+    func stop() { m.stopDeviceMotionUpdates() }
+}
+
+/// (7 Dec, quality of life) The level: a line that stays level with the world, and a short mark for the phone's own level;
+/// they meet and turn orange when the phone is straight. Its own sensor, so only this little view redraws.
+struct LevelLine: View {
+    let turn: Int
+    @StateObject private var r = LevelReader()
+    var body: some View {
+        let dev = r.angle + Double(turn) * .pi / 180
+        let d = atan2(sin(dev), cos(dev))                                  // -pi...pi
+        let near = abs(d) < 0.6 * .pi / 180
+        ZStack {
+            Capsule().fill(near ? R8.accent : Color.white.opacity(0.85)).frame(width: 90, height: 1.5)
+                .rotationEffect(.radians(-d))
+            HStack(spacing: 96) {
+                Capsule().fill(near ? R8.accent : Color.white.opacity(0.5)).frame(width: 18, height: 1.5)
+                Capsule().fill(near ? R8.accent : Color.white.opacity(0.5)).frame(width: 18, height: 1.5)
+            }
+        }
+        .rotationEffect(.degrees(Double(turn)))
+        .shadow(color: .black.opacity(0.5), radius: 2)
+        .opacity(r.flat ? 0 : 1)
+        .animation(.easeOut(duration: 0.15), value: near)
+        .onAppear { r.start() }
+        .onDisappear { r.stop() }
+        .allowsHitTesting(false)
+    }
+}
+final class LevelReader: ObservableObject {
+    @Published var angle: Double = 0
+    @Published var flat = false
+    private let m = CMMotionManager()
+    func start() {
+        guard m.isDeviceMotionAvailable else { return }
+        m.deviceMotionUpdateInterval = 1.0 / 30
+        m.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in
+            guard let self, let g = d?.gravity else { return }
+            self.flat = abs(g.z) > 0.9
+            let a = atan2(g.x, -g.y)
+            if abs(a - self.angle) > 0.002 { self.angle = a }
+        }
+    }
+    func stop() { m.stopDeviceMotionUpdates() }
+}
+
+/// (7 Dec, quality of life) thirds lines over the picture
+struct ThirdsGrid: View {
+    var body: some View {
+        GeometryReader { g in
+            Path { p in
+                for k in 1...2 {
+                    let x = g.size.width * CGFloat(k) / 3, y = g.size.height * CGFloat(k) / 3
+                    p.move(to: CGPoint(x: x, y: 0)); p.addLine(to: CGPoint(x: x, y: g.size.height))
+                    p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: g.size.width, y: y))
+                }
+            }
+            .stroke(Color.white.opacity(0.28), lineWidth: 0.75)
+        }
+        .allowsHitTesting(false)
     }
 }

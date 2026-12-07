@@ -21,14 +21,17 @@ enum Haptics {
     /// the effects switch off or on while the picture is held
     static func compare() { soft.impactOccurred(intensity: 0.9); soft.prepare() }
     /// a photo: one firm click, like a shutter
-    static func shutter() { rigid.impactOccurred(intensity: 1); rigid.prepare() }
+    static func shutter() { guard buzz else { return }; rigid.impactOccurred(intensity: 1); rigid.prepare() }
+    /// (7 Dec, quieter shutter) Settings > Lab > "Shutter vibration": off keeps the shutter and recording taps still
+    static var buzz: Bool { UserDefaults.standard.object(forKey: "shutterBuzz") as? Bool ?? true }
     /// recording starts: two quick taps
     static func recStart() {
+        guard buzz else { return }
         rigid.impactOccurred(intensity: 0.9)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.11) { rigid.impactOccurred(intensity: 0.9); rigid.prepare() }
     }
     /// recording stops: one heavier tap
-    static func recStop() { heavy.impactOccurred(intensity: 1); heavy.prepare() }
+    static func recStop() { guard buzz else { return }; heavy.impactOccurred(intensity: 1); heavy.prepare() }
     /// put everything back
     static func reset() { light.impactOccurred(); light.prepare() }
 }

@@ -21,6 +21,7 @@ struct ShotsGallery: View {
     @State private var selecting = false
     @State private var picked: Set<UUID> = []
     @State private var askDelete = false
+    @State private var showGone = false
     // (4 Dec) messages show here too: before, they appeared on the camera screen hidden behind this one
     @State private var note: String?
     private func tell(_ s: String) {
@@ -220,16 +221,24 @@ struct ShotsGallery: View {
                             .buttonStyle(GlassPress())
                     } else {
                         // (4 Dec) bring in a photo from your library; it gets the film that is chosen on the camera
+                        // (7 Dec, quality of life) it says what it does: "Import", not a bare plus
                         PhotosPicker(selection: $picked1, matching: .images) {
-                            Group {
-                                if importing { ProgressView().tint(R8.text) }
-                                else { Image(systemName: "plus").foregroundStyle(R8.text) }
+                            HStack(spacing: 6) {
+                                if importing { ProgressView().tint(R8.text) } else { Image(systemName: "photo.badge.plus").foregroundStyle(R8.accent) }
+                                Text("Import").foregroundStyle(R8.text)
                             }
-                            .modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14).frame(height: R8.round).containerGlass(Capsule())
                         }
                         .disabled(importing)
                         .padding(.trailing, 2)
                         .accessibilityLabel("Bring in a photo from your library")
+                        if !shots.gone.isEmpty {
+                            Button { showGone = true } label: {
+                                Image(systemName: "trash").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
+                            }
+                            .accessibilityLabel("Recently deleted, \(shots.gone.count)")
+                        }
                         if !shots.list.isEmpty { filterMenu }
                         if !shots.list.isEmpty {
                             Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { wordPill("Select") }
@@ -253,8 +262,13 @@ struct ShotsGallery: View {
                                 }
                             }
                             Text("Your photos and clips will live here").font(.headline).padding(.top, 28)
-                            Text("Press the shutter to film a clip\nor take a photo.").font(.subheadline).foregroundStyle(R8.text.opacity(0.55))
+                            Text("Press the shutter to film a clip or take a photo,\nor give one of your photos a look.").font(.subheadline).foregroundStyle(R8.text.opacity(0.55))
                                 .multilineTextAlignment(.center).padding(.top, 6)
+                            PhotosPicker(selection: $picked1, matching: .images) {
+                                Label("Import a photo", systemImage: "photo.badge.plus").font(.subheadline.weight(.semibold)).foregroundStyle(R8.text)
+                                    .padding(.horizontal, 20).frame(height: R8.round).containerGlass(Capsule())
+                            }
+                            .padding(.top, 18)
                             Button { dismiss() } label: {
                                 // (4 Dec) the same dark glass pill as every button on black, with the word in orange
                                 Label("Open the camera", systemImage: "camera.fill").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
@@ -330,7 +344,7 @@ struct ShotsGallery: View {
             .overlay {
                 if askDelete {
                     ConfirmPanel(title: picked.count == 1 ? "Delete this shot?" : "Delete \(picked.count) shots?",
-                                 message: "Removed from Reel 8. Shots you saved to Photos stay there.", action: "Delete",
+                                 message: "Kept in Recently deleted for 30 days. Shots you saved to Photos stay there.", action: "Delete",
                                  confirm: {
                                      let list = chosen
                                      withAnimation(.snappy) { for s in list { shots.delete(s) }; askDelete = false }
@@ -352,6 +366,7 @@ struct ShotsGallery: View {
         .presentationCornerRadius(28)
         .presentationBackground(.black)
         .task(id: shots.list.count) { shots.space { space = $0 } }
+        .sheet(isPresented: $showGone) { RecentlyDeleted(shots: shots) }
         .interactiveDismissDisabled(open != nil || selecting)     // an open shot has its own pull-down; choosing shots should not close by accident
         .onChange(of: picked1) { _, item in
             guard let item else { return }
@@ -514,7 +529,7 @@ struct ShotPager: View {
         .statusBarHidden(!chrome)
         .overlay {
             if asking {
-                ConfirmPanel(title: "Delete this shot?", message: "Removed from Reel 8. If you saved it to Photos, it stays there.", action: "Delete",
+                ConfirmPanel(title: "Delete this shot?", message: "Kept in Recently deleted for 30 days. If you saved it to Photos, it stays there.", action: "Delete",
                              confirm: {
                                  asking = false
                                  guard let s = shot else { return }
@@ -591,4 +606,85 @@ extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
 private struct TileFrames: PreferenceKey {
     static let defaultValue: [UUID: CGRect] = [:]
     static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) { value.merge(nextValue()) { $1 } }
+}
+
+/// (7 Dec, quality of life) Deleted shots wait here for 30 days: bring one back, or delete it for good.
+struct RecentlyDeleted: View {
+    @ObservedObject var shots: Shots
+    @Environment(\.dismiss) private var dismiss
+    @State private var askAll = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Recently deleted").font(.title3.weight(.semibold))
+                    Text("Shots stay here for 30 days, then they're gone.").font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+                }
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02)).modifier(RoundAction(fill: R8.accent, glyph: 13))
+                }
+                .buttonStyle(GlassPress()).accessibilityLabel("Done")
+            }
+            if shots.gone.isEmpty {
+                Text("Nothing here.").font(.subheadline).foregroundStyle(R8.text.opacity(0.55)).padding(.top, 30).frame(maxWidth: .infinity)
+            }
+            ScrollView {
+                VStack(spacing: 10) {
+                    ForEach(shots.gone) { g in
+                        HStack(spacing: 12) {
+                            GoneThumb(g: g).frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(g.isPhoto ? "Photo" : "Clip").font(.subheadline.weight(.medium))
+                                Text("\(g.daysLeft) days left").font(.caption).foregroundStyle(R8.text.opacity(0.55))
+                            }
+                            Spacer()
+                            Button { withAnimation(.snappy) { shots.restore(g) }; Haptics.tick() } label: {
+                                Text("Restore").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
+                                    .padding(.horizontal, 14).frame(height: 36).containerGlass(Capsule())
+                            }
+                            .buttonStyle(GlassPress())
+                            Button { withAnimation(.snappy) { shots.deleteForGood(g) }; Haptics.tick() } label: {
+                                Image(systemName: "trash").foregroundStyle(Color(red: 1, green: 0.42, blue: 0.38))
+                                    .frame(width: 36, height: 36).containerGlass(Circle())
+                            }
+                            .buttonStyle(GlassPress()).accessibilityLabel("Delete for good")
+                        }
+                    }
+                }
+            }
+            if !shots.gone.isEmpty {
+                Button { askAll = true } label: {
+                    Text("Delete all for good").font(.subheadline.weight(.semibold)).foregroundStyle(Color(red: 1, green: 0.42, blue: 0.38))
+                        .frame(maxWidth: .infinity).frame(height: R8.round).containerGlass(Capsule())
+                }
+                .buttonStyle(GlassPress())
+            }
+        }
+        .padding(R8.side)
+        .foregroundStyle(R8.text)
+        .presentationDetents([.medium, .large])
+        .presentationBackground(.black)
+        .confirmationDialog("Delete all \(shots.gone.count) for good? This can't be undone.", isPresented: $askAll, titleVisibility: .visible) {
+            Button("Delete all", role: .destructive) { for g in shots.gone { shots.deleteForGood(g) } }
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+private struct GoneThumb: View {
+    let g: Shots.Gone
+    @State private var im: UIImage?
+    var body: some View {
+        ZStack {
+            Color.white.opacity(0.08)
+            if let im { Image(uiImage: im).resizable().scaledToFill() }
+            else if !g.isPhoto { Image(systemName: "video").foregroundStyle(R8.text.opacity(0.5)) }
+        }
+        .task {
+            guard g.isPhoto else { return }
+            let u = g.url
+            im = await Task.detached { Shots.smallFromFile(u) }.value
+        }
+    }
 }

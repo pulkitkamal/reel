@@ -207,9 +207,31 @@ final class Shots: ObservableObject {
         var s = Shot(url: url, isPhoto: false, secs: 0, film: film, fps: fps, date: Date())
         s.tag = Self.nowTag
         list.insert(s, at: 0); saveInfo(); makeThumb(s)
+        autoSave(s)
     }
 
-    func addPhoto(_ im: UIImage, film: String) {
+    /// (7 Dec, quality of life) Settings > Lab > "Save to Photos too": each new shot is also copied to the iPhone's Photos
+    var lastAutoSaveFailed = false
+    private func autoSave(_ s: Shot, after: Double = 0) {
+        guard UserDefaults.standard.bool(forKey: "autoPhotos") else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + after) { self.save(s) { ok in self.lastAutoSaveFailed = !ok } }
+    }
+
+    /// (7 Dec, sideways shooting) a photo taken with the phone on its side is turned upright: 90 turns it a quarter left,
+    /// -90 a quarter right, as the phone was held
+    static func upright(_ im: UIImage, turn: Int) -> UIImage {
+        guard turn != 0, let cg = im.cgImage else { return im }
+        let w = CGFloat(cg.width), h = CGFloat(cg.height)
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: h, height: w), format: f).image { c in
+            let g = c.cgContext
+            if turn > 0 { g.translateBy(x: 0, y: w); g.rotate(by: -.pi / 2) } else { g.translateBy(x: h, y: 0); g.rotate(by: .pi / 2) }
+            UIImage(cgImage: cg).draw(in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+    }
+
+    func addPhoto(_ im0: UIImage, film: String) {
+        let im = Self.upright(im0, turn: UserDefaults.standard.integer(forKey: "shootTurn"))
         // (5 Dec, audit small) hundredths of a second and never a name already taken: two quick photos shared one name, and the second replaced the first
         var u = Self.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 100)).jpg")
         var n = 1
@@ -226,6 +248,7 @@ final class Shots: ObservableObject {
         // when it was taken, the app and the film, as a camera's photo should
         DispatchQueue.global(qos: .userInitiated).async {
             if !Self.writeJPEG(im, to: u, date: now, film: film), let data = im.jpegData(compressionQuality: 0.92) { try? data.write(to: u) }
+            DispatchQueue.main.async { self.autoSave(s) }                  // once the file is on disk
         }
     }
 
@@ -258,11 +281,57 @@ final class Shots: ObservableObject {
         else { Recorder.saveToPhotos(video: s.url, done: finish) }
     }
 
+    // MARK: - (7 Dec, quality of life) Recently deleted: a deleted shot waits 30 days in its own folder, and can come back
+    struct Gone: Codable, Identifiable, Equatable {
+        var file: String; var isPhoto: Bool; var film: String; var fps: Int; var secs: Double; var ratio: Double; var tag: String
+        var taken: Date; var deleted: Date
+        var id: String { file }
+        var url: URL { Shots.goneFolder.appendingPathComponent(file) }
+        var daysLeft: Int { max(0, 30 - Int(Date().timeIntervalSince(deleted) / 86400)) }
+    }
+    static let goneFolder: URL = {
+        let u = folder.appendingPathComponent("Deleted", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }()
+    private static let goneInfo = goneFolder.appendingPathComponent("deleted.json")
+    @Published var gone: [Gone] = Shots.readGone()
+    private static func readGone() -> [Gone] {
+        let all = (try? Data(contentsOf: goneInfo)).flatMap { try? JSONDecoder().decode([Gone].self, from: $0) } ?? []
+        let keep = all.filter { $0.daysLeft > 0 && FileManager.default.fileExists(atPath: $0.url.path) }
+        for g in all where !keep.contains(g) { try? FileManager.default.removeItem(at: g.url) }   // past 30 days: gone for good
+        return keep.sorted { $0.deleted > $1.deleted }
+    }
+    private func writeGone() { if let d = try? JSONEncoder().encode(gone) { try? d.write(to: Self.goneInfo) } }
+
     func delete(_ s: Shot) {
-        try? FileManager.default.removeItem(at: s.url)
-        try? FileManager.default.removeItem(at: Self.thumbFile(s.url)); try? FileManager.default.removeItem(at: Self.thumbFile(s.url, short: true)); Self.thumbs.removeObject(forKey: s.url as NSURL)
-        if !s.isPhoto { try? FileManager.default.removeItem(at: Burst.gifURL(for: s.url)) }     // a burst's GIF goes with it
+        let fm = FileManager.default
+        try? fm.removeItem(at: Self.thumbFile(s.url)); try? fm.removeItem(at: Self.thumbFile(s.url, short: true)); Self.thumbs.removeObject(forKey: s.url as NSURL)
+        if !s.isPhoto { try? fm.removeItem(at: Burst.gifURL(for: s.url)) }     // a burst's GIF goes with it (made again if wanted)
+        let to = Self.goneFolder.appendingPathComponent(s.url.lastPathComponent)
+        try? fm.removeItem(at: to)
+        if (try? fm.moveItem(at: s.url, to: to)) != nil {
+            gone.insert(Gone(file: s.url.lastPathComponent, isPhoto: s.isPhoto, film: s.film, fps: s.fps, secs: s.secs, ratio: Double(s.ratio),
+                             tag: s.tag, taken: s.date, deleted: Date()), at: 0)
+            writeGone()
+        } else { try? fm.removeItem(at: s.url) }
         list.removeAll { $0.id == s.id }
         saveInfo()
+    }
+    /// back into the gallery, in its place by the date it was taken
+    func restore(_ g: Gone) {
+        let to = Self.folder.appendingPathComponent(g.file)
+        guard (try? FileManager.default.moveItem(at: g.url, to: to)) != nil else { return }
+        var s = Shot(url: to, isPhoto: g.isPhoto, secs: g.secs, film: g.film, fps: g.fps, date: g.taken)
+        s.ratio = CGFloat(g.ratio); s.tag = g.tag
+        let i = list.firstIndex { $0.date < g.taken } ?? list.count
+        list.insert(s, at: i)
+        gone.removeAll { $0 == g }
+        writeGone(); saveInfo(); wantThumb(s)
+    }
+    func deleteForGood(_ g: Gone) {
+        try? FileManager.default.removeItem(at: g.url)
+        gone.removeAll { $0 == g }
+        writeGone()
     }
 }
