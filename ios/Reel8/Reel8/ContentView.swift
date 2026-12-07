@@ -22,6 +22,9 @@ struct ContentView: View {
         if UserDefaults.standard.string(forKey: "cam") == "instant" { return "4:3" }     // (7 Dec) instant is always 4:3
         return s == "Full" ? "4:3" : s
     }()
+    /// (7 Dec, Pulkit: "the zoom to have the 4:3 font style with same size... a bit smaller") one type for every label on
+    /// the picture's side buttons and the zoom: condensed, semibold, 2 smaller than the 17 it was
+    static let sideFont = Font.system(size: 15, weight: .semibold).width(.condensed)
     @State private var sideOpen = true                  // (7 Dec) the side buttons, open or folded into one
     @State private var sideTimer: DispatchWorkItem?
     @AppStorage("fpsNow") private var fps = 18          // (5 Dec) kept between launches: each camera sets its own
@@ -322,6 +325,11 @@ struct ContentView: View {
         .onChange(of: phase) { _, p in
             if p == .active { cam.start(); Recorder.checkRoom() } else if p == .background { stopIfRecording(); cam.stop() }
         }
+        // (7 Dec, Pulkit: "the collapse should uncollapse as soon as you show any activity on the screen") any touch
+        // anywhere opens the folded side buttons and starts their wait again
+        .simultaneousGesture(DragGesture(minimumDistance: 0)
+            .onChanged { _ in if !sideOpen { sideWake() } }
+            .onEnded { _ in sideWake() })
     }
 
     private func push() {
@@ -808,7 +816,7 @@ struct ContentView: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Text(shape).font(.system(size: 17, weight: .semibold).width(.condensed))
+                Text(shape).font(Self.sideFont)
                     .contentTransition(.numericText())
                 if shapeWord { Text("shape").font(.subheadline.weight(.medium)).transition(.opacity) }
             }
@@ -937,7 +945,7 @@ struct ContentView: View {
                     }
                 } label: {
                     HStack(spacing: 5) {
-                        Text("\(fps)").font(.system(size: 17, weight: .semibold).width(.condensed))
+                        Text("\(fps)").font(Self.sideFont)
                             .contentTransition(.numericText(value: Double(fps)))
                         if fpsWord { Text("fps").font(.subheadline.weight(.medium)).transition(.opacity) }
                     }
@@ -958,7 +966,7 @@ struct ContentView: View {
                     // (5 Dec, Pulkit: "consistent optically correct icons everywhere") Auto is the letter A in the same type as
                     // the film speed above it; the thermometer it replaced was the busiest drawing on the screen
                     if whiteBalance == 0 {
-                        Text("A").font(.system(size: 17, weight: .semibold).width(.condensed)).foregroundStyle(R8.text).transition(.scale(scale: 0.6).combined(with: .opacity))
+                        Text("A").font(Self.sideFont).foregroundStyle(R8.text).transition(.scale(scale: 0.6).combined(with: .opacity))
                     } else {
                         Image(systemName: ["sun.max", "sun.max", "cloud", "lightbulb"][min(max(whiteBalance, 0), 3)]).font(R8.iconFont)
                             .foregroundStyle(R8.accent)
@@ -1175,7 +1183,7 @@ struct ContentView: View {
         return VStack(spacing: gap) {
             ForEach(Array(stops.enumerated().reversed()), id: \.offset) { i, n in
                 let on = abs(CGFloat(i) - at) < 0.5
-                Text(zoomName(on ? zoom : n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit().lineLimit(1).fixedSize()
+                Text(zoomName(on ? zoom : n)).font(Self.sideFont).monospacedDigit()   // (7 Dec, Pulkit) the same type as 4:3.lineLimit(1).fixedSize()
                     .foregroundStyle(on ? R8.accent : R8.text)
                     .frame(width: cell, height: cell)
                     .background { if on { LensOnly() } }
