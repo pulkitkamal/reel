@@ -19,6 +19,7 @@ struct ContentView: View {
     // (4 Dec) the "Full" shape was tried and taken out; a phone that was switched to it goes back to 4:3
     @State private var shape: String = {
         let s = UserDefaults.standard.string(forKey: "shape") ?? "4:3"
+        if UserDefaults.standard.string(forKey: "cam") == "instant" { return "4:3" }     // (7 Dec) instant is always 4:3
         return s == "Full" ? "4:3" : s
     }()
     @AppStorage("fpsNow") private var fps = 18          // (5 Dec) kept between launches: each camera sets its own
@@ -790,6 +791,8 @@ struct ContentView: View {
     private var shapeButton: some View {
         Button {
             guard !recording else { say("Stop recording to change the shape."); return }
+            // (7 Dec, Pulkit: "restrict the polaroid to 4:3... the image clips on 16:9") the instant print has one shape
+            guard camID != "instant" else { say("Instant photos are always 4:3."); return }
             let all = Self.shapes.map { $0.0 }
             let i = all.firstIndex(of: shape) ?? 1
             let next = all[(i + 1) % all.count]
@@ -2395,6 +2398,13 @@ struct ContentView: View {
         look = k.look
         fps = k.fps; cam.setFPS(k.fps)
         UserDefaults.standard.set("", forKey: "recipeNow")
+        // (7 Dec) the instant camera takes 4:3; the shape in use before comes back when another camera is picked
+        if c.id == "instant" {
+            if shape != "4:3" { UserDefaults.standard.set(shape, forKey: "shapeBeforeInstant"); shape = "4:3" }
+        } else if let back = UserDefaults.standard.string(forKey: "shapeBeforeInstant") {
+            UserDefaults.standard.removeObject(forKey: "shapeBeforeInstant")
+            if Self.shapes.contains(where: { $0.0 == back }) { shape = back }
+        }
     }
     /// (5 Dec) tap the picture to focus and set the exposure there, as every camera does
     private func focusTap(_ p: CGPoint) {
