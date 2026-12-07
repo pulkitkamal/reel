@@ -27,7 +27,8 @@ enum Vibes {
                                 "camera", "beach.umbrella", "cloud.fog", "sparkle", "video"]
     // (6 Dec, Pulkit: "keep the fair night, blue hour, sun haze", and of the first five, "a lot of them lean into warm")
     // (7 Dec, Pulkit: "retune the twins") twelve looks pushed apart after the 20-look sheet: grey four, washed two,
-    // warm two, plain two, and Night street / Rainy window that did not feel like their names.
+    // warm two, plain two, and Night street / Rainy window that did not feel like their names. Round two: the colour
+    // sliders barely move the picture once the light is judged, so the films carry each identity (rosel, solane, rubra, mina, silvia200).
     // Eight looks, balanced: two warm (Fair night, Sun haze), one plain, four cool (Blue hour, Cool day, Violet city,
     // Tape moon), one black and white. Night cab and Postcard dusk, both warm, are gone.
     // A look's numbers replace its camera's own, so each carries its camera's steadiness: 16mm wobble -60, flicker -90,
@@ -41,13 +42,13 @@ enum Vibes {
              ["fi": -30, "pc": 30, "gr": -34, "ha": 30, "bl": 20, "df": 15, "wo": -60, "fl": -90, "du": -44],
              "Deep blue, warm lights", Color(red: 0.12, green: 0.31, blue: 0.60), Color(red: 0.85, green: 0.70, blue: 0.35)),
         // low sun through a soft lens: haze, bloom and a faded, home-movie feel
-        make(3, "Sun haze", film: "K64", cam: "super8",
+        make(3, "Sun haze", film: "SOLANE", cam: "super8",
              ["fi": 60, "ye": 35, "bl": 75, "ha": 60, "df": 50, "ag": 5, "gr": 15, "bd": 1],
              "Hazy low sun", Color(red: 0.37, green: 0.56, blue: 0.59), Color(red: 0.91, green: 0.66, blue: 0.35)),
         make(4, "Clean", film: "EKTAR", cam: "reel",
              ["gr": -60, "du": -100, "wo": -100, "fl": -100, "co": -60],
              "Natural colour, little grain", Color(red: 0.55, green: 0.55, blue: 0.53), Color(red: 0.86, green: 0.80, blue: 0.72)),
-        make(5, "Cool day", film: "50D", cam: "16mm",                       // (seen: on 200T it was Blue hour's twin)
+        make(5, "Cool day", film: "100D", cam: "16mm",                       // (seen: on 200T it was Blue hour's twin)
              ["fi": -80, "ye": -45, "pc": 30, "wo": -60, "fl": -90, "du": -44],
              "Crisp and cool", Color(red: 0.36, green: 0.55, blue: 0.65), Color(red: 0.82, green: 0.86, blue: 0.86)),
         make(6, "Silver", film: "BW", cam: "16mm",
@@ -62,7 +63,7 @@ enum Vibes {
         // (6 Dec, Pulkit: "if we are in 16mm then the filters should be of 16mm") each camera shows only its own looks, so
         // each gets five. First drafts, from the sliders the app has, not yet seen on the phone.
         // Reel 8: the app's own steady, clean picture
-        make(9, "Faded print", film: "K64", cam: "reel",
+        make(9, "Faded print", film: "ROSEL", cam: "reel",
              ["ag": 55, "ma": 50, "cy": -20, "fi": 5, "pc": -25, "df": 10, "gr": -30, "du": -100, "wo": -100, "fl": -100, "co": -40],
              "Soft, faded colour", Color(red: 0.62, green: 0.55, blue: 0.48), Color(red: 0.88, green: 0.80, blue: 0.68)),
         make(10, "Night street", film: "500T", cam: "reel",
@@ -72,10 +73,10 @@ enum Vibes {
              ["fi": 35, "ye": 25, "pc": 20, "bl": 35, "ha": 35, "gr": -40, "du": -100, "wo": -100, "fl": -100, "co": -50],
              "Warm, low sun", Color(red: 0.60, green: 0.38, blue: 0.20), Color(red: 0.96, green: 0.78, blue: 0.45)),
         // Super 8: soft, grainy, wobbly home movies, with the frame's edge
-        make(12, "Home movie", film: "250D", cam: "super8",                  // (6 Dec, Pulkit picked option A: was Sun haze's twin)
+        make(12, "Home movie", film: "RUBRA", cam: "super8",                  // (6 Dec, Pulkit picked option A: was Sun haze's twin)
              ["fi": 20, "pc": 60, "ye": 10, "ma": 10, "co": 30, "gr": 20, "bd": 1],
              "Bright, saturated home movie", Color(red: 0.48, green: 0.40, blue: 0.30), Color(red: 0.86, green: 0.74, blue: 0.56)),
-        make(13, "Rainy window", film: "500T", cam: "super8",
+        make(13, "Rainy window", film: "400H", cam: "super8",
              ["fi": -60, "ye": -30, "df": 65, "ha": 35, "by": 35, "pc": -20, "ls": 35, "gr": 20, "bd": 1],
              "Cool, rainy, lamps on", Color(red: 0.20, green: 0.28, blue: 0.36), Color(red: 0.70, green: 0.72, blue: 0.70)),
         make(14, "Garden", film: "VELVIA", cam: "super8",
