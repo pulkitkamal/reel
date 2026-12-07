@@ -258,17 +258,7 @@ struct ContentView: View {
             if z > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { let c = min(zoomMax, max(zoomMin, CGFloat(z))); zoom = c; cam.setZoom(c) } }
         }
         .onChange(of: zoom) { _, z in UserDefaults.standard.set(Double(z), forKey: "zoomLast") }
-        // (7 Dec, quality of life) a new shot: for four seconds the gallery button offers Undo
-        .onChange(of: shots.list.first?.id) { _, _ in
-            guard let f = shots.list.first, f.date > Date().addingTimeInterval(-6) else { return }
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { undoShot = f }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if undoShot?.id == f.id { withAnimation(.easeOut(duration: 0.25)) { undoShot = nil } } }
-        }
-        // (7 Dec, quality of life) battery saver: Low Power Mode, or under 20% and not charging, lightens the film's work
-        .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in saverCheck() }
-        .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in saverCheck() }
-        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in DispatchQueue.main.async { saverCheck() } }
-        .task { UIDevice.current.isBatteryMonitoringEnabled = true; saverCheck(); Place.shared.start() }
+        .background(qolWatch)                                  // (7 Dec) Undo, battery saver, location: their watchers in one small view
         .task { await darkWatch() }
         // (7 Dec, sideways shooting) the way the phone is held is noted for the next photo or clip; a clip keeps the way it started
         .onChange(of: phoneTurn.value) { _, v in if !recording { UserDefaults.standard.set(v, forKey: "shootTurn") } }
@@ -501,7 +491,7 @@ struct ContentView: View {
                                 if end { withAnimation(.easeOut(duration: 0.25).delay(0.5)) { zoomStart = nil } }
                             },
                             onTap: { p in focusTap(p) },
-                            onDoubleTap: { if !developing && !showMore && !switching { flipCam() } },
+                            onDoubleTap: doubleTapped,
                             onHDrag: { dx, ended in camDragged(dx, ended) },
                             onEdge: recording || developing || showMore || easy ? nil : { dx, ended in
                                 if ended {
@@ -2549,15 +2539,21 @@ struct ContentView: View {
             .contentTransition(.numericText(countsDown: true))
             .allowsHitTesting(false)
     }
+    private func shareRecipe(_ id: String) -> Recipe? {
+        if id == Self.mineKey {
+            guard let d = UserDefaults.standard.data(forKey: "mineLook") else { return nil }
+            return try? JSONDecoder().decode(Recipe.self, from: d)
+        }
+        let item = ringItems.first { $0.id == id }
+        return item?.recipe
+    }
     @ViewBuilder private func favMenu(_ id: String) -> some View {
         if id != Self.mineKey {
             let fav = lookFront.split(separator: ",").contains(Substring(id))
             Button(fav ? "Remove from favourites" : "Favourite: show first", systemImage: fav ? "star.slash" : "star") { toggleFavourite(id) }
         }
         // (7 Dec, quality of life) send a look to a friend: the recipe link, which opens it in their Reel 8
-        if let r = (id == Self.mineKey ? (UserDefaults.standard.data(forKey: "mineLook").flatMap { try? JSONDecoder().decode(Recipe.self, from: $0) })
-                                       : ringItems.first(where: { $0.id == id })?.recipe),
-           let u = RecipeCode.link(r) {
+        if let r = shareRecipe(id), let u = RecipeCode.link(r) {
             ShareLink(item: u, subject: Text(r.name), message: Text("My Reel 8 look: \(r.name)")) { Label("Share this look", systemImage: "square.and.arrow.up") }
         }
     }
@@ -2890,6 +2886,20 @@ struct ContentView: View {
         say("Saved. It is with the circles now")
     }
 
+    private var qolWatch: some View {
+        Color.clear
+            // (7 Dec, quality of life) a new shot: for four seconds the gallery button offers Undo
+            .onChange(of: shots.list.first?.id) { _, _ in
+                guard let f = shots.list.first, f.date > Date().addingTimeInterval(-6) else { return }
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { undoShot = f }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if undoShot?.id == f.id { withAnimation(.easeOut(duration: 0.25)) { undoShot = nil } } }
+            }
+            // (7 Dec, quality of life) battery saver: Low Power Mode, or under 20% and not charging, lightens the film's work
+            .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in saverCheck() }
+            .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in saverCheck() }
+            .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in DispatchQueue.main.async { saverCheck() } }
+            .task { UIDevice.current.isBatteryMonitoringEnabled = true; saverCheck(); Place.shared.start() }
+    }
     private func saverCheck() {
         let d = UIDevice.current, b = d.batteryLevel, charging = d.batteryState == .charging || d.batteryState == .full
         FilmRenderer.saver = ProcessInfo.processInfo.isLowPowerModeEnabled || (b >= 0 && b < 0.2 && !charging)
@@ -2958,6 +2968,7 @@ struct ContentView: View {
         }
         .accessibilityLabel(recording ? (paused ? "Go on recording" : "Pause recording") : "Open clips and photos")
     }
+    private func doubleTapped() { if !developing && !showMore && !switching { flipCam() } }
     private func flipCam() {
         turnPicture(wait: 0.45) { cam.flip() }; tick()                           // (5 Dec) also while filming: the clip carries on with the other camera
         withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { flipTurns += 1 }
@@ -3028,6 +3039,7 @@ struct ContentView: View {
         .accessibilityLabel(photoMode ? "Take a photo. Hold for a night burst" : recording ? "Stop recording" : "Start recording")
     }
 
+    private var soundOn: Bool { (UserDefaults.standard.object(forKey: "recordSound") as? Bool) ?? true }
     private var recBadge: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let s = max(0, Int((pauseBegan ?? ctx.date).timeIntervalSince(recStart) - pausedTotal))     // the clip's own length: paused time is not in it
@@ -3038,7 +3050,7 @@ struct ContentView: View {
                 Text(String(format: "%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60))
                     .font(.system(size: 13, weight: .semibold).monospacedDigit()).foregroundStyle(.white)
                     .contentTransition(.numericText())
-                if !paused && UserDefaults.standard.object(forKey: "recordSound") as? Bool ?? true { MicMeter() }   // (7 Dec) the mic is hearing
+                if !paused && soundOn { MicMeter() }   // (7 Dec) the mic is hearing
             }
             .padding(.horizontal, 10).padding(.vertical, 5).background(paused ? Color(white: 0.3) : Color.red, in: Capsule())
         }
