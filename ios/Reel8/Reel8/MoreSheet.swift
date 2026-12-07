@@ -206,6 +206,7 @@ struct MoreSheet: View {
         .background {
             if inline { Color.clear.containerGlass(RoundedRectangle(cornerRadius: 30, style: .continuous)) } else { Color.black }
         }
+        .clipShape(RoundedRectangle(cornerRadius: inline ? 30 : 0, style: .continuous))   // (8 Dec) nothing pokes past the card's rounded edge
         .preferredColorScheme(.dark)
         .presentationDetents([.height(Self.height(tab))])
         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: tab)
@@ -221,7 +222,9 @@ struct MoreSheet: View {
         }
     }
     private var fade: some View {
-        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
+        // (8 Dec, Pulkit: "the ellipse is merging") a longer fade at the top, so a knob scrolling up melts away before the
+        // card's rounded top instead of sitting on its edge
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.03), .init(color: .black, location: 0.14),
                                .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
                        startPoint: .top, endPoint: .bottom)
     }
