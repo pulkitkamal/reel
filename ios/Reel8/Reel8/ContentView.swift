@@ -1379,7 +1379,10 @@ struct ContentView: View {
             let px = first + slot * at
             let label = zoomName(zoom)
             // a number hides only once the pill reaches it (pill half 26, plus 4), in stops: at 0.6x the 1x stays
-            let hideAt = 30 / max(slot, 1), fadeOver = 6 / max(slot, 1)
+            // (7 Dec, Pulkit's screenshot: "0.5×" sat half under the pill at 0.8×) a number hides once the pill reaches
+            // its own edge: half the pill plus half that number's width, in stops
+            let halfW: (CGFloat) -> CGFloat = { z in CGFloat(zoomName(z).count) * 4.6 }
+            let fadeOver = 6 / max(slot, 1)
             let zPress: CGFloat = zoomDrag?.moved == true ? 1 : 0
             ZStack(alignment: .topLeading) {
                 LensBody(press: zPress).frame(width: pw, height: 36)
@@ -1388,9 +1391,9 @@ struct ContentView: View {
                 ForEach(Array(stops.enumerated()), id: \.offset) { i, n in
                     Text(zoomName(n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit().lineLimit(1).fixedSize()   // never cut to "0…"
                         // (6 Dec, Pulkit's "0.55x") hidden as soon as the pill starts to cover it, back once it is clear
-                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(i) - at) - hideAt) / fadeOver)))))
-                        .scaleEffect(1 + 0.12 * max(0, 1 - abs(abs(CGFloat(i) - at) - hideAt) / 0.6))       // lifts a little as the lens comes near
-                        .offset(y: -2 * max(0, 1 - abs(abs(CGFloat(i) - at) - hideAt) / 0.6))
+                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(i) - at) - (26 + halfW(n)) / max(slot, 1)) / fadeOver)))))
+                        .scaleEffect(1 + 0.12 * max(0, 1 - abs(abs(CGFloat(i) - at) - (26 + halfW(n)) / max(slot, 1)) / 0.6))       // lifts a little as the lens comes near
+                        .offset(y: -2 * max(0, 1 - abs(abs(CGFloat(i) - at) - (26 + halfW(n)) / max(slot, 1)) / 0.6))
                         .position(x: first + slot * CGFloat(i), y: g.size.height / 2)
                         .accessibilityElement().accessibilityLabel("Zoom \(zoomName(n))").accessibilityAddTraits(.isButton)
                         .accessibilityAction { zoomGoal = n }
@@ -2158,6 +2161,7 @@ struct ContentView: View {
         let fp = filmPos
         return HStack(spacing: 0) {
             filmStrip.tipAnchor("strip")
+                .padding(.trailing, 10)          // (7 Dec, Pulkit's screenshot: kiwi's pill cut flat at the divider) room for the last pill
                 .mask(Group { if fadeEnds { Self.edgeFade(left: fp.i > 0, right: fp.i < fp.n - 1) } else { Color.black } }.padding(.vertical, -16))
             if !recording {
                 Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
