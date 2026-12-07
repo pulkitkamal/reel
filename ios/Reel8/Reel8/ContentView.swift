@@ -190,6 +190,7 @@ struct ContentView: View {
                                 // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
                                 else if Self.unified && Self.lookRing { styleRow; lookRingRow; lookPillRow }
                                 // (7 Dec, Pulkit's 2B) the ways to shoot, then one row: gallery, the looks, flip; the look's name under the ring
+                                else if easy && Self.oneMode && Self.pagedCard { pagedCard }   // (7 Dec, Pulkit's drawing) one card, two pages: camera + film, the looks
                                 else if easy && Self.oneMode && Self.plainShutter { easyControlRow.padding(.top, 6); unifiedRow; bottomRow.padding(.bottom, 4) }   // (7 Dec) Pro's calm: one strip, then gallery, shutter, flip
                                 else if easy && Self.oneMode { easyControlRow.padding(.top, 6); lookFramesRow; lookPillRow.padding(.bottom, 8) }   // the pill layout, kept (Pulkit: "keep the existing layout backed up")   // (7 Dec) looks or camera + film, then a plain shutter   // (7 Dec, Pulkit: "keep it like this for now") the pill row under the looks
                                 else if easy { easyControlRow; if Self.wideFrames { lookFramesRow } else { lookRingRow }; lookPillRow }   // (6 Dec, Pulkit's Figma, left) styles + zoom in one row, as Pro's
@@ -492,6 +493,13 @@ struct ContentView: View {
                             .allowsHitTesting(false)
                             .transition(.opacity)
                             .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .overlay(alignment: .bottom) {                       // (7 Dec, Pulkit's drawing) the ways to shoot, on frosted glass
+                        if pagedOn {
+                            easyControlRow.frame(maxWidth: waysShown.count > 3 ? 230 : CGFloat(waysShown.count) * 58 + 16)
+                                .padding(.horizontal, 4).containerGlass(Capsule())
+                                .padding(.bottom, 12).transition(.opacity)
                         }
                     }
                     .overlay(alignment: .bottom) {                       // (4 Dec, Pulkit) the film's name sits on the foot of the picture while settings are open
@@ -1067,11 +1075,12 @@ struct ContentView: View {
     /// on the right. Unchosen ways show only their sign (as Pro's video / step / photo); the chosen one shows its sign and
     /// name on the orange glass pill, which slides to it. The pill scrolls when there are more than fit.
     private var easyControlRow: some View {
-        HStack(spacing: 8) {
             // (6 Dec) the film row's own strip, so it moves, ticks and snaps magnetically as the films do
-            FilmScrubber(names: Self.styles.map { $0.name.lowercased() }, icons: Self.styles.map { $0.icon },
-                         index: Binding(get: { Self.styles.firstIndex { $0.id == easyStyle } ?? 0 },
-                                        set: { i in if Self.styles.indices.contains(i) { pickStyle(Self.styles[i]) } }),
+            let ways = waysShown
+        return HStack(spacing: 8) {
+            FilmScrubber(names: ways.map { $0.name.lowercased() }, icons: ways.map { $0.icon },
+                         index: Binding(get: { ways.firstIndex { $0.id == easyStyle } ?? 0 },
+                                        set: { i in if ways.indices.contains(i) { pickStyle(ways[i]) } }),
                          locked: recording || bursting,
                          onLocked: { say("Stop recording to change how you shoot.") },
                          iconsOnly: true, label: "Way to shoot")
@@ -1081,7 +1090,9 @@ struct ContentView: View {
                 // the capsule cut the swell flat (Pulkit: "the pills are getting clipped")
                 .clipShape(Capsule().inset(by: -8))
                 .containerGlass(Capsule(), when: !Self.oneMode)                 // (7 Dec, 2B) no band behind it; the chosen one keeps its pill
-                .onAppear { if !Self.styles.contains(where: { $0.id == easyStyle }) { easyStyle = "video" }; applyStyle(easyStyle) }
+                .id(camID)                                       // a new camera, a new set of ways: the strip starts afresh
+                .onAppear { fitWay() }
+                .onChange(of: camID) { _, _ in fitWay() }
             if !Self.oneMode {                                                         // (6 Dec, B) one mode: zoom is on the picture
                 zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)        // (6 Dec) as wide as its stops: no empty gap
                     .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
@@ -2109,6 +2120,94 @@ struct ContentView: View {
             names = ["Clean", "Garden", "Beach day"]; why = "Clear daylight"
         }
         return (names.compactMap(byName), "Suggested for: " + why.lowercased())
+    }
+
+    // MARK: - (7 Dec, Pulkit's drawing) Each camera offers only the ways to shoot that suit it: Instant and Disposable take
+    // photos, VHS films, MiniDV does both, the rest do everything. Picking a camera that can't do the current way moves to its first.
+    private var waysShown: [(id: String, note: Int, name: String, icon: String)] {
+        let only: [String]? = ["instant": ["photo"], "disposable": ["photo"], "minidv": ["video", "photo"], "vhs": ["video"]][camID]
+        guard let only else { return Self.styles }
+        return Self.styles.filter { only.contains($0.id) }
+    }
+    private func fitWay() {
+        let ways = waysShown
+        if !ways.contains(where: { $0.id == easyStyle }), let first = ways.first { easyStyle = first.id }
+        applyStyle(easyStyle)
+    }
+
+    // MARK: - (7 Dec, Pulkit's drawing: "once you swipe, you get the recipe pre made filters") Under the picture, one card with
+    // two pages and the shutter row. Page one: the camera row and its films, for people who build their own. Page two: the
+    // ready-made looks, the same pills as before. Swipe the card sideways (anywhere but on a row, which scrubs) or tap the
+    // dots. The app opens on the page used last; the looks the first time. The ways to shoot sit on the picture's foot.
+    static let pagedCard = true
+    @AppStorage("cardPage") private var cardPage = 1                    // 0 camera and film, 1 the looks
+    @AppStorage("pagerHinted") private var pagerHinted = false
+    @State private var pageDrag: CGFloat = 0
+
+    private var pagedOn: Bool { easy && Self.oneMode && Self.pagedCard && !showTweak && !showMore && !developing }
+
+    private var pagedCard: some View {
+        VStack(spacing: 12) {
+            GeometryReader { g in
+                let w = g.size.width
+                HStack(spacing: 0) {
+                    VStack(spacing: 8) {
+                        cameraRow.padding(.horizontal, 4).frame(height: R8.round).containerGlass(Capsule())
+                        filmCapsule
+                    }
+                    .frame(width: w)
+                    .opacity(cardPage == 0 ? 1 : 0.35)
+                    lookFramesRow.frame(width: w, height: 96)
+                        .opacity(cardPage == 1 ? 1 : 0.35)
+                }
+                .offset(x: -CGFloat(cardPage) * w + pageDrag)
+            }
+            .frame(height: 96)
+            .clipShape(Rectangle().inset(by: -6))
+            bottomRow
+        }
+        .padding(12).padding(.bottom, 6)
+        .overlay(alignment: .bottomTrailing) { pageDots.padding(.trailing, 18).padding(.bottom, 12) }
+        .containerGlass(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 20)
+                .onChanged { v in
+                    guard abs(v.translation.width) > abs(v.translation.height) else { return }
+                    var dx = v.translation.width
+                    if (cardPage == 0 && dx > 0) || (cardPage == 1 && dx < 0) { dx *= 0.25 }   // nothing past the ends: it gives a little
+                    pageDrag = dx
+                }
+                .onEnded { v in
+                    let dx = v.predictedEndTranslation.width
+                    var to = cardPage
+                    if dx < -80 { to = 1 } else if dx > 80 { to = 0 }
+                    if to != cardPage { tick() }
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { cardPage = to; pageDrag = 0 }
+                }
+        )
+        .onAppear {
+            guard !pagerHinted else { return }                  // the first time: the card nudges once, to say there's another page
+            pagerHinted = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { pageDrag = cardPage == 1 ? 46 : -46 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { pageDrag = 0 } }
+            }
+        }
+    }
+    private var pageDots: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<2, id: \.self) { i in
+                Capsule().fill(R8.text.opacity(cardPage == i ? 0.8 : 0.3))
+                    .frame(width: cardPage == i ? 22 : 8, height: 8)
+            }
+        }
+        .padding(8)
+        .contentShape(Rectangle())
+        .onTapGesture { tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { cardPage = cardPage == 0 ? 1 : 0 } }
+        .accessibilityElement()
+        .accessibilityLabel(cardPage == 0 ? "Camera and film. Show looks" : "Looks. Show camera and film")
+        .accessibilityAddTraits(.isButton)
     }
 
     /// counts camera and film changes made in the panel while the looks are on the main screen
