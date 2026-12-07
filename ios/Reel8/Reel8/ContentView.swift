@@ -2547,6 +2547,11 @@ struct ContentView: View {
     static let pagedCard = true
     static let lookTiles = true                                         // (7 Dec, Pulkit's drawing) the looks as three tiles across the card
     @AppStorage("cardPage") private var cardPage = 1                    // 0 camera and film, 1 the looks
+    @AppStorage("camPageOn") private var camPageOn = true               // (8 Dec, Pulkit) a page turned off in settings
+    @AppStorage("looksPageOn") private var looksPageOn = true
+    private var bothPages: Bool { camPageOn && looksPageOn }
+    private var onlyPage: Int { looksPageOn ? 1 : 0 }
+    private func headerShown(_ p: Int) -> Bool { bothPages || p == 1 || (canQuickSave && !recording) }
     @AppStorage("pagerHinted2") private var pagerHinted = false   // (7 Dec) new key: the nudge came back with the scroll pager
 
     private var pagedOn: Bool { easy && Self.oneMode && Self.pagedCard && !showTweak && !showMore && !developing }
@@ -2563,9 +2568,17 @@ struct ContentView: View {
             // (7 Dec, Pulkit picked B) Camera | Looks are tabs along the card's top: the card says what it holds
             // (7 Dec, Pulkit: "whole card slides") each page is a whole card — box, title and rows — and a sideways swipe
             // anywhere on it slides the whole card away and the other one in, like windows; the rows take taps only
-            WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 16, onTurn: { tick() },
-                        first: cardWindow(0), second: cardWindow(1))
-                .frame(height: 100 + R8.round + 10 + 20)     // (7 Dec, "left space on the left") no extra side padding: the card lines up with the picture
+            Group {
+                if bothPages {
+                    WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 16, onTurn: { tick() },
+                                first: cardWindow(0), second: cardWindow(1))
+                } else {
+                    cardWindow(onlyPage)                    // (8 Dec) one page left: just that card, no title or dots
+                }
+            }
+                .frame(height: headerShown(bothPages ? cardPage : onlyPage) || bothPages ? 100 + R8.round + 10 + 20 : 100 + 20)
+                .onAppear { if !bothPages { cardPage = onlyPage } }
+                .onChange(of: bothPages) { _, b in if !b { cardPage = onlyPage } }     // (7 Dec, "left space on the left") no extra side padding: the card lines up with the picture
             // (7 Dec, "not working") the rows are all sliders that keep a sideways finger for themselves, so the swipe between
             // windows comes from the still part under them: swipe across the shutter row or Edit row and the rows above turn
             // (7 Dec, Pulkit: "it would make a lot of sense") Edit, the wand and Camera | Looks sit right under the card they
@@ -2589,7 +2602,7 @@ struct ContentView: View {
     /// (7 Dec) one whole card: its title line, its rows, its box
     private func cardWindow(_ p: Int) -> some View {
         VStack(spacing: 10) {
-            cardHeader(p)
+            if headerShown(p) { cardHeader(p) }             // (8 Dec) one page and nothing to show on its title line: no line
             cardRows(p)
         }
         .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 8)
@@ -2678,7 +2691,7 @@ struct ContentView: View {
     ]
     /// (7 Dec) a row swiped on past its end turns the card: past the last on Camera goes to Looks, past the first on Looks back
     private func cardPastEnd(_ d: Int) {
-        guard !recording else { return }
+        guard !recording, bothPages else { return }
         let goal = d > 0 ? 1 : 0
         guard goal != cardPage else { return }
         tick(); withAnimation(.spring(response: 0.24, dampingFraction: 0.94)) { cardPage = goal }
@@ -2806,6 +2819,7 @@ struct ContentView: View {
     /// change; Save (once something has changed) and, on Looks, the wand on the right
     private func cardHeader(_ p: Int) -> some View {
         HStack(spacing: 8) {
+            if bothPages {
             HStack(spacing: 8) {
                 Text(p == 0 ? "Camera" : "Looks").font(R8.body.weight(.semibold)).kerning(R8.bodyKern)
                     .foregroundStyle(R8.text)
@@ -2825,6 +2839,7 @@ struct ContentView: View {
             }
             .accessibilityElement().accessibilityLabel(p == 0 ? "Camera and film. Show looks" : "Looks. Show camera and film")
             .accessibilityAddTraits(.isButton)
+            }
             Spacer(minLength: 0)
             if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
             if p == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))) }

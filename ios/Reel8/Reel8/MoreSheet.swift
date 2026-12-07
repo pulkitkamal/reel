@@ -27,6 +27,8 @@ struct MoreSheet: View {
     @AppStorage("levelOn") private var levelOn = false
     @AppStorage("gridKind") private var gridKind = 0          // (7 Dec, quality of life) 0 thirds, 1 centre cross, 2 square
     @AppStorage("zebraOn") private var zebraOn = false        // (7 Dec, quality of life) blown-out whites flicker on the screen
+    @AppStorage("camPageOn") private var camPageOn = true     // (8 Dec, Pulkit) either page of the card can be turned off, not both
+    @AppStorage("looksPageOn") private var looksPageOn = true
     @AppStorage("placeOn") private var placeOn = false        // (7 Dec, quality of life) photos keep where they were taken
     @AppStorage("shutterBuzz") private var shutterBuzz = true
     @AppStorage("dateStamp") private var dateStamp = true
@@ -315,6 +317,12 @@ struct MoreSheet: View {
                 // (7 Dec, quality of life) the camera's own habits
                 divider
                 switchRow("Save to Photos too", $autoPhotos).tint(R8.accent)
+                divider
+                switchRow("Camera page", $camPageOn).tint(R8.accent)
+                    .onChange(of: camPageOn) { _, on in if !on && !looksPageOn { looksPageOn = true } }
+                divider
+                switchRow("Looks page", $looksPageOn).tint(R8.accent)
+                    .onChange(of: looksPageOn) { _, on in if !on && !camPageOn { camPageOn = true } }
                 divider
                 switchRow("Grid", $gridOn).tint(R8.accent)
                 if gridOn { gridKinds }
