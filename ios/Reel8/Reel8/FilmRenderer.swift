@@ -703,7 +703,7 @@ final class FilmRenderer {
             let fw = stp?.w ?? 0.4, aspect = stp?.aspect ?? 4
             let bw = Float(fw), bh = bw * Float(W) / (aspect * Float(H))
             let left = stp?.left ?? false
-            let box: [Float] = [left ? 0.05 : 0.95 - bw, 0.05 * Float(W) / Float(H), bw, bh]
+            let box: [Float] = [left ? 0.05 : 0.5 - bw / 2, 0.05 * Float(W) / Float(H), bw, bh]   // (7 Dec) centred at the foot: the corners sit under the buttons and the zoom
             _ = gpu.use("mark", ["uA": .tex(0), "uS": .tex(1),
                                  "uMark": .v([inst ? 1 : 0, stp != nil ? 1 : 0, tape ? 1 : 0, Float(fmod(CACurrentMediaTime(), 600))]),
                                  "uBox": .v(box), "uRes": .v([Float(W), Float(H)])])
@@ -779,7 +779,7 @@ final class FilmRenderer {
         default:                                 // VHS: blocky white, bottom left
             f.dateFormat = "h:mm a   MMM.dd yyyy"; text = f.string(from: now).uppercased()
             colour = .white; glow = UIColor(white: 0, alpha: 0.9)
-            font = UIFont.monospacedSystemFont(ofSize: 56, weight: .bold); left = true; w = 0.55
+            font = UIFont.monospacedSystemFont(ofSize: 56, weight: .bold); left = false; w = 0.55
         }
         let key = cam + text
         if let c = stampCache, c.key == key { return (c.tex, c.w, c.aspect, c.left) }
