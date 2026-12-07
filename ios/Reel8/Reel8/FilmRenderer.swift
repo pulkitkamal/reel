@@ -698,7 +698,7 @@ final class FilmRenderer {
         let inst = camNow == "instant", tape = camNow == "vhs", dv = camNow == "minidv", stp = stamp(for: camNow)
         // (7 Dec) the user's own LUT, when one is chosen, takes the place of a look's grade: its strength, and "Flat" for LUTs
         // made for log footage
-        let ud = UserDefaults.standard, lutID = ud.string(forKey: "lutNow") ?? ""
+        let ud = UserDefaults.standard, lutID = ContentView.lutsOn ? (ud.string(forKey: "lutNow") ?? "") : ""
         let lutTex = lutID.isEmpty ? nil : userLut(lutID)
         let gradeTex = lutTex ?? Vibes.grade(forRecipe: ud.string(forKey: "recipeNow") ?? "").flatMap(grade)
         let gr: [Float] = lutTex != nil ? [1, Float(ud.object(forKey: "lutAmt") as? Double ?? 1), ud.bool(forKey: "lutFlat") ? 1 : 0, 0]

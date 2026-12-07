@@ -84,8 +84,10 @@ struct ContentView: View {
     @State private var autoLit = false                   // the light is on because Auto put it on, for the shot in hand
     @State private var vibesOpen = false                 // (6 Dec) the vibes, pulled out from the picture's left edge
     @State private var vibePull: CGFloat = 0             // how far the finger has pulled them, before letting go
+    /// (7 Dec, Pulkit: "let's keep luts for next release") built and kept, switched off: no button, no LUTs in the row
+    static let lutsOn = false
     @State private var lutImporting = false
-    @State private var luts: [UserLut] = LutStore.all()
+    @State private var luts: [UserLut] = ContentView.lutsOn ? LutStore.all() : []
     @AppStorage("lutNow") private var lutNow = ""
     @AppStorage("lutAmt") private var lutAmt: Double = 1
     @AppStorage("lutFlat") private var lutFlat = false
@@ -244,10 +246,10 @@ struct ContentView: View {
             FilmTray(filmIndex: $filmIndex, cam: cam, recording: recording, seeAll: {
                 showTray = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showFilms = true }      // one card goes before the next comes
-            }, importLut: {
+            }, importLut: Self.lutsOn ? {
                 showTray = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { lutImporting = true }
-            })
+            } : nil)
         }
         // (7 Dec, Pulkit: LUTs) a .cube from the Files app, read and kept on the phone; it goes on at once
         .fileImporter(isPresented: $lutImporting, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .data, .data, .text]) { res in
@@ -835,7 +837,7 @@ struct ContentView: View {
         // (5 Dec, Pulkit: "the auto button automatically changes the filter by itself... people won't like it") the "Auto"
         // name that changed the film by the light is gone. The wand in the film tray fills the row with ten films instead.
         // (7 Dec, Pulkit: LUTs) the user's own LUTs follow the films; one goes over the film in use, a film picked takes it off
-        let ls = luts
+        let ls = Self.lutsOn ? luts : []
         return FilmScrubber(names: vis.map { Films.all[$0].name } + ls.map { $0.name }, icons: vis.map { Films.all[$0].icon } + ls.map { _ in "camera.filters" },
                      index: Binding(get: { if let j = ls.firstIndex(where: { $0.id == lutNow }) { return vis.count + j }; return vis.firstIndex(of: filmIndex) ?? 0 },
                                     set: { i in
@@ -2597,7 +2599,7 @@ struct ContentView: View {
             // (6 Dec, one mode) Pro's films, with the plus that adds more, at the top of the panel: the same capsule as Pro's row
             if Self.oneMode { cameraRow }
             if Self.oneMode { filmCapsule }
-            if let l = luts.first(where: { $0.id == lutNow }) { lutControls(l) }
+            if Self.lutsOn, let l = luts.first(where: { $0.id == lutNow }) { lutControls(l) }
             // (6 Dec, Pulkit: "screen to be 50-50") the four sliders two by two, so the panel takes half the screen
             // and the picture keeps the other half
             Grid(horizontalSpacing: 20, verticalSpacing: 6) {

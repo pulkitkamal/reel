@@ -9,7 +9,7 @@ struct FilmTray: View {
     let cam: CameraModel
     var recording = false
     var seeAll: () -> Void
-    var importLut: () -> Void = {}                  // (7 Dec) the user's own LUT, from the Files app
+    var importLut: (() -> Void)? = nil              // (7 Dec) the user's own LUT, from the Files app; nil: no button (next release)
     @Environment(\.dismiss) private var dismiss
     @State private var pics: [String: UIImage] = FilmPicker.kept
     @State private var busy = false                 // the small pictures are being made: films cannot be changed for those seconds
@@ -37,12 +37,12 @@ struct FilmTray: View {
                     pickedFor = name
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { withAnimation(.easeOut(duration: 0.2)) { pickedFor = nil } }
                 }
-                Button(action: importLut) {
+                if let importLut { Button(action: importLut) {
                     Label("LUT", systemImage: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(R8.text)
                         .padding(.horizontal, 14).frame(height: R8.round).containerGlass(Capsule())
                 }
                 .buttonStyle(GlassPress())
-                .accessibilityLabel("Import a LUT")
+                .accessibilityLabel("Import a LUT") }
                 Button(action: seeAll) {
                     Text("See all").font(.subheadline.weight(.semibold)).foregroundStyle(R8.accent)
                         .padding(.horizontal, 16).frame(height: R8.round).containerGlass(Capsule())
