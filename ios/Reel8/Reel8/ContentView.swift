@@ -2419,9 +2419,17 @@ struct ContentView: View {
         // only the rows swipe; the shutter row, Edit and the dots stay where your thumb is. The swipe lives in its own small
         // view, so a moving finger redraws only the rows and not the whole camera screen
         VStack(spacing: 12) {
+            // (7 Dec, Pulkit: "i want the card/box to end below the filter row") the dark card holds only the rows; the shutter
+            // row and Edit sit on the black below it
             WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 24, onTurn: { tick() },
                         first: cardRows(0), second: cardRows(1))
                 .frame(height: 100)
+                .padding(12)
+                .background {
+                    RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
+                        .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))     // the other window's rows slide in from the card's edge
             // (7 Dec, "not working") the rows are all sliders that keep a sideways finger for themselves, so the swipe between
             // windows comes from the still part under them: swipe across the shutter row or Edit row and the rows above turn
             VStack(spacing: 12) {
@@ -2443,15 +2451,9 @@ struct ContentView: View {
                 guard goal != cardPage else { return }
                 tick(); cardPage = goal                        // the pager glides the rows across
             })
+            .padding(.horizontal, 12)
         }
-        .padding(12)
         .frame(maxWidth: .infinity)
-        // (7 Dec, Pulkit: "make the back panel fill dark") near-black behind the rows, so their glass reads; a faint rim
-        .background {
-            RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
-                .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))     // the other window's rows slide in from the card's edge
     }
     /// one window's rows: camera and film, or the looks
     @ViewBuilder private func cardRows(_ p: Int) -> some View {
