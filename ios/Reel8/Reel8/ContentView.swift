@@ -1922,7 +1922,7 @@ struct ContentView: View {
     @ViewBuilder private var mainRowBody: some View {
         if mainShows == "gear" {
             VStack(spacing: 8) {
-                cameraRow.frame(height: R8.round)
+                cameraRow.padding(.horizontal, 4).frame(height: R8.round).containerGlass(Capsule())   // the same capsule as the films
                 filmCapsule
             }
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
