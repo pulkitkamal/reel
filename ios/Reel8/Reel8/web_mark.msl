@@ -160,7 +160,7 @@ fragment fs_mark_out fs_mark(fs_mark_in in [[stage_in]], constant UB& v [[buffer
                 float core = stampAt(uS, uSSmplr, sq, 1.6);
                 float halo = stampHalo(uS, uSSmplr, sq, 7.0);
                 float g = hash12(floor(in.vUv * res * 0.7));
-                float3 light = core * float3(1.0, 0.62, 0.22) * 1.05 + halo * float3(0.95, 0.22, 0.04) * 0.75;
+                float3 light = core * float3(1.0, 0.66, 0.26) * 1.2 + halo * float3(1.0, 0.25, 0.05) * 1.1;
                 light *= 0.82 + 0.36 * g;
                 col = 1.0 - (1.0 - col) * (1.0 - clamp(light, 0.0, 1.0));
             }

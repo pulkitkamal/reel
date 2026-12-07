@@ -785,7 +785,7 @@ final class FilmRenderer {
         case "disposable":
             let yy = String(format: "%02d", (d.year ?? 2026) % 100), m = d.month ?? 1, dd = d.day ?? 1
             lines = ["'" + yy + " " + (m < 10 ? " \(m)" : "\(m)") + " " + (dd < 10 ? " \(dd)" : "\(dd)")]
-            left = false; w = 0.27; kind = 1
+            left = false; w = 0.34; kind = 1
         case "minidv":
             lines = ["\(mon) \(d.day ?? 1) \(d.year ?? 2026)", "\(h12):\(mm):\(ss) \(pm)"]
             left = false; w = 0.36; kind = 2
@@ -810,7 +810,7 @@ final class FilmRenderer {
             // seven-bar digits: a top, b top right, c bottom right, d bottom, e bottom left, f top left, g middle
             let segs: [Character: String] = ["0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd",
                                              "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg"]
-            let u: CGFloat = 3, cw = 10 * u, ch = 18 * u, th = 2.2 * u, adv = 14 * u, pad = 12 * u
+            let u: CGFloat = 3, cw = 10 * u, ch = 18 * u, th = 2.9 * u, adv = 14 * u, pad = 8 * u
             let text = lines[0]
             let canvas = CGSize(width: ceil(CGFloat(text.count) * adv + 2 * pad), height: ceil(ch + 2 * pad))
             cgOut = paint(canvas) { g in
