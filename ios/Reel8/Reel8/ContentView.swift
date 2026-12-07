@@ -190,7 +190,7 @@ struct ContentView: View {
                                 // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
                                 else if Self.unified && Self.lookRing { styleRow; lookRingRow; lookPillRow }
                                 // (7 Dec, Pulkit's 2B) the ways to shoot, then one row: gallery, the looks, flip; the look's name under the ring
-                                else if easy && Self.oneMode && Self.plainShutter { easyControlRow.padding(.top, 6); mainRow; shutterRow.padding(.bottom, 8) }
+                                else if easy && Self.oneMode && Self.plainShutter { easyControlRow.padding(.top, 6); unifiedRow; bottomRow.padding(.bottom, 4) }   // (7 Dec) Pro's calm: one strip, then gallery, shutter, flip
                                 else if easy && Self.oneMode { easyControlRow.padding(.top, 6); lookFramesRow; lookPillRow.padding(.bottom, 8) }   // the pill layout, kept (Pulkit: "keep the existing layout backed up")   // (7 Dec) looks or camera + film, then a plain shutter   // (7 Dec, Pulkit: "keep it like this for now") the pill row under the looks
                                 else if easy { easyControlRow; if Self.wideFrames { lookFramesRow } else { lookRingRow }; lookPillRow }   // (6 Dec, Pulkit's Figma, left) styles + zoom in one row, as Pro's
                                 else if Self.lookRing { filmRow; easyControlRow; bottomRow }      // (6 Dec) Pro: the same snapping strip as Easy
@@ -1980,6 +1980,137 @@ struct ContentView: View {
         .tipAnchor("wmore")
         .accessibilityLabel("Adjust \(ringNowName)")
     }
+    // MARK: - (7 Dec, Pulkit: "build it", the Pro layout made breezy) One strip for looks, films and cameras. A two-part
+    // switch at its left: Looks | the camera's name. Looks: the ready-made recipes, each with its colours. The camera's
+    // name: that camera's films; tap it again for the cameras, and picking one goes straight to its films. The strip
+    // remembers what it showed. Tap the look or film in the pill for its sliders. The wand (looks only) puts the three
+    // looks that suit the light first, and puts the first on; tap it again for every look.
+    @AppStorage("stripShows") private var stripShows = "looks"         // "looks", "films" or "cams"
+    @State private var suggested: [String]?
+
+    private var unifiedRow: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 0) {
+                stripSwitch
+                Group {
+                    switch stripShows {
+                    case "films": filmStrip
+                    case "cams": camStripBreezy
+                    default: lookStrip
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                if stripShows == "films" && !recording {
+                    Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
+                    AddFilmButton(inCapsule: true) { showTray = true; tick() }
+                }
+            }
+            .padding(.horizontal, 4)
+            .frame(height: R8.round)
+            .containerGlass(Capsule())
+            if stripShows == "looks" { wandButton.transition(.scale(scale: 0.6).combined(with: .opacity)) }
+        }
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: stripShows)
+    }
+    /// the two-part switch: Looks | the camera (its films). Tapped again, the camera part lists the cameras.
+    private var stripSwitch: some View {
+        let looks = stripShows == "looks"
+        return HStack(spacing: 0) {
+            switchPart("Looks", on: looks) { stripShows = "looks" }
+            switchPart(stripShows == "cams" ? "Camera" : camera.name, on: !looks) {
+                stripShows = stripShows == "films" ? "cams" : "films"
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(R8.text.opacity(0.08)))
+        .fixedSize()
+    }
+    private func switchPart(_ title: String, on: Bool, _ act: @escaping () -> Void) -> some View {
+        Button {
+            guard !recording else { say("Stop recording to change this."); return }
+            tick(); suggested = nil
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { act() }
+        } label: {
+            Text(title).font(R8.small).foregroundStyle(on ? R8.accent : R8.text.opacity(0.8))
+                .lineLimit(1).fixedSize()
+                .padding(.horizontal, 10).frame(height: 30)
+                .background { if on { LensOnly() } }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+    private var lookList: [(id: String, name: String, recipe: Recipe?, colours: [Color])] {
+        guard let ids = suggested else { return ringItems }
+        return ids.compactMap { id in ringItems.first { $0.id == id } }
+    }
+    private var lookStrip: some View {
+        let items = lookList
+        return FilmScrubber(names: items.map { $0.name }, icons: items.map { _ in "circle.fill" },
+                            index: Binding(get: { items.firstIndex { $0.id == lookNowID } ?? 0 },
+                                           set: { i in if items.indices.contains(i), items[i].id != lookNowID { putOnLook(items[i].id) } }),
+                            locked: recording, onLocked: { say("Stop recording to change look.") },
+                            onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true } },
+                            label: "Look", dots: items.map { $0.colours })
+            .id(suggested?.joined() ?? "all")
+    }
+    /// the cameras; picking one goes straight to its films
+    private var camStripBreezy: some View {
+        let cams = Cameras.usable
+        return FilmScrubber(names: cams.map { $0.name }, icons: cams.map { $0.icon },
+                            index: Binding(get: { cams.firstIndex { $0.id == camID } ?? 0 },
+                                           set: { i in
+                                               guard cams.indices.contains(i) else { return }
+                                               if cams[i].id != camID { switchTo(cams[i]) }
+                                               DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                                                   withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { stripShows = "films" }
+                                               }
+                                           }),
+                            locked: recording, onLocked: { say("Stop recording to change camera.") },
+                            onTapCurrent: { withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { stripShows = "films" } },
+                            label: "Camera")
+    }
+    private var wandButton: some View {
+        let on = suggested != nil
+        return Button {
+            guard !recording else { return }
+            tick()
+            if on { withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { suggested = nil }; return }
+            let pick = sceneLooks()
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { suggested = pick.ids }
+            if let first = pick.ids.first { putOnLook(first) }
+            say(pick.why)
+        } label: {
+            Image(systemName: "wand.and.stars").font(R8.iconFont).foregroundStyle(on ? R8.accent : R8.text)
+                .frame(width: 44, height: 44)
+                .background { if on { LensOnly() } }
+                .containerGlass(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel(on ? "Show every look" : "Suggest looks for this light")
+    }
+    /// (7 Dec, first version) what the light says: how dark it is (the camera's own exposure), how warm (its white
+    /// balance), and the hour. Three looks that suit it. Next: what is in the picture (sky, faces, water, green).
+    private func sceneLooks() -> (ids: [String], why: String) {
+        let byName: (String) -> String? = { n in Vibes.all.first { $0.recipe.name == n }?.id.uuidString }
+        let l = cam.light, work = l?.work ?? 0.5, k = l?.kelvin ?? 5500
+        let hour = Calendar.current.component(.hour, from: Date())
+        let names: [String], why: String
+        if work > 4 {
+            if k < 4000 { names = ["Night street", "Fair night", "Home movie"]; why = "Warm lights at night" }
+            else { names = ["Violet city", "Night street", "Tape moon"]; why = "Cool light at night" }
+        } else if k < 4300 && (hour >= 16 || hour <= 8) {
+            names = ["Golden hour", "Sun haze", "Old city"]; why = "Low warm sun"
+        } else if k < 3800 {
+            names = ["Home movie", "Golden hour", "Documentary"]; why = "Warm indoor light"
+        } else if k > 6500 {
+            names = ["Grey morning", "Cool day", "Rainy window"]; why = "Soft, grey light"
+        } else {
+            names = ["Clean", "Garden", "Beach day"]; why = "Clear daylight"
+        }
+        return (names.compactMap(byName), "Suggested for: " + why.lowercased())
+    }
+
     /// counts camera and film changes made in the panel while the looks are on the main screen
     private func noteGearChange() {
         guard showTweak, mainShows == "looks", !gearAsked else { return }

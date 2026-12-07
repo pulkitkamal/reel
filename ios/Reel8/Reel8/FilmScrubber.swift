@@ -18,6 +18,7 @@ struct FilmScrubber: View {
     /// ways of shooting: those not chosen show only their sign; the chosen one its sign and name in the pill
     var iconsOnly = false
     var label = "Film"
+    var dots: [[Color]] = []                      // (7 Dec) looks: each one's colours, shown in place of an icon
 
     @State private var f: CGFloat = -1            // which name is in the middle, with fractions while moving
     @State private var dragFrom: CGFloat?
@@ -106,12 +107,20 @@ struct FilmScrubber: View {
         if iconsOnly { let k = share(i, f), w = Self.signW + (6 + t[i]) * k; return c[i] - w / 2 + Self.signW / 2 }
         return c[i] - (t[i] + iconRoom * share(i, f)) / 2 + 8
     }
-    func icon(_ i: Int, color: Color = R8.accent) -> some View {
-        Image(systemName: icons.indices.contains(i) ? icons[i] : "film")
-            .font(R8.iconSmall)
-            .foregroundStyle(color)
-            .frame(width: 16, height: 20)
-            .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+    @ViewBuilder func icon(_ i: Int, color: Color = R8.accent) -> some View {
+        if dots.indices.contains(i), !dots[i].isEmpty {
+            // (7 Dec) a look's own two colours, as a small round swatch beside its name
+            Circle().fill(LinearGradient(colors: dots[i], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
+                .frame(width: 14, height: 14)
+                .frame(width: 16, height: 20)
+        } else {
+            Image(systemName: icons.indices.contains(i) ? icons[i] : "film")
+                .font(R8.iconSmall)
+                .foregroundStyle(color)
+                .frame(width: 16, height: 20)
+                .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+        }
     }
     /// 1 in the pill, 0.6 for the next, 0.3 beyond, then gone: the Figma's five.
     func alpha(_ d: CGFloat) -> Double {
