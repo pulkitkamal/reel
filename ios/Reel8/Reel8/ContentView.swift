@@ -1815,7 +1815,9 @@ struct ContentView: View {
             // (7 Dec, Pulkit: "empty space bothers me") at the first or last look the row hugs the card's edge, no empty third
             let total = (lefts.last ?? 0) + (ws.last ?? 0)
             let free = g.size.width / 2 - centreAt(p)
-            let shift = tiles && total > g.size.width ? min(0, max(g.size.width - total, free)) : free
+            // (8 Dec, his screenshot: still a gap with three looks — they fill the card exactly, so the old "wider than the card"
+            // test never held) a row that fits sits centred as a whole; a longer row hugs the edges at its ends
+            let shift = !tiles ? free : total <= g.size.width + 1 ? (g.size.width - total) / 2 : min(0, max(g.size.width - total, free))
             ZStack(alignment: .leading) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, it in
                     let on = i == near
