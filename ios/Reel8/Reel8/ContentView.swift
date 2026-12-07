@@ -1908,6 +1908,7 @@ struct ContentView: View {
     static let liveLookPics = false
     static let sharePill = false
     static let shootHint = false                        // (6 Dec) the welcome's "Tap to shoot" says it; the ring shows it                        // (6 Dec, Pulkit: "Remove the share pill")
+    @State private var switchWords = true                // (7 Dec) Camera | Looks shows words, then folds to signs
     @State private var lookEditShown = false             // (7 Dec) the chosen look's edit sign, shown once the row has been still
     @State private var undoShot: Shot?                  // (7 Dec, quality of life) the shot just taken, for a few seconds: Undo
     @State private var shareURL: URL?                   // (6 Dec) the shot just saved, offered for sharing for a few seconds
@@ -2744,13 +2745,21 @@ struct ContentView: View {
     private var pageSwitch: some View {
         // (7 Dec, Pulkit: "these should be in our theme") built as the zoom row: a glass capsule 44 high, our type, and the
         // selected lens sliding under the page that shows, its name in orange
-        let w: CGFloat = 84
+        // (7 Dec, Pulkit: "camera, looks can turn into icons after some time") after a few seconds untouched the words fold
+        // into signs and the capsule narrows; a tap, or the page changing, brings the words back for a while
+        let w: CGFloat = switchWords ? 84 : 52
         return ZStack(alignment: .leading) {
             LensBody(press: 0).frame(width: w, height: 36).offset(x: 4 + CGFloat(cardPage) * w)
             HStack(spacing: 0) {
                 ForEach(0..<2, id: \.self) { i in
                     let on = cardPage == i
-                    Text(i == 0 ? "Camera" : "Looks").font(R8.body).kerning(R8.bodyKern)
+                    ZStack {
+                        if switchWords {
+                            Text(i == 0 ? "Camera" : "Looks").font(R8.body).kerning(R8.bodyKern).transition(.opacity)
+                        } else {
+                            Image(systemName: i == 0 ? "camera" : "swatchpalette").font(R8.iconSmall).transition(.opacity)
+                        }
+                    }
                         .foregroundStyle(on ? R8.accent : R8.text)
                         .frame(width: w, height: R8.round)
                         .contentShape(Rectangle())
@@ -2768,6 +2777,14 @@ struct ContentView: View {
         .frame(width: 2 * w + 8, height: R8.round)
         .containerGlass(Capsule())
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: cardPage)
+        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: switchWords)
+        .simultaneousGesture(TapGesture().onEnded { switchWords = true })
+        .task(id: "\(cardPage) \(switchWords)") {
+            guard switchWords else { return }
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled else { return }
+            switchWords = false
+        }
     }
     private func pageDots(_ page: Int) -> some View {
         HStack(spacing: 6) {
