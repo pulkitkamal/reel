@@ -90,20 +90,20 @@ static float3 osdOver(float3 col, texture2d<float> t, sampler sm, float2 q, floa
 // and ntscqt. Written again here for the phone's GPU; the numbers are theirs:
 //  - the picture becomes a video signal: brightness (Y) and two colour parts (I, Q), each line a row of samples
 //    at four times the colour carrier (14.3 MHz), 480 lines
-//  - brightness: smeared (0.5), then the tape's 1.9 MHz limit (LP speed, three one-way filters), then the deck's
+//  - brightness: smeared (0.5), then the tape's 1.9 MHz limit (LP speed, ntsc-rs's default Butterworth filter), then the deck's
 //    sharpening (1.6): edges trail to the right and get a faint bright rim
-//  - colour: broadcast limits (1.3 / 0.6 MHz), then the tape's 0.3 MHz limit: colour runs well to the right of shapes
+//  - colour: broadcast limits (1.3 / 0.6 MHz) in and out, the tape's 0.3 MHz limit between: colour runs to the right of shapes
 //  - edge wave: every line slips sideways a little, slowly changing
 //  - head switching: the last lines jump sideways (brightness only, so colour no longer lines up there)
 //  - tracking noise at the foot: lines wobble, fizz and speckle more towards the bottom
 //  - fine noise on the signal, slow colour blotches along lines, a little hue jitter per line
 // The filters run one way along each line in the original; here each is written out as its response, worked out
 // once (weights below: kY brightness, kI/kQ colour, offsets in samples, positive = from the left).
-constant float kY[17] = {0.04947, 0.10596, 0.14149, 0.15064, 0.13979, 0.11803, 0.09288, 0.06907, 0.04897, 0.03324, 0.02163, 0.01345, 0.00794, 0.00436, 0.00213, 0.00083, 0.00010};
-constant float kIo[18] = {-4.74613, 0.37269, 5.88948, 11.63911, 17.49862, 23.41348, 29.35841, 35.32075, 41.29374, 47.27359, 53.25805, 59.24574, 65.23577, 71.22752, 77.22061, 83.21472, 89.20966, 94.79772};
-constant float kIw[18] = {0.00174, 0.02761, 0.09396, 0.15671, 0.17838, 0.16222, 0.12805, 0.09195, 0.06179, 0.03954, 0.02438, 0.01461, 0.00855, 0.00491, 0.00278, 0.00155, 0.00085, 0.00041};
-constant float kQo[22] = {-8.63646, -3.38015, 2.15533, 7.88086, 13.70745, 19.59044, 25.50732, 31.44593, 37.39919, 43.36275, 49.33379, 55.31041, 61.29127, 67.27544, 73.26219, 79.25101, 85.24150, 91.23334, 97.22629, 103.22016, 109.21479, 113.00000};
-constant float kQw[22] = {0.00011, 0.00319, 0.01940, 0.05474, 0.09855, 0.13268, 0.14606, 0.13891, 0.11835, 0.09260, 0.06774, 0.04695, 0.03114, 0.01992, 0.01236, 0.00748, 0.00443, 0.00257, 0.00147, 0.00083, 0.00046, 0.00005};
+constant float kY[17] = {0.05668, 0.19205, 0.27982, 0.25013, 0.16300, 0.07848, 0.02287, -0.00359, -0.01115, -0.01007, -0.00678, -0.00405, -0.00245, -0.00167, -0.00131, -0.00108, -0.00088};
+constant float kIo[23] = {-7.19698, -4.54006, -1.77998, 1.08583, 4.01309, 6.97433, 9.95220, 12.93538, 15.91794, 18.89628, 21.86409, 24.79869, 27.49644, 31.37697, 34.07656, 37.01137, 39.97933, 42.95765, 45.93963, 48.92191, 51.90139, 54.87255, 57.81872};
+constant float kIw[23] = {0.00081, 0.01771, 0.07678, 0.14680, 0.18033, 0.17411, 0.14728, 0.11440, 0.08237, 0.05438, 0.03191, 0.01527, 0.00395, -0.00300, -0.00662, -0.00790, -0.00770, -0.00668, -0.00530, -0.00389, -0.00262, -0.00158, -0.00080};
+constant float kQo[25] = {-11.18033, -8.47587, -5.67961, -2.80090, 0.12258, 3.06992, 6.03077, 8.99964, 11.97322, 14.94911, 17.92495, 20.89718, 23.85756, 26.77399, 29.18224, 33.24412, 36.05385, 38.99948, 41.97069, 44.95048, 47.93314, 50.91539, 53.89366, 56.86073, 59.79099};
+constant float kQw[25] = {0.00006, 0.00185, 0.01235, 0.03882, 0.07878, 0.12037, 0.15024, 0.16051, 0.15091, 0.12679, 0.09566, 0.06433, 0.03735, 0.01682, 0.00293, -0.00526, -0.00916, -0.01019, -0.00949, -0.00794, -0.00612, -0.00436, -0.00284, -0.00165, -0.00077};
 
 static float vh(float2 p) { return hash12(p); }
 static float vnoise1(float x, float seed)
@@ -191,9 +191,9 @@ static float3 vhsTape(texture2d<float> uA, sampler sA, texture2d<float> uS, samp
     // colour
     float I = 0.0, Q = 0.0;
     float cy = 1.0 - (floor(line * 0.5) * 2.0 + 1.0) / LINES;             // colour holds for two lines, as the tape blends them
-    for (int k = 0; k < 18; k++)
+    for (int k = 0; k < 23; k++)
         I += kIw[k] * toYIQ(recorded(uA, sA, uS, sS, float2((xs - kIo[k] - wave) * px, cy), box, letters)).y;
-    for (int k = 0; k < 22; k++)
+    for (int k = 0; k < 25; k++)
         Q += kQw[k] * toYIQ(recorded(uA, sA, uS, sS, float2((xs - kQo[k] - wave) * px, cy), box, letters)).z;
 
     // noise on the signal
