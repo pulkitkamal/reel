@@ -562,7 +562,9 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (7 Dec, Pulkit's drawing) the ways to shoot, on frosted glass
                         if pagedOn {                                     // (7 Dec, Pulkit: "zoom in centre") the zoom lies flat in the middle of the foot
-                            zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)
+                            // (7 Dec, Pulkit: "look at the zoom slider") stops about 63 apart, not 52: with the pill as wide as a stop, a zoom
+                            // between two stops hid both numbers beside it (0.6x showed as "0.6x  _  2x 4x", 1x gone)
+                            zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 60 + 8)
                                 .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
                                 .padding(.bottom, 12).transition(.opacity)
                         }
@@ -1320,6 +1322,8 @@ struct ContentView: View {
             let at = zoomPlace(zoom)
             let px = first + slot * at
             let label = zoomName(zoom)
+            // a number hides only while the pill really covers it: pill half (26) plus about half a number (12), in stops
+            let hideAt = 38 / max(slot, 1), fadeOver = 8 / max(slot, 1)
             let zPress: CGFloat = zoomDrag?.moved == true ? 1 : 0
             ZStack(alignment: .topLeading) {
                 LensBody(press: zPress).frame(width: pw, height: 36)
@@ -1328,9 +1332,9 @@ struct ContentView: View {
                 ForEach(Array(stops.enumerated()), id: \.offset) { i, n in
                     Text(zoomName(n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit().lineLimit(1).fixedSize()   // never cut to "0…"
                         // (6 Dec, Pulkit's "0.55x") hidden as soon as the pill starts to cover it, back once it is clear
-                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(i) - at) - 0.8) / 0.15)))))
-                        .scaleEffect(1 + 0.12 * max(0, 1 - abs(abs(CGFloat(i) - at) - 0.8) / 0.6))       // lifts a little as the lens comes near
-                        .offset(y: -2 * max(0, 1 - abs(abs(CGFloat(i) - at) - 0.8) / 0.6))
+                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, (abs(CGFloat(i) - at) - hideAt) / fadeOver)))))
+                        .scaleEffect(1 + 0.12 * max(0, 1 - abs(abs(CGFloat(i) - at) - hideAt) / 0.6))       // lifts a little as the lens comes near
+                        .offset(y: -2 * max(0, 1 - abs(abs(CGFloat(i) - at) - hideAt) / 0.6))
                         .position(x: first + slot * CGFloat(i), y: g.size.height / 2)
                         .accessibilityElement().accessibilityLabel("Zoom \(zoomName(n))").accessibilityAddTraits(.isButton)
                         .accessibilityAction { zoomGoal = n }
