@@ -715,7 +715,9 @@ final class FilmRenderer {
             let left = stp?.left ?? false
             // (7 Dec) where the real ones sit: film dates in the bottom right, camcorder letters bottom right (Sony) or left
             // (VHS), kept just inside the side buttons and the zoom so they show in the viewfinder too
-            let box: [Float] = [left ? 0.19 : 0.83 - bw, 0.05 * Float(W) / Float(H), bw, bh]
+            // (7 Dec, Pulkit's screenshot: the stamp's "7" hid behind the camera button) raised above the zoom row and the
+            // corner buttons, which cover about the bottom eighth of the picture
+            let box: [Float] = [left ? 0.19 : 0.83 - bw, 0.135, bw, bh]
             let now = Float(fmod(CACurrentMediaTime(), 600))
             if tape || dv {
                 // (7 Dec) VHS is worked out at about the tape's own size (480 lines and a bit), then laid on the screen
@@ -954,7 +956,8 @@ final class FilmRenderer {
             let fill: SIMD2<Float> = da > ta ? [1, ta / da] : [da / ta, 1]
             var pp = ScreenP(shot: [Float(r.minX), Float(r.minY), Float(max(r.width, 0.001)), Float(max(r.height, 0.001))],
                              fill: [fill.x, fill.y, 0, r.width >= 0.999 && r.height >= 0.999 ? 1 : 0],   // whole frame: picture fills it
-                             frame: [da, Float(12 * layer.contentsScale / max(ds.height, 1)), 0, 0])        // 12 pt rounded corners
+                             frame: [da, Float(12 * layer.contentsScale / max(ds.height, 1)),                // 12 pt rounded corners
+                                     UserDefaults.standard.bool(forKey: "zebraOn") ? 1 : 0, Float(fmod(CACurrentMediaTime(), 60))])   // (7 Dec) bright-spot warning
             if let enc = cb.makeRenderCommandEncoder(descriptor: rp) {
                 enc.setRenderPipelineState(presentPSO)
                 enc.setFragmentBytes(&pp, length: MemoryLayout<ScreenP>.stride, index: 0)

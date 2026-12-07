@@ -456,11 +456,13 @@ final class CameraModel: NSObject, ObservableObject,
             renderer?.process(pb, time: CMSampleBufferGetPresentationTimeStamp(sb), hlg: hlg, gain: gain)
         } else {
             recorder.appendAudio(sb)
-            if renderer?.fxStyle == 4 { listenForBeat(sb) }
+            if renderer?.fxStyle == 4 || recorder.isRecording { listenForBeat(sb) }
         }
     }
     // (6 Dec) Beat: a kick is a sudden jump in loudness over the last second's average, at most about 4 a second
     private var loudAvg: Float = 0, lastKick = 0.0
+    /// (7 Dec, quality of life) how loud the mic is while a clip records, 0...1, for the little meter beside the time
+    static var micLevel: Float = 0
     private func listenForBeat(_ sb: CMSampleBuffer) {
         guard let fd = CMSampleBufferGetFormatDescription(sb), let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(fd)?.pointee,
               let block = CMSampleBufferGetDataBuffer(sb) else { return }
@@ -474,6 +476,8 @@ final class CameraModel: NSObject, ObservableObject,
         }
         guard n > 0 else { return }
         let loud = (sum / Float(n)).squareRoot()
+        Self.micLevel = max(0, min(1, (20 * log10(max(loud, 1e-5)) + 50) / 50))   // -50 dB .. 0 dB
+        guard renderer?.fxStyle == 4 else { return }
         let now = CACurrentMediaTime()
         if loud > 0.02 && loud > loudAvg * 1.6 && now - lastKick > 0.25 { lastKick = now; renderer?.beat() }
         loudAvg = loudAvg * 0.95 + loud * 0.05

@@ -24,6 +24,9 @@ struct MoreSheet: View {
     @AppStorage("autoPhotos") private var autoPhotos = false
     @AppStorage("gridOn") private var gridOn = false
     @AppStorage("levelOn") private var levelOn = false
+    @AppStorage("gridKind") private var gridKind = 0          // (7 Dec, quality of life) 0 thirds, 1 centre cross, 2 square
+    @AppStorage("zebraOn") private var zebraOn = false        // (7 Dec, quality of life) blown-out whites flicker on the screen
+    @AppStorage("placeOn") private var placeOn = false        // (7 Dec, quality of life) photos keep where they were taken
     @AppStorage("shutterBuzz") private var shutterBuzz = true
     @AppStorage("dateStamp") private var dateStamp = true
     @AppStorage("recordSound") private var recordSound = true
@@ -54,6 +57,23 @@ struct MoreSheet: View {
     }
     private func named(_ name: String) -> some View {
         Text(name).font(.subheadline).lineLimit(1)
+    }
+    /// (7 Dec, quality of life) which grid: our pills, the chosen one lit
+    private var gridKinds: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<3, id: \.self) { k in
+                let on = gridKind == k
+                Text(["Thirds", "Centre", "Square"][k]).font(R8.small)
+                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
+                    .padding(.horizontal, 12).frame(height: 30)
+                    .background(Capsule().fill(on ? R8.selectedPillColour : Color.white.opacity(0.08)))
+                    .contentShape(Capsule())
+                    .onTapGesture { gridKind = k; Haptics.tick() }
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.bottom, 8)
     }
     private func switchRow(_ name: String, _ on: Binding<Bool>) -> some View {
         HStack(spacing: 8) {
@@ -296,6 +316,12 @@ struct MoreSheet: View {
                 switchRow("Save to Photos too", $autoPhotos).tint(R8.accent)
                 divider
                 switchRow("Grid", $gridOn).tint(R8.accent)
+                if gridOn { gridKinds }
+                divider
+                switchRow("Bright-spot warning", $zebraOn).tint(R8.accent)
+                divider
+                switchRow("Location on photos", $placeOn).tint(R8.accent)
+                    .onChange(of: placeOn) { _, on in if on { Place.shared.start() } else { Place.shared.stop() } }
                 divider
                 switchRow("Level", $levelOn).tint(R8.accent)
                 divider

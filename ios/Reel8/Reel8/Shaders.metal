@@ -275,7 +275,15 @@ vertex VOut presentVS(uint vid [[vertex_id]]) {
 }
 fragment float4 presentFS(VOut in [[stage_in]], texture2d<float> tex [[texture(0)]], constant ScreenP &p [[buffer(0)]]) {
     constexpr sampler s(address::clamp_to_edge, filter::linear);
-    if (p.fill.w > 0.5) return float4(tex.sample(s, 0.5 + (in.uv - 0.5) * p.fill.xy).rgb, 1.0);   // the picture filling the whole screen
+    // (7 Dec, quality of life) bright-spot warning, on the screen only: near-white parts get moving stripes. frame.z on, frame.w time
+    if (p.fill.w > 0.5) {
+        float3 c = tex.sample(s, 0.5 + (in.uv - 0.5) * p.fill.xy).rgb;
+        if (p.frame.z > 0.5 && min(min(c.r, c.g), c.b) > 0.97) {
+            float st = fract((in.uv.x * p.frame.x + in.uv.y) * 36.0 - p.frame.w * 1.5);
+            c = st < 0.5 ? c * 0.45 : c;
+        }
+        return float4(c, 1.0);
+    }
     // The shot (3 Dec): sharp, with rounded corners (fill.z = corner radius as a part of the frame's height);
     // what the chosen shape trims off is the picture, dimmed.
     float2 q = (in.uv - p.shot.xy) / p.shot.zw;
@@ -292,6 +300,10 @@ fragment float4 presentFS(VOut in [[stage_in]], texture2d<float> tex [[texture(0
     // reflected outward, which runs on from the shot with no break at its rounded edge.
     constexpr sampler m(address::mirrored_repeat, filter::linear);
     float3 pic = tex.sample(m, q).rgb;
+    if (p.frame.z > 0.5 && inside > 0.5 && min(min(pic.r, pic.g), pic.b) > 0.97) {
+        float st = fract((in.uv.x * p.frame.x + in.uv.y) * 36.0 - p.frame.w * 1.5);
+        pic = st < 0.5 ? pic * 0.45 : pic;
+    }
     return float4(pic * mix(p.fill.z, 1.0, inside), 1.0);          // fill.z: how bright the picture is outside the shot (0: black)
 }
 

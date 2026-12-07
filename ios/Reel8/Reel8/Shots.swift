@@ -288,7 +288,7 @@ final class Shots: ObservableObject {
         guard im.imageOrientation == .up, let cg = im.cgImage, let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.jpeg" as CFString, 1, nil) else { return false }
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy:MM:dd HH:mm:ss"
         let when = f.string(from: date)
-        let props: [CFString: Any] = [
+        var props: [CFString: Any] = [
             kCGImageDestinationLossyCompressionQuality: 0.92,
             kCGImagePropertyOrientation: 1,
             kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: when, kCGImagePropertyExifDateTimeDigitized: when,
@@ -296,6 +296,7 @@ final class Shots: ObservableObject {
             kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFSoftware: "Reel 8", kCGImagePropertyTIFFDateTime: when,
                                              kCGImagePropertyTIFFImageDescription: "Shot on Reel 8, film: \(film)"] as [CFString: Any],
         ]
+        if let g = Place.shared.gps { props[kCGImagePropertyGPSDictionary] = g }      // (7 Dec) only with "Location on photos" on
         CGImageDestinationAddImage(dest, cg, props as CFDictionary)
         return CGImageDestinationFinalize(dest)
     }

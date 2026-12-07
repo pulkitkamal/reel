@@ -268,7 +268,7 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in saverCheck() }
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in saverCheck() }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in DispatchQueue.main.async { saverCheck() } }
-        .task { UIDevice.current.isBatteryMonitoringEnabled = true; saverCheck() }
+        .task { UIDevice.current.isBatteryMonitoringEnabled = true; saverCheck(); Place.shared.start() }
         .task { await darkWatch() }
         // (7 Dec, sideways shooting) the way the phone is held is noted for the next photo or clip; a clip keeps the way it started
         .onChange(of: phoneTurn.value) { _, v in if !recording { UserDefaults.standard.set(v, forKey: "shootTurn") } }
@@ -501,6 +501,7 @@ struct ContentView: View {
                                 if end { withAnimation(.easeOut(duration: 0.25).delay(0.5)) { zoomStart = nil } }
                             },
                             onTap: { p in focusTap(p) },
+                            onDoubleTap: { if !developing && !showMore && !switching { flipCam() } },
                             onHDrag: { dx, ended in camDragged(dx, ended) },
                             onEdge: recording || developing || showMore || easy ? nil : { dx, ended in
                                 if ended {
@@ -2553,6 +2554,12 @@ struct ContentView: View {
             let fav = lookFront.split(separator: ",").contains(Substring(id))
             Button(fav ? "Remove from favourites" : "Favourite: show first", systemImage: fav ? "star.slash" : "star") { toggleFavourite(id) }
         }
+        // (7 Dec, quality of life) send a look to a friend: the recipe link, which opens it in their Reel 8
+        if let r = (id == Self.mineKey ? (UserDefaults.standard.data(forKey: "mineLook").flatMap { try? JSONDecoder().decode(Recipe.self, from: $0) })
+                                       : ringItems.first(where: { $0.id == id })?.recipe),
+           let u = RecipeCode.link(r) {
+            ShareLink(item: u, subject: Text(r.name), message: Text("My Reel 8 look: \(r.name)")) { Label("Share this look", systemImage: "square.and.arrow.up") }
+        }
     }
     /// (7 Dec, quality of life) before a clip: a gentle word when space or battery is low, so a clip doesn't cut off halfway
     private func lowWarning() {
@@ -2951,10 +2958,13 @@ struct ContentView: View {
         }
         .accessibilityLabel(recording ? (paused ? "Go on recording" : "Pause recording") : "Open clips and photos")
     }
+    private func flipCam() {
+        turnPicture(wait: 0.45) { cam.flip() }; tick()                           // (5 Dec) also while filming: the clip carries on with the other camera
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { flipTurns += 1 }
+    }
     private var flipButton: some View {
         Button {
-            turnPicture(wait: 0.45) { cam.flip() }; tick()                       // (5 Dec) also while filming: the clip carries on with the other camera
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { flipTurns += 1 }
+            flipCam()
         } label: {
             Image(systemName: "arrow.triangle.2.circlepath").font(R8.iconFont).foregroundStyle(R8.text)
                 .rotationEffect(.degrees(flipTurns * 180) + turnAngle)
@@ -3028,6 +3038,7 @@ struct ContentView: View {
                 Text(String(format: "%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60))
                     .font(.system(size: 13, weight: .semibold).monospacedDigit()).foregroundStyle(.white)
                     .contentTransition(.numericText())
+                if !paused && UserDefaults.standard.object(forKey: "recordSound") as? Bool ?? true { MicMeter() }   // (7 Dec) the mic is hearing
             }
             .padding(.horizontal, 10).padding(.vertical, 5).background(paused ? Color(white: 0.3) : Color.red, in: Capsule())
         }
@@ -3563,14 +3574,41 @@ final class LevelReader: ObservableObject {
 }
 
 /// (7 Dec, quality of life) thirds lines over the picture
+/// (7 Dec, quality of life) four small bars beside the clip's time: how loud the mic hears it
+struct MicMeter: View {
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 12)) { _ in
+            let l = CGFloat(CameraModel.micLevel)
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(0..<4, id: \.self) { i in
+                    let on = l > CGFloat(i) / 4 + 0.05
+                    Capsule().fill(.white.opacity(on ? 0.95 : 0.35)).frame(width: 2.5, height: CGFloat(4 + i * 2))
+                }
+            }
+            .frame(height: 12)
+        }
+        .accessibilityHidden(true)
+    }
+}
 struct ThirdsGrid: View {
+    @AppStorage("gridKind") private var kind = 0            // (7 Dec, quality of life) 0 thirds, 1 centre cross, 2 square
     var body: some View {
         GeometryReader { g in
+            let w = g.size.width, h = g.size.height
             Path { p in
-                for k in 1...2 {
-                    let x = g.size.width * CGFloat(k) / 3, y = g.size.height * CGFloat(k) / 3
-                    p.move(to: CGPoint(x: x, y: 0)); p.addLine(to: CGPoint(x: x, y: g.size.height))
-                    p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: g.size.width, y: y))
+                if kind == 1 {
+                    let c = CGPoint(x: w / 2, y: h / 2), a: CGFloat = 14
+                    p.move(to: CGPoint(x: c.x - a, y: c.y)); p.addLine(to: CGPoint(x: c.x + a, y: c.y))
+                    p.move(to: CGPoint(x: c.x, y: c.y - a)); p.addLine(to: CGPoint(x: c.x, y: c.y + a))
+                } else if kind == 2 {
+                    let side = min(w, h)
+                    p.addRect(CGRect(x: (w - side) / 2, y: (h - side) / 2, width: side, height: side))
+                } else {
+                    for k in 1...2 {
+                        let x = w * CGFloat(k) / 3, y = h * CGFloat(k) / 3
+                        p.move(to: CGPoint(x: x, y: 0)); p.addLine(to: CGPoint(x: x, y: h))
+                        p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: w, y: y))
+                    }
                 }
             }
             .stroke(Color.white.opacity(0.28), lineWidth: 0.75)

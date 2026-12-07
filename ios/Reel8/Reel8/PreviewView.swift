@@ -16,6 +16,8 @@ final class PreviewUIView: UIView {
     var onHold: ((Bool) -> Void)?
     var onZoom: ((CGFloat, Bool) -> Void)?      // scale since the pinch began, and whether it has ended
     var onTap: ((CGPoint) -> Void)?             // where, as a share of the picture's width and height (0...1)
+    var onDoubleTap: (() -> Void)?              // (7 Dec, quality of life) a second tap soon after, near the first: flip the camera
+    private var lastTap: (t: TimeInterval, p: CGPoint)?
     var onHDrag: ((CGFloat, Bool) -> Void)?   // sideways drag: how far, and whether the finger is off
     /// (6 Dec, Pulkit: "once you swipe, the quick vibes appear on the left side", as the Claude app's list of chats) a
     /// drag to the right that starts at the picture's left edge pulls the vibes out: how far, and whether the finger is off
@@ -123,7 +125,12 @@ final class PreviewUIView: UIView {
             }
         default:
             if !cancelled, fingers == 0, let t = touches.first, t.timestamp - t0 < 0.4, hypot(p.x - start.x, p.y - start.y) < 10 {
-                onTap?(CGPoint(x: startInView.x / max(bounds.width, 1), y: startInView.y / max(bounds.height, 1)))
+                if let l = lastTap, t.timestamp - l.t < 0.32, hypot(startInView.x - l.p.x, startInView.y - l.p.y) < 40 {
+                    lastTap = nil; onDoubleTap?()
+                } else {
+                    lastTap = (t.timestamp, startInView)
+                    onTap?(CGPoint(x: startInView.x / max(bounds.width, 1), y: startInView.y / max(bounds.height, 1)))
+                }
             }
         }
         if fingers == 0 { mode = 0; two = false }
@@ -139,6 +146,7 @@ struct PreviewView: UIViewRepresentable {
     var onHold: (Bool) -> Void
     var onZoom: (CGFloat, Bool) -> Void
     var onTap: (CGPoint) -> Void = { _ in }
+    var onDoubleTap: () -> Void = {}
     var onHDrag: (CGFloat, Bool) -> Void = { _, _ in }
     var onEdge: ((CGFloat, Bool) -> Void)? = nil
 
@@ -151,6 +159,6 @@ struct PreviewView: UIViewRepresentable {
     func updateUIView(_ v: PreviewUIView, context: Context) { update(v) }
     private func update(_ v: PreviewUIView) {
         v.onSlideBegin = onSlideBegin; v.onSlide = onSlide; v.onSlideEnd = onSlideEnd
-        v.onSwipe = onSwipe; v.onHold = onHold; v.onZoom = onZoom; v.onTap = onTap; v.onHDrag = onHDrag; v.onEdge = onEdge
+        v.onSwipe = onSwipe; v.onHold = onHold; v.onZoom = onZoom; v.onTap = onTap; v.onDoubleTap = onDoubleTap; v.onHDrag = onHDrag; v.onEdge = onEdge
     }
 }
