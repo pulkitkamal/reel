@@ -1990,7 +1990,7 @@ struct ContentView: View {
             Color.black.opacity(0.55).ignoresSafeArea().onTapGesture { answerGear(false) }
             VStack(alignment: .leading, spacing: 0) {
                 Text("Keep camera and film on the main screen?").font(.headline)
-                Text("You change them often. The film button beside the shutter swaps back to looks any time.")
+                Text("You change them often. The button beside the shutter swaps back to looks any time.")
                     .font(.subheadline).foregroundStyle(R8.text.opacity(0.55)).padding(.top, 6)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
