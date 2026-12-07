@@ -2465,14 +2465,15 @@ struct ContentView: View {
     /// capsule, each way a sign, the chosen one on our selected glass in orange. Only the ways this camera has.
     @AppStorage("waysHinted") private var waysHinted = false
     @State private var wayNamesShown = false
+    @State private var wayScrub: Int?                   // (7 Dec, Pulkit: "scrubbing on the camera mode selector") the way under the finger
     private var waysColumn: some View {
         // (7 Dec, Pulkit: "should this auto collapse" — yes) it folds with the left stack: after a few seconds with no touch,
         // and while filming, only the chosen way shows; any touch on the screen opens it again
         let open = sideOpen && !recording
         let ways = open ? waysShown : waysShown.filter { $0.id == easyStyle }
         return VStack(spacing: 4) {
-            ForEach(ways, id: \.id) { w in
-                let on = w.id == easyStyle
+            ForEach(Array(ways.enumerated()), id: \.element.id) { i, w in
+                let on = wayScrub.map { $0 == i } ?? (w.id == easyStyle)
                 Image(systemName: w.icon).font(R8.iconSmall)
                     .foregroundStyle(on ? R8.accent : R8.text)
                     .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
@@ -2487,7 +2488,7 @@ struct ContentView: View {
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
                     // (7 Dec, the next round) the first time, each sign says its name beside it for a few seconds
                     .overlay(alignment: .trailing) {
-                        if wayNamesShown && open {
+                        if (wayNamesShown || wayScrub == i) && open {
                             Text(w.name).font(R8.small).foregroundStyle(on ? R8.accent : R8.text)
                                 .fixedSize()
                                 .padding(.horizontal, 10).frame(height: 28)
@@ -2501,6 +2502,21 @@ struct ContentView: View {
                     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
+        // (7 Dec) slide a finger up or down the column: the lens follows it with a click at each way and says its name;
+        // let go and that way is chosen
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 6)
+            .onChanged { v in
+                sideWake()
+                guard open, !recording, !bursting, !ways.isEmpty else { return }
+                let i = min(max(Int(v.location.y / 40), 0), ways.count - 1)
+                if i != wayScrub { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { wayScrub = i }; Haptics.tick() }
+            }
+            .onEnded { _ in
+                if let i = wayScrub, ways.indices.contains(i), ways[i].id != easyStyle { pickStyle(ways[i]) }
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { wayScrub = nil }
+                sideWake()
+            })
         .padding(4)
         .containerGlass(Capsule())
         .onAppear {
