@@ -868,10 +868,13 @@ final class FilmRenderer {
                 }
             }
         }
-        guard let cg = img.cgImage,
-              let tex = try? MTKTextureLoader(device: device).newTexture(cgImage: cg, options: [.SRGB: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue]) else { return nil }
+        guard let cg = img.cgImage else { print("R8STAMP no cgImage", key); return nil }
+        let tex: MTLTexture
+        do { tex = try MTKTextureLoader(device: device).newTexture(cgImage: cg, options: [.SRGB: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue]) }
+        catch { print("R8STAMP texture failed", key, img.size, error); return nil }
         gpu.register(tex, .clamp)
         let aspect = Float(img.size.width / max(img.size.height, 1))
+        print("R8STAMP made", key, tex.width, tex.height, kind)
         stampCache = (key, tex, w, aspect, left, kind)
         return (tex, w, aspect, left, kind)
     }
