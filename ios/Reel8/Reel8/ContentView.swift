@@ -881,7 +881,7 @@ struct ContentView: View {
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { openEdit() },
                      editIcon: showTweak ? nil : "slider.horizontal.3",
-                     onPastEnd: nil, noDrag: !showTweak)   // (7 Dec) not inside Edit itself: it would only open Edit again
+                     onPastEnd: showTweak ? nil : { d in cardPastEnd(d) })   // (7 Dec) rows slide again; past the end the card turns   // (7 Dec) not inside Edit itself: it would only open Edit again
     }
 
     /// (5 Dec, Pulkit: "aspect ratio selector on the left - flash on right") The picture's shape, on the picture's bottom
@@ -1817,7 +1817,7 @@ struct ContentView: View {
             .overlay { if Self.circles { shutterRing(big + 10) } }                  // the shot effects still play on the ring
             .overlay { Color.clear.frame(width: big, height: h).allowsHitTesting(false).tipAnchor("wshoot") }
             .contentShape(Rectangle())
-            .gesture(Self.pagedCard ? nil : DragGesture(minimumDistance: 6)      // (7 Dec) on the card the swipe slides the whole card
+            .gesture(DragGesture(minimumDistance: 6)      // (7 Dec, Pulkit picked) the looks slide again; past the first look the card turns
                 .onChanged { v in
                     guard !(recording || bursting) else { return }
                     if frameBase == nil { frameBase = mid }
@@ -3009,7 +3009,7 @@ struct ContentView: View {
                             index: Binding(get: { cams.firstIndex { $0.id == camID } ?? 0 },
                                            set: { i in if cams.indices.contains(i), cams[i].id != camID { switchTo(cams[i]); noteGearChange() } }),
                             locked: recording, onLocked: { say("Stop recording to change camera.") },
-                            onPastEnd: nil, noDrag: !showTweak, label: "Camera")
+                            onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Camera")   // (7 Dec, Pulkit picked: rows slide, ends turn)
     }
 
     /// Depth 2: four sliders that matter, Reset, Save as mine, and the way to every setting.
