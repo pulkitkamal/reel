@@ -216,8 +216,31 @@ final class FilmRenderer {
     /// (7 Dec) look -> the measured film table it now stands on (tools/lookbench.py: each passes grey, skin and colour checks)
     static let measured: [String: String] = [
         "50D": "50D", "100D": "100D", "K64": "K64", "VELVIA": "VELVIA", "400H": "400H", "P400": "P400", "GOLD": "GOLD",
-        "EKTAR": "EKTAR", "PEACH": "P400", "SAGE": "400H", "ZEST": "GOLD",
-        "MOCHA": "EKTAR", "CHAI": "EKTAR", "MATCHA": "EKTAR", "ESPRESSO": "EKTAR", "CORTADO": "EKTAR",
+        "EKTAR": "pr_EKTAR_bp", "PEACH": "P400", "SAGE": "400H", "ZEST": "GOLD",
+        "MOCHA": "pr_EKTAR_bp", "CHAI": "pr_EKTAR_bp", "MATCHA": "pr_EKTAR_bp", "ESPRESSO": "pr_EKTAR_bp", "CORTADO": "pr_EKTAR_bp",
+    ]
+    // (8 Dec night, colour proposal) the EKTAR table turned yellow-greens orange and pushed every hue 22° on the chart (the
+    // others: 7-13°); its Ektar-on-bright-print sister keeps hues (8°). And each look gets its own character back, made so a
+    // grey stays grey: its colour mixing with every row summing to 1, its own contrast and saturation, as much of its tint
+    // as fits, and for a few a small turn of hue round the grey line to hold skin. Every one passes tools/lookbench.py's
+    // limits (grey, lit wall, white, saturation, skin, clipping, shadows). Made by tools/charblend.py.
+    static let measuredChar: [String: WebChar] = [
+        "50D": WebChar(m0: [1, 0, 0], m1: [0, 1, 0], m2: [0, 0, 1], shT: [0.06, 0.058, 0.068], hiT: [0.06, 0.05, 0.045], ch: [0.8, 0.88, 0.42]),
+        "100D": WebChar(m0: [0.8951, 0.0922, 0.0127], m1: [0.0114, 0.9013, 0.0874], m2: [0.0249, 0.093, 0.8821], shT: [-0.021, 0.014, 0.063], hiT: [-0.007, 0.021, 0.049], ch: [0.92, 0.5, 0.55]),
+        "K64": WebChar(m0: [0.9615, 0.0385, 0], m1: [0.02, 0.98, 0], m2: [0, 0.0465, 0.9535], shT: [0.07, 0.06, 0.02], hiT: [0.05, 0.045, -0.005], ch: [0.78, 0.85, 0.5]),
+        "VELVIA": WebChar(m0: [1.0456, -0.0024, -0.0431], m1: [-0.0794, 1.0531, 0.0263], m2: [0.0411, -0.0395, 0.9984], shT: [-0.03, 0.02, 0.035], hiT: [-0.02, 0.005, 0.025], ch: [1.04, 1.076, 0.492]),
+        "400H": WebChar(m0: [0.9149, 0.0638, 0.0213], m1: [0, 0.9615, 0.0385], m2: [0, 0.0746, 0.9254], shT: [0, 0.033, 0.057], hiT: [0, 0.024, 0.042], ch: [0.74, 0.8, 0.42]),
+        "P400": WebChar(m0: [0.9815, 0.0556, -0.037], m1: [0.0612, 0.9388, 0], m2: [0.0698, 0.0698, 0.8605], shT: [0.03, 0.012, -0.006], hiT: [0.03, 0.016, -0.01], ch: [1.08, 0.86, 0.48]),
+        "GOLD": WebChar(m0: [0.9592, 0.0772, -0.0364], m1: [-0.0003, 0.9715, 0.0288], m2: [0.0293, -0.0286, 0.9993], shT: [0.014, 0.012, -0.01], hiT: [0.03, 0.03, -0.01], ch: [0.96, 1.05, 0.5]),
+        "EKTAR": WebChar(m0: [1, 0, 0], m1: [0, 1, 0], m2: [0, 0, 1], shT: [0, 0, 0], hiT: [0, 0, 0], ch: [1, 1, 0.5]),
+        "PEACH": WebChar(m0: [0.9909, 0.0182, -0.0091], m1: [0.0202, 0.9394, 0.0404], m2: [0.0108, 0.043, 0.9462], shT: [0.025, 0, 0.035], hiT: [0.085, 0.03, 0.05], ch: [0.76, 0.95, 0.42]),
+        "SAGE": WebChar(m0: [0.95, 0.05, 0], m1: [0, 1, 0], m2: [0, 0.0673, 0.9327], shT: [-0.006, 0.012, 0.003], hiT: [0.002, 0.0044, 0.0008], ch: [1.06, 1.06, 0.46]),
+        "ZEST": WebChar(m0: [0.9731, 0.1089, -0.0821], m1: [-0.029, 0.9797, 0.0492], m2: [0.0475, -0.0459, 0.9984], shT: [0.02, 0.008, -0.02], hiT: [0.05, 0.04, -0.02], ch: [1.098, 1.175, 0.472]),
+        "MOCHA": WebChar(m0: [0.9623, 0.0377, 0], m1: [0.0417, 0.9583, 0], m2: [0.0227, 0.0455, 0.9318], shT: [0.007, -0.0028, -0.007], hiT: [0.028, 0.0084, -0.028], ch: [1.24, 0.78, 0.4]),
+        "CHAI": WebChar(m0: [0.9991, 0.0482, -0.0474], m1: [0.0298, 0.9906, -0.0204], m2: [-0.0252, -0.0351, 1.0603], shT: [0.0125, 0.004, -0.0075], hiT: [0.025, 0.015, -0.015], ch: [1.108, 1.09, 0.482]),
+        "MATCHA": WebChar(m0: [0.8899, 0.1022, 0.0079], m1: [-0.0452, 1.0377, 0.0076], m2: [-0.0452, 0.1208, 0.9243], shT: [-0.012, 0.012, 0.012], hiT: [-0.003, 0.012, 0.003], ch: [1.06, 1, 0.48]),
+        "ESPRESSO": WebChar(m0: [0.9815, 0, 0.0185], m1: [0, 0.9783, 0.0217], m2: [0, 0.045, 0.955], shT: [0.03, -0.008, 0.008], hiT: [0, -0.005, 0], ch: [1.4, 0.8, 0.5]),
+        "CORTADO": WebChar(m0: [0.9804, 0.0196, 0], m1: [0.0196, 0.9804, 0], m2: [0, 0.0204, 0.9796], shT: [0.07, 0.055, 0.045], hiT: [0.035, 0.022, 0.004], ch: [0.78, 0.78, 0.38]),
     ]
 
     // ---------------------------------------------------------------- the web's frame-to-frame state
@@ -444,7 +467,7 @@ final class FilmRenderer {
         let measured = Self.measured[s.stock]
         let lutKey = measured ?? st.lut ?? s.stock
         var lt: MTLTexture? = (st.sf || measured != nil) ? (sfLut[lutKey] ?? table(lutKey)) : nil      // S.colour is 0: only the films that are made with a table use one
-        var ch = measured != nil ? PhoneFilms.plain : ch0
+        var ch = measured != nil ? (Self.measuredChar[s.stock] ?? PhoneFilms.plain) : ch0
         // the Lab's print (3 Dec): the same negative printed on another print film or paper, straight from spektrafilm
         if s.lab.print > 0, s.lab.print < Lab.prints.count, let neg = Lab.negative[s.stock], let t = table("pr_\(neg)_\(Lab.prints[s.lab.print].tag)") {
             if !st.sf { ch = PhoneFilms.plain }         // a film drawn without a table had its own colour tuning; the print replaces it
