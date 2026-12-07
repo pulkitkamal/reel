@@ -2514,12 +2514,12 @@ struct ContentView: View {
             // row and Edit sit on the black below it
             // (7 Dec, Pulkit picked B) Camera | Looks are tabs along the card's top: the card says what it holds
             VStack(spacing: 10) {
-                cardTabs
+                cardHeader
                 WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 24, onTurn: { tick() },
                             first: cardRows(0), second: cardRows(1))
                     .frame(height: 100)
             }
-                .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 10)
+                .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 8)
                 .background {
                     RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
                         .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
@@ -2530,16 +2530,7 @@ struct ContentView: View {
             // (7 Dec, Pulkit: "it would make a lot of sense") Edit, the wand and Camera | Looks sit right under the card they
             // change; the shutter row goes last, nearest the thumb
             VStack(spacing: 16) {
-            HStack(spacing: 8) {
-                // (7 Dec, Pulkit) Edit lives on the chosen film or look now: its sign appears there after a moment
-                // (7 Dec, Pulkit: "save on the left side of the frame") Save leads the row on the left
-                if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading))) }
-                if cardPage == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9))) }   // looks for this light, with the looks
-                Spacer(minLength: 0)
-            }
-            .frame(height: R8.round)                     // keeps its place when empty, so the shutter never jumps
-            .padding(.horizontal, 4)
-            .animation(.spring(response: 0.38, dampingFraction: 0.88), value: cardPage)
+            // (7 Dec, Pulkit picked 3) Save and the wand moved up into the card's header; this row is gone
             bottomRow
             }
             .contentShape(Rectangle())
@@ -2733,7 +2724,9 @@ struct ContentView: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "wand.and.stars").foregroundStyle(R8.accent)
-                Text(on ? "All looks" : "For this light").foregroundStyle(on ? R8.accent : R8.text)
+                if !canQuickSave {                       // (7 Dec) with Save beside it in the header the wand keeps only its sign
+                    Text(on ? "All looks" : "For this light").foregroundStyle(on ? R8.accent : R8.text)
+                }
             }
             // (7 Dec, Pulkit: "these should be in our theme") the same round glass capsule as every control: 44 high, our
             // type, and the selected lens under it while the suggestions are on
@@ -2748,6 +2741,42 @@ struct ContentView: View {
     }
     /// (7 Dec) Camera | Looks: both names, the one showing lit in our selected pill. Tapping changes the rows above;
     /// a swipe across the shutter row still works
+    /// (7 Dec, Pulkit picked 3) the card's header: a quiet title (Camera or Looks) with two small dots, tapped or swiped to
+    /// change; Save (once something has changed) and, on Looks, the wand on the right
+    private var cardHeader: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Text(cardPage == 0 ? "Camera" : "Looks").font(R8.body.weight(.semibold)).kerning(R8.bodyKern)
+                    .foregroundStyle(R8.text)
+                    .contentTransition(.opacity)
+                HStack(spacing: 4) {
+                    ForEach(0..<2, id: \.self) { i in
+                        Capsule().fill(cardPage == i ? R8.accent : R8.text.opacity(0.3))
+                            .frame(width: cardPage == i ? 14 : 6, height: 6)
+                    }
+                }
+            }
+            .padding(.leading, 8).frame(height: R8.round)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard !recording else { say("Stop recording to change this."); return }
+                tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = cardPage == 0 ? 1 : 0 }
+            }
+            .accessibilityElement().accessibilityLabel(cardPage == 0 ? "Camera and film. Show looks" : "Looks. Show camera and film")
+            .accessibilityAddTraits(.isButton)
+            Spacer(minLength: 0)
+            if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
+            if cardPage == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))) }
+        }
+        .gesture(DragGesture(minimumDistance: 20).onEnded { v in
+            guard abs(v.translation.width) > 40, !recording else { return }
+            let goal = v.translation.width < 0 ? 1 : 0
+            guard goal != cardPage else { return }
+            tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = goal }
+        })
+        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: cardPage)
+        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: canQuickSave)
+    }
     /// (7 Dec) the card's two tabs: our type, the chosen one orange with a short orange line under it that slides across
     @Namespace private var tabNS
     private var cardTabs: some View {
