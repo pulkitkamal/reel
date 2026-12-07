@@ -328,7 +328,7 @@ struct ContentView: View {
         // (7 Dec, Pulkit: "the collapse should uncollapse as soon as you show any activity on the screen") any touch
         // anywhere opens the folded side buttons and starts their wait again
         // Watched on the window itself, so it never takes a touch from a button, a swipe or a scroll.
-        .background(TouchWatcher { began in if began { if !sideOpen { sideWake() } } else { sideWake() } })
+        .background(TouchWatcher(touch: touchSeen))
     }
 
     private func push() {
@@ -1160,6 +1160,7 @@ struct ContentView: View {
         .accessibilityLabel("Camera settings")
         .accessibilityHint("Shows picture shape, film speed, light colour, exposure lock and flash")
     }
+    private func touchSeen(_ began: Bool) { if !began || !sideOpen { sideWake() } }
     private func sideWake() {
         if !sideOpen { tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { sideOpen = true } }
         sideTimer?.cancel()
