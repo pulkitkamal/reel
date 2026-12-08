@@ -417,7 +417,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     }
     // (8 Dec, Pulkit's reference: rainbow lines across the frame) light caught in the lens's glass split into its colours:
     // three thin bands at a tilt, red, then green, then blue a little further on, fading toward the ends of the band.
-    // It drifts across now and then (where and how strong come from the app, uLab6.y/z)
+    // A fixed band that slowly brightens and dims (position and strength come from the app, uLab6.y/z)
     if (v_179.uLab6.y > 0.001)
     {
         float2 qn = P / float2(fast::min(W, H));

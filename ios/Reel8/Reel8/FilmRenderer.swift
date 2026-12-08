@@ -730,14 +730,14 @@ final class FilmRenderer {
         // (8 Dec, 16mm measured: no grain left on white walls, and the gate's border as thick as Super 8's on a frame 1.8x as
         // wide) y: grain kept in the bright parts, z: the gate's border drawn thinner, both for 16mm only
         let is16 = UserDefaults.standard.string(forKey: "cam") == "16mm"
-        // (8 Dec) star filter; rainbow streak: every 12 s it drifts across the picture, fading in and out (a photo gets it
-        // at full strength, part-way across)
+        // (8 Dec) star filter; rainbow streak: stays in one place (Pulkit: sliding across the screen looked weird) and
+        // slowly brightens and dims over 12 s, never fully gone; a photo gets it at full strength
         let prism = clamp01(s.lens.prism)
         let prPh = Float((CACurrentMediaTime() / 12).truncatingRemainder(dividingBy: 1))
         lock.lock(); let forPhoto = photoWanted != nil; lock.unlock()
-        let env: Float = forPhoto ? 1 : pow(sin(Float.pi * prPh), 2)
+        let env: Float = forPhoto ? 1 : 0.65 + 0.35 * sin(2 * Float.pi * prPh)
         U["uStar"] = .tex(9)
-        U["uLab6"] = .v([starAmt, prism * env, forPhoto ? -0.35 : -1.25 + 1.9 * prPh, -1.05])
+        U["uLab6"] = .v([starAmt, prism * env, -0.35, -1.05])
         U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, 0])
         U["uGs"] = .f(GM.gs * gpx)
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
