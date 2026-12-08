@@ -17,6 +17,9 @@ enum Vibes {
     private static func make(_ n: Int, _ name: String, film: String, cam: String, _ vals: [String: Int], _ about: String, _ a: Color, _ b: Color) -> Vibe {
         // a fixed id each, so the app can tell which vibe is on after a restart
         // (6 Dec) twelve digits: the first nine kept their ids; ten and above used to make an id that could not be read
+        // (8 Dec) while 16mm is put away, its looks (Blue hour, Cool day, Silver, Violet city, Documentary, Duluth, Umbra)
+        // run on the Reel 8 camera: same film, numbers and grade; no 16mm border or 16mm grain
+        let cam = Cameras.usable.contains { $0.id == cam } ? cam : "reel"
         Vibe(recipe: Recipe(id: UUID(uuidString: "5EE18000-0000-4000-8000-" + String(format: "%012d", n)) ?? UUID(), name: name, film: film, vals: vals, cam: cam),
              about: about, colours: [a, b], icon: icons[n - 1])
     }

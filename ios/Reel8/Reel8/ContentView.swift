@@ -350,7 +350,8 @@ struct ContentView: View {
                     .transition(.opacity)
             }
         }
-        .onAppear { print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
+        .onAppear { if camID == "16mm" { setCamera(Cameras.named("reel")) }   // (8 Dec) 16mm is put away for now
+            print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
             cam.onFilmPicked = { i in                                     // Camera Control: slide along the side button for films
                 guard !recording, Films.all.indices.contains(i), i != filmIndex else { return }

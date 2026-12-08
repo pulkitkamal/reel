@@ -34,13 +34,14 @@ enum Cameras {
         //   American Cinematographer, Nov 1975). The app's own wobble is about 0.1% as an average, so 0.4 of it -> -60.
         //   flicker: a crystal motor keeps each frame's exposure time the same -> nearly none, -90.
         //   dark corners: no measured difference found, left as they are.
+        // (8 Dec, Pulkit: "banding in 16mm... let's remove 16mm for now") hidden from the shelf (soon), kept whole for its return
         ReelCamera(id: "16mm", name: "16mm", about: "Sharper and steadier. Looks like cinema.", icon: "movieclapper",
                // (8 Dec, Pulkit's 16mm clip measured: grain a third of real 16mm's once the video was squeezed, corners down to a
                // sixth of the middle's brightness where a 16mm lens loses about half a stop) more grain, much lighter corners
                // (8 Dec, "make it 9.5") the film gate's soft rounded edge, as Super 8 has it
                vals: ["gr": 0, "du": -44, "wo": -60, "fl": -90, "co": -60, "bd": 1, "df": 20], sharp: true, fps: 24,   // (8 Dec) grain -10 measured only 15% up: +20; (8 Dec, references) -30, then on his clip "grain still wrong", faint once grey: 0
                // (8 Dec, "Further") Vision3 50D first, printed on cinema print; dune, laurel, latte and grafit kept; islands (200T) added for lamp light
-               films: ["50D", "VERITA", "500T", "200T", "EKTAR", "BW"]),
+               films: ["50D", "VERITA", "500T", "200T", "EKTAR", "BW"], soon: true),
         // Plastic camera (Holga 120N: one plastic lens, 60mm, marked f/8, on 56 mm film). A stills camera, so nothing moves:
         //   wobble and flicker off (-100). The frame is about ten times wider than Super 8: grain and dust nearly gone (-90).
         //   dark corners: the 60mm lens across a 79 mm diagonal loses 1 stop by geometry alone (cos^4 of 33 degrees), and the
