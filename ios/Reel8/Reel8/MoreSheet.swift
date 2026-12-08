@@ -750,7 +750,8 @@ struct FilmPicker: View {
     /// of them are more than about 75% alike.
     static let core: Set<String> = ["200T", "K64", "BW", "GOLD", "EKTAR", "VELVIA", "400H", "ROSEL", "CHAI", "LAGRA", "NOCTAR", "ESPRESSO", "CINDRA"]
     /// in the app: the fourteen, anything fetched with Get, and anything already in a film row (so nothing in use disappears)
-    static func owned(got: String, favs: String) -> Set<String> { core.union(got.split(separator: ",").map(String.init)).union(MoreSheet.favList(favs)) }
+    /// (8 Dec, Pulkit: "unlocking the filters is painful") every film is in the app from the start; nothing to Get
+    static func owned(got: String, favs: String) -> Set<String> { Set(Films.all.map { $0.id }) }
     /// the last pictures, so the wall is full at once the next time it opens
     /// (5 Dec, Pulkit's screenshot: the tray's cards were empty) They are now also kept on the phone, so the tray has
     /// pictures from the first moment of every launch, not only after the wall had been opened in that sitting.

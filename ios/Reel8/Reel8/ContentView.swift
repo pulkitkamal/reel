@@ -832,12 +832,16 @@ struct ContentView: View {
     // MARK: - the films
     /// the films the strip shows: "My films" (4 Dec), the starred ones, ten at most; the one in use is always there
     private var visibleFilms: [Int] {
-        let fav = Set(MoreSheet.favList(favs))
-        var v = Films.all.indices.filter { fav.contains(Films.all[$0].id) }
-        if v.isEmpty { v = Array(Films.all.indices) }
-        if !v.contains(filmIndex) { v.append(filmIndex) }
-        v.sort { Films.rank(Films.all[$0].id) < Films.rank(Films.all[$1].id) }       // the grid's order (5 Dec), not the order the films were made in
-        return v
+        // (8 Dec, Pulkit: "remove the 10 filter capping, navigating and unlocking the filters is painful") every film is on
+        // every camera's row: the camera's own films first, in its order, then all the rest in the grid's order
+        let own = Cameras.named(camID).films
+        let first = Dictionary(own.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return Films.all.indices.sorted { a, b in
+            let fa = first[Films.all[a].id], fb = first[Films.all[b].id]
+            if let fa, let fb { return fa < fb }
+            if fa != nil || fb != nil { return fa != nil }
+            return Films.rank(Films.all[a].id) < Films.rank(Films.all[b].id)
+        }
     }
     // (5 Dec, Pulkit picked A: "we should be selling vibe") the row under the picture shows vibes, not films. Films are
     // still there, inside the settings. Pulkit: "let's keep the existing state as a backup, just in case if we want to
