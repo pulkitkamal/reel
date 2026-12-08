@@ -567,24 +567,42 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         g = mix(g, fast::max(g, burn), float3(hot));
         le = dot(g, float3(0.299, 0.587, 0.114));
     }
-    // (8 Dec, Pulkit's 16mm references measured against our 16mm: blacks 0.15 against 0.10, whites 0.71 against 0.88,
-    // colour 0.24 against 0.48) 16mm's grade: colour to 72%, blacks lifted, whites brought down and rolled off softly,
-    // shadows a touch green, highlights a touch warm. Before the grain, so the grain sits in the graded picture.
+    // (8 Dec, Pulkit picked "Further", made with the colourist and DOP on his plain iPhone video through Vision3 on cinema
+    // print: blacks 0.16, whites 0.75, contrast 0.47, as his references) 16mm's finish. Tone on brightness only: blacks
+    // lifted to 0.10 with some density dug back just above, a long creamy shoulder from 0.55 to 0.82. Then colour pulled
+    // apart by hue: skin a hair redder, yellows warmer and richer, greens to olive and quieter, blues to teal. Then shadows
+    // a touch teal, highlights a touch warm. Before the grain, so the grain sits in the finished picture.
     if (v_179.uLab5.w > 0.001)
     {
         float3 lw = float3(0.2126, 0.7152, 0.0722);
         float y0 = dot(g, lw);
-        // (8 Dec, his first clip of it: "washed out", shadows still crushed) colour 72% -> 90%; blacks opened with a toe that
-        // keeps their detail, not a flat grey lift; a touch more contrast in the middle so it doesn't read grey
-        float3 gg = float3(y0) + (g - float3(y0)) * 0.90;
-        gg = fast::clamp(gg, float3(0.0), float3(1.2));
-        gg = gg * 0.92 + 0.10 * pow(fast::max(float3(1.0) - gg, float3(0.0)), float3(3.0));
-        gg = float3(0.5) + (gg - float3(0.5)) * 1.06;
-        float3 hi = fast::clamp((gg - float3(0.70)) / 0.30, float3(0.0), float3(1.0));
-        gg -= 0.06 * hi * hi;
-        float y1 = dot(gg, lw);
-        gg += fast::clamp(1.0 - y1 / 0.45, 0.0, 1.0) * float3(-0.012, 0.006, 0.0) * (1.0 - v_179.uBw);   // no tint on black and white
-        gg += fast::clamp((y1 - 0.55) / 0.45, 0.0, 1.0) * float3(0.020, 0.010, -0.018) * (1.0 - v_179.uBw);
+        float blk = 0.10, top = 0.82, sh = 0.55;
+        float x = blk + (1.0 - blk) * y0;
+        x -= 0.035 * exp(-pow((x - (blk + 0.06)) / 0.06, 2.0));
+        if (x > sh) { x = sh + (top - sh) * (1.0 - exp(-(x - sh) / (top - sh) * 1.1)); }
+        float3 b = fast::clamp(g * (x / fast::max(y0, 0.0001)), float3(0.0), float3(1.0));
+        // to hue, colourfulness, value
+        float mx = fast::max(b.x, fast::max(b.y, b.z)), mn = fast::min(b.x, fast::min(b.y, b.z)), dl = mx - mn;
+        float H = 0.0;
+        if (dl > 1e-5)
+        {
+            if (mx == b.x) { H = fract(((b.y - b.z) / dl) / 6.0 + 1.0); }
+            else if (mx == b.y) { H = ((b.z - b.x) / dl + 2.0) / 6.0; }
+            else { H = ((b.x - b.y) / dl + 4.0) / 6.0; }
+        }
+        float S = mx > 1e-5 ? dl / mx : 0.0, V = mx;
+        float kk = 1.6 * (1.0 - v_179.uBw);
+        float dS = fast::min(abs(H - 0.07), 1.0 - abs(H - 0.07)), dY = fast::min(abs(H - 0.14), 1.0 - abs(H - 0.14));
+        float dG = fast::min(abs(H - 0.30), 1.0 - abs(H - 0.30)), dB = fast::min(abs(H - 0.55), 1.0 - abs(H - 0.55));
+        float skin = exp(-pow(dS / 0.05, 2.0)), yel = exp(-pow(dY / 0.04, 2.0)), grn = exp(-pow(dG / 0.08, 2.0)), sky = exp(-pow(dB / 0.07, 2.0));
+        H = fract(H + kk * (-0.010 * skin - 0.015 * yel - 0.035 * grn + 0.018 * sky) + 1.0);
+        S = fast::clamp(S * (1.0 + kk * (0.10 * skin + 0.10 * yel - 0.15 * grn + 0.07 * sky)), 0.0, 1.0);
+        // back to red, green, blue
+        float3 kq = fract(float3(H) + float3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - float3(3.0);
+        float3 gg = V * mix(float3(1.0), fast::clamp(abs(kq) - float3(1.0), float3(0.0), float3(1.0)), S);
+        float yy = dot(gg, lw);
+        gg += kk * (fast::clamp(1.0 - yy / 0.35, 0.0, 1.0) * float3(-0.012, 0.005, 0.012)
+                  + fast::clamp((yy - 0.5) / 0.5, 0.0, 1.0) * float3(0.024, 0.011, -0.018));
         g = mix(g, fast::max(gg, float3(0.0)), v_179.uLab5.w);
         le = dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
     }

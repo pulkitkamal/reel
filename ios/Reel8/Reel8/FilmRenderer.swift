@@ -491,6 +491,12 @@ final class FilmRenderer {
         if s.lab.print > 0, s.lab.print < Lab.prints.count, let neg = Lab.negative[s.stock], let t = table("pr_\(neg)_\(Lab.prints[s.lab.print].tag)") {
             if !st.sf { ch = PhoneFilms.plain }         // a film drawn without a table had its own colour tuning; the print replaces it
             lt = t
+        } else if s.lab.print == 0, UserDefaults.standard.string(forKey: "cam") == "16mm", let neg = Lab.negative[s.stock],
+                  let t = table("pr_\(neg)_c") {
+            // (8 Dec, Pulkit picked "Further") 16mm prints its film on cinema print film by default, as 16mm was shown, and
+            // nothing tuned on top: the 16mm finish (web_film.msl, uLab5.w) does the rest
+            ch = PhoneFilms.plain
+            lt = t
         }
         let fpw = Float(pw), fph = Float(ph)
         func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
