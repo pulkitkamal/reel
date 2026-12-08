@@ -372,7 +372,9 @@ struct ContentView: View {
                 look = k.look; fps = k.fps; sharpPicture = k.sharp
             }
             if flashMode == 2 { flashMode = 0 }          // the light is never left on from the last time the app was open
-            push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape); cam.setFPS(fps); Recorder.checkRoom() }
+            push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape); cam.setFPS(fps); Recorder.checkRoom()
+            print("Reel8 now: camera \(camID), film \(film.id) (\(film.name)), look \(lookRecipeNow?.name ?? "none"), values \(RecipeCode.values(look).sorted { $0.key < $1.key })")   // (8 Dec) what is on, for turning Pulkit's changes into defaults
+        }
         .onChange(of: look) { _, l in
             push()
             // saved once the change settles, not on every slider step (that was making the app stutter)
