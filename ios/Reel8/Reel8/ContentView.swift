@@ -1052,7 +1052,9 @@ struct ContentView: View {
                 await MainActor.run { hdrPicture = on; cam.reconfigure() }
                 try? await Task.sleep(nanoseconds: 3_000_000_000)        // the camera restarts and settles its exposure
                 let real = await MainActor.run { cam.hdr }
-                let title = "Dev session, HDR \(on ? (real ? "on" : "asked, not available") : "off"), \(camera.name)"
+                let r = await MainActor.run { cam.readout }
+                let shot = r.map { " · ISO \($0.iso) · \($0.shutter > 0 ? "1/\(Int((1 / $0.shutter).rounded()))" : "")" } ?? ""
+                let title = "Dev session, HDR \(on ? (real ? "on" : "asked, not available") : "off"), \(camera.name)\(shot)"
                 let sheet = await TestSheet.make(cam: cam, current: film, title: title)
                 await MainActor.run {
                     cam.renderer?.film = film

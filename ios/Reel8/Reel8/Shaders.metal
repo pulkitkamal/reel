@@ -330,25 +330,21 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         float3 e = clamp(float3(yy + 1.4746 * c2.y, yy - 0.16455 * c2.x - 0.57135 * c2.y, yy + 1.8814 * c2.x), 0.0, 1.0);
         const float a = 0.17883277, b = 0.28466892, cc = 0.55991073;
         float3 lin = select((exp((e - cc) / a) + b) / 12.0, e * e / 3.0, e <= 0.5);
-        // (8 Dec, Pulkit's HDR pairs against his iPhone shots: faces and walls 250 where the iPhone had 215-232, a lit
-        // building across the road 224 where the iPhone had 111) HLG's 75% now lands at half, not at white: about a stop lower
-        lin = lin / 0.53;
+        // (8 Dec, developer sessions at E0 and E-1.5) the old fold squashed white to mid-grey into one level, and the top
+        // patches were already at the very top of the HDR picture: the camera now aims 2 stops under (CameraModel), and
+        // this scale brings the middle back to where the plain picture puts it (fitted to his HDR-off sheets)
+        lin = lin / 0.234;
         const float3x3 m = float3x3(float3(1.6605, -0.1246, -0.0182), float3(-0.5876, 1.1329, -0.1006), float3(-0.0728, -0.0083, 1.1187));
         lin = max(m * lin, 0.0);
-        // shoulder: straight up to 0.45, then everything brighter (a window, the sky, up to about 7x) eases slowly into
-        // 0.45..1. (8 Dec, his selfies: skin pale and lilac) it bent red, green and blue each on its own, so bright skin
-        // lost its red first and went pink-grey. Now only the brightness is bent and the colour is carried along; what
-        // still goes past white fades toward white at its own brightness.
-        // (8 Dec, developer session: chart greys from white to mid-grey all landed within 10 levels of each other) the
-        // bend is now even in stops: each stop above the knee keeps a steady share of what is left, so a bright screen,
-        // a window or a sky 3 to 4 stops over still has steps in it instead of a pale flat white
-        float k = 0.45;
+        // shoulder on brightness only (colour carried along, so skin keeps its red): straight up to half, then the rest
+        // eases toward white the way the plain picture's own top does; the brightest the HDR picture holds lands near 0.97
         float Y = dot(lin, float3(0.2126, 0.7152, 0.0722));
-        float Yc = Y < k ? Y : k + (1.0 - k) * (1.0 - exp2(-log2(Y / k) / 2.0));
+        float gy = pow(max(Y, 0.0), 1.0 / 2.2);
+        float gv = gy < 0.5 ? gy : 0.5 + 0.5 * (1.0 - exp(-(gy - 0.5) / 0.5));
+        float Yc = pow(gv, 2.2);
         lin *= Yc / max(Y, 1e-5);
         float top = max(lin.r, max(lin.g, lin.b));
         if (top > 1.0) lin = Yc + (lin - Yc) * ((1.0 - Yc) / max(top - Yc, 1e-5));
-        // (8 Dec, dark room: blacks grey and grainy) the lift in the blacks is gone
         float3 g = pow(clamp(lin, 0.0, 1.0), 1.0 / 2.2);               // as the plain picture arrives: gamma, 0..1
         return float4(g, 1.0);
     }
