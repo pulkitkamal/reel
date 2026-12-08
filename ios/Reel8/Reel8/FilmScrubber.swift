@@ -73,7 +73,10 @@ struct FilmScrubber: View {
     static let signW: CGFloat = 16
     /// an item's width outside the pill, and what it gains inside it
     func base(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? Self.signW : t[i] }
-    func extra(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? (6 + t[i]) * nameK + 2 * Self.pillPad : 2 * Self.pillPad + iconRoom + editW(i) }
+    func extra(_ t: [CGFloat], _ i: Int) -> CGFloat {
+        if plain { return iconRoom + editW(i) }        // (8 Dec, Pulkit: "keep the spacing similar to super 8 <> plastic cam") no pill: no room for one
+        return iconsOnly ? (6 + t[i]) * nameK + 2 * Self.pillPad : 2 * Self.pillPad + iconRoom + editW(i)
+    }
     /// Centre of each name along the strip, with the pill's extra room given to whichever name is under it.
     /// (6 Dec, Pulkit: "too much blank space on the right") the icons-only strip, when all of it fits, spreads its
     /// signs evenly across the whole capsule instead of bunching them on the left.
@@ -115,7 +118,7 @@ struct FilmScrubber: View {
         let n = t.count
         let total = lastC + (base(t, n - 1) + extra(t, n - 1) * share(n - 1, f)) / 2
         _ = lastT
-        let padL = 14 * (1 - share(0, f)), padR = 14 * (1 - share(n - 1, f))     // a bare name keeps a little air; the pill sits at the edge
+        let padL = plain ? 14 : 14 * (1 - share(0, f)), padR = plain ? 14 : 14 * (1 - share(n - 1, f))     // a bare name keeps a little air; the pill sits at the edge
         if total + padL + padR <= width { return (iconsOnly && !hugLeft ? (width - total) / 2 : padL, total) }   // (7 Dec) the signs sit together in the middle
         return (min(padL, max(width - padR - total, centred)), total)
     }
