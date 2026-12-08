@@ -3,7 +3,7 @@ import Foundation
 /// One film. Its colour table is baked from the web app's own film engine (some films there use spektrafilm tables by Andrea Volpato, CC BY-SA 4.0).
 struct Film: Identifiable, Hashable {
     let id: String        // the stock, e.g. "200T"
-    let name: String      // the name people see, e.g. "islands"
+    var name: String      // the name people see, e.g. "islands" (var since 8 Dec: real film names can be laid over it)
     let about: String     // one line, as on the web
     let family: String    // classic, latte, odd, bw
     /// each film's colour, baked from the web app's own engine
@@ -40,7 +40,20 @@ enum Films {
         "CINDRA": "400H", "SOLANE": "GOLD", "LAGRA": "C200", "UMBRIN": "BW", "RUBRA": "EKTAR",
         "ROSEL": "P400", "PEACH": "P400", "GULAL": "P400",
     ]
-    static let all: [Film] = everything.filter { replacedBy[$0.id] == nil }
+    /// (9 Dec, Pulkit: "keep the original names, Portra 400 etc. we'll change the names if there's an issue in future") each
+    /// real film shows the name of the film it is matched to; our own names stay in the code. Set false to show ours again.
+    static let realNames = true
+    static let realName: [String: String] = [
+        "500T": "Vision3 500T", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
+        "VELVIA": "Velvia 50", "400H": "Pro 400H", "P400": "Portra 400", "GOLD": "Gold 200", "EKTAR": "Ektar 100",
+        "BW": "HP5 Plus", "NOIRA": "Tri-X 400", "P160": "Pro 160NS", "C200": "C200", "VERITA": "Verita 200D",
+        "PROVIA": "Provia 100F", "ZEST": "UltraMax 400", "SAGE": "Superia 400", "NEON": "CineStill 800T", "P800": "Portra 800",
+    ]
+    static let all: [Film] = everything.filter { replacedBy[$0.id] == nil }.map { f in
+        var g = f
+        if realNames, let n = realName[f.id] { g.name = n }
+        return g
+    }
     /// where a film is in `all`, following a removed or merged film to the one that took its place
     static func index(of id: String) -> Int? {
         let to = replacedBy[id] ?? id
