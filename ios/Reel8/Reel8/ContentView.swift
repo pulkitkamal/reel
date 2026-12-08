@@ -1184,13 +1184,15 @@ struct ContentView: View {
                         if hdrPicture && !cam.hdr { say("This camera has no HDR at this size") }
                     }
                 } label: {
-                    Text("HDR").font(.system(size: 12, weight: .bold)).kerning(0.2)
-                        .foregroundStyle(cam.hdr ? R8.accent : R8.text.opacity(0.55))
+                    Text("HDR").font(.system(size: 13, weight: .bold)).kerning(0.2)
+                        .foregroundStyle(cam.hdr ? R8.accent : R8.text.opacity(0.6))
+                        .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
                         .frame(width: R8.round, height: R8.round)
                         .barGlass(Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(GlassPress())
+                .morph("hdr", sideNS)          // (8 Dec, his screenshot: an empty disc) like the others, it carries its own glass in the group
                 .disabled(devRunning)
                 .accessibilityLabel(cam.hdr ? "HDR picture on" : "HDR picture off")
                 .accessibilityHint("Press to turn HDR \(hdrPicture ? "off" : "on")")
