@@ -3436,7 +3436,8 @@ struct ContentView: View {
             Grid(horizontalSpacing: 20, verticalSpacing: 6) {
                 GridRow {
                     tweakSlider("Warmth", value: $look.filter, range: -1...1, left: "Cool", right: "Warm")
-                    tweakSlider("Grain", value: $look.grain, range: -1...1, left: "Less", right: "More")
+                    tweakSlider("Grain", value: Binding(get: { (look.grain + 1) / 2 }, set: { look.grain = $0 * 2 - 1 }),   // (8 Dec, Pulkit: "either it is 0 or 100") 0 none, 50 the film's own, 100 twice
+                                range: 0...1, left: "None", right: "More", rest: 0.5)
                 }
                 GridRow {
                     tweakSlider("Glow", value: $look.glow, range: 0...1, left: "None", right: "Strong")
@@ -3492,7 +3493,7 @@ struct ContentView: View {
     }
     /// (6 Dec, Pulkit: "this is not consistent slider") the same row as every slider in settings: name, the value in
     /// orange once it moves, and the ruler with its round knob, ticks, catch at zero and double-tap to put back.
-    private func tweakSlider(_ name: String, value: Binding<Float>, range: ClosedRange<Float>, left: String, right: String) -> some View {
+    private func tweakSlider(_ name: String, value: Binding<Float>, range: ClosedRange<Float>, left: String, right: String, rest: Float = 0) -> some View {
         let v = value.wrappedValue, lo = range.lowerBound
         let n = Int((v * 100).rounded())
         let text = lo < 0 ? (n == 0 ? "Normal" : n > 0 ? "\(right) \(n)" : "\(left) \(-n)") : (n == 0 ? "None" : "\(n)")   // (8 Dec, Pulkit: "grain shows none, but there's grain") the middle of a two-sided slider is the film's own amount, not none, as in Settings
@@ -3506,7 +3507,7 @@ struct ContentView: View {
                     .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
             }
             RulerSlider(value: value, lo: lo,
-                        reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { value.wrappedValue = 0 }; tick() })
+                        reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { value.wrappedValue = rest }; tick() })
                 .frame(height: 22)
                 .accessibilityElement()
                 .accessibilityLabel(name)

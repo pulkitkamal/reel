@@ -101,6 +101,8 @@ struct MoreSheet: View {
         var fmt: ((Float) -> String)? = nil
         /// (4 Dec) a few plain words beside a technical name
         var hint: String? = nil
+        /// (8 Dec, Pulkit: "either it is 0 or 100, there shouldn't be negative") shown 0 to 100: 0 none, 50 the film's own amount
+        var half = false
         var id: String { name }
     }
     enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", lens = "Lens", wear = "Wear", lab = "Lab" }
@@ -112,7 +114,7 @@ struct MoreSheet: View {
     // own buttons). Lab: how the film is developed and printed.
     static let shown: [Tab] = [.look, .colour, .lens, .wear, .lab]
     static let effects: [Tab: [Effect]] = [
-        .look: [Effect(name: "Grain", key: \.grain, lo: -1), Effect(name: "Halation", key: \.glow, lo: 0, hint: "Red glow round lights"),      // (4 Dec, Pulkit) its real name; "Glow" read too much like Bloom
+        .look: [Effect(name: "Grain", key: \.grain, lo: -1, half: true), Effect(name: "Halation", key: \.glow, lo: 0, hint: "Red glow round lights"),      // (4 Dec, Pulkit) its real name; "Glow" read too much like Bloom
                 Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas"), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty"),
                 Effect(name: "Highlight roll-off", key: \.lab.rolloff, lo: 0, hint: "Gentler bright areas")],
         .colour: [Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm"),
@@ -439,7 +441,8 @@ struct MoreSheet: View {
     }
 
     private func sliderRow(_ e: Effect) -> some View {
-        let v = look[keyPath: e.key]
+        let raw = look[keyPath: e.key], v = e.half ? (raw + 1) / 2 : raw
+        let toLook: (Float) -> Float = { e.half ? $0 * 2 - 1 : $0 }
         return VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 named(e.name)
@@ -450,7 +453,7 @@ struct MoreSheet: View {
                     .animation(.snappy(duration: 0.2), value: v)
                     .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
             }
-            RulerSlider(value: Binding(get: { look[keyPath: e.key] }, set: { look[keyPath: e.key] = $0; if touched != e.name { withAnimation(.easeOut(duration: 0.2)) { touched = e.name } } }), lo: e.lo,
+            RulerSlider(value: Binding(get: { e.half ? (look[keyPath: e.key] + 1) / 2 : look[keyPath: e.key] }, set: { look[keyPath: e.key] = toLook($0); if touched != e.name { withAnimation(.easeOut(duration: 0.2)) { touched = e.name } } }), lo: e.half ? 0 : e.lo,
                         reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look[keyPath: e.key] = 0 }; tick() })   // double-tap the row to put it back
                 .frame(height: 22)
                 .padding(.horizontal, inline ? -11 : 0)        // the knob's room hangs into the margin, so the ticks start under the label
@@ -459,7 +462,7 @@ struct MoreSheet: View {
                 .accessibilityValue(label(e, v))
                 .accessibilityAdjustableAction { d in
                     let step: Float = d == .increment ? 0.05 : -0.05
-                    look[keyPath: e.key] = min(1, max(e.lo, ((v + step) * 100).rounded() / 100))
+                    look[keyPath: e.key] = toLook(min(1, max(e.half ? 0 : e.lo, ((v + step) * 100).rounded() / 100)))
                 }
         }
         .frame(height: inline ? 68 : Self.settingH, alignment: .bottom)      // (4 Dec) 8 more between sliders: it looked crowded
@@ -471,6 +474,7 @@ struct MoreSheet: View {
         if let l = e.left, let r = e.right { return n == 0 ? "None" : n > 0 ? "\(r) \(n)" : "\(l) \(-n)" }
         // (6 Dec, seen in the Simulator: "0" and "None" side by side) at zero, a slider that only adds says None; one
         // that starts from the film's own amount (it can go either way) says Normal; anything else is the number
+        if e.half { return n == 0 ? "None" : "\(n)" }
         if n == 0 { return e.lo < 0 ? "Normal" : "None" }
         return e.lo < 0 && n > 0 ? "+\(n)" : "\(n)"
     }
