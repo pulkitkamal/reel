@@ -3034,7 +3034,7 @@ struct ContentView: View {
             VStack(spacing: 8) {
                 cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
                     .mask(Self.edgeFade(left: camPos.i > 0, right: camPos.i < camPos.n - 1).padding(.vertical, -16))   // (7 Dec) faded edges, only where cut
-                StackBreak { filmCapsuleBody(fadeEnds: true) }.containerGlass(Capsule())
+                StackBreak { filmCapsuleBody(fadeEnds: true) }      // (8 Dec, Pulkit: "bottom pill will be like this") no capsule behind the films either, as the cameras
             }
             .frame(height: 100)
         } else {
@@ -3645,7 +3645,7 @@ struct ContentView: View {
                 cameraRow.padding(.horizontal, 4).frame(height: R8.round)
                     .mask(Self.edgeFade(left: camPos.i > 0, right: camPos.i < camPos.n - 1).padding(.vertical, -16))
             }
-            if Self.oneMode { filmCapsuleBody(fadeEnds: true).containerGlass(Capsule()) }
+            if Self.oneMode { filmCapsuleBody(fadeEnds: true) }     // (8 Dec) no capsule behind the films, as on the card
             if Self.lutsOn, let l = luts.first(where: { $0.id == lutNow }) { lutControls(l) }
             // (6 Dec, Pulkit: "screen to be 50-50") the four sliders two by two, so the panel takes half the screen
             // and the picture keeps the other half
