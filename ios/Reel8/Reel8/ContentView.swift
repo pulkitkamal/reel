@@ -960,7 +960,14 @@ struct ContentView: View {
         return FilmScrubber(names: vis.map { Films.all[$0].name } + ls.map { $0.name }, icons: vis.map { Films.all[$0].icon } + ls.map { _ in "camera.filters" },
                      index: Binding(get: { if let j = ls.firstIndex(where: { $0.id == lutNow }) { return vis.count + j }; return vis.firstIndex(of: filmIndex) ?? 0 },
                                     set: { i in
-                                        if vis.indices.contains(i) { filmIndex = vis[i]; lutNow = ""; recipeNow = ""; noteGearChange() }   // a film picked by hand: no vibe is on any more
+                                        if vis.indices.contains(i) {
+                                            // (8 Dec, Pulkit picked A) a film picked inside a look changes what is underneath; the look stays
+                                            // on ("Umbra · edited"). A black and white look keeps to black and white films.
+                                            if let r = lookRecipeNow, Films.all.first(where: { $0.id == r.film })?.family == "bw", Films.all[vis[i]].family != "bw" {
+                                                say("\(lookNowName) stays black and white"); return
+                                            }
+                                            filmIndex = vis[i]; lutNow = ""; if lookRecipeNow == nil { recipeNow = "" }; noteGearChange()
+                                        }
                                         else if ls.indices.contains(i - vis.count) { lutNow = ls[i - vis.count].id; recipeNow = "" }
                                     }),
                      locked: recording,
@@ -3378,7 +3385,7 @@ struct ContentView: View {
     private var tweakPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(lookNowName).font(.headline)
+                Text(lookNowName + (lookEdited ? " · edited" : "")).font(.headline)   // (8 Dec) the look stays on when you change it
                 Spacer()
                 Button("Reset") {
                     if let r = ringItems.first(where: { $0.id == lookNowID })?.recipe { useRecipe(r) }
@@ -3986,8 +3993,11 @@ struct ContentView: View {
 
     // MARK: - cameras (5 Dec)
     /// The camera in use puts away what it had (its look, films, film speed and picture size) and the new one brings its own.
-    private func setCamera(_ c: ReelCamera) {
+    private func setCamera(_ c: ReelCamera, keepLook: Bool = false) {
         guard c.id != camID, !recording else { return }
+        // (8 Dec, Pulkit picked A) changing camera inside a look keeps the look: its film and its colour and feel come
+        // along; the new camera brings only its own body (steadiness, flicker, dust, corners, frame, lens)
+        let lookKept = keepLook ? lookRecipeNow : nil, filmKept = film.id
         var mine = look; mine.compare = false
         let oldCam = camID
         CameraStore.keep(camID, .init(look: mine, films: favs, film: film.id, fps: fps, sharp: sharpPicture))
@@ -3996,6 +4006,14 @@ struct ContentView: View {
         favs = k.films; sharpPicture = k.sharp
         if let i = Films.all.firstIndex(where: { $0.id == k.film }) { filmIndex = i }
         look = k.look
+        if let r = lookKept {
+            let body: Set<String> = ["wo", "fl", "du", "co", "lb", "lf", "ls", "lp"]
+            var l = RecipeCode.apply(r.vals, to: k.look)
+            for f in RecipeCode.floats where body.contains(f.key) { l[keyPath: f.path] = k.look[keyPath: f.path] }
+            l.lab.border = k.look.lab.border
+            look = l
+            if let i = Films.all.firstIndex(where: { $0.id == filmKept }) { filmIndex = i }
+        }
         fps = k.fps; cam.setFPS(k.fps)
         // (8 Dec, QoL) each camera keeps its own zoom: put this one's away, bring the new one's back (1× the first time)
         UserDefaults.standard.set(Double(zoom), forKey: "zoomFor." + oldCam)
@@ -4048,14 +4066,14 @@ struct ContentView: View {
     }
     /// The card is already over the picture (or is put there now): the camera changes underneath, out of sight, and
     /// when its picture is ready the card clears. No black frame, and the pause of setting the camera up is hidden.
-    private func switchTo(_ c: ReelCamera, landed: Bool = false) {
+    private func switchTo(_ c: ReelCamera, landed: Bool = false) {   // a camera picked by hand: a look in use stays on
         guard landed || (c.id != camID && !recording) else { return }
         switching = true
         var t = Transaction(); t.disablesAnimations = true
         if landed { withTransaction(t) { coverCam = c; coverShown = true; slide.x = 0 } }
         else { coverCam = c; withAnimation(.easeOut(duration: 0.18)) { coverShown = true } }
         DispatchQueue.main.asyncAfter(deadline: .now() + (landed ? 0.02 : 0.18)) {
-            setCamera(c)
+            setCamera(c, keepLook: true)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
                 withAnimation(.easeOut(duration: 0.35)) { coverShown = false }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) { coverCam = nil; switching = false }
