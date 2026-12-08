@@ -758,7 +758,11 @@ final class FilmRenderer {
         // 1152-dot short side, so other sizes read it at their own scale
         let g16On = is16 && grain16Tex != nil
         U["uGrain16"] = .tex(10)
-        U["uLab7"] = .v([g16On ? 1 : 0, 0.405 * 0.210 * 0.88 * s.grainAmt * max(0.4, 1 + 0.25 * stops), 1152 / Float(max(1, min(W, H))), 0])
+        // (8 Dec, Pulkit: "too strong, looks digital") the grain now lives on the film frame (900 dots on its short side),
+        // so it is enlarged and softened with the picture rather than lying sharp on top; and at 0.55 of the scans' strength
+        // (about half what showed on the phone), as graded 16mm reaches a screen
+        U["uLab7"] = .v([g16On ? 1 : 0, 0.405 * 0.210 * 0.55 * s.grainAmt * max(0.4, 1 + 0.25 * stops),
+                         Float(min(pw, ph)) / Float(max(1, min(W, H))), 0])
         // (8 Dec, Pulkit's 16mm references) w: 16mm's grade (muted colour, milky blacks, soft creamy whites, web_film.msl)
         U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, is16 && !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? "") ? 1 : 0])   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)

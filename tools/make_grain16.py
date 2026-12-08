@@ -7,14 +7,17 @@ Facts used (cinegrain 2 README, mr-berndt, measured on tdcat.com's free 4K DCI g
 - monochrome, as the scans
 Our picture is 1152 on its short side (the app's video); the texture is made for that: sigma = 1.16 * 1152 / 2160.
 Writes a tileable 1024 x 1024 grey picture, mean 127.5, unit variance stored as 32 levels per standard deviation.
-usage: make_grain16.py out.png [size_at_2160]"""
+usage: make_grain16.py out.png [size_at_2160] [short_side]
+(8 Dec, "looks digital": now made for the film frame itself, 900 dots on its short side for 16mm, so the grain is
+enlarged and softened with the picture instead of lying sharp on top of it)"""
 import sys
 import numpy as np
 from PIL import Image
 
 N = 1024
 size2160 = float(sys.argv[2]) if len(sys.argv) > 2 else 1.16
-sig = size2160 * 1152 / 2160
+short = float(sys.argv[3]) if len(sys.argv) > 3 else 900
+sig = size2160 * short / 2160
 rng = np.random.default_rng(16)
 white = rng.standard_normal((N, N))
 f = np.fft.fftfreq(N)
