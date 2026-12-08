@@ -491,7 +491,8 @@ final class FilmRenderer {
         if s.lab.print > 0, s.lab.print < Lab.prints.count, let neg = Lab.negative[s.stock], let t = table("pr_\(neg)_\(Lab.prints[s.lab.print].tag)") {
             if !st.sf { ch = PhoneFilms.plain }         // a film drawn without a table had its own colour tuning; the print replaces it
             lt = t
-        } else if s.lab.print == 0, UserDefaults.standard.string(forKey: "cam") == "16mm", let neg = Lab.negative[s.stock],
+        } else if s.lab.print == 0, UserDefaults.standard.string(forKey: "cam") == "16mm",
+                  !Vibes.isShipped(UserDefaults.standard.string(forKey: "recipeNow") ?? ""), let neg = Lab.negative[s.stock],
                   let t = table("pr_\(neg)_c") {
             // (8 Dec, Pulkit picked "Further") 16mm prints its film on cinema print film by default, as 16mm was shown, and
             // nothing tuned on top: the 16mm finish (web_film.msl, uLab5.w) does the rest
@@ -748,7 +749,7 @@ final class FilmRenderer {
         U["uStar"] = .tex(9)
         U["uLab6"] = .v([starAmt, prism * env, -0.35, -1.05])
         // (8 Dec, Pulkit's 16mm references) w: 16mm's grade (muted colour, milky blacks, soft creamy whites, web_film.msl)
-        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, is16 ? 1 : 0])
+        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, is16 && !Vibes.isShipped(UserDefaults.standard.string(forKey: "recipeNow") ?? "") ? 1 : 0])   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
         // and a third bigger and softer, as in his references
         U["uGrho"] = .f(is16 ? 0.85 : GM.rho)

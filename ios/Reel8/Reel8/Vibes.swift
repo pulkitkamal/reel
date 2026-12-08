@@ -26,7 +26,7 @@ enum Vibes {
                                 "photo", "lamp.street", "sun.horizon", "film", "cloud.rain", "leaf", "building.2",
                                 "camera", "beach.umbrella", "cloud.fog", "sparkle", "video",
                                 "photo", "heart", "bolt", "party.popper", "sun.max", "moon.stars", "figure.skating", "sofa", "building.2",
-                                "tv", "backward", "moon"]
+                                "tv", "backward", "moon", "tree"]
     // (6 Dec, Pulkit: "keep the fair night, blue hour, sun haze", and of the first five, "a lot of them lean into warm")
     // (7 Dec, Pulkit: "retune the twins") twelve looks pushed apart after the 20-look sheet: grey four, washed two,
     // warm two, plain two, and Night street / Rainy window that did not feel like their names. Round two: the colour
@@ -37,8 +37,10 @@ enum Vibes {
     // dust -44; the plastic camera's corners, soft edges and still frame. Grain counts from that camera's own.
     /// (7 Dec, Pulkit: "yes add") four looks get a colour grade on top, from t3mujinpack (João Almeida, MIT): Golden hour
     /// richer gold, Toy camera punchier with hot reds, Beach day teal and lush green, Documentary gentle and true.
-    static let grades: [Int: String] = [11: "grade_golden", 16: "grade_toy", 17: "grade_beach", 18: "grade_fog", 20: "grade_doc"]
+    static let grades: [Int: String] = [11: "grade_golden", 16: "grade_toy", 17: "grade_beach", 18: "grade_fog", 20: "grade_doc", 33: "grade_duluth"]
     /// the grade of the look that is on (its id, as kept in "recipeNow"), if it has one
+    /// (8 Dec) one of the looks the app ships with (they keep their own film and colour; 16mm's own finish stays off them)
+    static func isShipped(_ id: String) -> Bool { id.uppercased().hasPrefix("5EE18000-0000-4000-8000-") }
     static func grade(forRecipe id: String) -> String? {
         let pre = "5EE18000-0000-4000-8000-"
         guard id.uppercased().hasPrefix(pre), let n = Int(id.dropFirst(pre.count)) else { return nil }
@@ -144,6 +146,12 @@ enum Vibes {
              "Worn tape, faded pink", Color(red: 0.56, green: 0.42, blue: 0.48), Color(red: 0.92, green: 0.80, blue: 0.80)),
         make(32, "Late night", film: "NOCTAR", cam: "vhs", ["gr": -100, "ha": 30],
              "Blue late-night tape", Color(red: 0.12, green: 0.14, blue: 0.36), Color(red: 0.62, green: 0.48, blue: 0.86)),
+        // (8 Dec, Pulkit: "build this as a look, name it duluth", from his before/after picture) its colour is a table fitted
+        // to that pair (grade_duluth, tools: fit_duluth.py; 3 levels of 255 off on average): cream walls and whites, teal sky,
+        // deep green grass, warm trees. Heavy grain and orange halation as in the picture; 16mm's steadiness.
+        make(33, "Duluth", film: "VERITA", cam: "16mm",
+             ["gr": 70, "ha": 40, "df": 10, "wo": -60, "fl": -90, "du": -44],
+             "Cream light, teal sky, heavy grain", Color(red: 0.36, green: 0.62, blue: 0.66), Color(red: 0.95, green: 0.90, blue: 0.74)),
     ]
     // (7 Dec, clean-up) the trial looks (Home movie A-C, Daydream A-C, Grey morning A-C) are gone; the picks live above
 }
