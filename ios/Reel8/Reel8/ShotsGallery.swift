@@ -146,7 +146,10 @@ struct ShotsGallery: View {
             // past its tile, and the spill still caught taps: a tall clip's picture reached up over the tile above it. The
             // picture now takes no taps and the tile answers only inside its own rounded shape.
             Color(white: 0.1).frame(maxWidth: .infinity).frame(height: h)
-                .overlay { if let t = s.thumb { Image(uiImage: t).resizable().scaledToFill().allowsHitTesting(false) } }
+                .overlay {
+                    if let t = s.thumb { Image(uiImage: t).resizable().scaledToFill().allowsHitTesting(false).transition(.opacity) }
+                    else { Skeleton().allowsHitTesting(false) }            // (8 Dec, Pulkit: "skeleton animation for loading")
+                }
                 .onAppear { shots.wantThumb(s) }            // its small picture is fetched as it comes onto the screen
                 // (8 Dec, Pulkit's recording: the gallery came back black) iOS lets go of the small pictures while the app is
                 // away; the tiles on the screen ask again when it comes back
@@ -654,7 +657,8 @@ struct ShotPage: View {
                     .aspectRatio(max(shot.aspect, 0.1), contentMode: .fit)   // the clip's own shape, so the rounded corners sit on the clip itself
                     .clipShape(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))
             } else {
-                Color.black
+                Skeleton().aspectRatio(max(shot.aspect, 0.1), contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))
             }
         }
         .padding(.horizontal, 12)
@@ -764,7 +768,7 @@ private struct GoneThumb: View {
     @State private var im: UIImage?
     var body: some View {
         ZStack {
-            Color.white.opacity(0.08)
+            if g.isPhoto && im == nil { Skeleton() } else { Color.white.opacity(0.08) }
             if let im { Image(uiImage: im).resizable().scaledToFill() }
             else if !g.isPhoto { Image(systemName: "video").foregroundStyle(R8.text.opacity(0.5)) }
         }
@@ -863,7 +867,7 @@ struct TrimSheet: View {
                     }
                 }
                 .frame(width: w, height: g.size.height)
-                .background(Color.white.opacity(0.06))
+                .background { if frames.isEmpty { Skeleton() } else { Color.white.opacity(0.06) } }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 Color.black.opacity(0.6).frame(width: max(0, x0)).allowsHitTesting(false)                    // trimmed away
                 Color.black.opacity(0.6).frame(width: max(0, w - x1)).offset(x: x1).allowsHitTesting(false)
@@ -1046,7 +1050,7 @@ struct CropSheet: View {
             }
             GeometryReader { g in
                 if let im { canvas(im, g.size) }
-                else { ProgressView().tint(R8.accent).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                else { Skeleton().clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
             }
             HStack(spacing: 8) {
                 ForEach(0..<4, id: \.self) { i in shapeButton(i) }
@@ -1104,5 +1108,27 @@ struct CropSheet: View {
         var w = s.width, h = s.height
         if w / h > ratio { w = h * ratio } else { h = w / ratio }
         return CGRect(x: (s.width - w) * at.x, y: (s.height - h) * at.y, width: w, height: h)
+    }
+}
+
+/// (8 Dec, Pulkit: "skeleton animation for loading, when applicable") the grey a picture's place shows while it loads, with a
+/// soft light passing across it, left to right, every 1.4 s. With Reduce Motion on it stays still.
+struct Skeleton: View {
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var go = false
+    var body: some View {
+        GeometryReader { g in
+            ZStack {
+                Color(white: 0.1)
+                if !still {
+                    LinearGradient(colors: [.clear, Color.white.opacity(0.07), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: max(80, g.size.width * 0.6))
+                        .offset(x: go ? g.size.width : -g.size.width)
+                }
+            }
+            .clipped()
+        }
+        .onAppear { guard !still else { return }; withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) { go = true } }
+        .accessibilityHidden(true)
     }
 }
