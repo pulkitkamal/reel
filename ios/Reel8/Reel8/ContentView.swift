@@ -225,7 +225,9 @@ struct ContentView: View {
                             VStack(spacing: 16) {
                                 // (8 Dec, Pulkit: "importing photos if you're on 8mm only lets you develop on 8mm") a photo
                                 // being developed gets the same card: any camera, its films, or a look
-                                if developing && easy && Self.oneMode && Self.pagedCard { cardPager; developRow }
+                                // (8 Dec, "yes, let's do that too") Edit works on a photo being developed: the same panel
+                                if developing && easy && Self.oneMode && Self.pagedCard && showTweak { tweakPanel }
+                                else if developing && easy && Self.oneMode && Self.pagedCard { cardPager; developRow }
                                 else if developing { filmRow; developHint; developRow }
                                 else if easy && showTweak { tweakPanel }
                                 // (6 Dec, Pulkit: "easy mode and pro mode have crazy layout diff") one layout for both: the styles,
@@ -947,7 +949,7 @@ struct ContentView: View {
                                     }),
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { openEdit() },
-                     editIcon: showTweak || developing ? nil : "slider.horizontal.3",
+                     editIcon: showTweak ? nil : "slider.horizontal.3",
                      onPastEnd: showTweak ? nil : { d in cardPastEnd(d) })   // (7 Dec) rows slide again; past the end the card turns   // (7 Dec) not inside Edit itself: it would only open Edit again
     }
 
@@ -2083,7 +2085,7 @@ struct ContentView: View {
                         .shadow(color: .black.opacity(0.6), radius: 3)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         .padding(.leading, 9).padding(.bottom, 7)
-                    if lookEditShown && !recording && !developing {
+                    if lookEditShown && !recording {
                         lookEditPill
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                             .padding(6)
@@ -2768,7 +2770,6 @@ struct ContentView: View {
     }
     private func openEdit() {
         guard !recording else { say("Stop recording to edit."); return }
-        guard !developing else { return }          // (8 Dec) a photo being developed has its sliders in Settings for now
         tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }
     }
     /// (7 Dec, Pulkit: "the edit option is missing") the sliders for whatever is on: the look, or the camera and film
@@ -3315,6 +3316,8 @@ struct ContentView: View {
 
     private var qolWatch: some View {
         Color.clear
+            // (8 Dec) Edit opened on a photo being developed closes with it
+            .onChange(of: developing) { _, d in if !d && showTweak { showTweak = false } }
             // (7 Dec, quality of life) a new shot: for four seconds the gallery button offers Undo
             .task(id: "\(lookCentre ?? lookNowID) \(frameDrag == nil)") {
                 if lookEditShown { withAnimation(.easeOut(duration: 0.15)) { lookEditShown = false } }
