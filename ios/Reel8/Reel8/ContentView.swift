@@ -2940,7 +2940,7 @@ struct ContentView: View {
         "df": "diffusion", "bl": "bloom", "ha": "halo", "gr": "grain", "fi": "warmth", "co": "dark corners", "fl": "flicker",
         "wo": "wobble", "du": "dust", "sm": "smudge", "we": "wear", "gl": "halation", "cy": "cyan", "ma": "magenta", "ye": "yellow",
         "pu": "push", "pc": "colour punch", "ag": "expired", "by": "bleach bypass", "cr": "cross process", "ro": "roll-off",
-        "ed": "edge outline", "se": "colour smear", "lb": "lens bend", "lf": "fringing", "ls": "soft edges", "lp": "purple fringing",
+        "ed": "edge outline", "se": "colour smear", "lb": "lens bend", "lf": "fringing", "ls": "soft edges", "lp": "purple fringing", "st": "star filter", "pm": "rainbow streaks",
     ]
     /// (7 Dec) a row swiped on past its end turns the card: past the last on Camera goes to Looks, past the first on Looks back
     private func cardPastEnd(_ d: Int) {

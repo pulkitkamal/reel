@@ -21,7 +21,8 @@ enum RecipeCode {
         ("we", \Look.wear), ("gl", \Look.glow), ("cy", \Look.cyan), ("ma", \Look.magenta), ("ye", \Look.yellow),
         ("pu", \Look.lab.push), ("pc", \Look.lab.punch), ("ag", \Look.lab.age), ("by", \Look.lab.bypass),
         ("cr", \Look.lab.cross), ("ro", \Look.lab.rolloff), ("ed", \Look.lab.edge), ("se", \Look.lab.smear),
-        ("lb", \Look.lens.bend), ("lf", \Look.lens.fringe), ("ls", \Look.lens.soft), ("lp", \Look.lens.purple)
+        ("lb", \Look.lens.bend), ("lf", \Look.lens.fringe), ("ls", \Look.lens.soft), ("lp", \Look.lens.purple),
+        ("st", \Look.lens.star), ("pm", \Look.lens.prism)
     ]
 
     static func values(_ l: Look) -> [String: Int] {

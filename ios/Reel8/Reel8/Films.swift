@@ -86,6 +86,12 @@ struct Lens: Equatable, Codable {
     /// (4 Dec, later) a purple edge on bright things. An optional, so lens settings saved before it still load
     var purpleOpt: Float? = nil
     var purple: Float { get { purpleOpt ?? 0 } set { purpleOpt = newValue } }
+    /// (8 Dec, Pulkit's reference clips) a star filter on bright points, and rainbow streaks of light through the glass;
+    /// optionals, so lens settings saved before them still load
+    var starOpt: Float? = nil
+    var star: Float { get { starOpt ?? 0 } set { starOpt = newValue } }
+    var prismOpt: Float? = nil
+    var prism: Float { get { prismOpt ?? 0 } set { prismOpt = newValue } }
 }
 
 struct Look: Equatable, Codable {

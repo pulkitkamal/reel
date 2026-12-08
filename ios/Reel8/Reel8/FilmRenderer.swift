@@ -546,6 +546,14 @@ final class FilmRenderer {
         let gw = max(16, gpw >> 1), gh = max(16, gph >> 1), fgw = Float(gw), fgh = Float(gh)
         let A = gpu.target("GA", gw, gh), B = gpu.target("GB", gw, gh), hs = WebData.s8Halo * fgw / 300
         blur(Pg, A, [hs / fgw, 0], 0.38); blur(A, B, [0, hs / fgh])
+        // (8 Dec) the star filter's rays, at the glow's size, from the half-size picture
+        let starAmt = clamp01(s.lens.star)
+        var starTex: MTLTexture? = nil
+        if starAmt > 0, gpu.has("star") {
+            let ST = gpu.target("ST", gw, gh, true)
+            gpu.bind(0, Pg.tex); _ = gpu.use("star", ["uTex": .tex(0), "uRay": .v([0, 0.25 / 16]), "uAspect": .f(Float(gpw) / Float(max(1, gph))), "uAng": .f(0.42)])
+            gpu.draw(ST); starTex = ST.tex
+        }
         // pass 3b: halation, as spektrafilm models it
         let H0 = WebData.halo
         let HS = gpu.target("HS", gw, gh), HA = gpu.target("HA", gw, gh, true), HB = gpu.target("HB", gw, gh, true), HC = gpu.target("HC", gw, gh, true)
@@ -647,7 +655,7 @@ final class FilmRenderer {
         cb = nb; gpu.cb = nb
         // the film itself
         gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(7, HB2.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex); gpu.bind(4, noiseTex)
-        gpu.bind(5, lt ?? noiseTex); gpu.bind(6, grainTex); gpu.bind(8, gateTex ?? noiseTex)
+        gpu.bind(5, lt ?? noiseTex); gpu.bind(6, grainTex); gpu.bind(8, gateTex ?? noiseTex); gpu.bind(9, starTex ?? noiseTex)
         let GM = Self.GM, gpx = Float(min(W, H)) / 1080
         let stG = st.grain * WebData.s8GrainMul
         let D = damage
@@ -722,6 +730,14 @@ final class FilmRenderer {
         // (8 Dec, 16mm measured: no grain left on white walls, and the gate's border as thick as Super 8's on a frame 1.8x as
         // wide) y: grain kept in the bright parts, z: the gate's border drawn thinner, both for 16mm only
         let is16 = UserDefaults.standard.string(forKey: "cam") == "16mm"
+        // (8 Dec) star filter; rainbow streak: every 12 s it drifts across the picture, fading in and out (a photo gets it
+        // at full strength, part-way across)
+        let prism = clamp01(s.lens.prism)
+        let ph = Float((CACurrentMediaTime() / 12).truncatingRemainder(dividingBy: 1))
+        lock.lock(); let forPhoto = photoWanted != nil; lock.unlock()
+        let env: Float = forPhoto ? 1 : pow(sin(Float.pi * ph), 2)
+        U["uStar"] = .tex(9)
+        U["uLab6"] = .v([starAmt, prism * env, forPhoto ? -0.35 : -1.25 + 1.9 * ph, -1.05])
         U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, 0])
         U["uGs"] = .f(GM.gs * gpx)
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))

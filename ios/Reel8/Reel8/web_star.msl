@@ -1,0 +1,54 @@
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (8 Dec, Pulkit's reference clips: sun on water turns into stars) a star filter: each bright point of the camera picture
+// throws thin rays in four directions, fading with distance. Read from the half-size picture, drawn at quarter size; the
+// film pass adds it on. Only the very brightest parts (near the camera's ceiling) make rays, as on a real star filter.
+struct UB
+{
+    float2 uRay;      // one step along a ray, in picture coordinates, for a ray pointing straight right
+    float uAspect;    // width over height
+    float uAng;       // the rays' tilt, radians
+};
+
+struct fs_star_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_star_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+static inline __attribute__((always_inline))
+float3 bright(float2 q, texture2d<float> uTex, sampler s)
+{
+    float3 c = uTex.sample(s, q).xyz;
+    float m = fast::max(c.x, fast::max(c.y, c.z));
+    float h = smoothstep(0.86, 0.99, m);
+    return pow(fast::clamp(c, float3(0.0), float3(1.0)), float3(2.2)) * h * h;
+}
+
+fragment fs_star_out fs_star(fs_star_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
+{
+    fs_star_out out = {};
+    float3 acc = float3(0.0);
+    for (int k = 0; k < 4; k++)
+    {
+        float a = u.uAng + 0.78539816 * 2.0 * float(k) * 0.5;      // four rays, 45 degrees apart: two crossing lines
+        float2 d = float2(cos(a) / u.uAspect, sin(a)) * u.uRay.y;
+        for (int i = 1; i <= 16; i++)
+        {
+            float w = exp(-5.0 * float(i) / 16.0);
+            float2 o = d * float(i);
+            acc += (bright(in.vUv + o, uTex, uTexSmplr) + bright(in.vUv - o, uTex, uTexSmplr)) * w;
+        }
+    }
+    out.oColor = float4(acc * 0.16, 1.0);
+    return out;
+}

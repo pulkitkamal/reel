@@ -120,6 +120,8 @@ struct MoreSheet: View {
         .lens: [Effect(name: "Lens bend", key: \.lens.bend, lo: -1, left: "Pinch", right: "Bulge", hint: "Lines curve in or out"),
                 Effect(name: "Colour fringing", key: \.lens.fringe, lo: 0, hint: "Red and blue edges"),
                 Effect(name: "Purple fringing", key: \.lens.purple, lo: 0, hint: "Purple edge on bright things"),
+                Effect(name: "Star filter", key: \.lens.star, lo: 0, hint: "Bright points turn into stars"),
+                Effect(name: "Rainbow streaks", key: \.lens.prism, lo: 0, hint: "Lines of coloured light drift across"),
                 Effect(name: "Soft edges", key: \.lens.soft, lo: 0, hint: "Blurry toward the corners"),
                 Effect(name: "Dark corners", key: \.corners, lo: -1),
                 Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens")],
