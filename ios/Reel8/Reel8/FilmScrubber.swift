@@ -313,7 +313,7 @@ private struct StripDrawing: View, Animatable {
         let pw = s.pillWidth(t, f), h = FilmScrubber.pillH
         let pill = Capsule().size(width: pw, height: h).offset(x: mid - pw / 2, y: (size.height - h) / 2)
         // with Apple's glass, cream names show only near the lens's rim, where the glass bends them; inside it they are orange
-        let iw = pw
+        let iw = scrubber.plain ? pw + 12 : pw          // no pill: a little room so the orange name is never cut
         let inner = Capsule().size(width: iw, height: h).offset(x: mid - iw / 2, y: (size.height - h) / 2)
         let lens = LensBody(press: press)     // the zoom selector's own lens, now that the row sits on black and not on the moving picture
             .frame(width: pw, height: h)
@@ -362,9 +362,10 @@ private struct StripDrawing: View, Animatable {
                     }
                 }
                 .frame(width: size.width, height: size.height)
-                .mask(pill.fill(.black))
+                .mask(scrubber.plain ? AnyShape(inner) : AnyShape(pill))
+                // (8 Dec, Pulkit: "text is warping because of glass") with no pill there is no lens: the chosen name stays flat
                 .layerEffect(ShaderLibrary.r8Lens(.float4(Float(mid), Float(size.height / 2), Float(pw / 2), Float(h / 2)), .float(9), .float(Float(press))),
-                             maxSampleOffset: CGSize(width: 24, height: 24))
+                             maxSampleOffset: CGSize(width: 24, height: 24), isEnabled: !scrubber.plain)
                 // (7 Dec) the small edit pill, inside the chosen pill's right end
                 if e > 0.01, let sign = s.editIcon {
                     let d: CGFloat = 26, sh = s.share(s.index, f)
