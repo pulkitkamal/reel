@@ -77,6 +77,9 @@ final class FilmRenderer {
     private var photoWanted: ((UIImage?) -> Void)?
     var look: Look { get { lock.lock(); defer { lock.unlock() }; return _look } set { lock.lock(); _look = newValue; lock.unlock() } }
     var film: Film { get { lock.lock(); defer { lock.unlock() }; return _film } set { lock.lock(); _film = newValue; lock.unlock() } }
+    /// (8 Dec, the looks browser) while it draws each look on the held picture: that look's id, for its own grade; nil otherwise
+    private var _previewRecipe: String?
+    var previewRecipe: String? { get { lock.lock(); defer { lock.unlock() }; return _previewRecipe } set { lock.lock(); _previewRecipe = newValue; lock.unlock() } }
     /// the split comparison of two films is not drawn by the web's camera; kept so the screens still build
     var preview: (film: Film, split: Float, left: Bool)?
     /// (5 Dec) While true, nothing new is put on the screen: it keeps its last picture. The film tray uses this for the
@@ -492,7 +495,7 @@ final class FilmRenderer {
             if !st.sf { ch = PhoneFilms.plain }         // a film drawn without a table had its own colour tuning; the print replaces it
             lt = t
         } else if s.lab.print == 0, UserDefaults.standard.string(forKey: "cam") == "16mm",
-                  !Vibes.isShipped(UserDefaults.standard.string(forKey: "recipeNow") ?? ""), let neg = Lab.negative[s.stock],
+                  !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? ""), let neg = Lab.negative[s.stock],
                   let t = table("pr_\(neg)_c") {
             // (8 Dec, Pulkit picked "Further") 16mm prints its film on cinema print film by default, as 16mm was shown, and
             // nothing tuned on top: the 16mm finish (web_film.msl, uLab5.w) does the rest
@@ -749,7 +752,7 @@ final class FilmRenderer {
         U["uStar"] = .tex(9)
         U["uLab6"] = .v([starAmt, prism * env, -0.35, -1.05])
         // (8 Dec, Pulkit's 16mm references) w: 16mm's grade (muted colour, milky blacks, soft creamy whites, web_film.msl)
-        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, is16 && !Vibes.isShipped(UserDefaults.standard.string(forKey: "recipeNow") ?? "") ? 1 : 0])   // (8 Dec) the shipped looks keep their own colour
+        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, is16 && !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? "") ? 1 : 0])   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
         // and a third bigger and softer, as in his references
         U["uGrho"] = .f(is16 ? 0.85 : GM.rho)
@@ -786,8 +789,8 @@ final class FilmRenderer {
         // made for log footage
         let ud = UserDefaults.standard, lutID = ContentView.lutsOn ? (ud.string(forKey: "lutNow") ?? "") : ""
         let lutTex = lutID.isEmpty ? nil : userLut(lutID)
-        let gradeTex = lutTex ?? Vibes.grade(forRecipe: ud.string(forKey: "recipeNow") ?? "").flatMap(grade)
-        let gr: [Float] = lutTex != nil ? [1, Float(ud.object(forKey: "lutAmt") as? Double ?? 1), ud.bool(forKey: "lutFlat") ? 1 : 0, 0]
+        let gradeTex = (previewRecipe != nil ? nil : lutTex) ?? Vibes.grade(forRecipe: previewRecipe ?? ud.string(forKey: "recipeNow") ?? "").flatMap(grade)
+        let gr: [Float] = (previewRecipe == nil && lutTex != nil) ? [1, Float(ud.object(forKey: "lutAmt") as? Double ?? 1), ud.bool(forKey: "lutFlat") ? 1 : 0, 0]
                         : gradeTex != nil ? [1, 1, 0, 0] : [0, 0, 0, 0]
         if (inst || tape || dv || stp != nil || gradeTex != nil), gpu.has("mark") {
             let mid = gpu.target("premark", W, H)

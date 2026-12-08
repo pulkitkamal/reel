@@ -294,6 +294,9 @@ struct ContentView: View {
             })
         }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
+        .fullScreenCover(isPresented: $showBrowser) {
+            LookBrowser(items: browserItems, startID: lookNowID, cam: cam) { id in putOnLook(id) }
+        }
         .sheet(isPresented: $showTray) {
             FilmTray(filmIndex: $filmIndex, cam: cam, recording: recording, seeAll: {
                 showTray = false
@@ -3049,6 +3052,30 @@ struct ContentView: View {
 
     /// (7 Dec) the wand, as a small pill beside Edit: three looks that suit the light come first and the first goes on;
     /// tapped again, every look is back
+    /// (8 Dec, Pulkit picked B) opens the looks browser: one look big, drag to compare, every look on what the camera sees.
+    /// The same small glass circle as the wand beside it.
+    private var browseButton: some View {
+        Button { tick(); showBrowser = true } label: {
+            Image(systemName: "rectangle.split.2x1").font(R8.iconSmall).foregroundStyle(R8.text)
+                .frame(width: 36, height: 36)
+                .containerGlass(Circle())
+                .frame(width: 40, height: R8.round)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Browse looks big, with before and after")
+    }
+    private var browserItems: [LookBrowser.Item] {
+        ringItems.compactMap { it in
+            if it.id == Self.mineKey {
+                return LookBrowser.Item(id: it.id, name: it.name, about: "Your own settings", film: film, look: look, recipe: nil)
+            }
+            guard let r = it.recipe, let f = Films.all.first(where: { $0.id == r.film }) else { return nil }
+            let about = Vibes.all.first { $0.id == r.id }?.about ?? "Your saved look"
+            var l = RecipeCode.apply(r.vals, to: look); l.compare = false
+            return LookBrowser.Item(id: it.id, name: it.name, about: about, film: f, look: l, recipe: r.id.uuidString)
+        }
+    }
     private var wandPill: some View {
         let on = suggested != nil
         return Button {
@@ -3116,6 +3143,7 @@ struct ContentView: View {
             if bothPages { headerSwitch(p) }
             Spacer(minLength: 0)
             // (8 Dec, Pulkit: "exchange places of save and wand") the wand first, Save at the far right
+            if p == 1 && !recording { browseButton.transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))) }
             if p == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))) }
             if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
         }
@@ -3466,6 +3494,7 @@ struct ContentView: View {
         return !RecipeCode.values(look).isEmpty
     }
     @State private var saveWord = true
+    @State private var showBrowser = false               // (8 Dec, Pulkit picked B) the looks browser
     private var quickSavePill: some View {
         // (8 Dec, Pulkit picked 2: "save disappears leaving only the icon") a small glass capsule, 36 high: the sign and
         // "Save", then after 2 s only the sign in a circle
