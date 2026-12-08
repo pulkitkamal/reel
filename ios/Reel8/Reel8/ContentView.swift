@@ -3661,6 +3661,9 @@ struct ContentView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { if recording && loopToken == t { shutterTap() } }
             }
             Haptics.recStart()
+            // (8 Dec, a 16mm clip saved on its side) the turn was only written when it changed outside a recording, so a turn
+            // seen during the last clip, or none seen since, left an old "sideways"; it is now written as the clip starts
+            UserDefaults.standard.set(phoneTurn.value, forKey: "shootTurn")
             cam.startRecording(fps: fps) { ok in
                 if ok { recStart = Date(); cam.renderer?.flashLeak() }
                 else {

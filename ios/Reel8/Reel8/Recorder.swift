@@ -64,7 +64,7 @@ final class Recorder {
         let v = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: width, AVVideoHeightKey: height,
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 24_000_000,
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 40_000_000,    // (8 Dec) 24 Mb/s smoothed the film grain away
                                               AVVideoExpectedSourceFrameRateKey: fps],
         ])
         v.expectsMediaDataInRealTime = true
