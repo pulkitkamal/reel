@@ -744,7 +744,7 @@ final class FilmRenderer {
         U["uTone"] = .v(st.tone)
         U["uVexp"] = .f(WebData.s8Vexp)
         let lb = s.lab, stops = lb.push * 2
-        U["uGrain"] = .f(stG * s.grainAmt * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
+        U["uGrain"] = .f(stG * s.grainAmt * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age) * (UserDefaults.standard.string(forKey: "cam") == "super8" ? 1.2 : 1))   // (8 Dec) Super 8 grain a little more visible   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
         // (4 Dec) on the Sharp frame the outline and the smear were measured in its smaller dots, so both came out about half
@@ -778,7 +778,9 @@ final class FilmRenderer {
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
         // and a third bigger and softer, as in his references
         U["uGrho"] = .f(is16 ? 0.85 : GM.rho)
-        U["uGs"] = .f(GM.gs * gpx * (is16 ? 1.35 : 1))
+        let isS8 = UserDefaults.standard.string(forKey: "cam") == "super8"
+        U["uGs"] = .f(GM.gs * gpx * (is16 ? 1.35 : isS8 ? 1.15 : 1))      // (8 Dec) Super 8: grain a little bigger, as on so small a frame
+        U["uLab8"] = .v([isS8 ? 1 : 0, 0.14, 0.88, 0.8])                   // (8 Dec) Super 8 finish: deeper blacks, brighter whites
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
         U["uLift"] = .f(st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
