@@ -49,6 +49,7 @@ struct ContentView: View {
     @AppStorage("flashMode") private var flashMode = 0
     // (5 Dec, Pulkit: his wife "wasn't quite sure what the middle mode is about") choosing a way of shooting says, at the
     // foot of the picture on the left, what it is called and what it does, for a few seconds
+    @State private var focusLocked = false              // (8 Dec, QoL) focus and brightness held at focusAt
     @State private var focusAt: CGPoint?                 // (5 Dec) where the picture was tapped to focus, as a share of it
     @State private var modeNote: Int?
     @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
@@ -274,6 +275,11 @@ struct ContentView: View {
                 done(true)
                 showShots = false
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { developing = true }
+            }, useLook: { code in
+                // (8 Dec, QoL) a shot's look comes back: its camera, film and every slider
+                guard !recording, !developing, let r = RecipeCode.read(code) else { say("Could not bring that look back."); return }
+                showShots = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if useRecipe(r) { say("Using the look from that shot.") } }
             })
         }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
@@ -299,6 +305,9 @@ struct ContentView: View {
         .sheet(isPresented: $showCameras) { CameraShelf(current: camID) { c in switchTo(c) } }
         .sheet(isPresented: $showRecipes) { RecipesSheet(look: look, film: film, use: useRecipe) }
         // (4 Dec) a recipe link opened the app: ask first, then add it to the list and put it on the camera
+        // (8 Dec, QoL) the app icon's quick actions and App Shortcuts: video, photo, step print, or the shots
+        .onReceive(NotificationCenter.default.publisher(for: QuickAction.note)) { _ in quickAction() }
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { quickAction() } }
         .onOpenURL { url in
             guard let r = RecipeCode.read(url.absoluteString) else { say("That link has no recipe in it."); return }
             showRecipes = false; showFilms = false; showTray = false
@@ -369,6 +378,7 @@ struct ContentView: View {
         .onChange(of: shape) { _, s in cam.setShape(s); UserDefaults.standard.set(s, forKey: "shape") }
         // another side or phone has other lenses: the zoom comes back inside what this one offers
         .onChange(of: shotTag, initial: true) { _, t in Shots.nowTag = t }
+        .onChange(of: shotRecipe, initial: true) { _, r in Shots.nowRecipe = r }
         .onChange(of: cam.zoomStops) { _, st in fitZoom(st) }
         .onChange(of: zoomGoal) { _, g in
             // (6 Dec, night audit) a tapped zoom used to glide by changing `zoom` on every screen refresh, which rebuilt the
@@ -516,18 +526,17 @@ struct ContentView: View {
                     // contrast on the left (its slide's side), light on the right, quiet white numbers
                     .overlay(alignment: .top) {
                         if !showMore && !developing {
+                            // (8 Dec, Pulkit: "all" the QoL list) tap a number and it goes back to 0
                             HStack {
-                                Text(Self.contrastWord(look.contrast))
+                                cornerNumber(Self.contrastWord(look.contrast), on: look.contrast != 0, what: "Contrast") {
+                                    look.contrast = 0
+                                }
                                 Spacer()
-                                Text(Self.lightWord(look.ev))
+                                cornerNumber(Self.lightWord(look.ev), on: look.ev != 0, what: "Light") {
+                                    look.ev = 0
+                                }
                             }
-                            .font(R8.body.weight(.medium).monospacedDigit()).kerning(R8.bodyKern)
-                            .foregroundStyle(.white.opacity(0.45))
-                            .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
-                            .contentTransition(.numericText())
-                            .padding(.horizontal, 18).padding(.top, 14)
-                            .allowsHitTesting(false)
-                            .accessibilityElement(children: .combine)
+                            .padding(.horizontal, 6).padding(.top, 2)
                         }
                     }
                     // (5 Dec, Pulkit) the camera and film row left the picture: it sits under it now, above the zoom row,
@@ -537,8 +546,17 @@ struct ContentView: View {
                     .overlay { Color.clear.frame(width: 120, height: 120).tipAnchor("hold") }
                     .overlay {                                   // a square where you tapped, for a moment: the camera focuses there
                         if let f = focusAt {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(R8.accent, lineWidth: 1.5)
-                                .frame(width: 72, height: 72)
+                            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(R8.accent, lineWidth: focusLocked ? 2 : 1.5)
+                                .frame(width: focusLocked ? 64 : 72, height: focusLocked ? 64 : 72)
+                                .overlay(alignment: .bottom) {                // (8 Dec) the lock says so, just under the square
+                                    if focusLocked {
+                                        Text("Locked").font(R8.small.weight(.semibold)).foregroundStyle(R8.accent)
+                                            .padding(.horizontal, 8).padding(.vertical, 3)
+                                            .background(Capsule().fill(.black.opacity(0.45)))
+                                            .fixedSize().offset(y: 24)
+                                            .transition(.opacity)
+                                    }
+                                }
                                 .position(x: f.x * w, y: f.y * h)
                                 .transition(.scale(scale: 1.35).combined(with: .opacity))
                                 .allowsHitTesting(false)
@@ -741,6 +759,25 @@ struct ContentView: View {
         .frame(maxHeight: .infinity)
     }
 
+    /// (8 Dec) one corner number: quiet white, a generous tap area; a tap sends it back to 0 with a notch
+    private func cornerNumber(_ word: String, on: Bool, what: String, reset: @escaping () -> Void) -> some View {
+        Text(word)
+            .font(R8.body.weight(.medium).monospacedDigit()).kerning(R8.bodyKern)
+            .foregroundStyle(.white.opacity(0.45))
+            .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
+            .contentTransition(.numericText())
+            .padding(.horizontal, 12).padding(.vertical, 12)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard on else { return }
+                Haptics.notch()
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { reset() }
+                say("\(what) back to 0.")
+            }
+            .accessibilityLabel(what + " " + word.dropFirst())
+            .accessibilityHint(on ? "Double tap to set it back to 0" : "")
+            .accessibilityAddTraits(.isButton)
+    }
     /// (7 Dec) the corner numbers: "C20", "C−15", "E−1", "E0.5"
     static func contrastWord(_ c: Float) -> String {
         let n = Int((c * 100).rounded()); return n < 0 ? "C−\(-n)" : "C\(n)"
@@ -1230,6 +1267,11 @@ struct ContentView: View {
     }
 
     /// what each new shot is labelled with: the look if one is on, then camera and film
+    /// (8 Dec, QoL) the look shot with, as a recipe link written onto each shot
+    private var shotRecipe: String {
+        let name = ringItems.first(where: { $0.id == recipeNow })?.name ?? film.name
+        return RecipeCode.link(Recipe(name: name, film: film.id, vals: RecipeCode.values(look), cam: camID))?.absoluteString ?? ""
+    }
     private var shotTag: String {
         let gear = "\(camera.name) · \(film.name)"
         let look = ringItems.first(where: { $0.id == recipeNow })?.name
@@ -1696,6 +1738,18 @@ struct ContentView: View {
         stepPrint = id == "step" ? max(1, stepStrength) : 0
         cam.renderer?.step = stepPrint
         cam.renderer?.fxStyle = ["split": 1, "echo": 2, "prism": 3, "beat": 4, "burn": 5, "crystal": 6][id] ?? 0
+    }
+    /// (8 Dec) do what the app was opened for, once
+    private func quickAction() {
+        guard let what = QuickAction.pending else { return }
+        QuickAction.pending = nil
+        guard !recording else { return }
+        if what == "shots" { showRecipes = false; showFilms = false; showShots = true; return }
+        showShots = false; showRecipes = false; showFilms = false
+        if let st = Self.styles.first(where: { $0.id == what }) {
+            if !waysShown.contains(where: { $0.id == what }) { say("\(st.name) is not on this camera."); return }
+            pickStyle(st)
+        }
     }
     private func pickStyle(_ st: (id: String, note: Int, name: String, icon: String)) {
         guard !recording, !bursting, st.id != easyStyle else { return }
@@ -3677,6 +3731,7 @@ struct ContentView: View {
     private func setCamera(_ c: ReelCamera) {
         guard c.id != camID, !recording else { return }
         var mine = look; mine.compare = false
+        let oldCam = camID
         CameraStore.keep(camID, .init(look: mine, films: favs, film: film.id, fps: fps, sharp: sharpPicture))
         let k = CameraStore.load(c, base: mine, films: favs, film: film.id)
         camID = c.id
@@ -3684,6 +3739,11 @@ struct ContentView: View {
         if let i = Films.all.firstIndex(where: { $0.id == k.film }) { filmIndex = i }
         look = k.look
         fps = k.fps; cam.setFPS(k.fps)
+        // (8 Dec, QoL) each camera keeps its own zoom: put this one's away, bring the new one's back (1× the first time)
+        UserDefaults.standard.set(Double(zoom), forKey: "zoomFor." + oldCam)
+        let back = UserDefaults.standard.double(forKey: "zoomFor." + c.id)
+        let z = min(zoomMax, max(zoomMin, back > 0 ? CGFloat(back) : 1))
+        if z != zoom { zoomGoal = nil; withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { zoom = z }; cam.setZoom(z) }
         UserDefaults.standard.set("", forKey: "recipeNow")
         // (7 Dec) the instant camera takes 4:3; the shape in use before comes back when another camera is picked
         if c.id == "instant" {
@@ -3696,10 +3756,20 @@ struct ContentView: View {
     /// (5 Dec) tap the picture to focus and set the exposure there, as every camera does
     private func focusTap(_ p: CGPoint) {
         guard !developing, !showMore, !switching else { return }
+        // (8 Dec, QoL) tap the square while it shows: focus and brightness lock there, "Locked" stays until the next tap
+        if let f = focusAt, !focusLocked, hypot(f.x - p.x, (f.y - p.y) * 1.3) < 0.09 {
+            cam.lockFocus(at: f); Haptics.notch()
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { focusLocked = true }
+            say("Focus and brightness locked. Tap anywhere to let go.")
+            return
+        }
+        if focusLocked { withAnimation(.easeOut(duration: 0.2)) { focusLocked = false } }
         cam.focus(at: p)
         tick()
         withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) { focusAt = p }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if focusAt == p { withAnimation(.easeOut(duration: 0.3)) { focusAt = nil } } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {      // (8 Dec) a little longer, to give time to tap it again
+            if focusAt == p && !focusLocked { withAnimation(.easeOut(duration: 0.3)) { focusAt = nil } }
+        }
     }
     /// the picture follows the finger sideways; let go short of a swipe and it springs back
     private func camDragged(_ dx: CGFloat, _ ended: Bool) {

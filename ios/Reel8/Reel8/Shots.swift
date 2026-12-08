@@ -15,6 +15,8 @@ struct Shot: Identifiable, Equatable {
     /// (6 Dec, Pulkit: "information of cartridge, filter on the images/videos") what it was shot with: the look if one was
     /// on, then the camera and the film, e.g. "Sun haze\n16mm · crème"
     var tag = ""
+    /// (8 Dec, QoL "Use this look") the look it was shot with, as a recipe link, so it can be brought back
+    var recipe = ""
     /// (5 Dec, audit 4) The small picture is no longer kept inside every shot for good. It lives in a store that holds the
     /// recent ones and lets the rest go when memory is wanted; a copy on disk brings any of them back at once.
     var thumb: UIImage? { Shots.thumbs.object(forKey: url as NSURL) }
@@ -34,7 +36,7 @@ final class Shots: ObservableObject {
     }()
 
     private static let infoURL = folder.appendingPathComponent("shots.json")
-    private struct Info: Codable { var file: String; var film: String; var fps: Int; var saved: Bool; var secs: Double?; var ratio: Double?; var tag: String? }
+    private struct Info: Codable { var file: String; var film: String; var fps: Int; var saved: Bool; var secs: Double?; var ratio: Double?; var tag: String?; var recipe: String? = nil }
 
     /// the small pictures in memory: at most 160, fewer when the phone is short of memory
     static let thumbs: NSCache<NSURL, UIImage> = { let c = NSCache<NSURL, UIImage>(); c.countLimit = 160; return c }()
@@ -133,7 +135,7 @@ final class Shots: ObservableObject {
             var s = Shot(url: f, isPhoto: f.pathExtension == "jpg", secs: i?.secs ?? 0,
                          film: i?.film ?? "", fps: i?.fps ?? 18, date: d, saved: i?.saved ?? false)
             if let r = i?.ratio, r > 0 { s.ratio = CGFloat(r) }
-            s.tag = i?.tag ?? ""
+            s.tag = i?.tag ?? ""; s.recipe = i?.recipe ?? ""
             out.append(s)
         }
         list = out.sorted { $0.date > $1.date }
@@ -152,7 +154,7 @@ final class Shots: ObservableObject {
 
     private func saveInfo() {
         var d: [String: Info] = [:]
-        for s in list { d[s.url.lastPathComponent] = Info(file: s.url.lastPathComponent, film: s.film, fps: s.fps, saved: s.saved, secs: s.secs, ratio: Double(s.ratio), tag: s.tag) }
+        for s in list { d[s.url.lastPathComponent] = Info(file: s.url.lastPathComponent, film: s.film, fps: s.fps, saved: s.saved, secs: s.secs, ratio: Double(s.ratio), tag: s.tag, recipe: s.recipe) }
         if let data = try? JSONEncoder().encode(d) { try? data.write(to: Self.infoURL) }
     }
 
@@ -203,9 +205,10 @@ final class Shots: ObservableObject {
 
     /// what the camera screen is shooting with right now; set by the camera screen, written onto each new shot
     static var nowTag = ""
+    static var nowRecipe = ""                  // (8 Dec) and the look itself, as a recipe link
     func addClip(_ url: URL, film: String, fps: Int) {
         var s = Shot(url: url, isPhoto: false, secs: 0, film: film, fps: fps, date: Date())
-        s.tag = Self.nowTag
+        s.tag = Self.nowTag; s.recipe = Self.nowRecipe
         list.insert(s, at: 0); saveInfo(); makeThumb(s)
         autoSave(s)
     }
@@ -240,7 +243,7 @@ final class Shots: ObservableObject {
     /// (7 Dec, quality of life) a trimmed clip or a recropped photo: kept as a new shot, with what it was shot with
     func addTrimmed(_ url: URL, from s: Shot) {
         var n = Shot(url: url, isPhoto: false, secs: 0, film: s.film, fps: s.fps, date: Date())
-        n.tag = s.tag
+        n.tag = s.tag; n.recipe = s.recipe
         list.insert(n, at: 0); saveInfo(); makeThumb(n)
     }
     func addCropped(_ s: Shot, ratio: CGFloat) -> Bool {
@@ -254,7 +257,7 @@ final class Shots: ObservableObject {
         let out = UIImage(cgImage: c)
         guard Self.writeJPEG(out, to: u, date: Date(), film: s.film) else { return false }
         var n = Shot(url: u, isPhoto: true, secs: 0, film: s.film, fps: 0, date: Date())
-        n.tag = s.tag; n.ratio = r.width / max(r.height, 1)
+        n.tag = s.tag; n.recipe = s.recipe; n.ratio = r.width / max(r.height, 1)
         list.insert(n, at: 0); setThumb(Self.small(out), n); saveInfo()
         return true
     }
@@ -269,7 +272,7 @@ final class Shots: ObservableObject {
         }
         let now = Date()
         var s = Shot(url: u, isPhoto: true, secs: 0, film: film, fps: 0, date: now)
-        s.tag = Self.nowTag
+        s.tag = Self.nowTag; s.recipe = Self.nowRecipe
         list.insert(s, at: 0)
         setThumb(Self.small(im), s)
         saveInfo()
@@ -317,6 +320,7 @@ final class Shots: ObservableObject {
     struct Gone: Codable, Identifiable, Equatable {
         var file: String; var isPhoto: Bool; var film: String; var fps: Int; var secs: Double; var ratio: Double; var tag: String
         var taken: Date; var deleted: Date
+        var recipe: String? = nil
         var id: String { file }
         var url: URL { Shots.goneFolder.appendingPathComponent(file) }
         var daysLeft: Int { max(0, 30 - Int(Date().timeIntervalSince(deleted) / 86400)) }
@@ -350,7 +354,7 @@ final class Shots: ObservableObject {
         }
         if (try? fm.moveItem(at: s.url, to: to)) != nil {
             gone.insert(Gone(file: s.url.lastPathComponent, isPhoto: s.isPhoto, film: s.film, fps: s.fps, secs: s.secs, ratio: Double(s.ratio),
-                             tag: s.tag, taken: s.date, deleted: Date()), at: 0)
+                             tag: s.tag, taken: s.date, deleted: Date(), recipe: s.recipe), at: 0)
             writeGone()
         } else { try? fm.removeItem(at: s.url) }
         list.removeAll { $0.id == s.id }
@@ -362,7 +366,7 @@ final class Shots: ObservableObject {
         guard (try? FileManager.default.moveItem(at: g.url, to: to)) != nil else { return }
         try? FileManager.default.moveItem(at: Self.goneFolder.appendingPathComponent(g.file + ".orig"), to: Self.originalURL(to))
         var s = Shot(url: to, isPhoto: g.isPhoto, secs: g.secs, film: g.film, fps: g.fps, date: g.taken)
-        s.ratio = CGFloat(g.ratio); s.tag = g.tag
+        s.ratio = CGFloat(g.ratio); s.tag = g.tag; s.recipe = g.recipe ?? ""
         let i = list.firstIndex { $0.date < g.taken } ?? list.count
         list.insert(s, at: i)
         gone.removeAll { $0 == g }

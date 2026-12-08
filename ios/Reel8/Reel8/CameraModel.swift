@@ -227,6 +227,22 @@ final class CameraModel: NSObject, ObservableObject,
         }
     }
     private var focusToken = 0
+    /// (8 Dec, QoL) tap the focus square again: focus and brightness are found at that spot once, then held there until
+    /// the next tap elsewhere (the iPhone camera's AE/AF lock)
+    func lockFocus(at p: CGPoint) {
+        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+        focusToken += 1                                       // no going back to the middle after six seconds
+        let q = facingFront ? CGPoint(x: p.y, y: p.x) : CGPoint(x: p.y, y: 1 - p.x)
+        if dev.isFocusPointOfInterestSupported {
+            dev.focusPointOfInterest = q
+            if dev.isFocusModeSupported(.autoFocus) { dev.focusMode = .autoFocus }        // focuses once, then holds
+        }
+        if dev.isExposurePointOfInterestSupported {
+            dev.exposurePointOfInterest = q
+            if autoExp, dev.isExposureModeSupported(.autoExpose) { dev.exposureMode = .autoExpose }   // judges once, then holds
+        }
+        dev.unlockForConfiguration()
+    }
     /// focus and brightness are judged from the middle of the picture again
     func centreMetering() {
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }

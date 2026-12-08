@@ -13,6 +13,8 @@ struct ShotsGallery: View {
     var filmName = ""
     /// (4 Dec) bring in your own photo: hands it to the camera's film; done(true) when it is in Shots
     var importPhoto: (UIImage, @escaping (Bool) -> Void) -> Void = { _, done in done(false) }
+    /// (8 Dec, QoL) bring a shot's look back onto the camera
+    var useLook: ((String) -> Void)? = nil
     @State private var picked1: PhotosPickerItem?
     @State private var importing = false
     @Environment(\.dismiss) private var dismiss
@@ -366,7 +368,7 @@ struct ShotsGallery: View {
             .toolbar(.hidden, for: .navigationBar)
             // (5 Dec, audit) the open shot pages through the shots as the grid shows them (its filter, its order), not all of them
             .navigationDestination(item: $open) { id in
-                ShotPager(shots: shots, start: id, order: shown.map { $0.id }, say: tell, changeLook: { im in importPhoto(im) { _ in } })
+                ShotPager(shots: shots, start: id, order: shown.map { $0.id }, say: tell, changeLook: { im in importPhoto(im) { _ in } }, useLook: useLook)
             }
             // (5 Dec) and a swipe in from the left edge closes it, the way Back works everywhere on the phone
             .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { v in
@@ -440,11 +442,13 @@ struct ShotPager: View {
     @State private var pages: [Shot]
     @State private var pos: UUID?                       // the page the row is on
     var changeLook: (UIImage) -> Void = { _ in }
+    var useLook: ((String) -> Void)? = nil           // (8 Dec, QoL) "Use this look"
     @State private var trimming: Shot?
     @State private var cropping = false
-    init(shots: Shots, start: UUID, order: [UUID] = [], say: @escaping (String) -> Void, changeLook: @escaping (UIImage) -> Void = { _ in }) {
+    init(shots: Shots, start: UUID, order: [UUID] = [], say: @escaping (String) -> Void, changeLook: @escaping (UIImage) -> Void = { _ in },
+         useLook: ((String) -> Void)? = nil) {
         self.shots = shots; self._current = State(initialValue: start); self._pos = State(initialValue: start); self.say = say
-        self.changeLook = changeLook
+        self.changeLook = changeLook; self.useLook = useLook
         var byID: [UUID: Shot] = [:]
         for s in shots.list { byID[s.id] = s }
         self._pages = State(initialValue: order.isEmpty ? shots.list : order.compactMap { byID[$0] })
@@ -490,6 +494,20 @@ struct ShotPager: View {
                 }
             }
             Spacer()
+            // (8 Dec, QoL) the look this was shot with goes back onto the camera
+            if let s = shot, !s.recipe.isEmpty, let use = useLook {
+                Button { use(s.recipe) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "wand.and.stars").font(R8.iconSmall)
+                        Text("Use look").font(R8.body.weight(.medium)).kerning(R8.bodyKern)
+                    }
+                    .foregroundStyle(R8.accent)
+                    .padding(.horizontal, 14).frame(height: 44)
+                    .barGlass(Capsule())
+                }
+                .buttonStyle(GlassPress())
+                .accessibilityLabel("Use this shot's look on the camera")
+            }
         }
         .padding(.horizontal, R8.side).padding(.top, 16).padding(.bottom, 12)
     }
