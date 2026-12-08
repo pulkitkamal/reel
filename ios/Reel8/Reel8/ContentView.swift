@@ -3055,10 +3055,9 @@ struct ContentView: View {
             StackBreak { cardRows(p) }
         }
         .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 8)
-        .background {
-            RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color(white: 0.04))
-                .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
-        }
+        // (9 Dec, Pulkit: "remove the big Liquid Glass fill from the two rows") no card behind the camera and film rows: they sit
+        // on the black. The card was a dark fill (white 0.04) with a faint rim (white 0.08, 1 pt), radius 32. The clip stays
+        // (invisible) so a sliding page is still cut at the same edge.
         .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
     }
     /// one window's rows: camera and film, or the looks
