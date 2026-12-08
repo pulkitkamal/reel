@@ -1840,7 +1840,11 @@ struct ContentView: View {
     }
     static let lookOrder: [Vibe] = {
         let rank = ["reel": 0, "super8": 1, "16mm": 2, "plastic": 3, "instant": 4, "disposable": 5, "minidv": 6, "vhs": 7]
-        return Vibes.all.enumerated().sorted { (rank[$0.element.recipe.cam ?? ""] ?? 9, $0.offset) < (rank[$1.element.recipe.cam ?? ""] ?? 9, $1.offset) }.map { $0.element }
+        let sorted = Vibes.all.enumerated().sorted { (rank[$0.element.recipe.cam ?? ""] ?? 9, $0.offset) < (rank[$1.element.recipe.cam ?? ""] ?? 9, $1.offset) }.map { $0.element }
+        // (8 Dec) the newest looks first, so they can be found
+        let newIDs = Vibes.newest.map { "5EE18000-0000-4000-8000-" + String(format: "%012d", $0) }
+        let fresh = newIDs.compactMap { id in sorted.first { $0.id.uuidString == id } }
+        return fresh + sorted.filter { v in !newIDs.contains(v.id.uuidString) }
     }()
     private var lookNowID: String { ringItems.contains { $0.id == recipeNow } ? recipeNow : Self.mineKey }
     private var lookNowName: String { ringItems.first { $0.id == lookNowID }?.name ?? "Mine" }

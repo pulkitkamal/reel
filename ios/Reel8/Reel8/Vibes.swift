@@ -26,7 +26,7 @@ enum Vibes {
                                 "photo", "lamp.street", "sun.horizon", "film", "cloud.rain", "leaf", "building.2",
                                 "camera", "beach.umbrella", "cloud.fog", "sparkle", "video",
                                 "photo", "heart", "bolt", "party.popper", "sun.max", "moon.stars", "figure.skating", "sofa", "building.2",
-                                "tv", "backward", "moon", "tree"]
+                                "tv", "backward", "moon", "tree", "moon.haze"]
     // (6 Dec, Pulkit: "keep the fair night, blue hour, sun haze", and of the first five, "a lot of them lean into warm")
     // (7 Dec, Pulkit: "retune the twins") twelve looks pushed apart after the 20-look sheet: grey four, washed two,
     // warm two, plain two, and Night street / Rainy window that did not feel like their names. Round two: the colour
@@ -37,10 +37,12 @@ enum Vibes {
     // dust -44; the plastic camera's corners, soft edges and still frame. Grain counts from that camera's own.
     /// (7 Dec, Pulkit: "yes add") four looks get a colour grade on top, from t3mujinpack (João Almeida, MIT): Golden hour
     /// richer gold, Toy camera punchier with hot reds, Beach day teal and lush green, Documentary gentle and true.
-    static let grades: [Int: String] = [11: "grade_golden", 16: "grade_toy", 17: "grade_beach", 18: "grade_fog", 20: "grade_doc", 33: "grade_duluth"]
+    static let grades: [Int: String] = [11: "grade_golden", 16: "grade_toy", 17: "grade_beach", 18: "grade_fog", 20: "grade_doc", 33: "grade_duluth", 34: "grade_umbra"]
     /// the grade of the look that is on (its id, as kept in "recipeNow"), if it has one
     /// (8 Dec) one of the looks the app ships with (they keep their own film and colour; 16mm's own finish stays off them)
     static func isShipped(_ id: String) -> Bool { id.uppercased().hasPrefix("5EE18000-0000-4000-8000-") }
+    /// (8 Dec, Pulkit: "i can't find the new filters anywhere") the newest looks, shown first in the looks row, after Mine
+    static let newest: [Int] = [34, 33]
     static func grade(forRecipe id: String) -> String? {
         let pre = "5EE18000-0000-4000-8000-"
         guard id.uppercased().hasPrefix(pre), let n = Int(id.dropFirst(pre.count)) else { return nil }
@@ -152,6 +154,13 @@ enum Vibes {
         make(33, "Duluth", film: "VERITA", cam: "16mm",
              ["gr": 70, "ha": 40, "df": 10, "wo": -60, "fl": -90, "du": -44],
              "Cream light, teal sky, heavy grain", Color(red: 0.36, green: 0.62, blue: 0.66), Color(red: 0.95, green: 0.90, blue: 0.74)),
+        // (8 Dec, Pulkit: "build it as a look - call it Umbra", from his four cinema stills: car under the bridge, window,
+        // hills, night street) its own grade (grade_umbra, tools/make_grade_umbra.py; no before/after, so made by hand and
+        // checked against the stills: blacks 0.05, whites 0.79, contrast 0.61, colour 0.26): cream highlights leaning
+        // yellow-green, warm skin and yellows kept rich, greens to yellow-green, blues deep and teal. Gentle halation and grain.
+        make(34, "Umbra", film: "VERITA", cam: "16mm",
+             ["gr": 20, "ha": 15, "df": 10, "wo": -60, "fl": -90, "du": -44],
+             "Cream-green light, deep teal nights", Color(red: 0.20, green: 0.32, blue: 0.36), Color(red: 0.86, green: 0.86, blue: 0.70)),
     ]
     // (7 Dec, clean-up) the trial looks (Home movie A-C, Daydream A-C, Grey morning A-C) are gone; the picks live above
 }
