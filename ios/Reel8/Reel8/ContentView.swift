@@ -3495,7 +3495,7 @@ struct ContentView: View {
     private func tweakSlider(_ name: String, value: Binding<Float>, range: ClosedRange<Float>, left: String, right: String) -> some View {
         let v = value.wrappedValue, lo = range.lowerBound
         let n = Int((v * 100).rounded())
-        let text = lo < 0 ? (n == 0 ? "None" : n > 0 ? "\(right) \(n)" : "\(left) \(-n)") : (n == 0 ? "None" : "\(n)")
+        let text = lo < 0 ? (n == 0 ? "Normal" : n > 0 ? "\(right) \(n)" : "\(left) \(-n)") : (n == 0 ? "None" : "\(n)")   // (8 Dec, Pulkit: "grain shows none, but there's grain") the middle of a two-sided slider is the film's own amount, not none, as in Settings
         return VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(name).font(.subheadline).lineLimit(1)
