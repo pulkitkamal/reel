@@ -2583,10 +2583,15 @@ struct ContentView: View {
             guard !recording else { return }
             tick()
             if on { withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { suggested = nil }; return }
-            let pick = sceneLooks()
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { suggested = pick.ids }
-            if let first = pick.ids.first { putOnLook(first) }
-            say(pick.why)
+            // (8 Dec, Pulkit: "yes") the round wand reads what's in the picture too, the same as the pill, not only the light
+            readScene { seen in
+                let pick = sceneLooks(seen)
+                print("Reel8 wand: scene \(seen ?? "none"), light \(cam.light.map { String(format: "%.2f %.0fK", $0.work, $0.kelvin) } ?? "none"), looks \(pick.ids.compactMap { id in Vibes.all.first { $0.id.uuidString == id }?.recipe.name })")
+                guard !pick.ids.isEmpty else { say("No suggestion for this light yet."); return }
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { suggested = pick.ids }
+                if let first = pick.ids.first { putOnLook(first) }
+                say(pick.why)
+            }
         } label: {
             Image(systemName: "wand.and.stars").font(R8.iconFont).foregroundStyle(on ? R8.accent : R8.text)
                 .frame(width: 44, height: 44)
