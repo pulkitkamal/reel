@@ -55,6 +55,8 @@ struct ContentView: View {
     @AppStorage("hdrPicture") private var hdrPicture = false     // (8 Dec) the HDR button on the side stack
     @AppStorage("devSession") private var devSession = false     // (8 Dec) the shutter runs the developer session
     @State private var devRunning = false
+    @AppStorage("stressTest") private var stressTest = false     // (8 Dec) the shutter starts the stress test
+    @State private var stressRunning = false
     @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
     @State private var shapeWord = false                        // "shape" beside the picture's shape, the same way
     @State private var fpsWord = false                          // "fps" beside the speed, for two seconds after a tap
@@ -1072,6 +1074,75 @@ struct ContentView: View {
                 Haptics.notch()
                 say("Developer session done: 2 sheets in Gallery and Photos")
             }
+        }
+    }
+    /// (8 Dec) The stress test: round after round, the heavy things a person does, picked at random, for as long as it is
+    /// left on. With the phone on the Mac and Xcode running it, a crash stops on its line. Each step is written to Xcode's
+    /// log ("Reel8 stress"), so the last one before a crash is known. Shots it makes are deleted for good as it goes, and
+    /// nothing goes to Photos while it runs.
+    private func runStress() {
+        guard !stressRunning, !recording, !devRunning else { return }
+        stressRunning = true
+        let keep = Set(shots.list.map { $0.id }), auto = UserDefaults.standard.bool(forKey: "autoPhotos")
+        UserDefaults.standard.set(false, forKey: "autoPhotos")
+        say("Stress test running. Press the shutter to stop.")
+        func log(_ n: Int, _ t: String) { print("Reel8 stress \(n): \(t)") }
+        func clean() {                                       // only what the test made; the person's own shots are never touched
+            let mine = shots.list.filter { !keep.contains($0.id) }
+            let files = Set(mine.map { $0.url.lastPathComponent })
+            for sh in mine { shots.delete(sh) }
+            for g in shots.gone where files.contains(g.file) { shots.deleteForGood(g) }
+        }
+        Task { @MainActor in
+            var n = 0
+            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            while stressRunning && stressTest {
+                n += 1
+                switch Int.random(in: 0..<9) {
+                case 0:
+                    let c = Cameras.usable.randomElement()!
+                    log(n, "camera \(c.id)"); setCamera(c); await wait(1.2)
+                case 1:
+                    let i = Int.random(in: 0..<Films.all.count)
+                    log(n, "film \(Films.all[i].id)"); withAnimation(.snappy) { filmIndex = i }; await wait(0.6)
+                case 2:
+                    if let v = Vibes.all.randomElement() { log(n, "look \(v.recipe.name)"); useRecipe(v.recipe) }; await wait(0.8)
+                case 3:
+                    log(n, "photo"); applyStyle("photo"); shutterTap(timed: true); await wait(1.0)
+                case 4:
+                    log(n, "clip"); applyStyle("video"); shutterTap(timed: true); await wait(Double.random(in: 1.5...4))
+                    if recording { log(n, "clip stop"); shutterTap(timed: true) }; await wait(1.5)
+                case 5:
+                    log(n, "gallery open"); showShots = true; await wait(Double.random(in: 1...3))
+                    log(n, "gallery close"); showShots = false; await wait(0.8)
+                case 6:
+                    if let p = shots.list.first(where: { $0.isPhoto && !keep.contains($0.id) }) {
+                        log(n, "crop"); _ = shots.addCropped(p, ratio: [1, 0.8, 0.5625].randomElement()!, at: CGPoint(x: .random(in: 0...1), y: .random(in: 0...1)))
+                    }
+                    await wait(0.4)
+                case 7:
+                    if let p = shots.list.first(where: { $0.isPhoto }), let im = ShotPage.screenSized(p.url), let r = cam.beginDevelop(im) {
+                        log(n, "develop"); developRatio = r
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { developing = true }
+                        await wait(1.5)
+                        filmIndex = Int.random(in: 0..<Films.all.count)
+                        await wait(1.0)
+                        log(n, "develop end"); cam.endDevelop()
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { developing = false }
+                    }
+                    await wait(0.8)
+                default:
+                    log(n, "flip"); flipCam(); await wait(1.2)
+                }
+                if recording { shutterTap(timed: true); await wait(1.0) }
+                if n % 20 == 0 { clean(); say("Stress test: \(n) rounds, no crash") }
+            }
+            if recording { shutterTap(timed: true); await wait(1.0) }
+            if showShots { showShots = false }
+            clean()
+            UserDefaults.standard.set(auto, forKey: "autoPhotos")
+            stressRunning = false
+            say("Stress test stopped after \(n) rounds, no crash")
         }
     }
     private func pauseTap() {
@@ -3602,8 +3673,11 @@ struct ContentView: View {
             step(timerSecs)
             return
         }
+        // (8 Dec, Pulkit: "a simulation of people running into bugs") stress test: one press, and the app works itself hard
+        // until the switch is turned off or the shutter is pressed again
+        if stressTest && !timed && !developing { if stressRunning { stressRunning = false; say("Stress test stopping") } else { runStress() }; return }
         // (8 Dec) developer session: one press, and the app shoots its own sequence
-        if devSession && !recording && !bursting && !switching && !developing { runDevSession(); return }
+        if devSession && !stressRunning && !recording && !bursting && !switching && !developing { runDevSession(); return }
         if !shootHintSeen { withAnimation(.easeOut(duration: 0.3)) { shootHintSeen = true } }
         if burstFired { burstFired = false; return }          // the finger lifting after a burst is not a photo
         if bursting { return }
