@@ -321,6 +321,12 @@ private struct StripDrawing: View, Animatable {
         // with Apple's glass, cream names show only near the lens's rim, where the glass bends them; inside it they are orange
         let iw = scrubber.plain ? pw + 12 : pw          // no pill: a little room so the orange name is never cut
         let inner = Capsule().size(width: iw, height: h).offset(x: mid - iw / 2, y: (size.height - h) / 2)
+        // (9 Dec, Pulkit: "the app has gotten laggy, scrubbing between the filter feels janky") with every film on the row (no
+        // limit of ten since 8 Dec) each frame drew every name twice, most of them off screen. Now only names that can be
+        // seen are drawn, and inside the pill only the two or three near it.
+        func px(_ i: Int) -> CGFloat { (s.iconsOnly ? s.iconX(c, t, i, f) : s.nameX(c, t, i, f)) + shift }
+        let seen = (0..<n).filter { abs(px($0) - size.width / 2) < size.width / 2 + t[$0] + 60 }
+        let near = seen.filter { abs(px($0) - mid) < pw / 2 + t[$0] / 2 + 40 }
         let lens = LensBody(press: press)     // the zoom selector's own lens, now that the row sits on black and not on the moving picture
             .frame(width: pw, height: h)
             .position(x: mid, y: size.height / 2)
@@ -336,7 +342,7 @@ private struct StripDrawing: View, Animatable {
             // lens; the names outside it stay plain and whole.
             ZStack {
                 ZStack {
-                    ForEach(0..<n, id: \.self) { i in
+                    ForEach(seen, id: \.self) { i in
                         if s.iconsOnly {
                             s.icon(i, color: R8.text.opacity(s.alpha(abs(CGFloat(i) - f))))
                                 .position(x: s.iconX(c, t, i, f) + shift, y: size.height / 2)
@@ -349,7 +355,7 @@ private struct StripDrawing: View, Animatable {
                 .frame(width: size.width, height: size.height)
                 .mask(Rectangle().overlay(inner.fill(.black).blendMode(.destinationOut)).compositingGroup())
                 ZStack {
-                    ForEach(0..<n, id: \.self) { i in
+                    ForEach(near, id: \.self) { i in
                         if s.iconsOnly {
                             s.icon(i).position(x: s.iconX(c, t, i, f) + shift, y: size.height / 2)
                             // (6 Dec, Pulkit: "the pill is getting clipped") while the pill slides only the signs move;
