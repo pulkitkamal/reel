@@ -40,6 +40,48 @@ enum TestSheet {
         return draw(cells, title: title + "  ·  colour chart")
     }
 
+    /// (8 Dec, Pulkit: "build the color check button") Every film on every camera, on one known picture (colour_check.png:
+    /// greys, six skin tones in light and in cool shade, sky, leaves, yellow, red, and four night lights on dark), one sheet
+    /// per camera. Each camera's own effects are on, the sliders otherwise at rest, no look. The first cell of each sheet
+    /// is the picture with no film, so every tile can be measured against it. Everything is put back after.
+    static func makeColourCheck(cam: CameraModel, current: Film, look: Look, progress: @escaping (String) -> Void) async -> [UIImage] {
+        guard let r = cam.renderer, let url = Bundle.main.url(forResource: "colour_check", withExtension: "png"),
+              let pic = UIImage(contentsOfFile: url.path) else { return [] }
+        let ud = UserDefaults.standard
+        let camWas = ud.string(forKey: "cam"), recipeWas = ud.string(forKey: "recipeNow"), lutWas = ud.string(forKey: "lutNow"), stampWas = ud.object(forKey: "dateStamp")
+        ud.set("", forKey: "recipeNow"); ud.set("", forKey: "lutNow"); ud.set(false, forKey: "dateStamp")
+        guard await MainActor.run(body: { cam.beginDevelop(pic) }) != nil else { r.look = look; return [] }
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        var sheets: [UIImage] = []
+        for c in Cameras.usable {
+            await MainActor.run { progress("Colour check: \(c.name)") }
+            ud.set(c.id, forKey: "cam")
+            var rest = Look(); rest.leak = false; rest.autoExposure = false
+            rest = RecipeCode.apply(c.vals ?? [:], to: rest)
+            var cells: [(Film, UIImage)] = []
+            var none = rest; none.compare = true
+            r.look = none
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if let im = await r.grab(), let small = await im.byPreparingThumbnail(ofSize: CGSize(width: 330, height: 440)) {
+                cells.append((Film(id: "NONE", name: "no film", about: "", family: "classic"), small))
+            }
+            r.look = rest
+            for f in Films.all {
+                r.film = f
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                if let im = await r.grab(), let small = await im.byPreparingThumbnail(ofSize: CGSize(width: 330, height: 440)) { cells.append((f, small)) }
+            }
+            if !cells.isEmpty { sheets.append(draw(cells, title: "Colour check  ·  \(c.name)")) }
+        }
+        await MainActor.run { cam.endDevelop() }
+        if let camWas { ud.set(camWas, forKey: "cam") } else { ud.removeObject(forKey: "cam") }
+        r.film = current; r.look = look
+        if let recipeWas { ud.set(recipeWas, forKey: "recipeNow") }
+        if let lutWas { ud.set(lutWas, forKey: "lutNow") }
+        if let stampWas { ud.set(stampWas, forKey: "dateStamp") } else { ud.removeObject(forKey: "dateStamp") }
+        return sheets
+    }
+
     static func make(cam: CameraModel, current: Film, title: String) async -> UIImage? {
         guard let r = cam.renderer else { return nil }
         cam.pause(true)

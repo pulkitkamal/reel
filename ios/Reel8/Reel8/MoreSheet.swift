@@ -20,6 +20,7 @@ struct MoreSheet: View {
     /// (6 Dec, one mode) the film test sheet, which was a press and hold on Pro's readout
     var onTestSheet: (() -> Void)? = nil
     var onChartSheet: (() -> Void)? = nil      // (7 Dec) every film on the colour chart, for the colour sign-off
+    var onColourCheck: (() -> Void)? = nil     // (8 Dec) every film on every camera, on one known picture
     var onLookPhotos: (([UIImage]) -> Void)? = nil   // (8 Dec, Pulkit: hero looks) every look on photos you pick, true app renders
     @State private var lookPicks: [PhotosPickerItem] = []
     /// (8 Dec, Pulkit: "Reel 8 + Creme (as a recipe)", "have an undo button there") the pair being tuned, and Undo
@@ -431,6 +432,19 @@ struct MoreSheet: View {
                     }
                     .buttonStyle(GlassPress()).disabled(recording)
                     .accessibilityHint("Every film on a known colour chart, to check the colours")
+                }
+                if let onColourCheck {
+                    divider
+                    Button { onColourCheck(); tick() } label: {
+                        HStack(spacing: 8) {
+                            named("Colour check")
+                            Spacer()
+                            Image(systemName: "checkmark.seal").font(R8.iconRow).foregroundStyle(R8.accent)
+                        }
+                        .frame(height: inline ? 60 : Self.rowH).contentShape(Rectangle())
+                    }
+                    .buttonStyle(GlassPress()).disabled(recording)
+                    .accessibilityHint("Every film on every camera, one sheet per camera, to check the colours")
                 }
                 if let onLookPhotos {
                     divider

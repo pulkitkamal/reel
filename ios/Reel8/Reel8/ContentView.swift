@@ -1057,6 +1057,27 @@ struct ContentView: View {
         let z: CGFloat = min(hi, max(lo, zoom))
         if z != zoom { zoomGoal = nil; zoom = z; cam.setZoom(z) }
     }
+    /// (8 Dec) the colour check: one sheet per camera, every film on the same known picture, saved to Gallery and Photos
+    private func makeColourCheck() {
+        guard !recording, !developing, !testing else { return }
+        testing = true
+        Haptics.compare()
+        say("Colour check: about a minute. Keep the app open.")
+        Task {
+            let sheets = await TestSheet.makeColourCheck(cam: cam, current: film, look: look) { say($0) }
+            await MainActor.run {
+                testing = false
+                cam.renderer?.film = film; cam.renderer?.look = look
+                guard !sheets.isEmpty else { say("Could not make the colour check."); return }
+                for sh in sheets { shots.addPhoto(sh, film: "test sheet") }
+                for (k, sh) in sheets.enumerated() {
+                    Recorder.saveToPhotos(image: sh) { ok in
+                        if k == sheets.count - 1 { DispatchQueue.main.async { say(ok ? "Colour check: \(sheets.count) sheets saved to Gallery and Photos" : "Colour check saved to Gallery") } }
+                    }
+                }
+            }
+        }
+    }
     private func makeChartSheet() {
         guard !recording, !developing, !testing else { return }
         testing = true
@@ -1959,7 +1980,7 @@ struct ContentView: View {
         let fpsBinding = Binding<Int>(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) })
         let done: () -> Void = { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } }
         return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
-                         shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
+                         shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
                          recipeTitle: "\(camera.name) + \(film.name.prefix(1).uppercased() + film.name.dropFirst())", canUndo: !lookUndo.isEmpty, onUndo: { undoSetting() })
     }
     private var testSheetAction: (() -> Void)? {
