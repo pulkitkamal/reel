@@ -201,8 +201,14 @@ struct FilmScrubber: View {
             .animation(.easeOut(duration: 0.2), value: moreLeft)
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .local) { pt in
-                let x = pt.x - shift
-                let i = c.indices.min { abs(c[$0] - x) < abs(c[$1] - x) } ?? index
+                // (8 Dec, Pulkit: "pressing the edit button on chai doesn't register and swipes right") the tap is read on the
+                // strip as drawn, with the edit sign's room in the chosen pill (the drawing has it, the old reading did not), and
+                // anywhere on the chosen pill, the edit sign at its right end included, is the chosen one
+                let se = edited(showEdit && editIcon != nil ? 1 : 0)
+                let ce = se.centres(t, fp, g.size.width), sh = se.place(ce, t, fp, g.size.width).shift
+                let x = pt.x - sh
+                if ce.indices.contains(index), abs(x - ce[index]) <= se.pillWidth(t, CGFloat(index)) / 2 + 4 { onTapCurrent(); return }
+                let i = ce.indices.min { abs(ce[$0] - x) < abs(ce[$1] - x) } ?? index
                 if i == index { onTapCurrent(); return }
                 guard !locked else { onLocked(); return }
                 Haptics.tick()
