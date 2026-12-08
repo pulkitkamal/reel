@@ -477,9 +477,20 @@ final class CameraModel: NSObject, ObservableObject,
     func focusEdges() -> UIImage? {
         guard let ci = small(480) else { return nil }
         let r = ci.extent
-        let edges = ci.applyingFilter("CIEdges", parameters: [kCIInputIntensityKey: 8])
-            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
-            .applyingFilter("CIColorThreshold", parameters: ["inputThreshold": 0.32])
+        // (8 Dec, Pulkit: "focus guide is broken, shows weird outlines") in a dim room the camera's noise was read as sharp
+        // detail and outlined all over. Now the noise is smoothed out first, and only the sharpest edges in this picture
+        // show: the line is set from the strongest edge found, so a soft, out-of-focus picture shows next to nothing
+        let calm = ci.applyingFilter("CINoiseReduction", parameters: ["inputNoiseLevel": 0.06, "inputSharpness": 0.2])
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.7]).cropped(to: r)
+        let strength = calm.applyingFilter("CIEdges", parameters: [kCIInputIntensityKey: 6])
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0]).cropped(to: r)
+        var top: Float = 1
+        var px = [UInt8](repeating: 0, count: 4)
+        let peak = strength.applyingFilter("CIAreaMaximum", parameters: [kCIInputExtentKey: CIVector(cgRect: r)])
+        smallCtx.render(peak, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+        top = Float(px[0]) / 255
+        let line = max(0.3, 0.55 * top)                 // never below 0.3: a flat, blurry picture shows nothing
+        let edges = strength.applyingFilter("CIColorThreshold", parameters: ["inputThreshold": line])
         let orange = CIImage(color: CIColor(red: 0.93, green: 0.59, blue: 0.24)).cropped(to: r)
         let clear = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0)).cropped(to: r)
         let out = orange.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: clear, kCIInputMaskImageKey: edges])
