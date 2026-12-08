@@ -63,7 +63,22 @@ struct ContentView: View {
     @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
     @State private var shapeWord = false                        // "shape" beside the picture's shape, the same way
     @State private var fpsWord = false                          // "fps" beside the speed, for two seconds after a tap
-    @State private var quickBump = [0, 0, 0, 0]                    // each quick control hops when it is tapped
+    @State private var quickBump = [0, 0, 0, 0, 0, 0, 0]           // each quick control hops when it is tapped
+    // (8 Dec, QoL round, Pulkit: "build 2": all behind one switch, Settings > "New features (test)")
+    @AppStorage("qolOn") private var qolOn = true
+    @AppStorage("steady") private var steady = false
+    @AppStorage("graphOn") private var graphOn = false
+    @AppStorage("rollLen") private var rollLen = 0                 // seconds in a roll; 0 = no roll counter
+    @AppStorage("rollUsed") private var rollUsed = 0.0
+    @AppStorage("screenFlash") private var screenFlash = true
+    @State private var focusOpen = false                           // the Near ... Far ruler and the orange edges
+    @State private var focusPos: Float = 0.5
+    @State private var focusManual = false
+    @State private var focusGlow: UIImage?
+    @State private var graph: [Float] = []
+    @State private var screenLocked = false
+    @State private var lockHint = false
+    @State private var screenFlashOn = false
     @State private var testing = false                        // a test sheet is being made
     @State private var paused = false                        // (5 Dec) a clip is paused
     @State private var pausedTotal: TimeInterval = 0
@@ -279,6 +294,15 @@ struct ContentView: View {
         // (7 Dec, sideways shooting) the way the phone is held is noted for the next photo or clip; a clip keeps the way it started
         .onChange(of: phoneTurn.value) { _, v in if !recording { UserDefaults.standard.set(v, forKey: "shootTurn") } }
         .modifier(CaptureButton { shutterTap() })            // the volume buttons and Camera Control's press take the shot
+        .overlay { if screenLocked { lockLayer } }            // (8 Dec, QoL) touches ignored; the volume buttons still shoot
+        .overlay { if screenFlashOn { Color.white.ignoresSafeArea().allowsHitTesting(false) } }   // (8 Dec, QoL) the screen lights a night selfie
+        .onChange(of: recording) { _, on in rollTrack(on) }
+        .onChange(of: qolOn) { _, on in
+            if !on { focusOpen = false; focusManual = false; cam.setManualFocus(nil); screenLocked = false }
+            if !recording { cam.reconfigure() }               // Steady follows the switch
+        }
+        .onChange(of: camID) { _, _ in focusManual = false }        // a new camera focuses by itself again
+        .onChange(of: cam.front) { _, _ in focusManual = false }
         // (5 Dec, Pulkit: "go back by swiping... or the shots can open as a card") Shots is a card now: pull it down to close
         .sheet(isPresented: $showShots) {
             ShotsGallery(shots: shots, say: say, filmName: film.name, importPhoto: { photo, done in
@@ -293,7 +317,7 @@ struct ContentView: View {
                 guard !recording, !developing, let r = RecipeCode.read(code) else { say("Could not bring that look back."); return }
                 showShots = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if useRecipe(r) { say("Using the look from that shot.") } }
-            })
+            }, developMany: qolOn ? { ims in developMany(ims) } : nil)
         }
         .sheet(isPresented: $showFilms) { FilmPicker(cam: cam, current: film, recording: recording) }
         .sheet(isPresented: $showTray) {
@@ -1095,6 +1119,32 @@ struct ContentView: View {
             say("Every look done: sheets in Gallery and Photos")
         }
     }
+    /// (8 Dec, QoL) many photos through the camera, film and sliders you are on; each is kept as a new shot, with its
+    /// untouched picture beside it (so it can be compared and given another look later)
+    private func developMany(_ photos: [UIImage]) {
+        guard !recording, !developing, !testing, !photos.isEmpty else { return }
+        testing = true
+        let name = film.name
+        say("Developing \(photos.count) photo\(photos.count == 1 ? "" : "s") in \(name). Leave the app open")
+        Task { @MainActor in
+            var done = 0
+            for im in photos {
+                guard cam.beginDevelop(im) != nil else { continue }
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                if let g = await cam.renderer?.grab() {
+                    let turn = UserDefaults.standard.integer(forKey: "shootTurn")
+                    UserDefaults.standard.set(0, forKey: "shootTurn")             // a photo from the library is already upright
+                    shots.addPhoto(g, film: name, original: im); done += 1
+                    UserDefaults.standard.set(turn, forKey: "shootTurn")
+                }
+                cam.endDevelop()
+                if done % 5 == 0 && done < photos.count { say("\(done) of \(photos.count) developed") }
+            }
+            testing = false
+            Haptics.notch()
+            say(done == photos.count ? "All \(done) developed in \(name)" : "\(done) of \(photos.count) developed")
+        }
+    }
     private func makeTestSheet() {
         guard !recording, !developing, !testing else { return }
         testing = true
@@ -1421,8 +1471,34 @@ struct ContentView: View {
                 }
                 .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
             }
+            if qolOn { qolButtons }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.75), value: recording)
+    }
+    /// (8 Dec, QoL) Focus (Near ... Far by hand, sharp edges glow orange), Steady (smooths walking shots), and the screen
+    /// lock (touches are ignored; the volume buttons still shoot and stop; hold the screen to open it)
+    @ViewBuilder private var qolButtons: some View {
+        quick(4, label: "Focus by hand", value: focusManual ? "On" : "Auto") {
+            focusOpen.toggle()
+            if focusOpen { say(focusManual ? "Focus by hand" : "Slide to focus. Orange edges are sharp") }
+        } content: {
+            Image(systemName: "scope").font(R8.iconFont).foregroundStyle(focusOpen || focusManual ? R8.accent : R8.text)
+        }
+        if !recording {
+            quick(5, label: "Steady", value: steady ? "On" : "Off") {
+                steady.toggle(); cam.reconfigure()
+                say(steady ? "Steady: walking shots are smoothed" : "Steady off: the camera moves as you do")
+            } content: {
+                Image(systemName: "gyroscope").font(R8.iconFont).foregroundStyle(steady ? R8.accent : R8.text)
+            }
+            .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+        }
+        quick(6, label: "Lock the screen", value: "Off") {
+            screenLocked = true; lockHint = true
+            say("Screen locked. Hold the screen to open it")
+        } content: {
+            Image(systemName: "lock.iphone").font(R8.iconFont).foregroundStyle(R8.text)
+        }
     }
     private func quick<C: View>(_ i: Int, label: String, value: String, action: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
         Button {
@@ -3083,8 +3159,137 @@ struct ContentView: View {
             if gridOn && !showMore && !developing { ThirdsGrid() }
             if levelOn && !showMore && !developing && !recording { LevelLine(turn: phoneTurn.value) }
             if let n = countdown { countdownNumber(n) }
+            if qolOn && !showMore && !developing { qolPicture }
         }
     }
+    /// (8 Dec, QoL) on the picture: the focus glow and ruler, the brightness graph, the roll counter
+    @ViewBuilder private var qolPicture: some View {
+        ZStack {
+            if focusOpen, let g = focusGlow {
+                Image(uiImage: g).resizable().scaledToFill().allowsHitTesting(false).transition(.opacity)
+            }
+            VStack(spacing: 0) {
+                HStack(alignment: .top) {
+                    if rollLen > 0 { rollCounter }
+                    Spacer(minLength: 0)
+                    if graphOn { brightnessGraph }
+                }
+                .padding(.horizontal, 12).padding(.top, readoutOn ? 44 : 12)
+                Spacer(minLength: 0)
+                if focusOpen { focusRuler.padding(.horizontal, 64).padding(.bottom, 64).transition(.opacity) }
+            }
+        }
+        .task(id: focusOpen) {
+            while focusOpen && !Task.isCancelled {
+                let g = await Task.detached(priority: .userInitiated) { [cam] in cam.focusEdges() }.value
+                focusGlow = g
+                try? await Task.sleep(nanoseconds: 220_000_000)
+            }
+            focusGlow = nil
+        }
+        .task(id: graphOn) {
+            while graphOn && !Task.isCancelled {
+                let b = await Task.detached(priority: .utility) { [cam] in cam.brightness() }.value
+                withAnimation(.easeOut(duration: 0.25)) { graph = b }
+                try? await Task.sleep(nanoseconds: 400_000_000)
+            }
+        }
+    }
+    private var focusRuler: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text("Near").font(R8.small).foregroundStyle(R8.text.opacity(0.6))
+                Spacer()
+                Button(focusManual ? "Auto" : "Focus") {
+                    guard focusManual else { return }
+                    focusManual = false; cam.setManualFocus(nil); tick(); say("Focus: auto")
+                }
+                .font(R8.small.weight(.semibold)).foregroundStyle(R8.accent)
+                Spacer()
+                Text("Far").font(R8.small).foregroundStyle(R8.text.opacity(0.6))
+            }
+            RulerSlider(value: Binding(get: { focusPos }, set: { v in focusPos = v; focusManual = true; cam.setManualFocus(v) }), lo: 0)
+                .frame(height: 22)
+                .accessibilityElement().accessibilityLabel("Focus").accessibilityValue(focusManual ? "\(Int(focusPos * 100))" : "Auto")
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .containerGlass(Capsule())
+    }
+    private var brightnessGraph: some View {
+        HStack(alignment: .bottom, spacing: 1) {
+            ForEach(Array(graph.enumerated()), id: \.offset) { _, v in
+                Capsule().fill(R8.text.opacity(0.85)).frame(width: 2, height: max(1, CGFloat(v) * 34))
+            }
+        }
+        .frame(width: 128, height: 36, alignment: .bottom)
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .containerGlass(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+    /// a roll of film: how much is left. Hold it to load a new roll.
+    private var rollCounter: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let live = recording ? max(0, ctx.date.timeIntervalSince(recStart) - pausedTotal) : 0
+            let left = max(0, Double(rollLen) - rollUsed - live)
+            HStack(spacing: 6) {
+                Text(left > 0 ? "\(Self.clock(left)) left" : "Roll finished").font(R8.small.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(left > 0 ? R8.text : R8.accent)
+                Text("of \(Self.clock(Double(rollLen)))").font(R8.small).foregroundStyle(R8.text.opacity(0.55))
+            }
+            .padding(.horizontal, 12).frame(height: 32)
+            .containerGlass(Capsule())
+        }
+        .onLongPressGesture(minimumDuration: 0.5) {
+            guard !recording else { return }
+            rollUsed = 0; Haptics.notch(); say("New roll loaded")
+        }
+        .accessibilityLabel("Roll counter").accessibilityHint("Hold to load a new roll")
+    }
+    private var lockLayer: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.001).ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    withAnimation(.easeOut(duration: 0.2)) { lockHint = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { withAnimation(.easeIn(duration: 0.3)) { lockHint = false } }
+                }
+                .onLongPressGesture(minimumDuration: 0.6) {
+                    withAnimation(.easeOut(duration: 0.2)) { screenLocked = false; lockHint = false }
+                    Haptics.notch(); say("Screen open")
+                }
+            if lockHint {
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.iphone").font(R8.iconSmall).foregroundStyle(R8.accent)
+                    Text("Locked · hold to open").font(R8.body).kerning(R8.bodyKern).foregroundStyle(R8.text)
+                }
+                .padding(.horizontal, 18).frame(height: R8.round).containerGlass(Capsule())
+                .padding(.bottom, 160).allowsHitTesting(false).transition(.opacity)
+            }
+        }
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { withAnimation(.easeIn(duration: 0.3)) { lockHint = false } } }
+    }
+    /// (8 Dec, QoL) the roll counter: a clip's length is taken off the roll; the clip stops by itself when the roll runs out
+    @State private var rollToken = 0
+    private func rollTrack(_ on: Bool) {
+        guard qolOn, rollLen > 0 else { return }
+        rollToken += 1
+        if on {
+            let left = Double(rollLen) - rollUsed
+            if left <= 0.5 {
+                DispatchQueue.main.async { if recording { shutterTap() }; say("Roll finished. Hold the counter to load a new roll") }
+                return
+            }
+            let t = rollToken
+            DispatchQueue.main.asyncAfter(deadline: .now() + left) {
+                guard rollToken == t, recording else { return }
+                shutterTap(); say("Roll finished. Hold the counter to load a new roll")
+            }
+        } else {
+            rollUsed = min(Double(rollLen), rollUsed + max(0, Date().timeIntervalSince(recStart) - pausedTotal))
+        }
+    }
+    static func clock(_ s: Double) -> String { let t = Int(s.rounded()); return String(format: "%d:%02d", t / 60, t % 60) }
     private func countdownNumber(_ n: Int) -> some View {
         Text("\(n)").font(.system(size: 96, weight: .semibold, design: .rounded)).foregroundStyle(.white)
             .shadow(color: .black.opacity(0.6), radius: 10)
@@ -3888,11 +4093,16 @@ struct ContentView: View {
             // Auto, and it is dark: the light comes on, the camera gets a moment to settle to it, the photo is taken, the light goes off
             let lit = flashMode == 1 && !cam.torch && cam.isDark
             if lit { cam.setTorch(true) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + (lit ? 0.35 : 0)) {
+            // (8 Dec, QoL) the front camera has no light: in the dark the whole screen turns white for the shot
+            let sflash = qolOn && screenFlash && cam.front && cam.isDark
+            let wasBright = UIScreen.main.brightness
+            if sflash { screenFlashOn = true; UIScreen.main.brightness = 1 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (lit || sflash ? 0.35 : 0)) {
                 cam.renderer?.takePhoto { img in
                     let orig = img == nil ? nil : cam.original()           // (7 Dec) the untouched picture, for "Change look" later
                     DispatchQueue.main.async {
                         if lit { cam.setTorch(false) }
+                        if sflash { screenFlashOn = false; UIScreen.main.brightness = wasBright }
                         guard let img else { say("Could not take the photo."); return }
                         shots.addPhoto(img, film: name, original: orig)
                     }

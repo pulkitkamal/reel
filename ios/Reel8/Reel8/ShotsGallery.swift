@@ -15,6 +15,9 @@ struct ShotsGallery: View {
     var importPhoto: (UIImage, @escaping (Bool) -> Void) -> Void = { _, done in done(false) }
     /// (8 Dec, QoL) bring a shot's look back onto the camera
     var useLook: ((String) -> Void)? = nil
+    /// (8 Dec, QoL) many photos through the camera and film you are on, each kept as a new shot
+    var developMany: (([UIImage]) -> Void)? = nil
+    @State private var pickedMany: [PhotosPickerItem] = []
     @State private var picked1: PhotosPickerItem?
     @State private var importing = false
     @Environment(\.dismiss) private var dismiss
@@ -241,6 +244,14 @@ struct ShotsGallery: View {
                             }
                             .disabled(importing)
                             .accessibilityLabel("Bring in a photo from your library")
+                            if developMany != nil {
+                                PhotosPicker(selection: $pickedMany, maxSelectionCount: 50, matching: .images) {
+                                    Image(systemName: "photo.stack").foregroundStyle(R8.text)
+                                        .font(.system(size: 16, weight: .medium)).frame(width: 46, height: R8.round).contentShape(Rectangle())
+                                }
+                                .disabled(importing)
+                                .accessibilityLabel("Develop many photos in the film you are on")
+                            }
                             if !shots.gone.isEmpty {
                                 Button { showGone = true } label: { pillIcon("trash") }
                                     .accessibilityLabel("Recently deleted, \(shots.gone.count)")
@@ -402,6 +413,15 @@ struct ShotsGallery: View {
         .task(id: shots.list.count) { shots.space { space = $0 } }
         .sheet(isPresented: $showGone) { RecentlyDeleted(shots: shots) }
         .interactiveDismissDisabled(open != nil || selecting)     // an open shot has its own pull-down; choosing shots should not close by accident
+        .onChange(of: pickedMany) { _, items in
+            guard !items.isEmpty, let go = developMany else { return }
+            pickedMany = []; importing = true
+            Task {
+                var ims: [UIImage] = []
+                for it in items { if let d = try? await it.loadTransferable(type: Data.self), let im = UIImage(data: d) { ims.append(im) } }
+                await MainActor.run { importing = false; if !ims.isEmpty { go(ims); dismiss() } }
+            }
+        }
         .onChange(of: picked1) { _, item in
             guard let item else { return }
             importing = true
@@ -643,12 +663,33 @@ struct ShotPage: View {
     // pixels, on the main thread, every time the page was drawn, for this page and the ones beside it. Now it is read
     // once, off the main thread, at screen size; the small picture stands in until it is ready, so nothing jumps.
     @State private var big: UIImage?
+    @State private var orig: UIImage?                     // (8 Dec, QoL) hold the photo: the picture before the film
+    @State private var showOrig = false
+    @State private var holdToken = 0
 
     var body: some View {
         Group {
             if shot.isPhoto, let im = big ?? shot.thumb {
-                Image(uiImage: im).resizable().scaledToFit()
+                Image(uiImage: showOrig ? (orig ?? im) : im).resizable().scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))     // the corners follow the photo itself
+                    .overlay(alignment: .topLeading) {
+                        if showOrig && orig != nil {
+                            Text("Original").font(R8.body).foregroundStyle(R8.text)
+                                .padding(.horizontal, 12).frame(height: 32).containerGlass(Capsule()).padding(12).transition(.opacity)
+                        }
+                    }
+                    .onLongPressGesture(minimumDuration: 0.25, perform: {}, onPressingChanged: { down in
+                        guard UserDefaults.standard.object(forKey: "qolOn") as? Bool ?? true else { return }
+                        holdToken += 1
+                        let t = holdToken
+                        if down {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                guard t == holdToken else { return }
+                                if orig == nil { orig = Self.screenSized(Shots.originalURL(shot.url)) }
+                                if orig != nil { Haptics.tick(); withAnimation(.easeOut(duration: 0.12)) { showOrig = true } }
+                            }
+                        } else { withAnimation(.easeIn(duration: 0.12)) { showOrig = false } }
+                    })
             } else if let p = player {
                 VideoPlayer(player: p)
                     .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: p.currentItem)) { _ in

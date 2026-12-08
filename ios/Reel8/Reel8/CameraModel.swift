@@ -179,7 +179,9 @@ final class CameraModel: NSObject, ObservableObject,
         videoOut.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: fmt]
         if let c = videoOut.connection(with: .video) {
             if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }   // upright pictures
-            if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = .off }   // a browser's camera is not steadied either
+            // a browser's camera is not steadied either; (8 Dec, QoL) "Steady" on the left buttons smooths walking shots
+            let steady = (UserDefaults.standard.object(forKey: "qolOn") as? Bool ?? true) && UserDefaults.standard.bool(forKey: "steady")
+            if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = steady ? .standard : .off }
         }
         // (5 Dec, Pulkit: "utilising the whole camera module, .5 to telephoto") which screen zooms this camera has a lens for
         var base: CGFloat = 1, stops: [CGFloat] = [1, 2, 3, 4]
@@ -434,6 +436,11 @@ final class CameraModel: NSObject, ObservableObject,
     /// (7 Dec, quality of life: "change the look afterwards") the camera's own picture, before any film: upright, cut to
     /// the picture's shape, mirrored as the shot was. Kept beside the photo so another look can be put on it later.
     func original() -> UIImage? {
+        guard let ci = uprightCI(), let cg = CIContext().createCGImage(ci, from: ci.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+    /// the camera's latest picture, upright, mirrored as shots are, cut to the picture's shape
+    private func uprightCI() -> CIImage? {
         holdLock.lock(); let pb = lastPB; holdLock.unlock()
         guard let pb else { return nil }
         let mirror = UserDefaults.standard.object(forKey: "mirrorFront") as? Bool ?? true
@@ -445,8 +452,58 @@ final class CameraModel: NSObject, ObservableObject,
         if e.width / e.height > aspect { cut.size.width = e.height * aspect; cut.origin.x += (e.width - cut.width) / 2 }
         else { cut.size.height = e.width / aspect; cut.origin.y += (e.height - cut.height) / 2 }
         ci = ci.cropped(to: cut)
-        guard let cg = CIContext().createCGImage(ci, from: ci.extent) else { return nil }
+        return ci.transformed(by: CGAffineTransform(translationX: -ci.extent.minX, y: -ci.extent.minY))
+    }
+
+    // MARK: - (8 Dec, QoL) manual focus with its glow, and the brightness graph
+    private let smallCtx = CIContext(options: [.cacheIntermediates: false])
+    private func small(_ side: CGFloat) -> CIImage? {
+        guard let ci = uprightCI() else { return nil }
+        let k = side / max(ci.extent.width, ci.extent.height)
+        return ci.transformed(by: CGAffineTransform(scaleX: k, y: k))
+    }
+    /// nil: the camera focuses by itself again. 0 near ... 1 far.
+    func setManualFocus(_ v: Float?) {
+        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+        if let v, dev.isLockingFocusWithCustomLensPositionSupported {
+            focusToken += 1                                       // a tap's six-second return to the middle must not undo it
+            dev.setFocusModeLocked(lensPosition: min(max(v, 0), 1), completionHandler: nil)
+        } else if dev.isFocusModeSupported(.continuousAutoFocus) {
+            dev.focusMode = .continuousAutoFocus
+        }
+        dev.unlockForConfiguration()
+    }
+    /// what is sharp right now, as orange edges on a clear picture the picture's shape (focus peaking)
+    func focusEdges() -> UIImage? {
+        guard let ci = small(480) else { return nil }
+        let r = ci.extent
+        let edges = ci.applyingFilter("CIEdges", parameters: [kCIInputIntensityKey: 8])
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
+            .applyingFilter("CIColorThreshold", parameters: ["inputThreshold": 0.32])
+        let orange = CIImage(color: CIColor(red: 0.93, green: 0.59, blue: 0.24)).cropped(to: r)
+        let clear = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0)).cropped(to: r)
+        let out = orange.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: clear, kCIInputMaskImageKey: edges])
+        guard let cg = smallCtx.createCGImage(out, from: r) else { return nil }
         return UIImage(cgImage: cg)
+    }
+    /// how much of the picture sits at each brightness, dark to bright, the largest at 1
+    func brightness(bins n: Int = 48) -> [Float] {
+        guard let ci = small(160), let cg = smallCtx.createCGImage(ci, from: ci.extent) else { return [] }
+        let w = cg.width, h = cg.height
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        let ok: Bool = px.withUnsafeMutableBytes { b in
+            guard let c = CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            c.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h)); return true
+        }
+        guard ok else { return [] }
+        var bins = [Float](repeating: 0, count: n)
+        for i in 0..<(w * h) {
+            let y = 0.299 * Float(px[i * 4]) + 0.587 * Float(px[i * 4 + 1]) + 0.114 * Float(px[i * 4 + 2])
+            bins[min(n - 1, Int(y / 256 * Float(n)))] += 1
+        }
+        let top = max(bins.max() ?? 1, 1)
+        return bins.map { $0 / top }
     }
     /// (6 Dec, Pulkit: "camera doesn't work") The screen is paused (held still, not drawn) while the app makes pictures for
     /// itself: the film tray's previews, the test sheet, the looks' pictures. These used to each switch the pause on and

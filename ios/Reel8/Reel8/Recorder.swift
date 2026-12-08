@@ -200,8 +200,9 @@ final class Recorder {
     /// not in the album.
     static let albumName = "Reel 8"
     private static func save(_ make: @escaping () -> PHAssetChangeRequest, _ done: @escaping (Bool) -> Void) {
-        PHPhotoLibrary.requestAuthorization(for: .readWrite) { st in
-            guard st == .authorized else {
+        let album = UserDefaults.standard.object(forKey: "albumOn") as? Bool ?? true
+        PHPhotoLibrary.requestAuthorization(for: album ? .readWrite : .addOnly) { st in
+            guard album, st == .authorized else {
                 PHPhotoLibrary.requestAuthorization(for: .addOnly) { add in
                     guard add == .authorized || add == .limited else { done(false); return }
                     PHPhotoLibrary.shared().performChanges({ _ = make() }) { ok, _ in done(ok) }

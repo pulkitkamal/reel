@@ -41,6 +41,12 @@ struct MoreSheet: View {
     @AppStorage("dateStamp") private var dateStamp = true
     @AppStorage("recordSound") private var recordSound = true
     @AppStorage("mirrorFront") private var mirrorFront = true
+    @AppStorage("qolOn") private var qolOn = true
+    @AppStorage("albumOn") private var albumOn = true
+    @AppStorage("graphOn") private var graphOn = false
+    @AppStorage("rollLen") private var rollLen = 0
+    @AppStorage("rollUsed") private var rollUsed = 0.0
+    @AppStorage("screenFlash") private var screenFlash = true
     @AppStorage("sharpPicture") private var sharpPicture = false
     @AppStorage("stepPrint") private var stepPrint = 0
     @AppStorage("stepStrength") private var stepStrength = 2
@@ -335,6 +341,21 @@ struct MoreSheet: View {
                 // (7 Dec, quality of life) the camera's own habits
                 divider
                 switchRow("Save to Photos too", $autoPhotos).tint(R8.accent)
+                // (8 Dec, QoL round) the new features, all behind one switch while they are tested
+                divider
+                switchRow("New features (test)", $qolOn).tint(R8.accent)
+                if qolOn {
+                    divider
+                    switchRow("Reel 8 album in Photos", $albumOn).tint(R8.accent)
+                    divider
+                    switchRow("Brightness graph", $graphOn).tint(R8.accent)
+                    divider
+                    pillRow("Roll counter", ["Off", "3:20", "10:00"], selected: rollLen == 200 ? 1 : rollLen == 600 ? 2 : 0) { i in
+                        rollLen = [0, 200, 600][i]; rollUsed = 0
+                    }
+                    divider
+                    switchRow("Screen flash for selfies", $screenFlash).tint(R8.accent)
+                }
                 divider
                 if ContentView.looksOn {                       // (8 Dec) looks hidden: there is only the camera page
                     switchRow("Camera page", $camPageOn).tint(R8.accent)
