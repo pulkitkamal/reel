@@ -52,6 +52,9 @@ struct ContentView: View {
     @State private var focusLocked = false              // (8 Dec, QoL) focus and brightness held at focusAt
     @State private var focusAt: CGPoint?                 // (5 Dec) where the picture was tapped to focus, as a share of it
     @State private var modeNote: Int?
+    @AppStorage("hdrPicture") private var hdrPicture = false     // (8 Dec) the HDR button on the side stack
+    @AppStorage("devSession") private var devSession = false     // (8 Dec) the shutter runs the developer session
+    @State private var devRunning = false
     @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
     @State private var shapeWord = false                        // "shape" beside the picture's shape, the same way
     @State private var fpsWord = false                          // "fps" beside the speed, for two seconds after a tap
@@ -537,6 +540,11 @@ struct ContentView: View {
                                     look.contrast = 0
                                 }
                                 Spacer()
+                                if devSession {                               // (8 Dec) so it is never left on by accident
+                                    Text(devRunning ? "Dev session running" : "Dev session").font(R8.small.weight(.semibold))
+                                        .foregroundStyle(R8.accent).padding(.top, 12).allowsHitTesting(false)
+                                    Spacer()
+                                }
                                 cornerNumber(Self.lightWord(look.ev), on: look.ev != 0, what: "Light") {
                                     look.ev = 0
                                 }
@@ -1030,6 +1038,40 @@ struct ContentView: View {
             }
         }
     }
+    /// (8 Dec, Pulkit: "once i press the shutter, you can start shooting by yourself in your sequence") with the phone
+    /// on a stand: HDR off, every film on what the camera sees (a test sheet); HDR on, the same; then HDR as it was.
+    /// Each sheet lands in Gallery and Photos, titled with its HDR state.
+    private func runDevSession() {
+        guard !devRunning, !testing else { return }
+        devRunning = true; testing = true
+        let was = hdrPicture
+        Haptics.compare()
+        say("Developer session: hold still, about 40 seconds")
+        Task {
+            for on in [false, true] {
+                await MainActor.run { hdrPicture = on; cam.reconfigure() }
+                try? await Task.sleep(nanoseconds: 3_000_000_000)        // the camera restarts and settles its exposure
+                let real = await MainActor.run { cam.hdr }
+                let title = "Dev session, HDR \(on ? (real ? "on" : "asked, not available") : "off"), \(camera.name)"
+                let sheet = await TestSheet.make(cam: cam, current: film, title: title)
+                await MainActor.run {
+                    cam.renderer?.film = film
+                    if let sheet {
+                        shots.addPhoto(sheet, film: "test sheet")
+                        Recorder.saveToPhotos(image: sheet) { _ in }
+                    }
+                    say("HDR \(on ? "on" : "off") sheet done")
+                }
+                try? await Task.sleep(nanoseconds: 800_000_000)
+            }
+            await MainActor.run {
+                hdrPicture = was; cam.reconfigure()
+                testing = false; devRunning = false
+                Haptics.notch()
+                say("Developer session done: 2 sheets in Gallery and Photos")
+            }
+        }
+    }
     private func pauseTap() {
         guard recording else { return }
         paused.toggle()
@@ -1132,6 +1174,26 @@ struct ContentView: View {
                 .buttonStyle(GlassPress())
                 .morph("fps", sideNS)
                 .accessibilityLabel("Film speed \(fps) frames a second. Press for the next speed")
+                .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+                // (8 Dec, Pulkit: "give me a hdr on off button on main screen") the same circle as the film speed; orange when
+                // the camera really gives the HDR picture
+                Button {
+                    hdrPicture.toggle(); cam.reconfigure(); tick()
+                    say(hdrPicture ? "HDR on" : "HDR off")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        if hdrPicture && !cam.hdr { say("This camera has no HDR at this size") }
+                    }
+                } label: {
+                    Text("HDR").font(.system(size: 12, weight: .bold)).kerning(0.2)
+                        .foregroundStyle(cam.hdr ? R8.accent : R8.text.opacity(0.55))
+                        .frame(width: R8.round, height: R8.round)
+                        .barGlass(Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(GlassPress())
+                .disabled(devRunning)
+                .accessibilityLabel(cam.hdr ? "HDR picture on" : "HDR picture off")
+                .accessibilityHint("Press to turn HDR \(hdrPicture ? "off" : "on")")
                 .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
                 quick(1, label: "Colour of the light", value: ["Auto", "Sun", "Cloud", "Lamp"][min(max(whiteBalance, 0), 3)]) {
                     whiteBalance = (whiteBalance + 1) % 4
@@ -3555,6 +3617,8 @@ struct ContentView: View {
             step(timerSecs)
             return
         }
+        // (8 Dec) developer session: one press, and the app shoots its own sequence
+        if devSession && !recording && !bursting && !switching && !developing { runDevSession(); return }
         if !shootHintSeen { withAnimation(.easeOut(duration: 0.3)) { shootHintSeen = true } }
         if burstFired { burstFired = false; return }          // the finger lifting after a burst is not a photo
         if bursting { return }
