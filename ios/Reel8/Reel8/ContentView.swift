@@ -413,10 +413,8 @@ struct ContentView: View {
         .onChange(of: phase) { _, p in
             if p == .active { cam.start(); Recorder.checkRoom() } else if p == .background { stopIfRecording(); cam.stop() }
         }
-        // (7 Dec, Pulkit: "the collapse should uncollapse as soon as you show any activity on the screen") any touch
-        // anywhere opens the folded side buttons and starts their wait again
-        // Watched on the window itself, so it never takes a touch from a button, a swipe or a scroll.
-        .background(TouchWatcher(touch: touchSeen))
+        // (8 Dec, Pulkit: "open only when I tap them") a touch elsewhere on the screen no longer opens the folded side
+        // buttons; only a tap on the folded button itself does (TouchWatcher kept for later)
         .overlay { if gearAsk { gearAskPanel } }
     }
 
