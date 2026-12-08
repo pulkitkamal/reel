@@ -1960,7 +1960,7 @@ struct ContentView: View {
         let done: () -> Void = { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } }
         return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
                          shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
-                         recipeTitle: "\(camera.name) + \(film.name.prefix(1).uppercased() + film.name.dropFirst())", canUndo: !lookUndo.isEmpty, onUndo: { undoLook() })
+                         recipeTitle: "\(camera.name) + \(film.name.prefix(1).uppercased() + film.name.dropFirst())", canUndo: !lookUndo.isEmpty, onUndo: { undoSetting() })
     }
     private var testSheetAction: (() -> Void)? {
         guard Self.oneMode else { return nil }
@@ -3128,7 +3128,7 @@ struct ContentView: View {
         }
         lastUndoMark = Date()
     }
-    private func undoLook() {
+    private func undoSetting() {
         guard let prev = lookUndo.popLast() else { return }
         undoing = true
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { look = prev }
