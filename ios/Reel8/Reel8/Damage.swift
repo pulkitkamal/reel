@@ -23,7 +23,9 @@ final class Damage {
         let dustOdds: [Float] = [0.7, 0.5, 0.3, 0.2]
         for i in 0..<4 {                         // light hairs and specks: between one and two per frame on Super 8
             let on = rr() < dustOdds[i] * amount, t = rr()
-            let cell: Float = t < 0.5 ? floor(rr() * 14) : t < 0.86 ? 14 + floor(rr() * 12) : 26 + floor(rr() * 6)
+            // (9 Dec, Pulkit: "why do we have same dust everywhere") 64 real marks cut from film-dust footage: 16 fibres, 24
+            // clumps, 24 specks. Real Super 8 dust is mostly specks, so: specks half the time, clumps a third, fibres the rest.
+            let cell: Float = t < 0.15 ? floor(rr() * 16) : t < 0.5 ? 16 + floor(rr() * 24) : 40 + floor(rr() * 24)
             dp[i * 4] = 0.03 + rr() * 0.94; dp[i * 4 + 1] = 0.03 + rr() * 0.94; dp[i * 4 + 2] = rr() * 6.283; dp[i * 4 + 3] = 0.75 + rr() * 0.6
             dq[i * 4] = cell; dq[i * 4 + 1] = on ? 0.5 + rr() * 0.5 : 0
         }

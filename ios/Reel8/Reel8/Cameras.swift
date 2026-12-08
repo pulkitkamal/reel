@@ -61,7 +61,7 @@ enum Cameras {
                sharp: false, fps: 24, films: ["400H", "CORTADO", "P400"]),
         // Disposable: cheap plastic 35mm; grainy, dark corners, soft edges, colour fringes, punchy
         ReelCamera(id: "disposable", name: "Disposable", about: "A cheap throwaway camera. Grain and dark corners.", icon: "camera",
-               vals: ["gr": 40, "co": 35, "ls": 25, "lf": 20, "pc": 20, "wo": -100, "fl": -100, "du": -50],
+               vals: ["gr": 40, "co": 35, "ls": 25, "lf": 20, "pc": 20, "wo": -100, "fl": -100, "du": -85],   // (9 Dec, Pulkit) dust almost none, as Instant and Plastic
                sharp: false, fps: 24, films: ["GOLD", "C200", "P800"]),
         // MiniDV: 2000s tape video; no grain, steady, crisp edges with halos, colour smear
         ReelCamera(id: "minidv", name: "MiniDV", about: "2000s tape video. Crisp and steady.", icon: "video",
