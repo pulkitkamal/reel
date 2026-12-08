@@ -24,6 +24,7 @@ final class FilmRenderer {
     let device: MTLDevice
     private let queue: MTLCommandQueue
     private var cache: CVMetalTextureCache?
+    private var cacheKind = "", cacheUses = 0         // (8 Dec) what the cache last held, and how many pictures since it was emptied
     private let gpu: WebGPU
     private let ingestPSO: MTLRenderPipelineState
     private let presentPSO: MTLRenderPipelineState
@@ -354,8 +355,20 @@ final class FilmRenderer {
         func upload() -> Bool {
             guard yRef == nil else { return true }
             guard let cache else { return false }
-            CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, ten ? .r16Unorm : .r8Unorm, CVPixelBufferGetWidthOfPlane(pb, 0), CVPixelBufferGetHeightOfPlane(pb, 0), 0, &yRef)
-            CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, ten ? .rg16Unorm : .rg8Unorm, CVPixelBufferGetWidthOfPlane(pb, 1), CVPixelBufferGetHeightOfPlane(pb, 1), 1, &cRef)   // plane 1: the colour
+            // (8 Dec, stress test: crashed after 340 rounds, starting a clip, inside the system's texture cache, on the
+            // colour plane) only a two-plane camera picture is read, every result is checked, and the cache lets go of old
+            // pictures now and then and whenever the picture's size or kind changes: after many camera changes it was
+            // holding pictures from camera setups that no longer existed
+            guard CVPixelBufferGetPlaneCount(pb) >= 2 else { return false }
+            let w0 = CVPixelBufferGetWidthOfPlane(pb, 0), h0 = CVPixelBufferGetHeightOfPlane(pb, 0)
+            let w1 = CVPixelBufferGetWidthOfPlane(pb, 1), h1 = CVPixelBufferGetHeightOfPlane(pb, 1)
+            guard w0 > 0, h0 > 0, w1 > 0, h1 > 0 else { return false }
+            let kind = "\(pf)-\(w0)x\(h0)"
+            cacheUses += 1
+            if kind != cacheKind || cacheUses >= 90 { CVMetalTextureCacheFlush(cache, 0); cacheKind = kind; cacheUses = 0 }
+            guard CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, ten ? .r16Unorm : .r8Unorm, w0, h0, 0, &yRef) == kCVReturnSuccess,
+                  CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, ten ? .rg16Unorm : .rg8Unorm, w1, h1, 1, &cRef) == kCVReturnSuccess   // plane 1: the colour
+            else { yRef = nil; cRef = nil; return false }
             guard let yR = yRef, let cR = cRef, let yT = CVMetalTextureGetTexture(yR), let cT = CVMetalTextureGetTexture(cR) else { return false }
             let src = gpu.target("SRC", srcW, srcH)
             let rp = MTLRenderPassDescriptor()
