@@ -32,6 +32,8 @@ struct ContentView: View {
     @State private var flashOpen = false                // (7 Dec) the flash button stretched into its three choices
     @State private var sideOpen = true                  // (7 Dec) the side buttons, open or folded into one
     @State private var sideTimer: DispatchWorkItem?
+    @State private var waysOpen = true                  // (8 Dec, Pulkit: "only that slider should open") the right column folds on its own
+    @State private var waysTimer: DispatchWorkItem?
     @AppStorage("fpsNow") private var fps = 18          // (5 Dec) kept between launches: each camera sets its own
     // (5 Dec) cameras: the one in use, the viewfinder's slide while swiping to the next, the shelf
     @AppStorage("cam") private var camID = "reel"
@@ -1632,6 +1634,14 @@ struct ContentView: View {
         .accessibilityHint("Shows picture shape, film speed, light colour, exposure lock and flash")
     }
     private func touchSeen(_ began: Bool) { if !began || !sideOpen { sideWake() } }
+    /// the ways to shoot (right column): opened and kept awake by its own touches only, apart from the camera settings
+    private func waysWake() {
+        if !waysOpen { tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { waysOpen = true } }
+        waysTimer?.cancel()
+        let w = DispatchWorkItem { withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) { waysOpen = false } }
+        waysTimer = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: w)
+    }
     private func sideWake() {
         if !sideOpen { tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { sideOpen = true } }
         sideTimer?.cancel()
@@ -2772,7 +2782,7 @@ struct ContentView: View {
     private var waysColumn: some View {
         // (7 Dec, Pulkit: "should this auto collapse" — yes) it folds with the left stack: after a few seconds with no touch,
         // and while filming, only the chosen way shows; any touch on the screen opens it again
-        let open = sideOpen && !recording
+        let open = waysOpen && !recording
         let ways = open ? waysShown : waysShown.filter { $0.id == easyStyle }
         return VStack(spacing: 4) {
             ForEach(Array(ways.enumerated()), id: \.element.id) { i, w in
@@ -2785,8 +2795,8 @@ struct ContentView: View {
                     .contentShape(Rectangle())
                     .onTapGesture {
                         guard !recording, !bursting else { say("Stop recording to change how you shoot."); return }
-                        if !open { sideWake(); return }               // folded: the first tap opens it
-                        pickStyle(w); sideWake()
+                        if !open { waysWake(); return }               // folded: the first tap opens it
+                        pickStyle(w); waysWake()
                     }
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
                     // (7 Dec, the next round) the first time, each sign says its name beside it for a few seconds
@@ -2810,7 +2820,7 @@ struct ContentView: View {
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 6)
             .onChanged { v in
-                sideWake()
+                waysWake()
                 guard open, !recording, !bursting, !ways.isEmpty else { return }
                 let i = min(max(Int(v.location.y / 40), 0), ways.count - 1)
                 if i != wayScrub { withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) { wayScrub = i }; Haptics.tick() }
@@ -2818,18 +2828,19 @@ struct ContentView: View {
             .onEnded { _ in
                 if let i = wayScrub, ways.indices.contains(i), ways[i].id != easyStyle { pickStyle(ways[i]) }
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { wayScrub = nil }
-                sideWake()
+                waysWake()
             })
         .padding(4)
         .containerGlass(Capsule())
         .onAppear {
             fitWay()
+            waysWake()                                    // shown open at first, then folds after its wait, as the left one does
             guard !waysHinted else { return }
             waysHinted = true
-            sideWake()
+            waysWake()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 withAnimation(.easeOut(duration: 0.3)) { wayNamesShown = true }
-                sideWake()
+                waysWake()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { withAnimation(.easeIn(duration: 0.4)) { wayNamesShown = false } }
             }
         }
