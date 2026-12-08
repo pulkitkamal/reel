@@ -330,13 +330,19 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         float3 e = clamp(float3(yy + 1.4746 * c2.y, yy - 0.16455 * c2.x - 0.57135 * c2.y, yy + 1.8814 * c2.x), 0.0, 1.0);
         const float a = 0.17883277, b = 0.28466892, cc = 0.55991073;
         float3 lin = select((exp((e - cc) / a) + b) / 12.0, e * e / 3.0, e <= 0.5);
-        lin = lin / 0.2647;                                              // HLG's paper white (75% signal) = 1
+        // (8 Dec, Pulkit's HDR pairs against his iPhone shots: faces and walls 250 where the iPhone had 215-232, a lit
+        // building across the road 224 where the iPhone had 111) HLG's 75% now lands at half, not at white: about a stop lower
+        lin = lin / 0.53;
         const float3x3 m = float3x3(float3(1.6605, -0.1246, -0.0182), float3(-0.5876, 1.1329, -0.1006), float3(-0.0728, -0.0083, 1.1187));
         lin = max(m * lin, 0.0);
-        // shoulder: straight up to 0.7, then the rest of the range (up to about 3.8x white) rolls into 0.7..1
-        float k = 0.7;
+        // shoulder: straight up to 0.45, then everything brighter (a window, the sky, up to about 7x) eases slowly into
+        // 0.45..1, so a scene outside a window keeps its detail instead of going white
+        float k = 0.45;
         float3 over = max(lin - k, 0.0);
-        lin = min(lin, k) + (1.0 - k) * (over / (over + (1.0 - k)));
+        lin = min(lin, k) + (1.0 - k) * (over / (over + 1.6 * (1.0 - k)));
+        // a little light in the blacks, as the phone's own picture has: the sofa and dark clothes kept detail on the
+        // iPhone and went solid black here
+        lin = lin * 0.994 + 0.006;
         float3 g = pow(clamp(lin, 0.0, 1.0), 1.0 / 2.2);               // as the plain picture arrives: gamma, 0..1
         return float4(g, 1.0);
     }

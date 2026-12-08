@@ -158,6 +158,12 @@ final class CameraModel: NSObject, ObservableObject,
         let ten = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, eight = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange   // as Safari on iPhone
         let canTen = videoOut.availableVideoPixelFormatTypes.contains(ten)
         hlg = (pick?.hlg ?? false) && canTen
+        // (8 Dec) the HDR picture: the camera aims half a stop darker, so bright windows keep more; the conversion lifts the rest
+        if (try? dev.lockForConfiguration()) != nil {
+            let bias: Float = hlg ? -0.5 : 0
+            dev.setExposureTargetBias(min(max(bias, dev.minExposureTargetBias), dev.maxExposureTargetBias), completionHandler: nil)
+            dev.unlockForConfiguration()
+        }
         let fmt: OSType = hlg ? ten : (videoOut.availableVideoPixelFormatTypes.contains(eight) ? eight : videoOut.availableVideoPixelFormatTypes.first ?? eight)
         videoOut.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: fmt]
         if let c = videoOut.connection(with: .video) {
