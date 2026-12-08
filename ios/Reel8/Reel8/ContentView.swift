@@ -374,12 +374,7 @@ struct ContentView: View {
             if flashMode == 2 { flashMode = 0 }          // the light is never left on from the last time the app was open
             push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape); cam.setFPS(fps); Recorder.checkRoom()
             // (8 Dec) mina's colour moved into the film itself: the sliders Pulkit set by hand go back to 0, once, so it is not doubled
-            if !UserDefaults.standard.bool(forKey: "ownColourMoved.400H") {
-                UserDefaults.standard.set(true, forKey: "ownColourMoved.400H")
-                if film.id == "400H", abs(look.cyan - 0.72) < 0.02, abs(look.magenta - 0.52) < 0.02 {
-                    look.cyan = 0; look.magenta = 0; look.yellow = 0; look.filter = 0; look.lab.punch = 0
-                }
-            }
+            moveMinaColour()
             print("Reel8 now: camera \(camID), film \(film.id) (\(film.name)), look \(lookRecipeNow?.name ?? "none"), values \(RecipeCode.values(look).sorted { $0.key < $1.key })")   // (8 Dec) what is on, for turning Pulkit's changes into defaults
         }
         .onChange(of: look) { _, l in
@@ -395,6 +390,7 @@ struct ContentView: View {
         }
         .onChange(of: look.autoExposure) { _, on in cam.setAutoExposure(on) }
         .onChange(of: filmIndex) { _, i in
+            moveMinaColour()
             push(); UserDefaults.standard.set(i, forKey: "film"); cam.showFilm(i)
             filmFade = 0.4; withAnimation(.easeOut(duration: 0.35)) { filmFade = 0 }     // the new film's look fades in
         }
@@ -3523,6 +3519,16 @@ struct ContentView: View {
                 }
         }
         .frame(height: 56, alignment: .bottom)
+    }
+    /// (8 Dec) mina's colour moved into the film itself: the sliders Pulkit set by hand on Reel 8 + mina go back to 0, once,
+    /// the first time that pair is on, so the colour is not doubled. (The first try ran only at launch, when mocha was on.)
+    private func moveMinaColour() {
+        let key = "ownColourMoved2.400H"
+        guard !UserDefaults.standard.bool(forKey: key), Films.all.indices.contains(filmIndex), Films.all[filmIndex].id == "400H", camID == "reel" else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        if abs(look.cyan - 0.72) < 0.02, abs(look.magenta - 0.52) < 0.02 {
+            look.cyan = 0; look.magenta = 0; look.yellow = 0; look.filter = 0; look.lab.punch = 0
+        }
     }
     /// (8 Dec, Pulkit: "on reel 8 <> mina I press reset, why am I taken to plastic cam <> islands?") Reset never changes
     /// the camera or the film you are on. With a look on: the look's own settings, on this camera's body. With no look:
