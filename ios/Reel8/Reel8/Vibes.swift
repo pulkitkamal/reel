@@ -20,7 +20,7 @@ enum Vibes {
         // (8 Dec) while 16mm is put away, its looks (Blue hour, Cool day, Silver, Violet city, Documentary, Duluth, Umbra)
         // run on the Reel 8 camera: same film, numbers and grade; no 16mm border or 16mm grain
         let cam = Cameras.usable.contains { $0.id == cam } ? cam : "reel"
-        Vibe(recipe: Recipe(id: UUID(uuidString: "5EE18000-0000-4000-8000-" + String(format: "%012d", n)) ?? UUID(), name: name, film: film, vals: vals, cam: cam),
+        return Vibe(recipe: Recipe(id: UUID(uuidString: "5EE18000-0000-4000-8000-" + String(format: "%012d", n)) ?? UUID(), name: name, film: film, vals: vals, cam: cam),
              about: about, colours: [a, b], icon: icons[n - 1])
     }
     // A vibe's numbers replace the camera's own, so the 16mm ones carry 16mm's steadiness with them (wobble -60,
