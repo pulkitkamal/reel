@@ -56,6 +56,7 @@ struct ContentView: View {
     @AppStorage("devSession") private var devSession = false     // (8 Dec) the shutter runs the developer session
     @State private var devRunning = false
     @AppStorage("stressTest") private var stressTest = false     // (8 Dec) the shutter starts the stress test
+    @AppStorage("realismCheck") private var realismCheck = false // (8 Dec) the shutter runs the realism check
     @State private var stressRunning = false
     @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
     @State private var shapeWord = false                        // "shape" beside the picture's shape, the same way
@@ -1143,6 +1144,69 @@ struct ContentView: View {
             UserDefaults.standard.set(auto, forKey: "autoPhotos")
             stressRunning = false
             say("Stress test stopped after \(n) rounds, no crash")
+        }
+    }
+    /// (8 Dec) The realism check: with the phone on a stand, every camera in turn takes three frames of the same view, a third
+    /// of a second apart. They are laid out on one sheet, a row per camera, saved to Gallery and Photos. The frames are measured
+    /// afterwards (tools/realism.py): grain, dark corners, softness, colour, and between the three frames wobble and flicker.
+    private func runRealism() {
+        guard !devRunning else { return }
+        devRunning = true; testing = true
+        let was = camera
+        Haptics.compare()
+        say("Realism check: hold still, about a minute")
+        Task { @MainActor in
+            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            // each frame is kept small and packed at once (24 full-size frames would fill the phone's memory)
+            func frame() async -> UIImage? {
+                let im: UIImage? = await withCheckedContinuation { k in
+                    if let r = cam.renderer { r.takePhoto { k.resume(returning: $0) } } else { k.resume(returning: nil) }
+                }
+                guard let im, im.size.width > 0 else { return nil }
+                let sc = min(1, 1200 / max(im.size.width, im.size.height))
+                let fm = UIGraphicsImageRendererFormat(); fm.scale = 1; fm.opaque = true
+                let small = UIGraphicsImageRenderer(size: CGSize(width: im.size.width * sc, height: im.size.height * sc), format: fm).image { _ in
+                    im.draw(in: CGRect(x: 0, y: 0, width: im.size.width * sc, height: im.size.height * sc))
+                }
+                return small.jpegData(compressionQuality: 0.95).flatMap { UIImage(data: $0) }
+            }
+            var rows: [(String, [UIImage])] = []
+            for c in Cameras.usable {
+                setCamera(c); await wait(0.6)
+                var guardN = 0
+                while switching && guardN < 40 { await wait(0.1); guardN += 1 }
+                await wait(1.8)                                        // the camera settles its exposure
+                var three: [UIImage] = []
+                for _ in 0..<3 { if let f = await frame() { three.append(f) }; await wait(0.33) }
+                rows.append((c.name, three))
+                say("\(c.name) done")
+            }
+            setCamera(was); await wait(0.6)
+            let sheet = Self.realismSheet(rows)
+            if let sheet { shots.addPhoto(sheet, film: "test sheet"); Recorder.saveToPhotos(image: sheet) { _ in } }
+            testing = false; devRunning = false
+            Haptics.notch()
+            say(sheet == nil ? "Realism check: could not make the sheet" : "Realism check done: sheet in Gallery and Photos")
+        }
+    }
+    /// a row per camera: its name, then its three frames, each fitted in a 600 x 800 cell on black
+    static func realismSheet(_ rows: [(String, [UIImage])]) -> UIImage? {
+        guard !rows.isEmpty else { return nil }
+        let cw: CGFloat = 600, ch: CGFloat = 800, lab: CGFloat = 60, pad: CGFloat = 10
+        let size = CGSize(width: pad + 3 * (cw + pad), height: pad + CGFloat(rows.count) * (lab + ch + pad))
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: f).image { c in
+            UIColor.black.setFill(); c.fill(CGRect(origin: .zero, size: size))
+            for (r, row) in rows.enumerated() {
+                let y = pad + CGFloat(r) * (lab + ch + pad)
+                (row.0 as NSString).draw(at: CGPoint(x: pad, y: y + 12), withAttributes: [.font: UIFont.systemFont(ofSize: 32, weight: .semibold), .foregroundColor: UIColor.white])
+                for (i, im) in row.1.prefix(3).enumerated() {
+                    let cell = CGRect(x: pad + CGFloat(i) * (cw + pad), y: y + lab, width: cw, height: ch)
+                    let k = min(cw / max(im.size.width, 1), ch / max(im.size.height, 1))
+                    let w = im.size.width * k, h = im.size.height * k
+                    im.draw(in: CGRect(x: cell.midX - w / 2, y: cell.midY - h / 2, width: w, height: h))
+                }
+            }
         }
     }
     private func pauseTap() {
@@ -3676,6 +3740,8 @@ struct ContentView: View {
         // (8 Dec, Pulkit: "a simulation of people running into bugs") stress test: one press, and the app works itself hard
         // until the switch is turned off or the shutter is pressed again
         if stressTest && !timed && !developing { if stressRunning { stressRunning = false; say("Stress test stopping") } else { runStress() }; return }
+        // (8 Dec, Pulkit: "a simulation for testing the realism of our camera presets") one press: every camera, the same view
+        if realismCheck && !timed && !developing && !recording && !devRunning && !stressRunning { runRealism(); return }
         // (8 Dec) developer session: one press, and the app shoots its own sequence
         if devSession && !stressRunning && !recording && !bursting && !switching && !developing { runDevSession(); return }
         if !shootHintSeen { withAnimation(.easeOut(duration: 0.3)) { shootHintSeen = true } }

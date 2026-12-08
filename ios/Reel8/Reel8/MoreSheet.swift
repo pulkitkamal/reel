@@ -29,6 +29,7 @@ struct MoreSheet: View {
     @AppStorage("zebraOn") private var zebraOn = false        // (7 Dec, quality of life) blown-out whites flicker on the screen
     @AppStorage("hdrPicture") private var hdrPicture = false
     @AppStorage("stressTest") private var stressTest = false   // (8 Dec) the shutter starts the stress test
+    @AppStorage("realismCheck") private var realismCheck = false   // (8 Dec) the shutter runs the realism check
     @AppStorage("devSession") private var devSession = false   // (8 Dec) the shutter runs the developer session   // (8 Dec) test: the camera's 10-bit HDR picture
     @AppStorage("camPageOn") private var camPageOn = true     // (8 Dec, Pulkit) either page of the card can be turned off, not both
     @AppStorage("looksPageOn") private var looksPageOn = true
@@ -388,6 +389,9 @@ struct MoreSheet: View {
                     .disabled(recording)
                 divider
                 switchRow("Stress test", $stressTest).tint(R8.accent)
+                    .disabled(recording)
+                divider
+                switchRow("Realism check", $realismCheck).tint(R8.accent)
                     .disabled(recording)
             }
             // the credit must stay in sight (CC BY-SA): the films' own line sat on the Camera tab, which is gone (5 Dec)
