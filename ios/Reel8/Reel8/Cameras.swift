@@ -38,7 +38,7 @@ enum Cameras {
                // (8 Dec, Pulkit's 16mm clip measured: grain a third of real 16mm's once the video was squeezed, corners down to a
                // sixth of the middle's brightness where a 16mm lens loses about half a stop) more grain, much lighter corners
                // (8 Dec, "make it 9.5") the film gate's soft rounded edge, as Super 8 has it
-               vals: ["gr": -10, "du": -44, "wo": -60, "fl": -90, "co": -60, "bd": 1], sharp: true, fps: 24,
+               vals: ["gr": 20, "du": -44, "wo": -60, "fl": -90, "co": -60, "bd": 1], sharp: true, fps: 24,   // (8 Dec) grain -10 measured only 15% up: +20
                films: ["VERITA", "500T", "EKTAR", "BW"]),
         // Plastic camera (Holga 120N: one plastic lens, 60mm, marked f/8, on 56 mm film). A stills camera, so nothing moves:
         //   wobble and flicker off (-100). The frame is about ten times wider than Super 8: grain and dust nearly gone (-90).
@@ -85,7 +85,7 @@ enum CameraStore {
     struct Kept { var look: Look; var films: String; var film: String; var fps: Int; var sharp: Bool }
     private static let d = UserDefaults.standard
     /// raised whenever the cameras' starting looks change, so a camera saved with older numbers takes the new ones (its films stay)
-    static let presets = 3            // (8 Dec) 3: the new 16mm (grain, corners, gate)
+    static let presets = 4            // (8 Dec) 3: the new 16mm (grain, corners, gate); 4: 16mm grain +20
     static func isCurrent(_ id: String) -> Bool { d.integer(forKey: "camPreset." + id) == presets }
     static func markCurrent(_ id: String) { d.set(presets, forKey: "camPreset." + id) }
 

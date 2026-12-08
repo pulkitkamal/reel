@@ -550,6 +550,8 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         // the grain peaked at mid grey and stayed strong far into the light. On a print the light parts are the cleanest.
         // Now it is strongest in the lower middle (about 30% grey) and fades well before the light parts.
         float3 A = (pow(v, float3(0.5)) * 2.8) * pow(float3(1.0) - v, float3(1.2));
+        // (8 Dec) where a camera asks for it (uLab5.y, 16mm), the bright parts keep some grain, fading only at the very top
+        A = fast::max(A, float3(v_179.uLab5.y) * (float3(1.0) - smoothstep(float3(0.9), float3(1.0), v)));
         float3 a = fast::clamp((((float3(1.0) - (v * 2.0)) * v_179.uGskew) / sqrt((v * (float3(1.0) - v)) + float3(0.0199999995529651641845703125))) / float3(5.5), float3(-0.300000011920928955078125), float3(0.300000011920928955078125));
         nn = (nn + (a * ((nn * nn) - float3(1.0)))) / sqrt(float3(1.0) + ((a * 2.0) * a));
         g += (((nn * A) * v_179.uGrain) * v_179.uGk);
@@ -751,7 +753,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         bool wide = W > H;
         float2 gq = wide ? float2(Pg.y, Pg.x) : Pg;
         float2 gdim = wide ? float2(H, W) : float2(W, H);
-        float gs = gdim.x / 1024.0;                              // screen dots for each dot of the gate picture
+        float gs = gdim.x / 1024.0 * (v_179.uLab5.z > 0.01 ? v_179.uLab5.z : 1.0);   // screen dots per gate dot; under 1 draws the border thinner (16mm)
         float2 gu = gq / gs;
         float2 gtot = gdim / gs;
         // which way round the picture sits changes with each clip (uLab3.y: 0 to 3)

@@ -706,7 +706,10 @@ final class FilmRenderer {
         let labK = max(1, Float(min(pw, ph)) / 520)
         U["uLab4"] = .v([max(0, min(1, lb.edge)) * 3.5, 2.5 * labK, max(0, min(1, lb.smear)), labK])   // VHS edge outline and colour smear
         // (8 Dec) skin guard: in the two cool looks a face in shade may go cool, never violet (web_film.msl)
-        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, 0, 0, 0])
+        // (8 Dec, 16mm measured: no grain left on white walls, and the gate's border as thick as Super 8's on a frame 1.8x as
+        // wide) y: grain kept in the bright parts, z: the gate's border drawn thinner, both for 16mm only
+        let is16 = UserDefaults.standard.string(forKey: "cam") == "16mm"
+        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, 0])
         U["uGs"] = .f(GM.gs * gpx)
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
