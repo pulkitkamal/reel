@@ -85,10 +85,10 @@ struct ShotsGallery: View {
             if filtering { Button(role: .destructive) { clearFilters() } label: { Label("Show everything", systemImage: "xmark") } }
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
+                .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(filtering || oldestFirst ? R8.accent : R8.text)
-                .modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
+                .frame(width: 46, height: R8.round).contentShape(Rectangle())
         }
-        .padding(.trailing, 2)
         .accessibilityLabel(filtering ? "Sort and filter, some shots hidden" : "Sort and filter")
     }
     // (6 Dec, Pulkit: his wife found choosing and sharing hard) words, not icons; hold a shot to start; drag across shots
@@ -97,6 +97,11 @@ struct ShotsGallery: View {
     @State private var dragSide: Bool?                       // nil until the finger shows a sideways drag (pick) or not (scroll)
     @State private var dragSeen: Set<UUID> = []
     @State private var justHeld: UUID?
+    @State private var titleGone = false                     // (8 Dec) the big title has scrolled under the top row
+    private func pillIcon(_ name: String) -> some View {
+        Image(systemName: name).font(.system(size: 16, weight: .medium)).foregroundStyle(R8.text)
+            .frame(width: 46, height: R8.round).contentShape(Rectangle())
+    }
     private func wordPill(_ title: String, tint: Color = R8.text) -> some View {
         Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(tint)
             .padding(.horizontal, 16).frame(height: R8.round).containerGlass(Capsule())
@@ -214,17 +219,13 @@ struct ShotsGallery: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                HStack(alignment: .center) {                  // (4 Dec) round buttons sit level with the title block
+                // (8 Dec, Pulkit: "our gallery looks cluttered", after Claude's Projects screen) one quiet row: back on the
+                // left, one pill on the right holding add a photo, recently deleted, sort and filter, and select; the big title
+                // sits under it and folds into this row as the shots scroll up
+                HStack(alignment: .center) {
                     Button { dismiss() } label: { Image(systemName: "chevron.left").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true)) }
                         .accessibilityLabel("Back")
-                        .padding(.trailing, 6)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Gallery").font(.title2.weight(.semibold))
-                        Text(selecting ? (picked.isEmpty ? "Tap or drag across shots" : "\(picked.count) selected")
-                                       : (shots.list.isEmpty ? "Nothing yet" : filtering ? "\(shown.count) of \(shots.list.count) shots" : (shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots") + (todayCount > 0 ? " · \(todayCount) today" : "") + (space.isEmpty ? "" : " · \(space)")))
-                            .font(.footnote).foregroundStyle(selecting && !picked.isEmpty ? R8.accent : R8.text.opacity(0.55))
-                    }
-                    Spacer()
+                    Spacer(minLength: 8)
                     if selecting {
                         let all = !shown.isEmpty && picked.count == shown.count
                         Button { withAnimation(.snappy(duration: 0.15)) { picked = all ? [] : Set(shown.map { $0.id }) } } label: { wordPill(all ? "Select none" : "Select all") }
@@ -232,34 +233,48 @@ struct ShotsGallery: View {
                         Button { stopSelecting() } label: { wordPill("Cancel", tint: R8.accent) }
                             .buttonStyle(GlassPress())
                     } else {
-                        // (4 Dec) bring in a photo from your library; it gets the film that is chosen on the camera
-                        // (7 Dec, quality of life) it says what it does: "Import", not a bare plus
-                        // (7 Dec, Pulkit's screenshot: "Im-port" broke over two lines) a round button like the filter, its sign
-                        // in orange; the empty gallery still says "Import a photo" in words
-                        PhotosPicker(selection: $picked1, matching: .images) {
-                            Group {
-                                if importing { ProgressView().tint(R8.text) } else { Image(systemName: "photo.badge.plus").foregroundStyle(R8.accent) }
+                        HStack(spacing: 0) {
+                            PhotosPicker(selection: $picked1, matching: .images) {
+                                Group {
+                                    if importing { ProgressView().tint(R8.text) } else { Image(systemName: "photo.badge.plus").foregroundStyle(R8.text) }
+                                }
+                                .font(.system(size: 16, weight: .medium)).frame(width: 46, height: R8.round).contentShape(Rectangle())
                             }
-                            .modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
-                        }
-                        .disabled(importing)
-                        .padding(.trailing, 2)
-                        .accessibilityLabel("Bring in a photo from your library")
-                        if !shots.gone.isEmpty {
-                            Button { showGone = true } label: {
-                                Image(systemName: "trash").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
+                            .disabled(importing)
+                            .accessibilityLabel("Bring in a photo from your library")
+                            if !shots.gone.isEmpty {
+                                Button { showGone = true } label: { pillIcon("trash") }
+                                    .accessibilityLabel("Recently deleted, \(shots.gone.count)")
                             }
-                            .accessibilityLabel("Recently deleted, \(shots.gone.count)")
+                            if !shots.list.isEmpty { filterMenu }
+                            if !shots.list.isEmpty {
+                                Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { pillIcon("checkmark.circle") }
+                                    .accessibilityLabel("Select shots")
+                            }
                         }
-                        if !shots.list.isEmpty { filterMenu }
-                        if !shots.list.isEmpty {
-                            Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { wordPill("Select") }
-                                .buttonStyle(GlassPress())
-                        }
+                        .padding(.horizontal, 4)
+                        .containerGlass(Capsule())
                     }
+                }
+                .overlay {                                          // the title, small, once the big one has scrolled away
+                    Text("Gallery").font(.headline).opacity(titleGone && !selecting ? 1 : 0).allowsHitTesting(false)
+                        .animation(.easeOut(duration: 0.18), value: titleGone)
                 }
                 .padding(.horizontal, R8.side).padding(.top, 16).padding(.bottom, 2)
                 ScrollView {
+                    VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 8) {           // (8 Dec, "increase the space between gallery and 21 shots")
+                        Text("Gallery").font(.largeTitle.weight(.bold))
+                        Text(selecting ? (picked.isEmpty ? "Tap or drag across shots" : "\(picked.count) selected")
+                                       : (shots.list.isEmpty ? "Nothing yet" : filtering ? "\(shown.count) of \(shots.list.count) shots" : (shots.list.count == 1 ? "1 shot" : "\(shots.list.count) shots") + (todayCount > 0 ? " · \(todayCount) today" : "") + (space.isEmpty ? "" : " · \(space)")))
+                            .font(.footnote).foregroundStyle(selecting && !picked.isEmpty ? R8.accent : R8.text.opacity(0.55))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, R8.side).padding(.top, 10).padding(.bottom, 14)
+                    .background(GeometryReader { g in
+                        Color.clear.preference(key: GalleryTitleY.self, value: g.frame(in: .named("galleryScroll")).maxY)
+                    })
+                    Group {
                     if shots.list.isEmpty {
                         VStack(spacing: 0) {                         // (4 Dec) our own empty wall
                             HStack(alignment: .top, spacing: 8) {
@@ -314,7 +329,11 @@ struct ShotsGallery: View {
                         .onPreferenceChange(TileFrames.self) { frames = $0 }
                         .simultaneousGesture(dragPick, including: selecting ? .all : .subviews)
                     }
+                                    }
+                    }
                 }
+                .coordinateSpace(name: "galleryScroll")
+                .onPreferenceChange(GalleryTitleY.self) { y in let g = y < 8; if g != titleGone { titleGone = g } }
                 .mask(VStack(spacing: 0) {                          // fades into black at the top and the foot
                     LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
                     Color.black
@@ -920,4 +939,10 @@ struct PlayerLayerView: UIViewRepresentable {
     }
     func makeUIView(context: Context) -> V { let v = V(); v.pl.player = player; v.pl.videoGravity = .resizeAspect; v.backgroundColor = .black; return v }
     func updateUIView(_ v: V, context: Context) { if v.pl.player !== player { v.pl.player = player } }
+}
+
+/// (8 Dec) where the gallery's big title ends, to fold it into the top row
+private struct GalleryTitleY: PreferenceKey {
+    static var defaultValue: CGFloat = 100
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
