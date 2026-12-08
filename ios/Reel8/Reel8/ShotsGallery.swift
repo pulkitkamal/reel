@@ -878,14 +878,15 @@ struct TrimSheet: View {
                 // travel since it went down is added to where the handle was then; the grip is wider, and the end handle is
                 // the one taken when they touch at the end, the start handle when they touch at the start.
                 handle(edge: .leading).frame(width: hw + 24, height: g.size.height).offset(x: x0 - 12)
-                    .zIndex(start > length * 0.5 ? 2 : 1)
+                    .zIndex(startOnTop ? 2 : 1)
                     .gesture(DragGesture(minimumDistance: 0).onChanged { v in drag(start: true, dx: v.translation.width, w: w) }.onEnded { _ in grab = nil; resume() })
                 handle(edge: .trailing).frame(width: hw + 24, height: g.size.height).offset(x: x1 - hw - 12)
-                    .zIndex(start > length * 0.5 ? 1 : 2)
+                    .zIndex(startOnTop ? 1 : 2)
                     .gesture(DragGesture(minimumDistance: 0).onChanged { v in drag(start: false, dx: v.translation.width, w: w) }.onEnded { _ in grab = nil; resume() })
             }
         }
     }
+    private var startOnTop: Bool { start > length * 0.5 }
     private func handle(edge: HorizontalEdge) -> some View {
         ZStack {
             UnevenRoundedRectangle(topLeadingRadius: edge == .leading ? 10 : 0, bottomLeadingRadius: edge == .leading ? 10 : 0,
@@ -1025,10 +1026,9 @@ struct CropSheet: View {
     @State private var from: CGPoint?
     private var tall: Bool { (im?.size.height ?? 1) >= (im?.size.width ?? 1) }
     /// the shapes, named the way the photo stands: width over height
-    private var shapes: [(String, CGFloat)] {
-        tall ? [("1:1", 1), ("4:5", 4.0 / 5), ("3:4", 3.0 / 4), ("9:16", 9.0 / 16)]
-             : [("1:1", 1), ("5:4", 5.0 / 4), ("4:3", 4.0 / 3), ("16:9", 16.0 / 9)]
-    }
+    private static let tallShapes: [(String, CGFloat)] = [("1:1", CGFloat(1)), ("4:5", CGFloat(0.8)), ("3:4", CGFloat(0.75)), ("9:16", CGFloat(0.5625))]
+    private static let wideShapes: [(String, CGFloat)] = [("1:1", CGFloat(1)), ("5:4", CGFloat(1.25)), ("4:3", CGFloat(4) / CGFloat(3)), ("16:9", CGFloat(16) / CGFloat(9))]
+    private var shapes: [(String, CGFloat)] { tall ? Self.tallShapes : Self.wideShapes }
     var body: some View {
         VStack(spacing: 16) {
             HStack {
@@ -1049,16 +1049,7 @@ struct CropSheet: View {
                 else { ProgressView().tint(R8.accent).frame(maxWidth: .infinity, maxHeight: .infinity) }
             }
             HStack(spacing: 8) {
-                ForEach(shapes.indices, id: \.self) { i in
-                    Button { withAnimation(.snappy(duration: 0.2)) { pick = i; at = CGPoint(x: 0.5, y: 0.5) }; Haptics.tick() } label: {
-                        Text(shapes[i].0).font(.subheadline.weight(.semibold)).foregroundStyle(i == pick ? R8.accent : R8.text)
-                            .frame(maxWidth: .infinity).frame(height: 40)
-                            .background { if i == pick { Capsule().fill(R8.selectedPillColour) } }
-                            .overlay { if i == pick { Capsule().strokeBorder(R8.accent.opacity(0.45), lineWidth: 1) } }
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(GlassPress())
-                }
+                ForEach(0..<4, id: \.self) { i in shapeButton(i) }
             }
             .padding(4).containerGlass(Capsule())
             Text("Drag the photo to choose what stays. Saved as a copy.").font(.footnote).foregroundStyle(R8.text.opacity(0.45))
@@ -1069,6 +1060,17 @@ struct CropSheet: View {
         .presentationDragIndicator(.visible)
         .preferredColorScheme(.dark)
         .task { let u = shot.url; im = await Task.detached(priority: .userInitiated) { ShotPage.screenSized(u) }.value }
+    }
+    private func shapeButton(_ i: Int) -> some View {
+        let on = i == pick
+        return Button { withAnimation(.snappy(duration: 0.2)) { pick = i; at = CGPoint(x: 0.5, y: 0.5) }; Haptics.tick() } label: {
+            Text(shapes[i].0).font(.subheadline.weight(.semibold)).foregroundStyle(on ? R8.accent : R8.text)
+                .frame(maxWidth: .infinity).frame(height: 40)
+                .background { if on { Capsule().fill(R8.selectedPillColour) } }
+                .overlay { if on { Capsule().strokeBorder(R8.accent.opacity(0.45), lineWidth: 1) } }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(GlassPress())
     }
     private func canvas(_ im: UIImage, _ room: CGSize) -> some View {
         let fit: CGSize = Self.fit(im.size, in: room)
