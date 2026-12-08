@@ -340,11 +340,14 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         // eases toward white the way the plain picture's own top does; the brightest the HDR picture holds lands near 0.97
         float Y = dot(lin, float3(0.2126, 0.7152, 0.0722));
         float gy = pow(max(Y, 0.0), 1.0 / 2.2);
-        float gv = gy < 0.5 ? gy : 0.5 + 0.5 * (1.0 - exp(-(gy - 0.5) / 0.5));
+        // (8 Dec, window session: buildings outside half as clear as the plain picture's) the top bends slowly and evenly to
+        // the very brightest the HDR picture holds, so a window several stops over keeps about twice the steps it had
+        float gv = gy < 0.5 ? gy : 0.5 + 0.48 * log(1.0 + 4.0 * (gy - 0.5)) / log(1.0 + 4.0 * 1.44);
         // (8 Dec, session at 2 stops under: whites now matched, but grey 3.5 sat 50 levels under the plain picture's) a lift
         // in the lower middle, nothing at black, nothing at mid-grey and above: the HDR picture's shadows run darker than the plain one's
         const float K = 0.716;
-        if (gv < K) gv += 8.9 * gv * gv * (K - gv) * (K - gv);
+        // (window session: faces came out a third brighter than the plain picture's) the lift is half what the chart asked for
+        if (gv < K) gv += 4.45 * gv * gv * (K - gv) * (K - gv);
         float Yc = pow(gv, 2.2);
         lin *= Yc / max(Y, 1e-5);
         // a bright colour past white (the yellow patch) is scaled down whole instead of mixed toward grey, so it keeps its
