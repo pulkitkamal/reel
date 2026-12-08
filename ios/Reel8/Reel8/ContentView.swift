@@ -3412,11 +3412,7 @@ struct ContentView: View {
             HStack {
                 Text(lookNowName + (lookEdited ? " · edited" : "")).font(.headline)   // (8 Dec) the look stays on when you change it
                 Spacer()
-                Button("Reset") {
-                    if let r = ringItems.first(where: { $0.id == lookNowID })?.recipe { useRecipe(r) }
-                    else if let d = UserDefaults.standard.data(forKey: "mineLook"), let r = try? JSONDecoder().decode(Recipe.self, from: d) { useRecipe(r); recipeNow = "" }
-                    tick()
-                }
+                Button("Reset") { resetTweaks(); tick() }
                 .font(.subheadline.weight(.medium)).foregroundStyle(R8.accent).disabled(recording)
                 Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showTweak = false }; tick() } label: {
                     Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
@@ -3520,6 +3516,26 @@ struct ContentView: View {
                 }
         }
         .frame(height: 56, alignment: .bottom)
+    }
+    /// (8 Dec, Pulkit: "on reel 8 <> mina I press reset, why am I taken to plastic cam <> islands?") Reset never changes
+    /// the camera or the film you are on. With a look on: the look's own settings, on this camera's body. With no look:
+    /// this camera's own starting settings. (Before, with no look it went back to the last saved "Mine", camera and all.)
+    private func resetTweaks() {
+        guard !recording else { return }
+        let start = RecipeCode.apply(camera.vals ?? [:], to: look)
+        if lookNowID != Self.mineKey, let r = ringItems.first(where: { $0.id == lookNowID })?.recipe {
+            let body: Set<String> = ["wo", "fl", "du", "co", "lb", "lf", "ls", "lp"]
+            var l = RecipeCode.apply(r.vals, to: look)
+            if (r.cam ?? camID) != camID {
+                for f in RecipeCode.floats where body.contains(f.key) { l[keyPath: f.path] = start[keyPath: f.path] }
+                l.lab.border = start.lab.border
+            }
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = l }
+            if let i = Films.all.firstIndex(where: { $0.id == r.film }), i != filmIndex { filmIndex = i }
+            UserDefaults.standard.set(r.id.uuidString, forKey: "recipeNow")
+        } else {
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = start }
+        }
     }
     /// (7 Dec, Pulkit: quick save on the main screen, "on the left side of camera and looks") shown only once something
     /// has changed: a look you've edited, or your own settings moved from where they start
