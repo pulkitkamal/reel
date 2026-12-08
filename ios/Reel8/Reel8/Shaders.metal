@@ -339,10 +339,12 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         // 0.45..1. (8 Dec, his selfies: skin pale and lilac) it bent red, green and blue each on its own, so bright skin
         // lost its red first and went pink-grey. Now only the brightness is bent and the colour is carried along; what
         // still goes past white fades toward white at its own brightness.
+        // (8 Dec, developer session: chart greys from white to mid-grey all landed within 10 levels of each other) the
+        // bend is now even in stops: each stop above the knee keeps a steady share of what is left, so a bright screen,
+        // a window or a sky 3 to 4 stops over still has steps in it instead of a pale flat white
         float k = 0.45;
         float Y = dot(lin, float3(0.2126, 0.7152, 0.0722));
-        float over = max(Y - k, 0.0);
-        float Yc = min(Y, k) + (1.0 - k) * (over / (over + 1.6 * (1.0 - k)));
+        float Yc = Y < k ? Y : k + (1.0 - k) * (1.0 - exp2(-log2(Y / k) / 2.0));
         lin *= Yc / max(Y, 1e-5);
         float top = max(lin.r, max(lin.g, lin.b));
         if (top > 1.0) lin = Yc + (lin - Yc) * ((1.0 - Yc) / max(top - Yc, 1e-5));
