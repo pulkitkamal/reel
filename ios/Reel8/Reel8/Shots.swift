@@ -121,7 +121,17 @@ final class Shots: ObservableObject {
         }
     }
 
-    init() { load() }
+    init() {
+        load()
+        // (8 Dec, Pulkit's recording: the gallery was black after coming back to the app) iOS empties the small pictures'
+        // store while the app is away or short of memory; the tiles on screen are told to ask again
+        let again: (Notification) -> Void = { [weak self] _ in
+            DispatchQueue.main.async { guard let self else { return }; self.asked.removeAll(); self.thumbEpoch += 1 }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main, using: again)
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main, using: again)
+    }
+    @Published var thumbEpoch = 0
 
     private func load() {
         let fm = FileManager.default
@@ -246,12 +256,13 @@ final class Shots: ObservableObject {
         n.tag = s.tag; n.recipe = s.recipe
         list.insert(n, at: 0); saveInfo(); makeThumb(n)
     }
-    func addCropped(_ s: Shot, ratio: CGFloat) -> Bool {
+    /// a copy of the photo in a new shape; `at` places the kept part (0...1 of the room it has, the middle by default)
+    func addCropped(_ s: Shot, ratio: CGFloat, at: CGPoint = CGPoint(x: 0.5, y: 0.5)) -> Bool {
         guard let im = UIImage(contentsOfFile: s.url.path), let cg = im.cgImage else { return false }
         let w = CGFloat(cg.width), h = CGFloat(cg.height)
         var r = CGRect(x: 0, y: 0, width: w, height: h)
-        if w / h > ratio { r.size.width = (h * ratio).rounded(); r.origin.x = ((w - r.width) / 2).rounded() }
-        else { r.size.height = (w / ratio).rounded(); r.origin.y = ((h - r.height) / 2).rounded() }
+        if w / h > ratio { r.size.width = (h * ratio).rounded(); r.origin.x = ((w - r.width) * at.x).rounded() }
+        else { r.size.height = (w / ratio).rounded(); r.origin.y = ((h - r.height) * at.y).rounded() }
         guard let c = cg.cropping(to: r) else { return false }
         let u = Self.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 100))-crop.jpg")
         let out = UIImage(cgImage: c)

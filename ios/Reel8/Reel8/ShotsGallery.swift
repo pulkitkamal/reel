@@ -94,7 +94,6 @@ struct ShotsGallery: View {
     // (6 Dec, Pulkit: his wife found choosing and sharing hard) words, not icons; hold a shot to start; drag across shots
     @State private var frames: [UUID: CGRect] = [:]          // where each shot sits, for picking by dragging across them
     @State private var dragAdds: Bool?                       // dragging picks (true) or un-picks (false), from the first shot touched
-    @State private var dragSide: Bool?                       // nil until the finger shows a sideways drag (pick) or not (scroll)
     @State private var dragSeen: Set<UUID> = []
     @State private var justHeld: UUID?
     @State private var titleGone = false                     // (8 Dec) the big title has scrolled under the top row
@@ -108,21 +107,15 @@ struct ShotsGallery: View {
             .contentShape(Capsule())
     }
     private func shotAt(_ p: CGPoint) -> UUID? { frames.first { $0.value.contains(p) }?.key }
-    private var dragPick: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .named("grid"))
-            .onChanged { v in
-                guard selecting else { return }
-                if dragSide == nil { dragSide = abs(v.translation.width) > abs(v.translation.height) }
-                guard dragSide == true else { return }
-                for p in [v.startLocation, v.location] {
-                    guard let id = shotAt(p), !dragSeen.contains(id) else { continue }
-                    if dragAdds == nil { dragAdds = !picked.contains(id) }
-                    dragSeen.insert(id)
-                    withAnimation(.snappy(duration: 0.12)) { if dragAdds == true { picked.insert(id) } else { picked.remove(id) } }
-                    Haptics.tick()
-                }
-            }
-            .onEnded { _ in dragSide = nil; dragAdds = nil; dragSeen = [] }
+    private func pickAlong(_ a: CGPoint, _ b: CGPoint) {
+        guard selecting else { return }
+        for p in [a, b] {
+            guard let id = shotAt(p), !dragSeen.contains(id) else { continue }
+            if dragAdds == nil { dragAdds = !picked.contains(id) }
+            dragSeen.insert(id)
+            withAnimation(.snappy(duration: 0.12)) { if dragAdds == true { picked.insert(id) } else { picked.remove(id) } }
+            Haptics.tick()
+        }
     }
     private func stopSelecting() { withAnimation(.snappy(duration: 0.2)) { selecting = false; picked = [] } }
     private func pill(_ title: String, _ icon: String, tint: Color = R8.text) -> some View {
@@ -155,6 +148,9 @@ struct ShotsGallery: View {
             Color(white: 0.1).frame(maxWidth: .infinity).frame(height: h)
                 .overlay { if let t = s.thumb { Image(uiImage: t).resizable().scaledToFill().allowsHitTesting(false) } }
                 .onAppear { shots.wantThumb(s) }            // its small picture is fetched as it comes onto the screen
+                // (8 Dec, Pulkit's recording: the gallery came back black) iOS lets go of the small pictures while the app is
+                // away; the tiles on the screen ask again when it comes back
+                .onChange(of: shots.thumbEpoch) { _, _ in shots.wantThumb(s) }
                 .clipShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
                 // (7 Dec, Pulkit's screenshot: the names and the length sat on the date stamp) they moved to the top, where no
@@ -327,7 +323,9 @@ struct ShotsGallery: View {
                         .padding(.horizontal, R8.side).padding(.top, 14).padding(.bottom, selecting ? 110 : 48)
                         .coordinateSpace(name: "grid")
                         .onPreferenceChange(TileFrames.self) { frames = $0 }
-                        .simultaneousGesture(dragPick, including: selecting ? .all : .subviews)
+                        // (8 Dec, Pulkit: "unable to scroll once images are selected") the picking drag took every drag,
+                        // up and down too; now it only starts on a sideways drag, and an up-or-down drag scrolls
+                        .modifier(SidePick(on: selecting, moved: { a, b in pickAlong(a, b) }, ended: { dragAdds = nil; dragSeen = [] }))
                     }
                                     }
                     }
@@ -406,8 +404,16 @@ struct ShotsGallery: View {
             importing = true
             tell("Opening your photo")
             Task {
+                // (8 Dec, Pulkit: "app crashes if I import an image") the photo was opened at full size (a 48 MP photo or a
+                // panorama is hundreds of MB once opened), and iOS closed the app. It is now read straight at a working size,
+                // upright, off the main thread; the film only uses 1920 on the long side anyway.
                 let data = try? await item.loadTransferable(type: Data.self)
-                let photo = data.flatMap { UIImage(data: $0) }
+                let photo: UIImage? = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+                    guard let data, let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+                    let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 3000,
+                                              kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true]
+                    return CGImageSourceCreateThumbnailAtIndex(src, 0, o as CFDictionary).map { UIImage(cgImage: $0) }
+                }.value
                 await MainActor.run {
                     picked1 = nil
                     guard let photo else { importing = false; tell("Could not open that photo."); return }
@@ -544,7 +550,7 @@ struct ShotPager: View {
                 // (7 Dec, quality of life) another look on a photo, a new shape for it, or a shorter clip
                 if s.isPhoto, FileManager.default.fileExists(atPath: Shots.originalURL(s.url).path) {
                     Button {
-                        guard let im = UIImage(contentsOfFile: Shots.originalURL(s.url).path) else { say("Could not open the picture."); return }
+                        guard let im = ShotPage.screenSized(Shots.originalURL(s.url)) else { say("Could not open the picture."); return }   // (8 Dec) at a working size, not full size
                         changeLook(im)
                     } label: { pill("Look", "camera.filters") }
                     .accessibilityLabel("Change the look")
@@ -569,7 +575,10 @@ struct ShotPager: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(pages) { s in
+                        // (8 Dec, Pulkit's screenshot: the photo sat low, with a gap above it) it is centred in the space the
+                        // buttons leave, not behind them
                         ShotPage(shot: s, active: s.id == current)
+                            .padding(.bottom, chrome ? 84 : 0)
                             .containerRelativeFrame([.horizontal, .vertical])
                             .id(s.id)
                     }
@@ -595,9 +604,14 @@ struct ShotPager: View {
                 if let url { shots.addTrimmed(url, from: s); say("Trimmed clip saved") } else { say("Could not trim the clip.") }
             }
         }
-        .confirmationDialog("New shape", isPresented: $cropping, titleVisibility: .visible) {
-            ForEach([("1:1", CGFloat(1)), ("4:3", CGFloat(3) / 4), ("16:9", CGFloat(9) / 16)], id: \.0) { name, r in
-                Button(name) { if let s = shot { say(shots.addCropped(s, ratio: r) ? "Saved a \(name) copy" : "Could not crop the photo.") } }
+        // (8 Dec, Pulkit: "crop doesn't show a preview, it just says saved") the photo with the new shape on it, which can be
+        // slid about; Save keeps a copy
+        .sheet(isPresented: $cropping) {
+            if let s = shot {
+                CropSheet(shot: s) { r, at in
+                    let ok = shots.addCropped(s, ratio: r, at: at)
+                    say(ok ? "Saved a cropped copy" : "Could not crop the photo.")
+                }
             }
         }
         .overlay {
@@ -618,7 +632,7 @@ struct ShotPager: View {
     }
 }
 
-private struct ShotPage: View {
+struct ShotPage: View {
     let shot: Shot
     let active: Bool
     @State private var player: AVPlayer?
@@ -778,6 +792,7 @@ struct TrimSheet: View {
     @State private var working = false
     @State private var watcher: Any?
     @State private var lastTick = -1
+    @State private var grab: Double?              // where the handle was when the finger went down
     @Environment(\.dismiss) private var dismiss
     private static let minLen = 0.3
     init(shot: Shot, done: @escaping (URL?) -> Void) {
@@ -815,7 +830,7 @@ struct TrimSheet: View {
                         .frame(width: 40, height: 40).containerGlass(Circle())
                 }
                 .buttonStyle(GlassPress()).accessibilityLabel(playing ? "Pause" : "Play")
-                strip.frame(height: 56)
+                strip.frame(height: 64)
             }
             HStack {
                 Text(Self.t(start)).foregroundStyle(R8.text.opacity(0.6))
@@ -858,10 +873,16 @@ struct TrimSheet: View {
                     Capsule().fill(.white).frame(width: 2, height: g.size.height + 8)
                         .offset(x: CGFloat(min(max(now, start), end) / length) * w - 1).allowsHitTesting(false)
                 }
-                handle(edge: .leading).frame(width: hw + 16, height: g.size.height).offset(x: x0 - 8)
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { v in drag(start: true, x: v.location.x + x0 - 8, w: w) }.onEnded { _ in resume() })
-                handle(edge: .trailing).frame(width: hw + 16, height: g.size.height).offset(x: x1 - hw - 8)
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { v in drag(start: false, x: v.location.x + x1 - hw - 8, w: w) }.onEnded { _ in resume() })
+                // (8 Dec, Pulkit: "video trimming experience is horrible") the handle read the finger in its own space, and the
+                // handle moves with the finger, so each step fed the next and both handles ran off to the end. Now the finger's
+                // travel since it went down is added to where the handle was then; the grip is wider, and the end handle is
+                // the one taken when they touch at the end, the start handle when they touch at the start.
+                handle(edge: .leading).frame(width: hw + 24, height: g.size.height).offset(x: x0 - 12)
+                    .zIndex(start > length * 0.5 ? 2 : 1)
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { v in drag(start: true, dx: v.translation.width, w: w) }.onEnded { _ in grab = nil; resume() })
+                handle(edge: .trailing).frame(width: hw + 24, height: g.size.height).offset(x: x1 - hw - 12)
+                    .zIndex(start > length * 0.5 ? 1 : 2)
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { v in drag(start: false, dx: v.translation.width, w: w) }.onEnded { _ in grab = nil; resume() })
             }
         }
     }
@@ -876,10 +897,11 @@ struct TrimSheet: View {
         .contentShape(Rectangle())
         .accessibilityLabel(edge == .leading ? "Start" : "End")
     }
-    private func drag(start isStart: Bool, x: CGFloat, w: CGFloat) {
+    private func drag(start isStart: Bool, dx: CGFloat, w: CGFloat) {
         guard length > 0, w > 0 else { return }
         player.pause()
-        let t = min(max(Double(x / w) * length, 0), length)
+        if grab == nil { grab = isStart ? start : end }
+        let t = min(max((grab ?? 0) + Double(dx / w) * length, 0), length)
         if isStart { start = min(t, end - Self.minLen); seek(start) } else { end = max(t, start + Self.minLen); seek(end) }
         let tick = Int(((isStart ? start : end) * 10).rounded())
         if tick != lastTick { lastTick = tick; Haptics.tick() }
@@ -945,4 +967,139 @@ struct PlayerLayerView: UIViewRepresentable {
 private struct GalleryTitleY: PreferenceKey {
     static var defaultValue: CGFloat = 100
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// (8 Dec) the drag that picks shots while choosing: a pan that only starts when the finger moves sideways, so an up or
+/// down drag goes to the scroll view as usual. (iOS 17 has no way to hand a SwiftUI view a UIKit pan; there, choosing is by tap.)
+struct SidePick: ViewModifier {
+    let on: Bool
+    let moved: (CGPoint, CGPoint) -> Void
+    let ended: () -> Void
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) { content.gesture(SidePan(on: on, moved: moved, ended: ended)) } else { content }
+    }
+}
+
+@available(iOS 18.0, *)
+struct SidePan: UIGestureRecognizerRepresentable {
+    var on: Bool
+    var moved: (CGPoint, CGPoint) -> Void
+    var ended: () -> Void
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var on = false
+        var from: CGPoint = .zero
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard on, let p = g as? UIPanGestureRecognizer else { return false }
+            let v = p.velocity(in: p.view)
+            return abs(v.x) > abs(v.y) * 1.2
+        }
+    }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let p = UIPanGestureRecognizer()
+        p.delegate = context.coordinator
+        context.coordinator.on = on
+        return p
+    }
+    func updateUIGestureRecognizer(_ r: UIPanGestureRecognizer, context: Context) { context.coordinator.on = on }
+    func handleUIGestureRecognizerAction(_ r: UIPanGestureRecognizer, context: Context) {
+        let p = context.converter.localLocation
+        switch r.state {
+        case .began: context.coordinator.from = p; moved(p, p)
+        case .changed: moved(context.coordinator.from, p)
+        case .ended, .cancelled, .failed: ended()
+        default: break
+        }
+    }
+}
+
+/// (8 Dec, Pulkit: "crop doesn't show a preview, it just says saved") Crop: the photo with the new shape drawn on it, the
+/// rest dimmed; slide the shape to choose what stays. Save keeps it as a copy; the photo itself stays as it was.
+struct CropSheet: View {
+    let shot: Shot
+    let save: (CGFloat, CGPoint) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var im: UIImage?
+    @State private var pick = 0
+    @State private var at = CGPoint(x: 0.5, y: 0.5)       // where the shape's middle sits, 0...1 of the room it has
+    @State private var from: CGPoint?
+    private var tall: Bool { (im?.size.height ?? 1) >= (im?.size.width ?? 1) }
+    /// the shapes, named the way the photo stands: width over height
+    private var shapes: [(String, CGFloat)] {
+        tall ? [("1:1", 1), ("4:5", 4.0 / 5), ("3:4", 3.0 / 4), ("9:16", 9.0 / 16)]
+             : [("1:1", 1), ("5:4", 5.0 / 4), ("4:3", 4.0 / 3), ("16:9", 16.0 / 9)]
+    }
+    var body: some View {
+        VStack(spacing: 16) {
+            HStack {
+                Button { dismiss() } label: { Text("Cancel").font(.subheadline.weight(.medium)).foregroundStyle(R8.text.opacity(0.75)) }
+                Spacer()
+                Text("Crop").font(.headline)
+                Spacer()
+                Button { save(shapes[pick].1, at); dismiss() } label: {
+                    Text("Save").foregroundStyle(R8.accent).font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14).frame(height: 32)
+                        .background(Capsule().fill(R8.selectedPillColour))
+                        .overlay(Capsule().strokeBorder(R8.accent.opacity(0.45), lineWidth: 1))
+                }
+                .buttonStyle(GlassPress()).disabled(im == nil).accessibilityLabel("Save the cropped copy")
+            }
+            GeometryReader { g in
+                if let im {
+                    let fit = Self.fit(im.size, in: g.size)
+                    let box = Self.box(fit.size, ratio: shapes[pick].1, at: at)
+                    ZStack(alignment: .topLeading) {
+                        Image(uiImage: im).resizable().frame(width: fit.width, height: fit.height)
+                        Path { p in p.addRect(CGRect(origin: .zero, size: fit.size)); p.addRect(box) }
+                            .fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
+                        Rectangle().strokeBorder(.white, lineWidth: 2).frame(width: box.width, height: box.height).offset(x: box.minX, y: box.minY)
+                    }
+                    .frame(width: fit.width, height: fit.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                        if from == nil { from = at }
+                        let roomX = fit.width - box.width, roomY = fit.height - box.height
+                        let f = from ?? at
+                        at = CGPoint(x: roomX > 0 ? min(max(f.x + v.translation.width / roomX, 0), 1) : 0.5,
+                                     y: roomY > 0 ? min(max(f.y + v.translation.height / roomY, 0), 1) : 0.5)
+                    }.onEnded { _ in from = nil })
+                    .position(x: g.size.width / 2, y: g.size.height / 2)
+                } else {
+                    ProgressView().tint(R8.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            HStack(spacing: 8) {
+                ForEach(shapes.indices, id: \.self) { i in
+                    Button { withAnimation(.snappy(duration: 0.2)) { pick = i; at = CGPoint(x: 0.5, y: 0.5) }; Haptics.tick() } label: {
+                        Text(shapes[i].0).font(.subheadline.weight(.semibold)).foregroundStyle(i == pick ? R8.accent : R8.text)
+                            .frame(maxWidth: .infinity).frame(height: 40)
+                            .background { if i == pick { Capsule().fill(R8.selectedPillColour) } }
+                            .overlay { if i == pick { Capsule().strokeBorder(R8.accent.opacity(0.45), lineWidth: 1) } }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(GlassPress())
+                }
+            }
+            .padding(4).containerGlass(Capsule())
+            Text("Drag the photo to choose what stays. Saved as a copy.").font(.footnote).foregroundStyle(R8.text.opacity(0.45))
+        }
+        .padding(R8.side)
+        .foregroundStyle(R8.text)
+        .presentationBackground(.black)
+        .presentationDragIndicator(.visible)
+        .preferredColorScheme(.dark)
+        .task { let u = shot.url; im = await Task.detached(priority: .userInitiated) { ShotPage.screenSized(u) }.value }
+    }
+    static func fit(_ s: CGSize, in r: CGSize) -> CGSize {
+        guard s.width > 0, s.height > 0 else { return r }
+        let k = min(r.width / s.width, r.height / s.height)
+        return CGSize(width: s.width * k, height: s.height * k)
+    }
+    /// the kept part, as large as fits, placed by `at`
+    static func box(_ s: CGSize, ratio: CGFloat, at: CGPoint) -> CGRect {
+        var w = s.width, h = s.height
+        if w / h > ratio { w = h * ratio } else { h = w / ratio }
+        return CGRect(x: (s.width - w) * at.x, y: (s.height - h) * at.y, width: w, height: h)
+    }
 }
