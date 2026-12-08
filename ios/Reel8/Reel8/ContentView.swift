@@ -14,7 +14,14 @@ struct ContentView: View {
     @StateObject private var shots = Shots()
     @Environment(\.scenePhase) private var phase
 
-    @State private var filmIndex = min(max(0, UserDefaults.standard.integer(forKey: "film")), Films.all.count - 1)   // kept in range if films are removed
+    // (8 Dec) the film is kept by its name now ("filmID"); before, only by its place in the list, which moves when films are
+    // removed. An old place is read against the full list it was saved from, then followed to the film that replaced it.
+    @State private var filmIndex: Int = {
+        let ud = UserDefaults.standard
+        if let id = ud.string(forKey: "filmID"), let i = Films.index(of: id) { return i }
+        let old = min(max(0, ud.integer(forKey: "film")), Films.everything.count - 1)
+        return Films.index(of: Films.everything[old].id) ?? 0
+    }()
     @State private var look: Look = {
         if let d = UserDefaults.standard.data(forKey: "look2"), var l = try? JSONDecoder().decode(Look.self, from: d) { l.compare = false; return l }
         return Look()
@@ -424,7 +431,7 @@ struct ContentView: View {
         .onChange(of: look.autoExposure) { _, on in cam.setAutoExposure(on) }
         .onChange(of: filmIndex) { _, i in
             moveMinaColour()
-            push(); UserDefaults.standard.set(i, forKey: "film"); cam.showFilm(i)
+            push(); UserDefaults.standard.set(i, forKey: "film"); UserDefaults.standard.set(Films.all[i].id, forKey: "filmID"); cam.showFilm(i)
             filmFade = 0.4; withAnimation(.easeOut(duration: 0.35)) { filmFade = 0 }     // the new film's look fades in
         }
         .onChange(of: shape) { _, s in cam.setShape(s); UserDefaults.standard.set(s, forKey: "shape") }
@@ -3803,7 +3810,7 @@ struct ContentView: View {
                 l.lab.border = start.lab.border
             }
             withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = l }
-            if let i = Films.all.firstIndex(where: { $0.id == r.film }), i != filmIndex { filmIndex = i }
+            if let i = Films.index(of: r.film), i != filmIndex { filmIndex = i }
             UserDefaults.standard.set(r.id.uuidString, forKey: "recipeNow")
         } else {
             withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = start }
@@ -4330,7 +4337,7 @@ struct ContentView: View {
         let k = CameraStore.load(c, base: mine, films: favs, film: film.id)
         camID = c.id
         favs = k.films; sharpPicture = k.sharp
-        if let i = Films.all.firstIndex(where: { $0.id == k.film }) { filmIndex = i }
+        if let i = Films.index(of: k.film) { filmIndex = i }
         look = k.look
         if let r = lookKept {
             let body: Set<String> = ["wo", "fl", "du", "co", "lb", "lf", "ls", "lp"]
@@ -4338,7 +4345,7 @@ struct ContentView: View {
             for f in RecipeCode.floats where body.contains(f.key) { l[keyPath: f.path] = k.look[keyPath: f.path] }
             l.lab.border = k.look.lab.border
             look = l
-            if let i = Films.all.firstIndex(where: { $0.id == filmKept }) { filmIndex = i }
+            if let i = Films.index(of: filmKept) { filmIndex = i }
         }
         fps = k.fps; cam.setFPS(k.fps)
         // (8 Dec, QoL) each camera keeps its own zoom: put this one's away, bring the new one's back (1× the first time)
@@ -4411,7 +4418,7 @@ struct ContentView: View {
         guard !recording else { say("Stop recording to use a recipe."); return false }
         // (audit G) a recipe made on another camera brings that camera with it: its picture size and film speed come too
         if let c = r.cam, c != camID, let its = Cameras.usable.first(where: { $0.id == c }) { setCamera(its) }
-        if let i = Films.all.firstIndex(where: { $0.id == r.film }), i != filmIndex { withAnimation(.snappy) { filmIndex = i } }
+        if let i = Films.index(of: r.film), i != filmIndex { withAnimation(.snappy) { filmIndex = i } }
         withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = RecipeCode.apply(r.vals, to: look) }
         UserDefaults.standard.set(r.id.uuidString, forKey: "recipeNow")
         return true

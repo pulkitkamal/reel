@@ -29,11 +29,27 @@ enum Films {
         "PEACH": "sun.haze", "NEON": "lightbulb.max", "SAGE": "laurel.leading", "ZEST": "sparkles",
         "P160": "wind", "P800": "fireplace", "C200": "bird", "VERITA": "sun.dust", "PROVIA": "sun.min",
     ]
-    static let all: [Film] = web + PhoneFilms.films     // the web's films, then the iPhone's own (3 Dec)
+    /// every film ever made, kept in the code; the app shows only `all`
+    static let everything: [Film] = web + PhoneFilms.films     // the web's films, then the iPhone's own (3 Dec)
+    /// (8 Dec, Pulkit) "match the real film exactly": islands and laurel became the same film (Vision3 500T), and noctar and
+    /// neon the same (CineStill 800T), so each pair is one film now. "Except coffee, remove all": our own looks with no
+    /// real film behind them are taken off. All of them stay in the code; a choice saved on one of them moves to the film
+    /// beside it here. To bring one back, take it out of this list.
+    static let replacedBy: [String: String] = [
+        "200T": "500T", "NOCTAR": "NEON",
+        "CINDRA": "400H", "SOLANE": "GOLD", "LAGRA": "C200", "UMBRIN": "BW", "RUBRA": "EKTAR",
+        "ROSEL": "P400", "PEACH": "P400", "GULAL": "P400",
+    ]
+    static let all: [Film] = everything.filter { replacedBy[$0.id] == nil }
+    /// where a film is in `all`, following a removed or merged film to the one that took its place
+    static func index(of id: String) -> Int? {
+        let to = replacedBy[id] ?? id
+        return all.firstIndex { $0.id == to }
+    }
     /// (5 Dec, Pulkit: "the spectrum should be uniformly built") the 13 films of the grid, in the order the film row and the
     /// store show them: cool, green, warm, pink-red, each from soft to bold, then black and white. Swiping along the row
     /// goes through the colours in turn. Films outside the grid follow, in their old order.
-    static let gridOrder = ["400H", "200T", "NOCTAR", "CINDRA", "LAGRA", "VELVIA", "K64", "GOLD", "CHAI", "ROSEL", "EKTAR", "ESPRESSO", "BW"]
+    static let gridOrder = ["400H", "500T", "NEON", "VELVIA", "K64", "GOLD", "CHAI", "EKTAR", "ESPRESSO", "BW"]   // (8 Dec) merged and removed films taken out; laurel and neon take the merged ones' places
     private static let ranks: [String: Int] = {
         var r: [String: Int] = [:]
         for (i, id) in gridOrder.enumerated() { r[id] = i }

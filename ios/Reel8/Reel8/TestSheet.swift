@@ -58,13 +58,8 @@ enum TestSheet {
             ud.set(c.id, forKey: "cam")
             var rest = Look(); rest.leak = false; rest.autoExposure = false
             rest = RecipeCode.apply(c.vals ?? [:], to: rest)
+            // (8 Dec) no "no film" cell: holding for "before" keeps the film's colour, so that cell only showed the last film
             var cells: [(Film, UIImage)] = []
-            var none = rest; none.compare = true
-            r.look = none
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            if let im = await r.grab(), let small = await im.byPreparingThumbnail(ofSize: CGSize(width: 330, height: 440)) {
-                cells.append((Film(id: "NONE", name: "no film", about: "", family: "classic"), small))
-            }
             r.look = rest
             for f in Films.all {
                 r.film = f
