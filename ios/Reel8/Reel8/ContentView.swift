@@ -3054,60 +3054,58 @@ struct ContentView: View {
                 say(pick.why)
             }
         } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "wand.and.stars").foregroundStyle(R8.accent)
-                if !canQuickSave {                       // (7 Dec) with Save beside it in the header the wand keeps only its sign
-                    Text(on ? "All looks" : "For this light").foregroundStyle(on ? R8.accent : R8.text)
-                }
-            }
-            // (7 Dec, Pulkit: "these should be in our theme") the same round glass capsule as every control: 44 high, our
-            // type, and the selected lens under it while the suggestions are on
-            .font(R8.body).kerning(R8.bodyKern)
-            .padding(.horizontal, 16).frame(height: R8.round)
-            .background { if on { LensBody(press: 0).padding(4) } }
-            .containerGlass(Capsule())
-            .contentShape(Capsule())
+            // (8 Dec, Pulkit picked 2) a small glass circle, 36 across, the sign only; our selected lens under it while the
+            // suggestions are on
+            Image(systemName: "wand.and.stars").font(R8.iconSmall).foregroundStyle(R8.accent)
+                .frame(width: 36, height: 36)
+                .background { if on { LensBody(press: 0).padding(3) } }
+                .containerGlass(Circle())
+                .frame(width: 40, height: R8.round)
+                .contentShape(Rectangle())
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel(on ? "Show every look" : "Suggest looks for this light")
     }
     /// (7 Dec) Camera | Looks: both names, the one showing lit in our selected pill. Tapping changes the rows above;
     /// a swipe across the shutter row still works
+    private func headerSwitch(_ p: Int) -> some View {
+        HStack(spacing: 2) {
+            ForEach(0..<2, id: \.self) { i in
+                let on = p == i
+                HStack(spacing: 6) {
+                    Image(systemName: i == 0 ? "camera" : "swatchpalette").font(R8.iconSmall)
+                    if on && switchWords {
+                        Text(i == 0 ? "Camera" : "Looks").font(R8.body).kerning(R8.bodyKern).fixedSize()
+                            .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
+                    }
+                }
+                .foregroundStyle(on ? R8.accent : R8.text.opacity(0.55))
+                .padding(.horizontal, on && switchWords ? 12 : 0)
+                .frame(minWidth: 30, minHeight: 30)
+                .background { if on { LensBody(press: 0) } }
+                .accessibilityElement().accessibilityLabel(i == 0 ? "Camera and film" : "Looks")
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(3)
+        .frame(height: 36)
+        .containerGlass(Capsule())
+        .frame(height: R8.round)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !recording else { say("Stop recording to change this."); return }
+            switchWords = true
+            tick(); withAnimation(.spring(response: 0.17, dampingFraction: 1.0)) { cardPage = p == 0 ? 1 : 0 }
+        }
+        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: switchWords)
+    }
     /// (7 Dec, Pulkit picked 3) the card's header: a quiet title (Camera or Looks) with two small dots, tapped or swiped to
     /// change; Save (once something has changed) and, on Looks, the wand on the right
     private func cardHeader(_ p: Int) -> some View {
         HStack(spacing: 8) {
-            if bothPages {
-            HStack(spacing: 8) {
-                // (8 Dec, Pulkit: "camera and looks turn into icons after few seconds") the word, then only its sign
-                ZStack(alignment: .leading) {
-                    if switchWords {
-                        Text(p == 0 ? "Camera" : "Looks").font(R8.body.weight(.semibold)).kerning(R8.bodyKern)
-                            .fixedSize().transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
-                    } else {
-                        Image(systemName: p == 0 ? "camera" : "swatchpalette").font(R8.iconSmall)
-                            .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
-                    }
-                }
-                .foregroundStyle(R8.text)
-                HStack(spacing: 4) {
-                    ForEach(0..<2, id: \.self) { i in
-                        // (8 Dec, Pulkit: "make these muted, too much attention") quiet greys, no orange
-                        Capsule().fill(R8.text.opacity(p == i ? 0.45 : 0.18))
-                            .frame(width: p == i ? 10 : 5, height: 5)
-                    }
-                }
-            }
-            .padding(.leading, 8).frame(height: R8.round)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                guard !recording else { say("Stop recording to change this."); return }
-                switchWords = true
-                tick(); withAnimation(.spring(response: 0.17, dampingFraction: 1.0)) { cardPage = p == 0 ? 1 : 0 }
-            }
-            .accessibilityElement().accessibilityLabel(p == 0 ? "Camera and film. Show looks" : "Looks. Show camera and film")
-            .accessibilityAddTraits(.isButton)
-            }
+            // (8 Dec, Pulkit picked 2, "with the liquid glass") Camera | Looks: two signs in a small glass capsule, 36 high,
+            // the page that shows on our selected lens, its sign orange; it says its name for a few seconds after a turn
+            if bothPages { headerSwitch(p) }
             Spacer(minLength: 0)
             // (8 Dec, Pulkit: "exchange places of save and wand") the wand first, Save at the far right
             if p == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))) }
@@ -3459,18 +3457,32 @@ struct ContentView: View {
         if lookRecipeNow != nil { return lookEdited }
         return !RecipeCode.values(look).isEmpty
     }
+    @State private var saveWord = true
     private var quickSavePill: some View {
+        // (8 Dec, Pulkit picked 2: "save disappears leaving only the icon") a small glass capsule, 36 high: the sign and
+        // "Save", then after 2 s only the sign in a circle
         Button { quickSave() } label: {
             HStack(spacing: 6) {
                 Image(systemName: "bookmark").font(R8.iconSmall).foregroundStyle(R8.accent)
-                Text("Save").font(R8.body).kerning(R8.bodyKern).foregroundStyle(R8.text)
+                if saveWord {
+                    Text("Save").font(R8.body).kerning(R8.bodyKern).foregroundStyle(R8.text).fixedSize()
+                        .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
+                }
             }
-            .padding(.horizontal, 16).frame(height: R8.round)
+            .padding(.horizontal, saveWord ? 12 : 0)
+            .frame(minWidth: 36, minHeight: 36)
             .containerGlass(Capsule())
-            .contentShape(Capsule())
+            .frame(height: R8.round)
+            .contentShape(Rectangle())
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel("Save these settings as a new look")
+        .onAppear { saveWord = true }
+        .task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { saveWord = false }
+        }
     }
     /// one tap: the camera, film and settings become a new look, named after what it started from ("Ember 1")
     private func quickSave() {
