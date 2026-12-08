@@ -3617,7 +3617,7 @@ struct ContentView: View {
     private var camPos: (i: Int, n: Int) { let c = Cameras.usable; return (c.firstIndex { $0.id == camID } ?? 0, c.count) }
     private var cameraRow: some View {
         let cams = Cameras.usable
-        return FilmScrubber(names: cams.map { $0.name.lowercased() }, icons: cams.map { $0.icon },
+        return FilmScrubber(names: cams.map { $0.name }, icons: cams.map { $0.icon },
                             index: Binding(get: { cams.firstIndex { $0.id == camID } ?? 0 },
                                            set: { i in if cams.indices.contains(i), cams[i].id != camID { switchTo(cams[i]); noteGearChange() } }),
                             locked: recording, onLocked: { say("Stop recording to change camera.") },
