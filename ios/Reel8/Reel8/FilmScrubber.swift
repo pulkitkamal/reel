@@ -32,7 +32,7 @@ struct FilmScrubber: View {
     var iconsOnly = false
     var label = "Film"
     /// (8 Dec, Pulkit's "Instant" screenshot: "the top row will have text like this") no glass pill on the chosen one: its
-    /// name and sign in orange on a faint orange wash, no edge
+    /// name and sign in orange, nothing behind them
     var plain = false
     var dots: [[Color]] = []                      // (7 Dec) looks: each one's colours, shown in place of an icon
     /// (7 Dec, Pulkit: "i want the Photo to fade out") icons only: 1 shows the chosen one's name, 0 leaves just its sign;
@@ -317,7 +317,7 @@ private struct StripDrawing: View, Animatable {
             .position(x: mid, y: size.height / 2)
         ZStack {
             if scrubber.plain {
-                Capsule().fill(R8.accent.opacity(0.1)).frame(width: pw, height: h).position(x: mid, y: size.height / 2)
+                Color.clear                      // (8 Dec, Pulkit's "reel 8" screenshot) nothing behind the chosen one: orange words only
             } else {
                 lens                             // the glass pill, behind the names
             }
