@@ -1045,29 +1045,8 @@ struct CropSheet: View {
                 .buttonStyle(GlassPress()).disabled(im == nil).accessibilityLabel("Save the cropped copy")
             }
             GeometryReader { g in
-                if let im {
-                    let fit = Self.fit(im.size, in: g.size)
-                    let box = Self.box(fit.size, ratio: shapes[pick].1, at: at)
-                    ZStack(alignment: .topLeading) {
-                        Image(uiImage: im).resizable().frame(width: fit.width, height: fit.height)
-                        Path { p in p.addRect(CGRect(origin: .zero, size: fit.size)); p.addRect(box) }
-                            .fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
-                        Rectangle().strokeBorder(.white, lineWidth: 2).frame(width: box.width, height: box.height).offset(x: box.minX, y: box.minY)
-                    }
-                    .frame(width: fit.width, height: fit.height)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { v in
-                        if from == nil { from = at }
-                        let roomX = fit.width - box.width, roomY = fit.height - box.height
-                        let f = from ?? at
-                        at = CGPoint(x: roomX > 0 ? min(max(f.x + v.translation.width / roomX, 0), 1) : 0.5,
-                                     y: roomY > 0 ? min(max(f.y + v.translation.height / roomY, 0), 1) : 0.5)
-                    }.onEnded { _ in from = nil })
-                    .position(x: g.size.width / 2, y: g.size.height / 2)
-                } else {
-                    ProgressView().tint(R8.accent).frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+                if let im { canvas(im, g.size) }
+                else { ProgressView().tint(R8.accent).frame(maxWidth: .infinity, maxHeight: .infinity) }
             }
             HStack(spacing: 8) {
                 ForEach(shapes.indices, id: \.self) { i in
@@ -1090,6 +1069,28 @@ struct CropSheet: View {
         .presentationDragIndicator(.visible)
         .preferredColorScheme(.dark)
         .task { let u = shot.url; im = await Task.detached(priority: .userInitiated) { ShotPage.screenSized(u) }.value }
+    }
+    private func canvas(_ im: UIImage, _ room: CGSize) -> some View {
+        let fit: CGSize = Self.fit(im.size, in: room)
+        let box: CGRect = Self.box(fit, ratio: shapes[pick].1, at: at)
+        let drag = DragGesture(minimumDistance: 0).onChanged { v in
+            if from == nil { from = at }
+            let roomX = fit.width - box.width, roomY = fit.height - box.height
+            let f = from ?? at
+            at = CGPoint(x: roomX > 0 ? min(max(f.x + v.translation.width / roomX, 0), 1) : 0.5,
+                         y: roomY > 0 ? min(max(f.y + v.translation.height / roomY, 0), 1) : 0.5)
+        }.onEnded { _ in from = nil }
+        return ZStack(alignment: .topLeading) {
+            Image(uiImage: im).resizable().frame(width: fit.width, height: fit.height)
+            Path { p in p.addRect(CGRect(origin: .zero, size: fit)); p.addRect(box) }
+                .fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
+            Rectangle().strokeBorder(Color.white, lineWidth: 2).frame(width: box.width, height: box.height).offset(x: box.minX, y: box.minY)
+        }
+        .frame(width: fit.width, height: fit.height)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
+        .gesture(drag)
+        .position(x: room.width / 2, y: room.height / 2)
     }
     static func fit(_ s: CGSize, in r: CGSize) -> CGSize {
         guard s.width > 0, s.height > 0 else { return r }
