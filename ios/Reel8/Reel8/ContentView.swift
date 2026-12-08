@@ -3408,7 +3408,7 @@ struct ContentView: View {
     }
     /// (7 Dec, quality of life) hold the gallery button: the last shot, big, without opening the gallery
     private func peekImage(_ s: Shot) -> UIImage? {
-        if s.isPhoto, let im = UIImage(contentsOfFile: s.url.path) { return im }
+        if s.isPhoto, let im = ShotPage.screenSized(s.url) { return im }     // (8 Dec, bug check) not full size: same kind of memory spike as the import crash
         return s.thumb
     }
     private var shotsButton: some View {

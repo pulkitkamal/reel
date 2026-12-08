@@ -17,7 +17,7 @@ enum Insta {
         DispatchQueue.global(qos: .userInitiated).async {
             var item: [String: Any] = ["com.instagram.sharedSticker.appID": appID]
             if shot.isPhoto {
-                guard let im = UIImage(contentsOfFile: shot.url.path), let d = im.jpegData(compressionQuality: 0.95) else { finish(false, done); return }
+                guard let d = try? Data(contentsOf: shot.url) else { finish(false, done); return }     // (8 Dec, bug check) the JPEG as it is, not opened and squeezed again
                 item["com.instagram.sharedSticker.backgroundImage"] = d
             } else {
                 guard let d = try? Data(contentsOf: shot.url, options: .mappedIfSafe) else { finish(false, done); return }
