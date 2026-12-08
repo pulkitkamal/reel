@@ -3438,7 +3438,8 @@ struct ContentView: View {
         // (6 Dec, Pulkit's screenshot: an empty ring) the newest shot's small picture is asked for here too, not only
         // when Gallery closes, so the button always shows it
         .task(id: shots.list.first?.id) { if let f = shots.list.first, f.thumb == nil { shots.wantThumb(f) } }
-        .overlay(alignment: .top) { undoPill }
+        // (8 Dec, Pulkit: "what's the point of having undo once the photo is clicked") the Undo pill is off; long-press the
+        // gallery button to delete the last shot
         .contextMenu {
             if let f = shots.list.first, !recording {
                 Button("Open gallery", systemImage: "photo.on.rectangle") { showShots = true }
