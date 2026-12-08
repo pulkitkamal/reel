@@ -430,6 +430,7 @@ struct ContentView: View {
         }
         .onChange(of: look.autoExposure) { _, on in cam.setAutoExposure(on) }
         .onChange(of: filmIndex) { _, i in
+            HitchWatch.shared.tag = "film change to " + Films.all[i].id
             moveMinaColour()
             push(); UserDefaults.standard.set(i, forKey: "film"); UserDefaults.standard.set(Films.all[i].id, forKey: "filmID"); cam.showFilm(i)
             filmFade = 0.4; withAnimation(.easeOut(duration: 0.35)) { filmFade = 0 }     // the new film's look fades in
@@ -449,6 +450,7 @@ struct ContentView: View {
             zoomGoal = nil
         }
         .onAppear {
+            HitchWatch.shared.start()
             // (5 Dec, audit 2) space nearly gone mid-clip: stop while the clip can still be kept
             cam.recorder.onLowSpace = { if recording { stopIfRecording(); Haptics.recStop(); say("Storage nearly full. Clip saved.") } }
             cam.recorder.onFail = {
@@ -3054,7 +3056,9 @@ struct ContentView: View {
             if headerShown(p) { cardHeader(p) }             // (8 Dec) one page and nothing to show on its title line: no line
             StackBreak { cardRows(p) }
         }
-        .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 8)
+        // (9 Dec, Pulkit: "spacing and padding") with no box the rows take the box's room: no inset at the sides, so the names run
+        // to the picture's edges (where the fades are), and a little even air above and below. Was 12 at the sides, 8 top, 12 bottom.
+        .padding(.vertical, 6)
         // (9 Dec, Pulkit: "remove the big Liquid Glass fill from the two rows") no card behind the camera and film rows: they sit
         // on the black. The card was a dark fill (white 0.04) with a faint rim (white 0.08, 1 pt), radius 32. The clip stays
         // (invisible) so a sliding page is still cut at the same edge.
