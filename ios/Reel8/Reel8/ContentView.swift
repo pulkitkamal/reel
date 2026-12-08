@@ -3993,9 +3993,14 @@ final class PhoneTurn: ObservableObject {
         guard m.isDeviceMotionAvailable, !m.isDeviceMotionActive else { return }
         m.deviceMotionUpdateInterval = 1.0 / 10
         m.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in
-            guard let self, let g = d?.gravity, abs(g.z) < 0.8 else { return }
+            // (8 Dec, six of Pulkit's photos saved on their side) the turn was only read with the phone near upright
+            // (|z| < 0.8) and needed 0.7 of gravity on one side to change. Tilted to frame a selfie or the view below, it
+            // never saw "upright" again and kept an old sideways reading. Now the angle within the screen decides, read
+            // whenever the phone is not lying flat, with a wide margin so it does not flick near 45 degrees.
+            guard let self, let g = d?.gravity, hypot(g.x, g.y) > 0.3 else { return }
+            let a = atan2(-g.x, -g.y) * 180 / .pi                    // 0 upright, +90 turned left, -90 turned right
             var t = self.value
-            if g.x < -0.7 { t = 90 } else if g.x > 0.7 { t = -90 } else if g.y < -0.7 { t = 0 }
+            if abs(a) < 35 { t = 0 } else if a > 60 && a < 135 { t = 90 } else if a < -60 && a > -135 { t = -90 }
             if t != self.value { self.value = t }
         }
     }
