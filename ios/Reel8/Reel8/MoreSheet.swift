@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PhotosUI
 
 /// Settings (3 Dec, Pulkit's pick: mockup A). A short sheet so the live picture stays in sight.
 /// The film's name on the left, put-back and done on the right; four tabs; under them one card with every
@@ -19,6 +20,8 @@ struct MoreSheet: View {
     /// (6 Dec, one mode) the film test sheet, which was a press and hold on Pro's readout
     var onTestSheet: (() -> Void)? = nil
     var onChartSheet: (() -> Void)? = nil      // (7 Dec) every film on the colour chart, for the colour sign-off
+    var onLookPhotos: (([UIImage]) -> Void)? = nil   // (8 Dec, Pulkit: hero looks) every look on photos you pick, true app renders
+    @State private var lookPicks: [PhotosPickerItem] = []
     @AppStorage("showNumbersV2") private var showNumbers = false    // (6 Dec) off by default, a choice in Lab
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
@@ -379,6 +382,28 @@ struct MoreSheet: View {
                     }
                     .buttonStyle(GlassPress()).disabled(recording)
                     .accessibilityHint("Every film on a known colour chart, to check the colours")
+                }
+                if let onLookPhotos {
+                    divider
+                    PhotosPicker(selection: $lookPicks, maxSelectionCount: 6, matching: .images) {
+                        HStack(spacing: 8) {
+                            named("Every look on my photos")
+                            Spacer()
+                            Image(systemName: "photo.stack").font(R8.iconRow).foregroundStyle(R8.accent)
+                        }
+                        .frame(height: inline ? 60 : Self.rowH).contentShape(Rectangle())
+                    }
+                    .buttonStyle(GlassPress()).disabled(recording)
+                    .accessibilityHint("Pick up to 6 photos; each is shown in every look and saved")
+                    .onChange(of: lookPicks) { _, items in
+                        guard !items.isEmpty else { return }
+                        lookPicks = []
+                        Task {
+                            var ims: [UIImage] = []
+                            for it in items { if let d = try? await it.loadTransferable(type: Data.self), let im = UIImage(data: d) { ims.append(im) } }
+                            await MainActor.run { if !ims.isEmpty { onLookPhotos(ims) } }
+                        }
+                    }
                 }
                 // (8 Dec, test) the phone's HDR picture: more held in lamps, windows and skies
                 divider

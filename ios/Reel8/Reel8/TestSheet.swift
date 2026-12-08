@@ -57,7 +57,7 @@ enum TestSheet {
         return draw(cells, title: title)
     }
 
-    private static func draw(_ cells: [(Film, UIImage)], title: String) -> UIImage {
+    static func draw(_ cells: [(Film, UIImage)], title: String) -> UIImage {
         let cols = 5, cw: CGFloat = 330, ch: CGFloat = 440, label: CGFloat = 46, gap: CGFloat = 10, head: CGFloat = 70
         let rows = (cells.count + cols - 1) / cols
         let size = CGSize(width: CGFloat(cols) * cw + CGFloat(cols + 1) * gap, height: head + CGFloat(rows) * (ch + label + gap) + gap)

@@ -1036,6 +1036,55 @@ struct ContentView: View {
             }
         }
     }
+    /// (8 Dec, Pulkit: pick the 12 hero looks from true renders) each photo goes through every look, the way a person
+    /// would use it: the look's camera, film and sliders. Every picture is kept in the app's Documents/looks folder
+    /// (taken off the phone from the Mac), and one sheet per photo lands in Gallery and Photos. Everything comes back after.
+    private func makeLookPhotos(_ photos: [UIImage]) {
+        guard !recording, !developing, !testing, !photos.isEmpty else { return }
+        testing = true
+        let ud = UserDefaults.standard
+        let wasCam = camera, wasLook = look, wasFilm = filmIndex
+        let wasRecipe = ud.string(forKey: "recipeNow"), wasStamp = ud.object(forKey: "dateStamp")
+        ud.set(false, forKey: "dateStamp")
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("looks", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        Haptics.compare()
+        say("Making every look on \(photos.count) photo\(photos.count == 1 ? "" : "s"). Leave the app open")
+        Task { @MainActor in
+            for (pi, im) in photos.enumerated() {
+                var cells: [(Film, UIImage)] = []
+                for (vi, v) in Vibes.all.enumerated() {
+                    _ = useRecipe(v.recipe)
+                    try? await Task.sleep(nanoseconds: 700_000_000)          // the camera and film settle
+                    guard cam.beginDevelop(im) != nil else { continue }
+                    try? await Task.sleep(nanoseconds: 600_000_000)
+                    if let g = await cam.renderer?.grab() {
+                        let num = Int(v.recipe.id.uuidString.suffix(12)) ?? (vi + 1)
+                        if let d = g.jpegData(compressionQuality: 0.9) {
+                            try? d.write(to: dir.appendingPathComponent(String(format: "p%d_%02d.jpg", pi + 1, num)))
+                        }
+                        if let small = await g.byPreparingThumbnail(ofSize: CGSize(width: 330, height: 440)) {
+                            cells.append((Film(id: "#\(num)", name: v.recipe.name, about: "", family: "classic"), small))
+                        }
+                    }
+                    cam.endDevelop()
+                }
+                if !cells.isEmpty {
+                    let sheet = TestSheet.draw(cells, title: "Every look, photo \(pi + 1)")
+                    shots.addPhoto(sheet, film: "test sheet")
+                    Recorder.saveToPhotos(image: sheet) { _ in }
+                }
+                say("Photo \(pi + 1) of \(photos.count) done")
+            }
+            if camID != wasCam.id { setCamera(wasCam) }
+            look = wasLook; filmIndex = wasFilm
+            if let wasRecipe { ud.set(wasRecipe, forKey: "recipeNow") }
+            if let wasStamp { ud.set(wasStamp, forKey: "dateStamp") } else { ud.removeObject(forKey: "dateStamp") }
+            testing = false
+            Haptics.notch()
+            say("Every look done: sheets in Gallery and Photos")
+        }
+    }
     private func makeTestSheet() {
         guard !recording, !developing, !testing else { return }
         testing = true
@@ -1812,7 +1861,7 @@ struct ContentView: View {
         let fpsBinding = Binding<Int>(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) })
         let done: () -> Void = { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } }
         return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
-                         shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() })
+                         shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onLookPhotos: { makeLookPhotos($0) })
     }
     private var testSheetAction: (() -> Void)? {
         guard Self.oneMode else { return nil }
