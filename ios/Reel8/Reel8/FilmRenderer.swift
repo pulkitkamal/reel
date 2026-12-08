@@ -443,7 +443,10 @@ final class FilmRenderer {
     private func beginFrame(_ s: S) {
         // (4 Dec, Pulkit) the film frame was always Super 8 small (520 on its short side). "Sharp" makes it 1080: about
         // four times the detail, and far less enlarging, so edges are clean even with the grain taken out.
-        let pShort = UserDefaults.standard.bool(forKey: "sharpPicture") ? 1080 : Int(WebData.s8PShort), a = geo(s).a
+        // (8 Dec, Pulkit's 16mm references measured: fine detail 0.32 of the mid detail, ours 0.42) 16mm's frame is drawn at
+        // 760 on its short side, between Super 8's 520 and Sharp's 1080, so it comes out soft as a scan of 16mm does
+        let cam16 = UserDefaults.standard.string(forKey: "cam") == "16mm"
+        let pShort = UserDefaults.standard.bool(forKey: "sharpPicture") ? (cam16 ? 760 : 1080) : Int(WebData.s8PShort), a = geo(s).a
         let pw = a >= 1 ? Int((Float(pShort) * a).rounded()) : pShort, ph = a >= 1 ? pShort : Int((Float(pShort) / a).rounded())
         gpu.target("P2", pw, ph); gpu.target("PB", pw, ph)
         FG = (pw, ph, gpu.target("P", pw, ph))
@@ -738,8 +741,12 @@ final class FilmRenderer {
         let env: Float = forPhoto ? 1 : 0.65 + 0.35 * sin(2 * Float.pi * prPh)
         U["uStar"] = .tex(9)
         U["uLab6"] = .v([starAmt, prism * env, -0.35, -1.05])
-        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, 0])
-        U["uGs"] = .f(GM.gs * gpx)
+        // (8 Dec, Pulkit's 16mm references) w: 16mm's grade (muted colour, milky blacks, soft creamy whites, web_film.msl)
+        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, is16 ? 1 : 0])
+        // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
+        // and a third bigger and softer, as in his references
+        U["uGrho"] = .f(is16 ? 0.85 : GM.rho)
+        U["uGs"] = .f(GM.gs * gpx * (is16 ? 1.35 : 1))
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
         U["uLift"] = .f(st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
