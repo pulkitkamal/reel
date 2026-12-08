@@ -41,13 +41,25 @@ out = np.clip(feats(grid) @ W, 0, 1).reshape(n, n, n, 3)    # [r][g][b]
 from scipy.spatial import cKDTree
 tree = cKDTree(A)
 d, _ = tree.query(grid, k=1)
-w = np.clip(1 - (d - 0.08) / 0.25, 0, 1).reshape(n, n, n, 1)
+# (8 Dec, Pulkit: "not fit for real life"; on a colour chart pale skin went sage green, reds went orange-brown) the fit
+# is only trusted close to colours the picture really had; further out the look's tone with the colour kept
+w = np.clip(1 - (d - 0.03) / 0.07, 0, 1).reshape(n, n, n, 1)
 # away from data: keep the fit's tone (on grey) but colour comes back toward the input
 greyfit = np.clip(feats(np.stack([g, g, g], -1)) @ W, 0, 1)        # [n,3]
 lum_in = grid.reshape(n, n, n, 3) @ [0.2126, 0.7152, 0.0722]
 idx = np.clip((lum_in * (n - 1)).round().astype(int), 0, n - 1)
 fallback = grid.reshape(n, n, n, 3) - lum_in[..., None] + greyfit[idx]
 out = w * out + (1 - w) * np.clip(fallback, 0, 1)
+# skin and reds are never in the picture: whatever the fit says there, they keep their own hue (tone from the look,
+# a touch warmer), so faces stay faces
+gin = grid.reshape(n, n, n, 3)
+mx = gin.max(-1); mn = gin.min(-1); sat = (mx - mn) / np.maximum(mx, 1e-4)
+import matplotlib.colors as mc
+hue = mc.rgb_to_hsv(gin.reshape(-1, 3))[:, 0].reshape(n, n, n)
+dskin = np.minimum(np.abs(hue - 0.05), 1 - np.abs(hue - 0.05))
+skinw = (np.exp(-(dskin / 0.07) ** 2) * np.clip(sat / 0.15, 0, 1))[..., None]
+warm = np.clip(fallback * np.array([1.02, 1.0, 0.96]), 0, 1)
+out = (1 - skinw) * out + skinw * warm
 # above the brightest the picture had (0.91), go smoothly to a cream white instead of the fit's guess (it ran green)
 w2 = np.clip((lum_in - 0.86) / 0.14, 0, 1)[..., None]
 cream = np.array([0.95, 0.92, 0.80]) * (0.85 + 0.15 * lum_in[..., None])
