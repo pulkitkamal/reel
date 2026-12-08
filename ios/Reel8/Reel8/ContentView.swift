@@ -233,7 +233,7 @@ struct ContentView: View {
                                 // being developed gets the same card: any camera, its films, or a look
                                 // (8 Dec, "yes, let's do that too") Edit works on a photo being developed: the same panel
                                 if developing && easy && Self.oneMode && Self.pagedCard && showTweak { tweakPanel }
-                                else if developing && easy && Self.oneMode && Self.pagedCard { cardPager; developRow }
+                                else if developing && easy && Self.oneMode && Self.pagedCard { StackBreak { cardPager }; developRow }
                                 else if developing { filmRow; developHint; developRow }
                                 else if easy && showTweak { tweakPanel }
                                 // (6 Dec, Pulkit: "easy mode and pro mode have crazy layout diff") one layout for both: the styles,
@@ -2810,9 +2810,9 @@ struct ContentView: View {
         Group {
             if bothPages {
                 WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 16, onTurn: { tick() },
-                            first: cardWindow(0), second: cardWindow(1))
+                            first: StackBreak { cardWindow(0) }, second: StackBreak { cardWindow(1) })
             } else {
-                cardWindow(onlyPage)                    // (8 Dec) one page left: just that card, no title or dots
+                StackBreak { cardWindow(onlyPage) }     // (8 Dec) one page left: just that card, no title or dots
             }
         }
             .frame(height: headerShown(bothPages ? cardPage : onlyPage) || bothPages ? 100 + R8.round + 10 + 20 : 100 + 20)
@@ -2836,7 +2836,7 @@ struct ContentView: View {
             // (7 Dec, Pulkit picked B) Camera | Looks are tabs along the card's top: the card says what it holds
             // (7 Dec, Pulkit: "whole card slides") each page is a whole card — box, title and rows — and a sideways swipe
             // anywhere on it slides the whole card away and the other one in, like windows; the rows take taps only
-            cardPager
+            StackBreak { cardPager }
             // (7 Dec, "not working") the rows are all sliders that keep a sideways finger for themselves, so the swipe between
             // windows comes from the still part under them: swipe across the shutter row or Edit row and the rows above turn
             // (7 Dec, Pulkit: "it would make a lot of sense") Edit, the wand and Camera | Looks sit right under the card they
@@ -2861,7 +2861,7 @@ struct ContentView: View {
     private func cardWindow(_ p: Int) -> some View {
         VStack(spacing: 10) {
             if headerShown(p) { cardHeader(p) }             // (8 Dec) one page and nothing to show on its title line: no line
-            cardRows(p)
+            StackBreak { cardRows(p) }
         }
         .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 8)
         .background {
@@ -2876,7 +2876,7 @@ struct ContentView: View {
             VStack(spacing: 8) {
                 cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
                     .mask(Self.edgeFade(left: camPos.i > 0, right: camPos.i < camPos.n - 1).padding(.vertical, -16))   // (7 Dec) faded edges, only where cut
-                filmCapsuleBody(fadeEnds: true).containerGlass(Capsule())
+                StackBreak { filmCapsuleBody(fadeEnds: true) }.containerGlass(Capsule())
             }
             .frame(height: 100)
         } else {
@@ -4312,4 +4312,14 @@ struct ThirdsGrid: View {
         }
         .allowsHitTesting(false)
     }
+}
+
+
+/// (8 Dec, crash while importing: the camera screen ran out of stack drawing the film row, 38 of its own pieces deep, each
+/// carrying the whole screen with its 153 settings) a piece of the screen drawn in its own turn: SwiftUI works out a
+/// separate view's insides on their own, not nested inside the screen's, so the stack starts fresh here. Looks the same.
+struct StackBreak<Content: View>: View {
+    let make: () -> Content
+    init(@ViewBuilder _ make: @escaping () -> Content) { self.make = make }
+    var body: some View { make() }
 }
