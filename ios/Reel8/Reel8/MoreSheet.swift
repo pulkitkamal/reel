@@ -125,7 +125,7 @@ struct MoreSheet: View {
     static let shown: [Tab] = [.look, .colour, .lens, .wear, .lab]
     static let effects: [Tab: [Effect]] = [
         .look: [Effect(name: "Grain", key: \.grain, lo: -1, half: true), Effect(name: "Halation", key: \.glow, lo: 0, hint: "Red glow round lights"),      // (4 Dec, Pulkit) its real name; "Glow" read too much like Bloom
-                Effect(name: "Bloom", key: \.bloom, lo: -1, half: true, hint: "Soft haze over bright areas"), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty"),
+                Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas", half: true), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty"),
                 Effect(name: "Highlight roll-off", key: \.lab.rolloff, lo: 0, hint: "Gentler bright areas")],
         .colour: [Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm"),
                   Effect(name: "Cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan"),
@@ -140,8 +140,8 @@ struct MoreSheet: View {
                 Effect(name: "Soft edges", key: \.lens.soft, lo: 0, hint: "Blurry toward the corners"),
                 Effect(name: "Dark corners", key: \.corners, lo: -1, half: true),
                 Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens")],
-        .wear: [Effect(name: "Dust and hairs", key: \.dust, lo: -1, half: true), Effect(name: "Flicker", key: \.flicker, lo: -1, half: true, hint: "The light wavers"),
-                Effect(name: "Wobble", key: \.wobble, lo: -1, half: true, hint: "The picture shakes"),
+        .wear: [Effect(name: "Dust and hairs", key: \.dust, lo: -1, half: true), Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers", half: true),
+                Effect(name: "Wobble", key: \.wobble, lo: -1, hint: "The picture shakes", half: true),
                 Effect(name: "Edge outline", key: \.lab.edge, lo: 0, hint: "Like old video tape"),
                 Effect(name: "Colour smear", key: \.lab.smear, lo: 0, hint: "Like old video tape")],
         .lab: [Effect(name: "Push / pull", key: \.lab.push, lo: -1, fmt: { v in
