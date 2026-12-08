@@ -64,6 +64,7 @@ final class FilmRenderer {
         return t
     }
     private let noiseTex: MTLTexture, grainTex: MTLTexture, dustTex: MTLTexture
+    private var grain16Tex: MTLTexture?
     private var gateTex: MTLTexture?
     private var smudgeTex: MTLTexture?                // the web's SMUDGE_IMG: how thick the grease is from place to place
 
@@ -174,6 +175,7 @@ final class FilmRenderer {
         if let gt { gpu.register(gt, .clamp) }
         gpu.register(n, .wrap); gpu.register(gr, .wrap); gpu.register(du, .mip)
         if let sm = pic("smudge_dirt", mips: false) { gpu.register(sm, .clamp); smudgeTex = sm }
+        if let g16 = pic("grain16_1024", mips: false) { gpu.register(g16, .wrap); grain16Tex = g16 }   // (8 Dec) 16mm grain from real scans
         gpu.register(screen, .clamp)
         for k in ["100D", "200T", "250D", "400H", "500T", "50D", "EKTAR", "GOLD", "K64", "P400", "VELVIA"] {
             if let t = pic("sf_" + k, mips: false) { gpu.register(t, .clamp); sfLut[k] = t }
@@ -668,7 +670,7 @@ final class FilmRenderer {
         cb = nb; gpu.cb = nb
         // the film itself
         gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(7, HB2.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex); gpu.bind(4, noiseTex)
-        gpu.bind(5, lt ?? noiseTex); gpu.bind(6, grainTex); gpu.bind(8, gateTex ?? noiseTex); gpu.bind(9, starTex ?? noiseTex)
+        gpu.bind(5, lt ?? noiseTex); gpu.bind(6, grainTex); gpu.bind(8, gateTex ?? noiseTex); gpu.bind(9, starTex ?? noiseTex); gpu.bind(10, grain16Tex ?? noiseTex)
         let GM = Self.GM, gpx = Float(min(W, H)) / 1080
         let stG = st.grain * WebData.s8GrainMul
         let D = damage
@@ -751,6 +753,12 @@ final class FilmRenderer {
         let env: Float = forPhoto ? 1 : 0.65 + 0.35 * sin(2 * Float.pi * prPh)
         U["uStar"] = .tex(9)
         U["uLab6"] = .v([starAmt, prism * env, -0.35, -1.05])
+        // (8 Dec) 16mm grain from real 16mm scans (tools/make_grain16.py): strength 0.405 x 0.210 as the scans at 50% grey,
+        // x 0.88 for what a 1152-dot picture keeps of it; the grain slider and pushing scale it; the picture made for a
+        // 1152-dot short side, so other sizes read it at their own scale
+        let g16On = is16 && grain16Tex != nil
+        U["uGrain16"] = .tex(10)
+        U["uLab7"] = .v([g16On ? 1 : 0, 0.405 * 0.210 * 0.88 * s.grainAmt * max(0.4, 1 + 0.25 * stops), 1152 / Float(max(1, min(W, H))), 0])
         // (8 Dec, Pulkit's 16mm references) w: 16mm's grade (muted colour, milky blacks, soft creamy whites, web_film.msl)
         U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, is16 && !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? "") ? 1 : 0])   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
