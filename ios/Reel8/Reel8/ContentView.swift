@@ -2508,7 +2508,7 @@ struct ContentView: View {
         case "people"?: names = night ? ["Party", "Night out", "Family video"] : warm ? ["Golden hour", "Family video", "Pink fade"] : ["Snapshot", "Family video", "Pink fade"]; why = "People"
         case "plants"?: names = warm ? ["Golden hour", "Garden", "Daydream"] : ["Garden", "Daydream", "Faded print"]; why = "Plants and green"
         case "sky"?: names = warm ? ["Golden hour", "Sun haze", "Blue hour"] : ["Blue hour", "Cool day", "Grey morning"]; why = "The sky"
-        case "street"?: names = night ? ["Night street", "Violet city", "Late night"] : ["Old city", "Documentary", "Silver"]; why = night ? "The street at night" : "The street"
+        case "street"?: names = night ? ["Late night", "Violet city", "Night out"] : ["Old city", "Documentary", "Silver"]; why = night ? "The street at night" : "The street"
         case "indoors"?: names = warm ? ["Home movie", "Home tape", "Faded print"] : ["Documentary", "Faded print", "Home tape"]; why = "Indoors"
         default: return lightLooks(byName, night: night, k: k, hour: hour)
         }
@@ -2517,8 +2517,8 @@ struct ContentView: View {
     private func lightLooks(_ byName: (String) -> String?, night: Bool, k: Double, hour: Int) -> (ids: [String], why: String) {
         let names: [String], why: String
         if night {
-            if k < 4000 { names = ["Night street", "Fair night", "Home movie"]; why = "Warm lights at night" }
-            else { names = ["Violet city", "Night street", "Tape moon"]; why = "Cool light at night" }
+            if k < 4000 { names = ["Fair night", "Late night", "Home movie"]; why = "Warm lights at night" }
+            else { names = ["Violet city", "Late night", "Tape moon"]; why = "Cool light at night" }
         } else if k < 4300 && (hour >= 16 || hour <= 8) {
             names = ["Golden hour", "Sun haze", "Old city"]; why = "Low warm sun"
         } else if k < 3800 {

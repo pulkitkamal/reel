@@ -37,7 +37,7 @@ enum Vibes {
     // dust -44; the plastic camera's corners, soft edges and still frame. Grain counts from that camera's own.
     /// (7 Dec, Pulkit: "yes add") four looks get a colour grade on top, from t3mujinpack (João Almeida, MIT): Golden hour
     /// richer gold, Toy camera punchier with hot reds, Beach day teal and lush green, Documentary gentle and true.
-    static let grades: [Int: String] = [10: "grade_nightlamp", 11: "grade_golden", 16: "grade_toy", 17: "grade_beach", 18: "grade_fog", 20: "grade_doc"]
+    static let grades: [Int: String] = [11: "grade_golden", 16: "grade_toy", 17: "grade_beach", 18: "grade_fog", 20: "grade_doc"]
     /// the grade of the look that is on (its id, as kept in "recipeNow"), if it has one
     static func grade(forRecipe id: String) -> String? {
         let pre = "5EE18000-0000-4000-8000-"
@@ -78,11 +78,7 @@ enum Vibes {
         make(9, "Faded print", film: "ROSEL", cam: "reel",
              ["ag": 55, "ma": 50, "cy": -20, "fi": 5, "pc": -25, "df": 10, "gr": -30, "du": -100, "wo": -100, "fl": -100, "co": -40],
              "Soft, faded colour", Color(red: 0.62, green: 0.55, blue: 0.48), Color(red: 0.88, green: 0.80, blue: 0.68)),
-        // (7 Dec, Pulkit picked A "Street lamps") dark, amber lamps, teal shadows: the darkness and colour come from its
-        // own grade (grade_nightlamp, ours), the glow round lamps from halation and bloom
-        make(10, "Night street", film: "EKTAR", cam: "reel",
-             ["ha": 60, "bl": 45, "co": 50, "gr": -20, "du": -100, "wo": -100, "fl": -100],
-             "Dark street, amber lamps", Color(red: 0.10, green: 0.18, blue: 0.30), Color(red: 0.90, green: 0.66, blue: 0.38)),
+        // (8 Dec, Pulkit: "remove or fix the night street filter, it's looking awful") Night street (10) is gone; its id stays unused
         make(11, "Golden hour", film: "GOLD", cam: "reel",
              ["fi": 35, "ye": 25, "pc": 20, "bl": 35, "ha": 35, "gr": -40, "du": -100, "wo": -100, "fl": -100, "co": -50],
              "Warm, low sun", Color(red: 0.60, green: 0.38, blue: 0.20), Color(red: 0.96, green: 0.78, blue: 0.45)),
