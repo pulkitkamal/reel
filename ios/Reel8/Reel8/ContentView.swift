@@ -79,6 +79,9 @@ struct ContentView: View {
     @State private var screenLocked = false
     @State private var lockHint = false
     @State private var screenFlashOn = false
+    @State private var lookUndo: [Look] = []                       // (8 Dec) Undo in settings: up to 30 earlier states
+    @State private var undoing = false
+    @State private var lastUndoMark = Date.distantPast
     @State private var testing = false                        // a test sheet is being made
     @State private var paused = false                        // (5 Dec) a clip is paused
     @State private var pausedTotal: TimeInterval = 0
@@ -297,6 +300,7 @@ struct ContentView: View {
         .overlay { if screenLocked { lockLayer } }            // (8 Dec, QoL) touches ignored; the volume buttons still shoot
         .overlay { if screenFlashOn { Color.white.ignoresSafeArea().allowsHitTesting(false) } }   // (8 Dec, QoL) the screen lights a night selfie
         .onChange(of: recording) { _, on in rollTrack(on) }
+        .onChange(of: look) { old, _ in recordUndo(old) }
         .onChange(of: qolOn) { _, on in
             if !on { focusOpen = false; focusManual = false; cam.setManualFocus(nil); screenLocked = false }
             if !recording { cam.reconfigure() }               // Steady follows the switch
@@ -1955,7 +1959,8 @@ struct ContentView: View {
         let fpsBinding = Binding<Int>(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) })
         let done: () -> Void = { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } }
         return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
-                         shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil)
+                         shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
+                         recipeTitle: "\(camera.name) + \(film.name.prefix(1).uppercased() + film.name.dropFirst())", canUndo: !lookUndo.isEmpty, onUndo: { undoLook() })
     }
     private var testSheetAction: (() -> Void)? {
         guard Self.oneMode else { return nil }
@@ -2634,7 +2639,7 @@ struct ContentView: View {
     private var adjustButton: some View {
         Button {
             guard !recording else { return }
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }; tick()
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { openFullSettings() }; tick()
         } label: {
             Image(systemName: "slider.horizontal.3").font(R8.iconFont).foregroundStyle(R8.text)
                 .frame(width: 44, height: 44).containerGlass(Circle())
@@ -2709,7 +2714,7 @@ struct ContentView: View {
                             index: Binding(get: { items.firstIndex { $0.id == lookNowID } ?? 0 },
                                            set: { i in if items.indices.contains(i), items[i].id != lookNowID { putOnLook(items[i].id) } }),
                             locked: recording, onLocked: { say("Stop recording to change look.") },
-                            onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true } },
+                            onTapCurrent: { withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { openFullSettings() } },
                             label: "Look", dots: items.map { $0.colours })
             .id(suggested?.joined() ?? "all")
     }
@@ -3112,15 +3117,34 @@ struct ContentView: View {
         guard goal != cardPage else { return }
         tick(); withAnimation(.spring(response: 0.17, dampingFraction: 1.0)) { cardPage = goal }
     }
+    /// (8 Dec, Pulkit: "it should directly take us into the deeper settings") the chosen film (or its slider sign) opens every
+    /// setting at once, titled with the camera and film as a recipe; Undo there goes back up to 30 steps
+    private func openFullSettings() { lookUndo = []; lastUndoMark = .distantPast; showTweak = false; showMore = true }
+    private func recordUndo(_ old: Look) {
+        guard showMore, !undoing else { return }
+        if Date().timeIntervalSince(lastUndoMark) > 0.7 {           // one drag of a slider is one step
+            lookUndo.append(old)
+            if lookUndo.count > 30 { lookUndo.removeFirst(lookUndo.count - 30) }
+        }
+        lastUndoMark = Date()
+    }
+    private func undoLook() {
+        guard let prev = lookUndo.popLast() else { return }
+        undoing = true
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { look = prev }
+        lastUndoMark = .distantPast
+        DispatchQueue.main.async { undoing = false }
+        tick()
+    }
     private func openEdit() {
         guard !recording else { say("Stop recording to edit."); return }
-        tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }
+        tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { openFullSettings() }
     }
     /// (7 Dec, Pulkit: "the edit option is missing") the sliders for whatever is on: the look, or the camera and film
     private var editButton: some View {
         Button {
             guard !recording else { say("Stop recording to edit."); return }
-            tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }
+            tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { openFullSettings() }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "slider.horizontal.3").foregroundStyle(R8.accent)
@@ -3538,7 +3562,7 @@ struct ContentView: View {
             shotsButton
             Button {
                 guard !recording else { return }
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { if easy || !Self.unified { showTweak = true } else { showMore = true } }; tick()   // Pro: every setting
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { openFullSettings() }; tick()   // Pro: every setting
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "slider.horizontal.3").font(R8.iconRow).foregroundStyle(R8.accent)

@@ -22,6 +22,10 @@ struct MoreSheet: View {
     var onChartSheet: (() -> Void)? = nil      // (7 Dec) every film on the colour chart, for the colour sign-off
     var onLookPhotos: (([UIImage]) -> Void)? = nil   // (8 Dec, Pulkit: hero looks) every look on photos you pick, true app renders
     @State private var lookPicks: [PhotosPickerItem] = []
+    /// (8 Dec, Pulkit: "Reel 8 + Creme (as a recipe)", "have an undo button there") the pair being tuned, and Undo
+    var recipeTitle: String = ""
+    var canUndo = false
+    var onUndo: (() -> Void)? = nil
     @AppStorage("showNumbersV2") private var showNumbers = false    // (6 Dec) off by default, a choice in Lab
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
@@ -150,6 +154,7 @@ struct MoreSheet: View {
     ]
 
     @State private var tab: Tab = .look
+    static let titleH: CGFloat = 40
     @State private var touched = ""            // (4 Dec) the slider last moved: only it shows its plain-words hint
     @Namespace private var tabNS
     // the extras (3 Dec), kept apart from the look so older saved looks still load
@@ -199,6 +204,25 @@ struct MoreSheet: View {
                 Spacer().frame(height: 28)
             }
             if !inline { tabs; Spacer().frame(height: 8) }
+            if inline && !recipeTitle.isEmpty {
+                HStack(spacing: 10) {
+                    Text(recipeTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                    Spacer(minLength: 8)
+                    if let onUndo {
+                        Button { onUndo() } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.uturn.backward").font(R8.iconSmall)
+                                Text("Undo").font(R8.body)
+                            }
+                            .foregroundStyle(canUndo ? R8.accent : R8.text.opacity(0.3))
+                            .padding(.horizontal, 14).frame(height: 36).containerGlass(Capsule())
+                        }
+                        .buttonStyle(GlassPress()).disabled(!canUndo)
+                        .accessibilityLabel("Undo the last change")
+                    }
+                }
+                .frame(height: Self.titleH).padding(.top, 10)
+            }
             if inline {
                 ScrollView(.vertical) { tabContent.padding(.horizontal, 11).padding(.bottom, 14) }
                     // (8 Dec, Pulkit's recording of Claude's app; "bad execution" of a frosted band, which showed as a grey box)
@@ -210,7 +234,7 @@ struct MoreSheet: View {
                     // (5 Dec, Pulkit: "the entire sliders can be merged with the bottom pane, making it one section") the
                     // settings and their tabs are one glass card now: the settings scroll inside it, above a thin line
                     // and the row of tabs. Before, the settings lay loose on black and the tabs floated in a bar of their own.
-                    .frame(height: bodyH - Self.barH - 1)
+                    .frame(height: bodyH - Self.barH - 1 - (recipeTitle.isEmpty ? 0 : Self.titleH + 10))
                     .scrollBounceBehavior(.basedOnSize)
                     // (4 Dec, Pulkit: "scroll comes over the nos.") no scroll bar: it sat on top of the values. The fade at the
                     // foot and the row peeking through it say there is more below
