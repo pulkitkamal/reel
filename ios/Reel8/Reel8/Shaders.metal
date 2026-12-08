@@ -341,10 +341,16 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         float Y = dot(lin, float3(0.2126, 0.7152, 0.0722));
         float gy = pow(max(Y, 0.0), 1.0 / 2.2);
         float gv = gy < 0.5 ? gy : 0.5 + 0.5 * (1.0 - exp(-(gy - 0.5) / 0.5));
+        // (8 Dec, session at 2 stops under: whites now matched, but grey 3.5 sat 50 levels under the plain picture's) a lift
+        // in the lower middle, nothing at black, nothing at mid-grey and above: the HDR picture's shadows run darker than the plain one's
+        const float K = 0.716;
+        if (gv < K) gv += 8.9 * gv * gv * (K - gv) * (K - gv);
         float Yc = pow(gv, 2.2);
         lin *= Yc / max(Y, 1e-5);
+        // a bright colour past white (the yellow patch) is scaled down whole instead of mixed toward grey, so it keeps its
+        // colour: (same session) yellow came out cream
         float top = max(lin.r, max(lin.g, lin.b));
-        if (top > 1.0) lin = Yc + (lin - Yc) * ((1.0 - Yc) / max(top - Yc, 1e-5));
+        if (top > 1.0) lin /= top;
         float3 g = pow(clamp(lin, 0.0, 1.0), 1.0 / 2.2);               // as the plain picture arrives: gamma, 0..1
         return float4(g, 1.0);
     }
