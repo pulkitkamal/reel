@@ -223,7 +223,10 @@ struct ContentView: View {
                         } else {
                         GlassGroup(spacing: 0) {                 // one group, as Apple asks, so the glass is drawn together
                             VStack(spacing: 16) {
-                                if developing { filmRow; developHint; developRow }
+                                // (8 Dec, Pulkit: "importing photos if you're on 8mm only lets you develop on 8mm") a photo
+                                // being developed gets the same card: any camera, its films, or a look
+                                if developing && easy && Self.oneMode && Self.pagedCard { cardPager; developRow }
+                                else if developing { filmRow; developHint; developRow }
                                 else if easy && showTweak { tweakPanel }
                                 // (6 Dec, Pulkit: "easy mode and pro mode have crazy layout diff") one layout for both: the styles,
                                 // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
@@ -944,7 +947,7 @@ struct ContentView: View {
                                     }),
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { openEdit() },
-                     editIcon: showTweak ? nil : "slider.horizontal.3",
+                     editIcon: showTweak || developing ? nil : "slider.horizontal.3",
                      onPastEnd: showTweak ? nil : { d in cardPastEnd(d) })   // (7 Dec) rows slide again; past the end the card turns   // (7 Dec) not inside Edit itself: it would only open Edit again
     }
 
@@ -2080,7 +2083,7 @@ struct ContentView: View {
                         .shadow(color: .black.opacity(0.6), radius: 3)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         .padding(.leading, 9).padding(.bottom, 7)
-                    if lookEditShown && !recording {
+                    if lookEditShown && !recording && !developing {
                         lookEditPill
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                             .padding(6)
@@ -2614,6 +2617,27 @@ struct ContentView: View {
 
     // (7 Dec, Pulkit: "it can move like windows", as the picture did between cameras) each page is its own window, the
     // shutter row with it; while the finger moves them the next window slides in from the side, a gap between them
+    /// (8 Dec) the Camera | Looks card on its own, so developing a photo can use it too
+    private var cardPager: some View {
+        Group {
+            if bothPages {
+                WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 16, onTurn: { tick() },
+                            first: cardWindow(0), second: cardWindow(1))
+            } else {
+                cardWindow(onlyPage)                    // (8 Dec) one page left: just that card, no title or dots
+            }
+        }
+            .frame(height: headerShown(bothPages ? cardPage : onlyPage) || bothPages ? 100 + R8.round + 10 + 20 : 100 + 20)
+            .onAppear { if !bothPages { cardPage = onlyPage } }
+            .animation(.spring(response: 0.42, dampingFraction: 0.86), value: switchWords)
+            .task(id: cardPage) {                                  // (8 Dec) after 3 s still, the titles fold to signs; a turn wakes them
+                switchWords = true
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                guard !Task.isCancelled else { return }
+                switchWords = false
+            }
+            .onChange(of: bothPages) { _, b in if !b { cardPage = onlyPage } }     // (7 Dec, "left space on the left") no extra side padding: the card lines up with the picture
+    }
     private var pagedCard: some View {
         // (7 Dec, Pulkit: "should we just group it till the first two rows, the preview - shutter and flip stays static")
         // only the rows swipe; the shutter row, Edit and the dots stay where your thumb is. The swipe lives in its own small
@@ -2624,24 +2648,7 @@ struct ContentView: View {
             // (7 Dec, Pulkit picked B) Camera | Looks are tabs along the card's top: the card says what it holds
             // (7 Dec, Pulkit: "whole card slides") each page is a whole card — box, title and rows — and a sideways swipe
             // anywhere on it slides the whole card away and the other one in, like windows; the rows take taps only
-            Group {
-                if bothPages {
-                    WindowPager(page: $cardPage, hinted: $pagerHinted, gap: 16, onTurn: { tick() },
-                                first: cardWindow(0), second: cardWindow(1))
-                } else {
-                    cardWindow(onlyPage)                    // (8 Dec) one page left: just that card, no title or dots
-                }
-            }
-                .frame(height: headerShown(bothPages ? cardPage : onlyPage) || bothPages ? 100 + R8.round + 10 + 20 : 100 + 20)
-                .onAppear { if !bothPages { cardPage = onlyPage } }
-                .animation(.spring(response: 0.42, dampingFraction: 0.86), value: switchWords)
-                .task(id: cardPage) {                                  // (8 Dec) after 3 s still, the titles fold to signs; a turn wakes them
-                    switchWords = true
-                    try? await Task.sleep(nanoseconds: 3_000_000_000)
-                    guard !Task.isCancelled else { return }
-                    switchWords = false
-                }
-                .onChange(of: bothPages) { _, b in if !b { cardPage = onlyPage } }     // (7 Dec, "left space on the left") no extra side padding: the card lines up with the picture
+            cardPager
             // (7 Dec, "not working") the rows are all sliders that keep a sideways finger for themselves, so the swipe between
             // windows comes from the still part under them: swipe across the shutter row or Edit row and the rows above turn
             // (7 Dec, Pulkit: "it would make a lot of sense") Edit, the wand and Camera | Looks sit right under the card they
@@ -2761,6 +2768,7 @@ struct ContentView: View {
     }
     private func openEdit() {
         guard !recording else { say("Stop recording to edit."); return }
+        guard !developing else { return }          // (8 Dec) a photo being developed has its sliders in Settings for now
         tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = true }
     }
     /// (7 Dec, Pulkit: "the edit option is missing") the sliders for whatever is on: the look, or the camera and film
