@@ -705,6 +705,8 @@ final class FilmRenderer {
         // as wide as on Film. They now grow with the frame, and look the same on both.
         let labK = max(1, Float(min(pw, ph)) / 520)
         U["uLab4"] = .v([max(0, min(1, lb.edge)) * 3.5, 2.5 * labK, max(0, min(1, lb.smear)), labK])   // VHS edge outline and colour smear
+        // (8 Dec) skin guard: in the two cool looks a face in shade may go cool, never violet (web_film.msl)
+        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, 0, 0, 0])
         U["uGs"] = .f(GM.gs * gpx)
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)

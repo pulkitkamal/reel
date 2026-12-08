@@ -84,6 +84,7 @@ struct UB
     float4 uLab2;    // colour punch, highlight roll-off, film gate on, this frame's seed
     float4 uLab3;    // unused, unused; the frame's shake: x, y
     float4 uLab4;    // VHS edge outline: strength, spread in picture pixels; VHS colour smear: strength
+    float4 uLab5;    // (8 Dec) skin guard: how much (islands, noctar); unused x3
 };
 
 struct fs_film_out
@@ -464,6 +465,18 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         y = fast::clamp(dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)), 0.0, 1.0);
         g += ((v_179.uShT * (1.0 - smoothstep(0.0, 0.550000011920928955078125, y))) + (v_179.uHiT * smoothstep(0.449999988079071044921875, 1.0, y)));
         g = fast::clamp(g, float3(0.0), float3(1.2000000476837158203125));
+        // (8 Dec, colour check on his window and sofa shots: in islands and noctar a face in shade went purple) skin may go
+        // cool, teal or blue-grey with the look, never violet: where the camera saw skin (red over green over blue, a
+        // moderate colour) and the look made red and blue both stand above green, green is brought up to meet them
+        if (v_179.uLab5.x > 0.0)
+        {
+            float3 s0 = pow(fast::clamp(cl, float3(0.0), float3(1.0)), float3(0.4545454680919647216796875));
+            float smx = fast::max(s0.r, fast::max(s0.g, s0.b)), smn = fast::min(s0.r, fast::min(s0.g, s0.b));
+            float ssat = (smx - smn) / fast::max(smx, 0.001);
+            float skin = step(s0.b, s0.g) * step(s0.g, s0.r) * smoothstep(0.08, 0.2, ssat) * (1.0 - smoothstep(0.65, 0.85, ssat)) * smoothstep(0.03, 0.12, smx);
+            float mg = fast::max(0.0, fast::min(g.r, g.b) - g.g);
+            g.g += mg * skin * v_179.uLab5.x;
+        }
         le = dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
     }
     if (v_179.uShoulder > 0.0)
