@@ -320,6 +320,26 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
     constexpr sampler s(address::clamp_to_edge, filter::linear);
     float2 q = float2(in.vUv.x, 1.0 - in.vUv.y);
     float y = yTex.sample(s, q).r;
+    if (full > 1.5) {
+        // (8 Dec, HDR test) the 10-bit HLG picture: back to scene light, BT.2020 to 709, then the light above white is
+        // folded softly into the top of the range (film's shoulder) instead of being cut off, and the result is handed on
+        // in the same form as the plain picture, so every look reads it the same way.
+        float2 c2 = cTex.sample(s, q).rg - 512.0 / 1023.0;
+        float yy = (y - 64.0 / 1023.0) / (876.0 / 1023.0);
+        c2 = c2 / (896.0 / 1023.0);
+        float3 e = clamp(float3(yy + 1.4746 * c2.y, yy - 0.16455 * c2.x - 0.57135 * c2.y, yy + 1.8814 * c2.x), 0.0, 1.0);
+        const float a = 0.17883277, b = 0.28466892, cc = 0.55991073;
+        float3 lin = select((exp((e - cc) / a) + b) / 12.0, e * e / 3.0, e <= 0.5);
+        lin = lin / 0.2647;                                              // HLG's paper white (75% signal) = 1
+        const float3x3 m = float3x3(float3(1.6605, -0.1246, -0.0182), float3(-0.5876, 1.1329, -0.1006), float3(-0.0728, -0.0083, 1.1187));
+        lin = max(m * lin, 0.0);
+        // shoulder: straight up to 0.7, then the rest of the range (up to about 3.8x white) rolls into 0.7..1
+        float k = 0.7;
+        float3 over = max(lin - k, 0.0);
+        lin = min(lin, k) + (1.0 - k) * (over / (over + (1.0 - k)));
+        float3 g = pow(clamp(lin, 0.0, 1.0), 1.0 / 2.2);               // as the plain picture arrives: gamma, 0..1
+        return float4(g, 1.0);
+    }
     float2 c = cTex.sample(s, q).rg - 128.0 / 255.0;
     if (full < 0.5) { y = (y - 16.0 / 255.0) / (219.0 / 255.0); c = c / (224.0 / 255.0); }     // video range; Safari on iPhone gets full range
     float3 rgb = float3(y + 1.5748 * c.y, y - 0.1873 * c.x - 0.4681 * c.y, y + 1.8556 * c.x);

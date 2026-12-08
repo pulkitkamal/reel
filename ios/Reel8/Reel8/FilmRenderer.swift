@@ -348,12 +348,14 @@ final class FilmRenderer {
         }
         // the camera picture, as the browser hands it to WebGL
         let srcW = scaleTo?.0 ?? CVPixelBufferGetWidth(pb), srcH = scaleTo?.1 ?? CVPixelBufferGetHeight(pb)
-        var full: Float = CVPixelBufferGetPixelFormatType(pb) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ? 1 : 0
+        // (8 Dec, HDR test) full: 1 full range, 0 video range, 2 the 10-bit HDR (HLG) picture
+        let pf = CVPixelBufferGetPixelFormatType(pb), ten = pf == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+        var full: Float = ten ? 2 : (pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ? 1 : 0)
         func upload() -> Bool {
             guard yRef == nil else { return true }
             guard let cache else { return false }
-            CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, .r8Unorm, CVPixelBufferGetWidthOfPlane(pb, 0), CVPixelBufferGetHeightOfPlane(pb, 0), 0, &yRef)
-            CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, .rg8Unorm, CVPixelBufferGetWidthOfPlane(pb, 1), CVPixelBufferGetHeightOfPlane(pb, 1), 1, &cRef)   // plane 1: the colour
+            CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, ten ? .r16Unorm : .r8Unorm, CVPixelBufferGetWidthOfPlane(pb, 0), CVPixelBufferGetHeightOfPlane(pb, 0), 0, &yRef)
+            CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, ten ? .rg16Unorm : .rg8Unorm, CVPixelBufferGetWidthOfPlane(pb, 1), CVPixelBufferGetHeightOfPlane(pb, 1), 1, &cRef)   // plane 1: the colour
             guard let yR = yRef, let cR = cRef, let yT = CVMetalTextureGetTexture(yR), let cT = CVMetalTextureGetTexture(cR) else { return false }
             let src = gpu.target("SRC", srcW, srcH)
             let rp = MTLRenderPassDescriptor()

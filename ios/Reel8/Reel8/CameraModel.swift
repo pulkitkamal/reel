@@ -58,7 +58,30 @@ final class CameraModel: NSObject, ObservableObject,
     private struct Pick { let format: AVCaptureDevice.Format; let hlg: Bool }
     /// The film looks were made on the phone's normal (SDR) camera picture, the same one the web app gets.
     /// The HDR (HLG) feed is flatter and rawer, so the same film looked different on it. Off until the looks are re-made for it.
-    static let useHDR = false
+    /// (8 Dec, Pulkit: "is going to hdr advisable?" — "yes do it") a test switch in Lab, off unless turned on: the HDR
+    /// picture keeps 2 to 3 stops more in lamps, windows and skies, which the normal picture cuts off flat
+    static var useHDR: Bool { UserDefaults.standard.bool(forKey: "hdrPicture") }
+    /// the same size as the chosen mode, but one that gives the HDR (HLG) picture, at least 30 a second
+    private func hdrTwin(_ f: AVCaptureDevice.Format, _ dev: AVCaptureDevice) -> AVCaptureDevice.Format? {
+        let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+        let all = dev.formats.filter {
+            let e = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
+            return e.width == d.width && e.height == d.height && $0.supportedColorSpaces.contains(.HLG_BT2020)
+                && $0.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 30 }
+        }
+        return all.first { $0.isVideoBinned == f.isVideoBinned } ?? all.first
+    }
+    private func withHDR(_ p: Pick, _ dev: AVCaptureDevice) -> Pick {
+        guard Self.useHDR, let t = hdrTwin(p.format, dev) else { return p }
+        return Pick(format: t, hlg: true)
+    }
+    /// set the camera up again (the HDR switch)
+    func reconfigure() {
+        videoQueue.async {
+            self.configure()
+            if !self.session.isRunning { self.session.startRunning() }
+        }
+    }
 
     /// The camera mode, chosen the way Safari chooses it for the web app (WebKit: AVVideoCaptureSource::generatePresets and
     /// RealtimeVideoCaptureSource::bestSupportedSizeFrameRateAndZoom), for what the web app asks: 1920 x 1440, 60 a second.
@@ -123,7 +146,7 @@ final class CameraModel: NSObject, ObservableObject,
         audioOut.setSampleBufferDelegate(self, queue: audioQueue)
         if session.canAddOutput(audioOut) { session.addOutput(audioOut) }
 
-        let pick = pickFormat(dev)
+        let pick = pickFormat(dev).map { withHDR($0, dev) }
         if let pick, (try? dev.lockForConfiguration()) != nil {
             dev.activeFormat = pick.format
             let d = CMVideoFormatDescriptionGetDimensions(pick.format.formatDescription)

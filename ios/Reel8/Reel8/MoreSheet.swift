@@ -27,6 +27,7 @@ struct MoreSheet: View {
     @AppStorage("levelOn") private var levelOn = false
     @AppStorage("gridKind") private var gridKind = 0          // (7 Dec, quality of life) 0 thirds, 1 centre cross, 2 square
     @AppStorage("zebraOn") private var zebraOn = false        // (7 Dec, quality of life) blown-out whites flicker on the screen
+    @AppStorage("hdrPicture") private var hdrPicture = false   // (8 Dec) test: the camera's 10-bit HDR picture
     @AppStorage("camPageOn") private var camPageOn = true     // (8 Dec, Pulkit) either page of the card can be turned off, not both
     @AppStorage("looksPageOn") private var looksPageOn = true
     @AppStorage("placeOn") private var placeOn = false        // (7 Dec, quality of life) photos keep where they were taken
@@ -374,6 +375,11 @@ struct MoreSheet: View {
                     .buttonStyle(GlassPress()).disabled(recording)
                     .accessibilityHint("Every film on a known colour chart, to check the colours")
                 }
+                // (8 Dec, test) the phone's HDR picture: more held in lamps, windows and skies
+                divider
+                switchRow("HDR picture (test)", $hdrPicture).tint(R8.accent)
+                    .disabled(recording)
+                    .onChange(of: hdrPicture) { _, _ in cam.reconfigure() }
             }
             // the credit must stay in sight (CC BY-SA): the films' own line sat on the Camera tab, which is gone (5 Dec)
             Text("Film colours and prints use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0). The VHS camera follows ntsc-rs by valadaptive (MIT). Some looks use colour grades from t3mujinpack by João Almeida (MIT).")
