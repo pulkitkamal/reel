@@ -85,7 +85,7 @@ enum CameraStore {
     struct Kept { var look: Look; var films: String; var film: String; var fps: Int; var sharp: Bool }
     private static let d = UserDefaults.standard
     /// raised whenever the cameras' starting looks change, so a camera saved with older numbers takes the new ones (its films stay)
-    static let presets = 7            // (8 Dec) 3: the new 16mm (grain, corners, gate); 4: 16mm grain +20; 5: 16mm grade and grain; 6: its second pass; 7: third
+    static let presets = 6            // (8 Dec) 3: the new 16mm (grain, corners, gate); 4: 16mm grain +20; 5: 16mm grade and grain; 6: its second pass
     static func isCurrent(_ id: String) -> Bool { d.integer(forKey: "camPreset." + id) == presets }
     static func markCurrent(_ id: String) { d.set(presets, forKey: "camPreset." + id) }
 
