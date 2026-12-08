@@ -324,7 +324,7 @@ private struct StripDrawing: View, Animatable {
         // (9 Dec, Pulkit: "the app has gotten laggy, scrubbing between the filter feels janky") with every film on the row (no
         // limit of ten since 8 Dec) each frame drew every name twice, most of them off screen. Now only names that can be
         // seen are drawn, and inside the pill only the two or three near it.
-        func px(_ i: Int) -> CGFloat { (s.iconsOnly ? s.iconX(c, t, i, f) : s.nameX(c, t, i, f)) + shift }
+        let px: (Int) -> CGFloat = { i in (s.iconsOnly ? s.iconX(c, t, i, f) : s.nameX(c, t, i, f)) + shift }
         let seen = (0..<n).filter { abs(px($0) - size.width / 2) < size.width / 2 + t[$0] + 60 }
         let near = seen.filter { abs(px($0) - mid) < pw / 2 + t[$0] / 2 + 40 }
         let lens = LensBody(press: press)     // the zoom selector's own lens, now that the row sits on black and not on the moving picture
