@@ -355,6 +355,10 @@ struct ContentView: View {
         .onAppear { if camID == "16mm" { setCamera(Cameras.named("reel")) }   // (8 Dec) 16mm is put away for now
             print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
+            cam.onInterrupted = {                                         // (8 Dec, QoL) a call or another app took the camera: keep the clip so far
+                guard recording else { return }
+                stopIfRecording(); Haptics.recStop(); say("Recording stopped. The clip so far is saved.")
+            }
             cam.onFilmPicked = { i in                                     // Camera Control: slide along the side button for films
                 guard !recording, Films.all.indices.contains(i), i != filmIndex else { return }
                 withAnimation(.snappy) { filmIndex = i }; tick()
@@ -4019,7 +4023,15 @@ struct ContentView: View {
     private var deniedCard: some View {
         VStack(spacing: 6) {
             Text("Reel 8 needs the camera").font(.headline)
-            Text("Turn it on in Settings › Reel 8.").font(.subheadline).foregroundStyle(.secondary)
+            Text("Turn on Camera for Reel 8 in Settings.").font(.subheadline).foregroundStyle(.secondary)
+            // (8 Dec, QoL) straight to Reel 8's page in Settings, as Apple asks apps to do
+            Button {
+                if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
+            } label: {
+                Text("Open Settings").font(R8.body).kerning(R8.bodyKern).foregroundStyle(R8.accent)
+                    .padding(.horizontal, 18).frame(height: R8.round).containerGlass(Capsule())
+            }
+            .buttonStyle(GlassPress()).padding(.top, 10)
         }
         .padding(28).background { R8GlassBase(shape: RoundedRectangle(cornerRadius: 24, style: .continuous)) }
     }

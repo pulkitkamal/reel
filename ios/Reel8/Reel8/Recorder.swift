@@ -184,29 +184,50 @@ final class Recorder {
     }
 
     static func saveToPhotos(video: URL, done: @escaping (Bool) -> Void) {
-        PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
-            guard st == .authorized || st == .limited else { done(false); return }
-            PHPhotoLibrary.shared().performChanges({
-                PHAssetCreationRequest.forAsset().addResource(with: .video, fileURL: video, options: nil)
-            }) { ok, _ in done(ok) }
-        }
+        save({ let r = PHAssetCreationRequest.forAsset(); r.addResource(with: .video, fileURL: video, options: nil); return r }, done)
     }
 
     static func saveToPhotos(photo: URL, done: @escaping (Bool) -> Void) {
-        PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
-            guard st == .authorized || st == .limited else { done(false); return }
-            PHPhotoLibrary.shared().performChanges({
-                PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: photo, options: nil)
-            }) { ok, _ in done(ok) }
-        }
+        save({ let r = PHAssetCreationRequest.forAsset(); r.addResource(with: .photo, fileURL: photo, options: nil); return r }, done)
     }
 
     static func saveToPhotos(image: UIImage, done: @escaping (Bool) -> Void) {
-        PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
-            guard st == .authorized || st == .limited else { done(false); return }
-            PHPhotoLibrary.shared().performChanges({
-                _ = PHAssetCreationRequest.creationRequestForAsset(from: image)
-            }) { ok, _ in done(ok) }
+        save({ PHAssetCreationRequest.creationRequestForAsset(from: image) }, done)
+    }
+
+    /// (8 Dec, QoL) shots go into a "Reel 8" album in Photos, as most camera apps do. Putting them in an album needs Photos
+    /// access, which iOS asks for once; if it is not given (or only some photos are shared), the shot is still saved, just
+    /// not in the album.
+    static let albumName = "Reel 8"
+    private static func save(_ make: @escaping () -> PHAssetChangeRequest, _ done: @escaping (Bool) -> Void) {
+        PHPhotoLibrary.requestAuthorization(for: .readWrite) { st in
+            guard st == .authorized else {
+                PHPhotoLibrary.requestAuthorization(for: .addOnly) { add in
+                    guard add == .authorized || add == .limited else { done(false); return }
+                    PHPhotoLibrary.shared().performChanges({ _ = make() }) { ok, _ in done(ok) }
+                }
+                return
+            }
+            album { col in
+                PHPhotoLibrary.shared().performChanges({
+                    let r = make()
+                    if let col, let ph = r.placeholderForCreatedAsset, let add = PHAssetCollectionChangeRequest(for: col) {
+                        add.addAssets([ph] as NSArray)
+                    }
+                }) { ok, _ in done(ok) }
+            }
+        }
+    }
+    /// the "Reel 8" album, made the first time it is needed
+    private static func album(_ got: @escaping (PHAssetCollection?) -> Void) {
+        let o = PHFetchOptions(); o.predicate = NSPredicate(format: "title = %@", albumName)
+        if let c = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: o).firstObject { got(c); return }
+        var id: String?
+        PHPhotoLibrary.shared().performChanges({
+            id = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: albumName).placeholderForCreatedAssetCollection.localIdentifier
+        }) { ok, _ in
+            guard ok, let id else { got(nil); return }
+            got(PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject)
         }
     }
 }

@@ -12,6 +12,10 @@ final class CameraModel: NSObject, ObservableObject,
     let recorder = Recorder()
     /// Camera Control (iPhone 16 and later, 3 Dec): sliding along the button picks a film; the app sets what happens
     var onFilmPicked: ((Int) -> Void)?
+    /// (8 Dec, QoL "never lose a clip") a phone call, FaceTime or another app taking the camera or the mic: the clip so far
+    /// is finished and kept, instead of hanging on with no pictures coming in
+    var onInterrupted: (() -> Void)?
+    private var watchingInterruptions = false
     private var filmPicker: AnyObject?
     private let controlsQueue = DispatchQueue(label: "reel8.controls")
     @Published var hdr = false
@@ -36,6 +40,12 @@ final class CameraModel: NSObject, ObservableObject,
     }
 
     func start() {
+        if !watchingInterruptions {
+            watchingInterruptions = true
+            for n in [AVCaptureSession.wasInterruptedNotification, AVCaptureSession.runtimeErrorNotification] {
+                NotificationCenter.default.addObserver(forName: n, object: session, queue: .main) { [weak self] _ in self?.onInterrupted?() }
+            }
+        }
         #if targetEnvironment(simulator)
         if let r = renderer { StandIn.start(r) }                // (6 Dec) the Simulator has no camera: a drawn room instead
         DispatchQueue.main.async { self.ready = true; self.zoomStops = [0.5, 1, 2, 4] }
