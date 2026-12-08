@@ -31,6 +31,9 @@ struct FilmScrubber: View {
     /// ways of shooting: those not chosen show only their sign; the chosen one its sign and name in the pill
     var iconsOnly = false
     var label = "Film"
+    /// (8 Dec, Pulkit's "Instant" screenshot: "the top row will have text like this") no glass pill on the chosen one: its
+    /// name and sign in orange on a faint orange wash, no edge
+    var plain = false
     var dots: [[Color]] = []                      // (7 Dec) looks: each one's colours, shown in place of an icon
     /// (7 Dec, Pulkit: "i want the Photo to fade out") icons only: 1 shows the chosen one's name, 0 leaves just its sign;
     /// the pill narrows to the sign as the name fades
@@ -313,7 +316,11 @@ private struct StripDrawing: View, Animatable {
             .frame(width: pw, height: h)
             .position(x: mid, y: size.height / 2)
         ZStack {
-            lens                                 // the glass pill, behind the names
+            if scrubber.plain {
+                Capsule().fill(R8.accent.opacity(0.1)).frame(width: pw, height: h).position(x: mid, y: size.height / 2)
+            } else {
+                lens                             // the glass pill, behind the names
+            }
             // The names: cream outside the pill (fading with distance), orange inside it.
             // (6 Dec, Pulkit: the stray tiny "sage" on the pill's edge) the lens used to bend everything near its rim, so the
             // next film's name was pulled, squeezed, into the pill's edge. Now only what is inside the pill goes through the

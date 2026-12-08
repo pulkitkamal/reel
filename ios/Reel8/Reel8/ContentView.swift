@@ -3621,7 +3621,7 @@ struct ContentView: View {
                             index: Binding(get: { cams.firstIndex { $0.id == camID } ?? 0 },
                                            set: { i in if cams.indices.contains(i), cams[i].id != camID { switchTo(cams[i]); noteGearChange() } }),
                             locked: recording, onLocked: { say("Stop recording to change camera.") },
-                            onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Camera")   // (7 Dec, Pulkit picked: rows slide, ends turn)
+                            onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Camera", plain: true)   // (7 Dec, Pulkit picked: rows slide, ends turn) (8 Dec) the chosen camera: orange words, no pill
     }
 
     /// Depth 2: four sliders that matter, Reset, Save as mine, and the way to every setting.
