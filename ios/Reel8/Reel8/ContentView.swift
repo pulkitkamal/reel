@@ -1177,28 +1177,8 @@ struct ContentView: View {
                 .morph("fps", sideNS)
                 .accessibilityLabel("Film speed \(fps) frames a second. Press for the next speed")
                 .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
-                // (8 Dec, Pulkit: "give me a hdr on off button on main screen") the same circle as the film speed; orange when
-                // the camera really gives the HDR picture
-                Button {
-                    hdrPicture.toggle(); cam.reconfigure(); tick()
-                    say(hdrPicture ? "HDR on" : "HDR off")
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                        if hdrPicture && !cam.hdr { say("This camera has no HDR at this size") }
-                    }
-                } label: {
-                    Text("HDR").font(.system(size: 13, weight: .bold)).kerning(0.2)
-                        .foregroundStyle(cam.hdr ? R8.accent : R8.text.opacity(0.6))
-                        .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
-                        .frame(width: R8.round, height: R8.round)
-                        .barGlass(Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(GlassPress())
-                .morph("hdr", sideNS)          // (8 Dec, his screenshot: an empty disc) like the others, it carries its own glass in the group
-                .disabled(devRunning)
-                .accessibilityLabel(cam.hdr ? "HDR picture on" : "HDR picture off")
-                .accessibilityHint("Press to turn HDR \(hdrPicture ? "off" : "on")")
-                .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+                // (8 Dec) the HDR button lived here for the developer sessions; HDR lost to the plain picture on a bright
+                // window (Apple darkens windows area by area), so it went back to Settings as "HDR picture (test)"
                 quick(1, label: "Colour of the light", value: ["Auto", "Sun", "Cloud", "Lamp"][min(max(whiteBalance, 0), 3)]) {
                     whiteBalance = (whiteBalance + 1) % 4
                     cam.setWhiteBalance(whiteBalance)
