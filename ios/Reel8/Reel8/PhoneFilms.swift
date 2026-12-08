@@ -55,4 +55,10 @@ enum PhoneFilms {
     static let halfit: [String: Float] = ["PEACH": 0.85, "NEON": 2.0, "SAGE": 1.11, "ZEST": 0.85]
     /// glow a film has of its own, added to the Glow slider: the red halos round lights are what CineStill is known for
     static let ownGlow: [String: Float] = ["NEON": 1.4]
+    /// (8 Dec, Pulkit set mina by hand on Reel 8 and asked for it as mina's default, picked "only its colour") a film's own
+    /// colour settings, under the sliders: the sliders start at 0 and move from here. Keys as in RecipeCode, in hundredths.
+    /// Only colour: diffusion, halation, dust, flicker and wobble stay with the camera.
+    static let ownColour: [String: [String: Int]] = [
+        "400H": ["cy": 72, "ma": 52, "ye": 13, "fi": -59, "pc": 62],     // mina
+    ]
 }

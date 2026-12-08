@@ -200,7 +200,12 @@ final class FilmRenderer {
         }
     }
     private func settings() -> S {
-        let lk = look, fm = film
+        var lk = look; let fm = film
+        // (8 Dec) the film's own colour sits under the sliders (PhoneFilms.ownColour), so it stays when you hold for "before"
+        let oc = PhoneFilms.ownColour[fm.id] ?? [:]
+        func add(_ k: String, _ v: Float) -> Float { max(-1, min(1, v + Float(oc[k] ?? 0) / 100)) }
+        lk.cyan = add("cy", lk.cyan); lk.magenta = add("ma", lk.magenta); lk.yellow = add("ye", lk.yellow)
+        lk.filter = add("fi", lk.filter); lk.lab.punch = add("pc", lk.lab.punch)
         var s = S()
         s.stock = fm.id == "BW" ? "B&W" : fm.id
         s.fps = fps
@@ -208,7 +213,12 @@ final class FilmRenderer {
         s.con = lk.contrast; s.ev = lk.ev; s.ae = lk.autoExposure; s.burn = lk.leak
         s.cmy = [exp2(-0.5 * lk.cyan), exp2(-0.5 * lk.magenta), exp2(-0.5 * lk.yellow)]   // the colour head, as light filtered before the film
         s.lab = lk.lab
-        if lk.compare { return s.withoutEffects() }                                       // holding the picture: the web's "Before"
+        if lk.compare {                                                                    // holding the picture: the web's "Before"
+            var b = s.withoutEffects()
+            if let f = oc["fi"] { b.filter = max(0, min(8, 4 - Int((Float(f) / 100 * 4).rounded()))) }   // the film's own warmth stays
+            if let p = oc["pc"] { b.lab.punch = Float(p) / 100 }
+            return b
+        }
         s.lens = lk.lens
         s.diffAmt = clamp01(lk.diffusion); s.smAmt = clamp01(lk.smudge); s.bloomAmt = max(0, 1 + lk.bloom); s.halAmt = max(0, min(2, lk.halation + lk.glow + (PhoneFilms.ownGlow[fm.id] ?? 0)))
         s.grainAmt = max(0, 1 + lk.grain); s.vigAmt = max(0, 1 + lk.corners); s.breathAmt = max(0, 1 + lk.flicker)
