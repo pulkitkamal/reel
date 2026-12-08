@@ -375,6 +375,7 @@ struct ContentView: View {
             push(); cam.setAutoExposure(look.autoExposure); cam.setShape(shape); cam.setFPS(fps); Recorder.checkRoom()
             // (8 Dec) mina's colour moved into the film itself: the sliders Pulkit set by hand go back to 0, once, so it is not doubled
             moveMinaColour()
+            if !Self.looksOn && !recipeNow.isEmpty { recipeNow = "" }     // (8 Dec) looks hidden: no look is "on"; your settings stay as they are
             print("Reel8 now: camera \(camID), film \(film.id) (\(film.name)), look \(lookRecipeNow?.name ?? "none"), values \(RecipeCode.values(look).sorted { $0.key < $1.key })")   // (8 Dec) what is on, for turning Pulkit's changes into defaults
         }
         .onChange(of: look) { _, l in
@@ -620,7 +621,7 @@ struct ContentView: View {
                     }
                     .overlay { pictureHelpers }                          // (7 Dec, quality of life) grid, level, the timer's count
                     .overlay {                                           // (7 Dec, creative director) a new look says its name, like a title card
-                        if let n = lookTitle { lookTitleCard(n) }
+                        if Self.looksOn, let n = lookTitle { lookTitleCard(n) }
                     }
                     .overlay(alignment: .bottom) {                       // (7 Dec, Pulkit's drawing) the ways to shoot, on frosted glass
                         if pagedOn {                                     // (7 Dec, Pulkit: "zoom in centre") the zoom lies flat in the middle of the foot
@@ -680,7 +681,7 @@ struct ContentView: View {
                     .overlay(alignment: .topTrailing) {                  // favourite in the top-right corner (4 Dec)
                         if showMore {
                             HStack(spacing: 10) {
-                                FinderRecipes { showRecipes = true; tick() }
+                                if Self.looksOn { FinderRecipes { showRecipes = true; tick() } }
                                 // with vibes on the main row, the films are reached from here (5 Dec)
                                 if Self.vibeRow {
                                     Button { showTray = true; tick() } label: {
@@ -1874,7 +1875,7 @@ struct ContentView: View {
         let fpsBinding = Binding<Int>(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) })
         let done: () -> Void = { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } }
         return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
-                         shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onLookPhotos: { makeLookPhotos($0) })
+                         shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil)
     }
     private var testSheetAction: (() -> Void)? {
         guard Self.oneMode else { return nil }
@@ -1922,7 +1923,7 @@ struct ContentView: View {
     /// (6 Dec, Pulkit: "swiping right on the screen has been associated with changing the filter") a sideways swipe on the
     /// picture moves the looks row one look along, the same as swiping the row itself
     private func stepLook(_ d: Int) {
-        guard !recording, !bursting, !developing else { return }
+        guard Self.looksOn, !recording, !bursting, !developing else { return }
         let items = ringItems
         guard let i = items.firstIndex(where: { $0.id == (lookCentre ?? lookNowID) }) else { return }
         let j = i + d
@@ -2864,13 +2865,18 @@ struct ContentView: View {
     // ready-made looks, the same pills as before. Swipe the card sideways (anywhere but on a row, which scrubs) or tap the
     // dots. The app opens on the page used last; the looks the first time. The ways to shoot sit on the picture's foot.
     static let pagedCard = true
+    /// (8 Dec, Pulkit: "remove looks all together from this build, first we need to sort out the pro mode") one switch: off,
+    /// the app is the camera, its films and the sliders. Hidden, not deleted: the looks page and its switch, the Camera/Looks
+    /// page settings, the wand, swipe-to-change-look, the look's name on the picture, "Every look on my photos", the first
+    /// tip about looks, the look in the slider panel's title, and Save (the quick save pill, "Save as mine", saved looks).
+    static let looksOn = false
     static let lookTiles = true                                         // (7 Dec, Pulkit's drawing) the looks as three tiles across the card
     @AppStorage("cardPage") private var cardPage = 1                    // 0 camera and film, 1 the looks
     @AppStorage("camPageOn") private var camPageOn = true               // (8 Dec, Pulkit) a page turned off in settings
     @AppStorage("looksPageOn") private var looksPageOn = true
-    private var bothPages: Bool { camPageOn && looksPageOn }
-    private var onlyPage: Int { looksPageOn ? 1 : 0 }
-    private func headerShown(_ p: Int) -> Bool { bothPages || p == 1 || (canQuickSave && !recording) }
+    private var bothPages: Bool { Self.looksOn && camPageOn && looksPageOn }
+    private var onlyPage: Int { Self.looksOn && looksPageOn ? 1 : 0 }
+    private func headerShown(_ p: Int) -> Bool { bothPages || p == 1 || (Self.looksOn && canQuickSave && !recording) }
     @AppStorage("pagerHinted2") private var pagerHinted = false   // (7 Dec) new key: the nudge came back with the scroll pager
 
     private var pagedOn: Bool { easy && Self.oneMode && Self.pagedCard && !showTweak && !showMore && !developing }
@@ -3181,7 +3187,7 @@ struct ContentView: View {
             Spacer(minLength: 0)
             // (8 Dec, Pulkit: "exchange places of save and wand") the wand first, Save at the far right
             if p == 1 { wandPill.transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing))) }
-            if canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
+            if Self.looksOn && canQuickSave && !recording { quickSavePill.transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing))) }
         }
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: cardPage)
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: canQuickSave)
@@ -3413,7 +3419,7 @@ struct ContentView: View {
     private var tweakPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(lookNowName + (lookEdited ? " · edited" : "")).font(.headline)   // (8 Dec) the look stays on when you change it
+                Text(Self.looksOn ? lookNowName + (lookEdited ? " · edited" : "") : "\(camera.name) · \(film.name)").font(.headline)   // (8 Dec) the look stays on when you change it; looks off: the camera and film you are on
                 Spacer()
                 Button("Reset") { resetTweaks(); tick() }
                 .font(.subheadline.weight(.medium)).foregroundStyle(R8.accent).disabled(recording)
@@ -3423,7 +3429,7 @@ struct ContentView: View {
                 }
                 .buttonStyle(GlassPress()).accessibilityLabel("Done").padding(.leading, 8)
             }
-            recipeLine                          // (7 Dec) what this look is made of
+            if Self.looksOn { recipeLine }      // (7 Dec) what this look is made of
             // (6 Dec, one mode) Pro's films, with the plus that adds more, at the top of the panel: the same capsule as Pro's row
             // (7 Dec, Pulkit: "same fade out effect as we have on the main screen pills") the rows fade at their ends here too
             if Self.oneMode {
@@ -3446,12 +3452,14 @@ struct ContentView: View {
                 }
             }
             HStack(spacing: 10) {
-                Button { newLookName = ""; namingLook = true } label: {
-                    Label("Save as mine", systemImage: "bookmark").font(.subheadline.weight(.medium))
-                        .frame(maxWidth: .infinity).frame(height: R8.round)
-                        .containerGlass(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
+                if Self.looksOn {
+                    Button { newLookName = ""; namingLook = true } label: {
+                        Label("Save as mine", systemImage: "bookmark").font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity).frame(height: R8.round)
+                            .containerGlass(RoundedRectangle(cornerRadius: R8.cornerCard, style: .continuous))
+                    }
+                    .buttonStyle(GlassPress())
                 }
-                .buttonStyle(GlassPress())
                 Button {
                     withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { showTweak = false; showMore = true }; tick()
                 } label: {
@@ -3536,7 +3544,7 @@ struct ContentView: View {
     private func resetTweaks() {
         guard !recording else { return }
         let start = RecipeCode.apply(camera.vals ?? [:], to: look)
-        if lookNowID != Self.mineKey, let r = ringItems.first(where: { $0.id == lookNowID })?.recipe {
+        if Self.looksOn, lookNowID != Self.mineKey, let r = ringItems.first(where: { $0.id == lookNowID })?.recipe {
             let body: Set<String> = ["wo", "fl", "du", "co", "lb", "lf", "ls", "lp"]
             var l = RecipeCode.apply(r.vals, to: look)
             if (r.cam ?? camID) != camID {
@@ -3949,7 +3957,7 @@ struct ContentView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + s) {
             guard gen == tipGen, tipNow == nil else { return }
             var next: String? = nil
-            if photoMode && !tipSeen("burst") { next = "burst" }
+            if Self.looksOn && photoMode && !tipSeen("burst") { next = "burst" }      // (8 Dec) its anchor sits on the looks page
             else { next = Tip.general.first(where: { !tipSeen($0) && ($0 != "films" || Self.vibeRow) }) }   // (8 Dec) no plus beside the films now: its tip would wait forever
             guard let id = next else { return }      // every tip has been seen
             guard tipsAllowed else { queueTip(after: 6); return }

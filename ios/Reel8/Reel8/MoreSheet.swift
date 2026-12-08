@@ -336,12 +336,14 @@ struct MoreSheet: View {
                 divider
                 switchRow("Save to Photos too", $autoPhotos).tint(R8.accent)
                 divider
-                switchRow("Camera page", $camPageOn).tint(R8.accent)
-                    .onChange(of: camPageOn) { _, on in if !on && !looksPageOn { looksPageOn = true } }
-                divider
-                switchRow("Looks page", $looksPageOn).tint(R8.accent)
-                    .onChange(of: looksPageOn) { _, on in if !on && !camPageOn { camPageOn = true } }
-                divider
+                if ContentView.looksOn {                       // (8 Dec) looks hidden: there is only the camera page
+                    switchRow("Camera page", $camPageOn).tint(R8.accent)
+                        .onChange(of: camPageOn) { _, on in if !on && !looksPageOn { looksPageOn = true } }
+                    divider
+                    switchRow("Looks page", $looksPageOn).tint(R8.accent)
+                        .onChange(of: looksPageOn) { _, on in if !on && !camPageOn { camPageOn = true } }
+                    divider
+                }
                 switchRow("Grid", $gridOn).tint(R8.accent)
                 if gridOn { gridKinds }
                 divider
