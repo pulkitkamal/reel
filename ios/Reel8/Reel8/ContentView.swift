@@ -457,10 +457,10 @@ struct ContentView: View {
             // to them inside the same capsule), then the button that fine-tunes the film you picked
             HStack(spacing: 0) {
                 if Self.vibeRow { vibeStrip.tipAnchor("strip") } else { filmStrip.tipAnchor("strip") }   // it fades its own ends, and only where more wait
-                if !recording && !developing {
+                // (8 Dec, Pulkit: "lay all of them here") every film is already in the row: no plus beside the films
+                if !recording && !developing && Self.vibeRow {
                     Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
-                    // with vibes, the plus opens all the vibes and your saved recipes; with films, the film tray as before
-                    AddFilmButton(inCapsule: true) { if Self.vibeRow { showRecipes = true } else { showTray = true }; tick() }.tipAnchor("films")
+                    AddFilmButton(inCapsule: true) { showRecipes = true; tick() }.tipAnchor("films")
                 }
             }
             .padding(.horizontal, 4)
@@ -2505,10 +2505,7 @@ struct ContentView: View {
             filmStrip.tipAnchor("strip")
                 .padding(.trailing, 10)          // (7 Dec, Pulkit's screenshot: kiwi's pill cut flat at the divider) room for the last pill
                 .mask(Group { if fadeEnds { Self.edgeFade(left: fp.i > 0, right: fp.i < fp.n - 1) } else { Color.black } }.padding(.vertical, -16))
-            if !recording {
-                Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
-                AddFilmButton(inCapsule: true) { showTray = true; tick() }.tipAnchor("films")
-            }
+            // (8 Dec, Pulkit: "lay all of them here") every film is in the row; the plus that opened the film tray is gone
         }
         .padding(.horizontal, 4)
         .frame(height: R8.round)
@@ -2572,10 +2569,6 @@ struct ContentView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                if stripShows == "films" && !recording {
-                    Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 20)
-                    AddFilmButton(inCapsule: true) { showTray = true; tick() }
-                }
             }
             .padding(.horizontal, 4)
             .frame(height: R8.round)
@@ -3916,7 +3909,7 @@ struct ContentView: View {
             guard gen == tipGen, tipNow == nil else { return }
             var next: String? = nil
             if photoMode && !tipSeen("burst") { next = "burst" }
-            else { next = Tip.general.first(where: { !tipSeen($0) }) }
+            else { next = Tip.general.first(where: { !tipSeen($0) && ($0 != "films" || Self.vibeRow) }) }   // (8 Dec) no plus beside the films now: its tip would wait forever
             guard let id = next else { return }      // every tip has been seen
             guard tipsAllowed else { queueTip(after: 6); return }
             withAnimation(.easeOut(duration: 0.3)) { tipNow = id }
