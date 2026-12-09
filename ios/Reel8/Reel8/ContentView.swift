@@ -2649,7 +2649,7 @@ struct ContentView: View {
         return HStack(spacing: 0) {
             filmStrip.tipAnchor("strip")
                 .padding(.trailing, 10)          // (7 Dec, Pulkit's screenshot: kiwi's pill cut flat at the divider) room for the last pill
-                .mask(Group { if fadeEnds { Self.edgeFade(left: fp.i > 0, right: fp.i < fp.n - 1) } else { Color.black } }.padding(.vertical, -16))
+                .mask(Group { if fadeEnds { Self.edgeFade(left: fp.i > 0, right: fp.i < fp.n - 1) } else { Color.black } }.padding(.vertical, -16).padding(.horizontal, -16))   // (9 Dec) the fade reaches past the row so the end pill is never cut
             // (8 Dec, Pulkit: "lay all of them here") every film is in the row; the plus that opened the film tray is gone
         }
         .padding(.horizontal, 4)
@@ -3087,7 +3087,7 @@ struct ContentView: View {
         if p == 0 {
             VStack(spacing: 8) {
                 cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
-                    .mask(Self.edgeFade(left: camPos.i > 0, right: camPos.i < camPos.n - 1).padding(.vertical, -16))   // (7 Dec) faded edges, only where cut
+                    .mask(Self.edgeFade(left: camPos.i > 0, right: camPos.i < camPos.n - 1).padding(.vertical, -16).padding(.horizontal, -16))   // (7 Dec) faded edges, only where cut
                 StackBreak { filmCapsuleBody(fadeEnds: true) }      // (8 Dec, Pulkit: "bottom pill will be like this") no capsule behind the films either, as the cameras
             }
             .frame(height: 100)
