@@ -27,7 +27,7 @@ enum Cameras {
         //   Super 8 frame 5.79 x 4.01 mm (Kodak), 16mm 10.3 x 7.5 mm (Arri 16SR3 manual), plastic camera 56 x 56 mm (Holga 120N).
         ReelCamera(id: "super8", name: "Super 8", about: "Soft, grainy and wobbly. Home movies.", icon: "film",
                vals: ["bd": 1], sharp: false, fps: 18,
-               films: ["K64", "200T", "50D", "500T"]),
+               films: ["K64", "200T", "50D", "500T", "EKTAR", "MOCHA"]),   // (9 Dec, Pulkit: "add latte and mocha as well")
         // 16mm. The frame is 1.78 times wider, so the same film is enlarged 0.56 times as much:
         //   grain 0.56 of Super 8 (grain seen goes with enlargement) -> -44; dust specks 0.56 the size -> -44.
         //   wobble: a registration pin holds the film; the professional limit is 0.1% of the picture's height (Anton Wilson,
