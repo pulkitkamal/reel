@@ -3058,11 +3058,13 @@ struct ContentView: View {
         }
         // (9 Dec, Pulkit: "spacing and padding") with no box the rows take the box's room: no inset at the sides, so the names run
         // to the picture's edges (where the fades are), and a little even air above and below. Was 12 at the sides, 8 top, 12 bottom.
-        .padding(.vertical, 6)
+        // (9 Dec, Pulkit's screenshot: Provia 100F's pill cut flat at the right end) a few points at the sides so the chosen
+        // pill at either end of the row keeps its whole shape, edit sign and rim included
+        .padding(.vertical, 6).padding(.horizontal, 4)
         // (9 Dec, Pulkit: "remove the big Liquid Glass fill from the two rows") no card behind the camera and film rows: they sit
-        // on the black. The card was a dark fill (white 0.04) with a faint rim (white 0.08, 1 pt), radius 32. The clip stays
-        // (invisible) so a sliding page is still cut at the same edge.
-        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        // on the black. The card was a dark fill (white 0.04) with a faint rim (white 0.08, 1 pt), radius 32. Its rounded
+        // clip cut the pill at the row's ends, so it only clips now when two pages can slide (with looks on).
+        .clipShape(RoundedRectangle(cornerRadius: bothPages ? 32 : 0, style: .continuous))
     }
     /// one window's rows: camera and film, or the looks
     @ViewBuilder private func cardRows(_ p: Int) -> some View {

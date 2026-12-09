@@ -244,7 +244,13 @@ struct FilmScrubber: View {
                     atEdge = false
                     dragFrom = nil
                     withAnimation(Self.snap) { f = CGFloat(target) }
-                    index = target
+                    // (9 Dec, Pulkit: "scrubbing is fine - settling is janky") the film was chosen the instant the finger
+                    // lifted, and changing film rebuilds the whole camera screen, right on top of the settle. Now the row
+                    // settles first and the film is chosen as it comes to rest, unless a new drag has begun by then.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        guard dragFrom == nil, Int(f.rounded()) == target else { return }
+                        index = target
+                    }
                 })
             // a swipe taken away half-way (a sheet opening, a call) never ends properly: the lens stayed swollen and
             // the strip stopped between two films. When the finger is gone, it settles on the nearest film.
