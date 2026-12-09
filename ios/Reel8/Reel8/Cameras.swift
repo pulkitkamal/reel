@@ -27,7 +27,7 @@ enum Cameras {
         //   Super 8 frame 5.79 x 4.01 mm (Kodak), 16mm 10.3 x 7.5 mm (Arri 16SR3 manual), plastic camera 56 x 56 mm (Holga 120N).
         ReelCamera(id: "super8", name: "Super 8", about: "Soft, grainy and wobbly. Home movies.", icon: "film",
                vals: ["bd": 1], sharp: false, fps: 18,
-               films: ["K64", "50D", "500T"]),
+               films: ["K64", "200T", "50D", "500T"]),
         // 16mm. The frame is 1.78 times wider, so the same film is enlarged 0.56 times as much:
         //   grain 0.56 of Super 8 (grain seen goes with enlargement) -> -44; dust specks 0.56 the size -> -44.
         //   wobble: a registration pin holds the film; the professional limit is 0.1% of the picture's height (Anton Wilson,
@@ -66,11 +66,11 @@ enum Cameras {
         // MiniDV: 2000s tape video; no grain, steady, crisp edges with halos, colour smear
         ReelCamera(id: "minidv", name: "MiniDV", about: "2000s tape video. Crisp and steady.", icon: "video",
                vals: ["gr": -100, "du": -100, "wo": -100, "fl": -100, "ed": 55, "co": -60],   // (7 Dec) digital tape: crisp edges, no smear
-               sharp: true, fps: 24, films: ["EKTAR", "500T"]),
+               sharp: true, fps: 24, films: ["EKTAR", "200T"]),
         // VHS: home video tape; soft, colour bleeding, noise, a little jitter, faded
         ReelCamera(id: "vhs", name: "VHS", about: "Home video tape. Soft, bleeding colour.", icon: "tv",
                vals: ["gr": -100, "fl": -100, "wo": -100, "du": -100, "ls": 10, "ag": 20],   // (7 Dec) the tape itself (ntsc-rs method) now smears, bleeds and fizzes
-               sharp: false, fps: 24, films: ["500T", "CORTADO"]),
+               sharp: false, fps: 24, films: ["200T", "CORTADO"]),
     ]
     /// the ones you can shoot with, in the order a swipe goes through them
     static let usable: [ReelCamera] = all.filter { !$0.soon }
@@ -169,7 +169,7 @@ extension Cameras {
     /// to pick") Ten films for a camera: its own films first, then a spread that covers sun, lamps, night, soft colour
     /// and black and white.
     static func suggested(_ cam: ReelCamera) -> [String] {
-        let spread = ["50D", "500T", "GOLD", "400H", "P400", "BW", "EKTAR", "K64", "C200", "VELVIA", "100D", "MOCHA"]
+        let spread = ["200T", "50D", "500T", "GOLD", "400H", "P400", "BW", "EKTAR", "K64", "C200", "VELVIA", "100D", "MOCHA"]
         let have = Set(Films.all.map { $0.id })
         var out: [String] = []
         for id in cam.films + spread where have.contains(id) && !out.contains(id) { out.append(id) }

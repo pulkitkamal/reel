@@ -36,7 +36,7 @@ enum Films {
     /// real film behind them are taken off. All of them stay in the code; a choice saved on one of them moves to the film
     /// beside it here. To bring one back, take it out of this list.
     static let replacedBy: [String: String] = [
-        "200T": "500T", "NOCTAR": "NEON",
+        "NOCTAR": "NEON",     // (9 Dec, Pulkit: "yes, name it 1000island. I want my same super 8") islands is its own film again
         "CINDRA": "400H", "SOLANE": "GOLD", "LAGRA": "C200", "UMBRIN": "BW", "RUBRA": "EKTAR",
         "ROSEL": "P400", "PEACH": "P400", "GULAL": "P400",
     ]
@@ -44,7 +44,7 @@ enum Films {
     /// real film shows the name of the film it is matched to; our own names stay in the code. Set false to show ours again.
     static let realNames = true
     static let realName: [String: String] = [
-        "500T": "Vision3 500T", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
+        "200T": "1000island", "500T": "Vision3 500T", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
         "VELVIA": "Velvia 50", "400H": "Pro 400H", "P400": "Portra 400", "GOLD": "Gold 200", "EKTAR": "Ektar 100",
         "BW": "HP5 Plus", "NOIRA": "Tri-X 400", "P160": "Pro 160NS", "C200": "C200", "VERITA": "Verita 200D",
         "PROVIA": "Provia 100F", "ZEST": "UltraMax 400", "SAGE": "Superia 400", "NEON": "CineStill 800T", "P800": "Portra 800",
@@ -62,7 +62,7 @@ enum Films {
     /// (5 Dec, Pulkit: "the spectrum should be uniformly built") the 13 films of the grid, in the order the film row and the
     /// store show them: cool, green, warm, pink-red, each from soft to bold, then black and white. Swiping along the row
     /// goes through the colours in turn. Films outside the grid follow, in their old order.
-    static let gridOrder = ["400H", "500T", "NEON", "VELVIA", "K64", "GOLD", "CHAI", "EKTAR", "ESPRESSO", "BW"]   // (8 Dec) merged and removed films taken out; laurel and neon take the merged ones' places
+    static let gridOrder = ["400H", "200T", "500T", "NEON", "VELVIA", "K64", "GOLD", "CHAI", "EKTAR", "ESPRESSO", "BW"]   // (8 Dec) merged and removed films taken out; laurel and neon take the merged ones' places
     private static let ranks: [String: Int] = {
         var r: [String: Int] = [:]
         for (i, id) in gridOrder.enumerated() { r[id] = i }
