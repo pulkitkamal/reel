@@ -451,6 +451,7 @@ struct ContentView: View {
         }
         .onAppear {
             HitchWatch.shared.start()
+            if camID == "super8" { sharpPicture = false }       // (9 Dec, Pulkit) Super 8 opens on Film, not Sharp
             // (5 Dec, audit 2) space nearly gone mid-clip: stop while the clip can still be kept
             cam.recorder.onLowSpace = { if recording { stopIfRecording(); Haptics.recStop(); say("Storage nearly full. Clip saved.") } }
             cam.recorder.onFail = {

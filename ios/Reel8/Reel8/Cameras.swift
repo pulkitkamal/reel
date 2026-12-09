@@ -108,7 +108,8 @@ enum CameraStore {
                 markCurrent(c.id); return f
             }
             return Kept(look: l, films: d.string(forKey: "camFilms." + c.id) ?? films, film: d.string(forKey: "camFilm." + c.id) ?? film,
-                        fps: d.integer(forKey: "camFps." + c.id) == 24 ? 24 : 18, sharp: d.bool(forKey: "camSharp." + c.id))
+                        fps: d.integer(forKey: "camFps." + c.id) == 24 ? 24 : 18,
+                        sharp: c.id == "super8" ? false : d.bool(forKey: "camSharp." + c.id))   // (9 Dec, Pulkit: "for super 8 default should be film not sharp") Super 8 always opens on Film
         }
         return fresh(c, base: base, films: films, film: film)
     }
