@@ -879,10 +879,20 @@ struct ContentView: View {
 
     // MARK: - the films
     /// the films the strip shows: "My films" (4 Dec), the starred ones, ten at most; the one in use is always there
+    /// (9 Dec, Pulkit: "I don't think Instax should have all these filters, they aren't applicable unless (+) is clicked.
+    /// Same applies with other camera modes") Reel 8 has every film. Every other camera shows only its own films, then
+    /// "More films" at the row's end; picking that lays all the rest after them, for that camera, until the app is closed.
+    @State private var allFilmsFor: Set<String> = []
+    private var showsAllFilms: Bool { camID == "reel" || Cameras.named(camID).films.isEmpty || allFilmsFor.contains(camID) }
     private var visibleFilms: [Int] {
         // (8 Dec, Pulkit: "remove the 10 filter capping, navigating and unlocking the filters is painful") every film is on
         // every camera's row: the camera's own films first, in its order, then all the rest in the grid's order
-        let own = Cameras.named(camID).films
+        let own = Cameras.named(camID).films.map { Films.replacedBy[$0] ?? $0 }
+        if !showsAllFilms {
+            var v = own.compactMap { id in Films.all.firstIndex { $0.id == id } }
+            if !v.contains(filmIndex) { v.append(filmIndex) }        // a film picked from "More films" stays on the row
+            return v
+        }
         let first = Dictionary(own.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         return Films.all.indices.sorted { a, b in
             let fa = first[Films.all[a].id], fb = first[Films.all[b].id]
@@ -1004,7 +1014,9 @@ struct ContentView: View {
         // name that changed the film by the light is gone. The wand in the film tray fills the row with ten films instead.
         // (7 Dec, Pulkit: LUTs) the user's own LUTs follow the films; one goes over the film in use, a film picked takes it off
         let ls = Self.lutsOn ? luts : []
-        return FilmScrubber(names: vis.map { Films.all[$0].name } + ls.map { $0.name }, icons: vis.map { Films.all[$0].icon } + ls.map { _ in "camera.filters" },
+        let more = showsAllFilms ? [String]() : ["More films"]
+        return FilmScrubber(names: vis.map { Films.all[$0].name } + ls.map { $0.name } + more,
+                     icons: vis.map { Films.all[$0].icon } + ls.map { _ in "camera.filters" } + more.map { _ in "plus" },
                      index: Binding(get: { if let j = ls.firstIndex(where: { $0.id == lutNow }) { return vis.count + j }; return vis.firstIndex(of: filmIndex) ?? 0 },
                                     set: { i in
                                         if vis.indices.contains(i) {
@@ -1016,6 +1028,10 @@ struct ContentView: View {
                                             filmIndex = vis[i]; lutNow = ""; if lookRecipeNow == nil { recipeNow = "" }; noteGearChange()
                                         }
                                         else if ls.indices.contains(i - vis.count) { lutNow = ls[i - vis.count].id; recipeNow = "" }
+                                        else if !more.isEmpty, i == vis.count + ls.count {
+                                            // "More films": the rest join the row after this camera's own; the film stays as it was
+                                            withAnimation(.easeOut(duration: 0.25)) { _ = allFilmsFor.insert(camID) }
+                                        }
                                     }),
                      locked: recording,
                      onLocked: { say("Stop recording to change film.") }, onTapCurrent: { openEdit() },
@@ -2626,7 +2642,7 @@ struct ContentView: View {
     private var filmPos: (i: Int, n: Int) {
         let vis = visibleFilms, ls = Self.lutsOn ? luts : []
         let i = ls.firstIndex(where: { $0.id == lutNow }).map { vis.count + $0 } ?? (vis.firstIndex(of: filmIndex) ?? 0)
-        return (i, vis.count + ls.count)
+        return (i, vis.count + ls.count + (showsAllFilms ? 0 : 1))     // (9 Dec) "More films" is one more place on the row
     }
     private func filmCapsuleBody(fadeEnds: Bool = false) -> some View {
         let fp = filmPos
