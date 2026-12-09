@@ -517,7 +517,7 @@ struct ShotPager: View {
     }
 
     private var header: some View {
-        let film = Films.all.first { $0.name.lowercased() == (shot?.film ?? "").lowercased() }
+        let film = Films.named(shot?.film ?? "")     // (9 Dec) old shots carry our own names ("latte")
         let stock = film.flatMap { FilmHeader.split($0.about).stock }
         return HStack(alignment: .center) {
             Button { dismiss() } label: { Image(systemName: "chevron.left").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true)) }

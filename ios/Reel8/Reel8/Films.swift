@@ -54,6 +54,13 @@ enum Films {
         if realNames, let n = realName[f.id] { g.name = n }
         return g
     }
+    /// (9 Dec) a film by the name a shot was saved with: today's name, or our own name from before real names ("latte")
+    static func named(_ n: String) -> Film? {
+        let k = n.lowercased()
+        if let f = all.first(where: { $0.name.lowercased() == k }) { return f }
+        guard let old = everything.first(where: { $0.name.lowercased() == k }), let i = index(of: old.id) else { return nil }
+        return all[i]
+    }
     /// where a film is in `all`, following a removed or merged film to the one that took its place
     static func index(of id: String) -> Int? {
         let to = replacedBy[id] ?? id
