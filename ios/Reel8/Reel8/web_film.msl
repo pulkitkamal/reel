@@ -669,7 +669,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         float2 r = float2((q.x * cs) + (q.y * sn), ((-q.x) * sn) + (q.y * cs)) / float2(hs);
         float ins = step(abs(r.x), 0.980000019073486328125) * step(abs(r.y), 0.980000019073486328125);
         float2 cell = float2(mod(b.x, 8.0), floor(b.x / 8.0));
-        float3 tx = uDustTex.sample(uDustTexSmplr, (((cell + (fast::clamp(r, float2(-0.980000019073486328125), float2(0.980000019073486328125)) * 0.5)) + float2(0.5)) / float2(8.0, 8.0))).xyz * ins;   // (9 Dec) 64 real marks, 8 x 8
+        float3 tx = uDustTex.sample(uDustTexSmplr, (((cell + (fast::clamp(r, float2(-0.980000019073486328125), float2(0.980000019073486328125)) * 0.5)) + float2(0.5)) / float2(8.0, 4.0))).xyz * ins;   // (9 Dec, Pulkit: "give me my old super 8") the drawn sheet, 8 x 4, as on 8 Dec
         lc = fast::max(lc, tx * fast::max(b.y, 0.0));
         dk = fast::max(dk, dot(tx, float3(0.33329999446868896484375)) * fast::max(-b.y, 0.0));
     }
