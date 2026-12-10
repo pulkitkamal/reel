@@ -1286,42 +1286,42 @@ struct AppSettingsSheet: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 0) {
                     group("Where your shots go") {
-                        row("Also save to Photos", "Every shot lands in your Photos app too", $autoPhotos)
-                        if qolOn { line; row("Reel 8 album", "Keeps them together in one album in Photos", $albumOn) }
+                        row("Save to Photos", "Each shot also goes to your Photos app", $autoPhotos)
+                        if qolOn { line; row("Reel 8 album", "Collects your Reel 8 shots in one album", $albumOn) }
                         line
-                        row("Remember the place", "Adds where each photo was taken", $placeOn)
+                        row("Location", "Saves where you took each photo, so it shows on the map in Photos", $placeOn)
                             .onChange(of: placeOn) { _, on in if on { Place.shared.start() } else { Place.shared.stop() } }
                         line
-                        row("Date stamp", "The date in the corner, like old prints", $dateStamp)
+                        row("Date stamp", "Prints the date in the corner, like old photos", $dateStamp)
                     }
                     group("Help while you shoot") {
-                        row("Grid", "Lines to help you frame", $gridOn)
+                        row("Grid", "Lines on the screen to help you line things up", $gridOn)
                         if gridOn { gridKinds }
                         line
-                        row("Level", "Shows when you are holding it straight", $levelOn)
+                        row("Level", "A line that tells you when the phone is straight", $levelOn)
                         line
-                        row("Too-bright warning", "Parts that are too bright blink", $zebraOn)
+                        row("Too-bright warning", "Blinks on parts so bright they will turn plain white", $zebraOn)
                         if qolOn {
                             line
-                            HStack(spacing: 8) {
-                                words("Roll counter", "Counts down like a real roll of film")
-                                Spacer(minLength: 12)
+                            // (10 Dec, Pulkit agreed the mockup) on its own line, so its words are not squeezed
+                            VStack(alignment: .leading, spacing: 12) {
+                                words("Roll counter", "A countdown, like a real roll of film running out")
                                 GlassChoices(items: ["Off", "3:20", "10:00"], selected: rollLen == 200 ? 1 : rollLen == 600 ? 2 : 0) { i in
                                     rollLen = [0, 200, 600][i]; rollUsed = 0
                                 }
-                                .frame(width: 180)
+                                .frame(width: 216)
                             }
-                            .frame(minHeight: Self.rowH)
+                            .padding(.vertical, 14)
                         }
                     }
                     group("Sound and feel") {
-                        row("Record sound", "Turn off for silent clips", $recordSound)
+                        row("Record sound", "Turn off and your clips are silent", $recordSound)
                         line
-                        row("Shutter tap", "A small tap you can feel when you shoot", $shutterBuzz)
+                        row("Shutter tap", "A small buzz you feel when you shoot", $shutterBuzz)
                     }
                     group("Selfies") {
-                        row("Mirror selfies", "Selfies look the way you see yourself in a mirror", $mirrorFront)
-                        if qolOn { line; row("Screen flash", "The screen lights up your face in the dark", $screenFlash) }
+                        row("Mirror selfies", "Keeps selfies the way you see them on the screen", $mirrorFront)
+                        if qolOn { line; row("Screen flash", "Lights up the screen to brighten your face in the dark", $screenFlash) }
                     }
                     group("Advanced") {
                         row("Numbers on the picture", "Film speed and exposure in the corners", $showNumbers)
@@ -1373,7 +1373,7 @@ struct AppSettingsSheet: View {
                         row("Realism check", "The next shutter press runs the realism check", $realismCheck).disabled(recording)
                     }
                     // the credit must stay in sight (CC BY-SA); it is also at the foot of the Lab
-                    Text("About").font(.footnote).foregroundStyle(R8.text.opacity(0.55)).padding(.leading, 20).padding(.top, 20).padding(.bottom, 8)
+                    Text("About").font(.subheadline.weight(.semibold)).padding(.leading, 16).padding(.top, 30).padding(.bottom, 10)
                     Text("Film colours and prints use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0). The VHS camera follows ntsc-rs by valadaptive (MIT). Some looks use colour grades from t3mujinpack by João Almeida (MIT).")
                         .font(.caption).foregroundStyle(R8.text.opacity(0.55))
                         .padding(.horizontal, 20).padding(.bottom, 36)
@@ -1387,12 +1387,12 @@ struct AppSettingsSheet: View {
         .preferredColorScheme(.dark)
     }
 
-    private static let rowH: CGFloat = 60
+    private static let rowH: CGFloat = 72       // (10 Dec, Pulkit: "no breathing space in the cards") taller rows, air in the cards, bolder headings
     private var line: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
     private func words(_ name: String, _ hint: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.subheadline)
-            Text(hint).font(.caption).foregroundStyle(R8.text.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.callout.weight(.medium))
+            Text(hint).font(.footnote).foregroundStyle(R8.text.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
         }
     }
     private func row(_ name: String, _ hint: String, _ on: Binding<Bool>) -> some View {
@@ -1401,7 +1401,7 @@ struct AppSettingsSheet: View {
             Spacer(minLength: 8)
             Toggle(name, isOn: on).labelsHidden().tint(R8.accent).fixedSize()
         }
-        .padding(.vertical, 8).frame(minHeight: Self.rowH)
+        .padding(.vertical, 12).frame(minHeight: Self.rowH)
         .accessibilityElement(children: .combine)
     }
     private func tool(_ name: String, _ hint: String, _ sign: String, _ run: @escaping () -> Void) -> some View {
@@ -1414,15 +1414,15 @@ struct AppSettingsSheet: View {
                 Spacer()
                 Image(systemName: sign).font(R8.iconRow).foregroundStyle(R8.accent)
             }
-            .padding(.vertical, 8).frame(minHeight: Self.rowH).contentShape(Rectangle())
+            .padding(.vertical, 12).frame(minHeight: Self.rowH).contentShape(Rectangle())
         }
         .buttonStyle(GlassPress()).disabled(recording)
     }
     private func group<C: View>(_ title: String, @ViewBuilder _ rows: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.footnote).foregroundStyle(R8.text.opacity(0.55)).padding(.leading, 20).padding(.top, 20).padding(.bottom, 8)
+            Text(title).font(.subheadline.weight(.semibold)).padding(.leading, 16).padding(.top, 30).padding(.bottom, 10)
             VStack(alignment: .leading, spacing: 0) { rows() }
-                .padding(.horizontal, 19)
+                .padding(.horizontal, 20).padding(.vertical, 8)
                 .containerGlass(RoundedRectangle(cornerRadius: 30, style: .continuous))
         }
     }
@@ -1441,6 +1441,6 @@ struct AppSettingsSheet: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.bottom, 10)
+        .padding(.bottom, 14)
     }
 }
