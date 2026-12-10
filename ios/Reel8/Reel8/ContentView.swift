@@ -411,7 +411,7 @@ struct ContentView: View {
                     .transition(.opacity)
             }
         }
-        .onAppear { if camID == "16mm" { setCamera(Cameras.named("reel")) }   // (8 Dec) 16mm is put away for now
+        .onAppear {
             print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
             cam.onInterrupted = {                                         // (8 Dec, QoL) a call or another app took the camera: keep the clip so far
@@ -2971,14 +2971,15 @@ struct ContentView: View {
                             index: Binding(get: { cams.firstIndex { $0.id == camID } ?? 0 },
                                            set: { i in
                                                guard cams.indices.contains(i) else { return }
-                                               if cams[i].id != camID { switchTo(cams[i]) }
+                                               let c = camPicked(i, cams)
+                                               if c.id != camID { switchTo(c) }
                                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
                                                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { stripShows = "films" }
                                                }
                                            }),
                             locked: recording, onLocked: { say("Stop recording to change camera.") },
                             onTapCurrent: { withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { stripShows = "films" } },
-                            label: "Camera")
+                            label: "Camera", groupN: filmCamCount(cams), groupName: "Film", fold: filmCamOn ? 0 : 1)
     }
     private var wandButton: some View {
         let on = suggested != nil
@@ -3908,13 +3909,27 @@ struct ContentView: View {
     // (7 Dec, Pulkit: "scrubbing doesn't work while shifting from reel 8 <> super 8 <> 16mm <> Plastic cam") the cameras
     // as the same strip as the films: drag along it and it ticks through them, tap one, settles on the nearest
     private var camPos: (i: Int, n: Int) { let c = Cameras.usable; return (c.firstIndex { $0.id == camID } ?? 0, c.count) }
+    // (10 Dec, Pulkit: "i would ideally like them clubbed under film, once pressed they split into three. if i then press on
+    // instant, then they collapse again") 8mm, 16mm and 35mm stand on the camera row as one name, Film, while another
+    // camera is in use. Picking Film goes to the film camera used last (8mm the first time) and the three open out;
+    // picking any other camera folds them back into Film.
+    private static let filmCams: Set<String> = ["super8", "16mm", "reel"]
+    private var filmCamOn: Bool { Self.filmCams.contains(camID) }
+    private func filmCamCount(_ cams: [ReelCamera]) -> Int { cams.prefix { Self.filmCams.contains($0.id) }.count }
+    private func camPicked(_ i: Int, _ cams: [ReelCamera]) -> ReelCamera {
+        if filmCamOn { UserDefaults.standard.set(camID, forKey: "filmCamLast") }          // remembered as the row is left
+        guard !filmCamOn, i < filmCamCount(cams) else { return cams[i] }
+        let last = UserDefaults.standard.string(forKey: "filmCamLast") ?? "super8"
+        return cams.first { $0.id == last && Self.filmCams.contains($0.id) } ?? cams[0]
+    }
     private var cameraRow: some View {
         let cams = Cameras.usable
         return FilmScrubber(names: cams.map { $0.name }, icons: cams.map { $0.icon },
                             index: Binding(get: { cams.firstIndex { $0.id == camID } ?? 0 },
-                                           set: { i in if cams.indices.contains(i), cams[i].id != camID { switchTo(cams[i]); noteGearChange() } }),
+                                           set: { i in if cams.indices.contains(i) { let c = camPicked(i, cams); if c.id != camID { switchTo(c); noteGearChange() } } }),
                             locked: recording, onLocked: { say("Stop recording to change camera.") },
-                            onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Camera", plain: true)   // (7 Dec, Pulkit picked: rows slide, ends turn) (8 Dec) the chosen camera: orange words, no pill
+                            onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Camera", plain: true,
+                            groupN: filmCamCount(cams), groupName: "Film", fold: filmCamOn ? 0 : 1)   // (7 Dec, Pulkit picked: rows slide, ends turn) (8 Dec) the chosen camera: orange words, no pill
     }
 
     /// Depth 2: four sliders that matter, Reset, Save as mine, and the way to every setting.
@@ -4609,6 +4624,7 @@ struct ContentView: View {
         CameraStore.keep(camID, .init(look: mine, films: favs, film: film.id, fps: fps, sharp: sharpPicture))
         let k = CameraStore.load(c, base: mine, films: favs, film: film.id)
         camID = c.id
+        if Self.filmCams.contains(c.id) { UserDefaults.standard.set(c.id, forKey: "filmCamLast") }   // (10 Dec) the one Film opens on next time
         favs = k.films; sharpPicture = k.sharp
         if let i = Films.index(of: k.film) { filmIndex = i }
         look = k.look

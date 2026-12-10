@@ -32,14 +32,17 @@ enum Cameras {
         //   American Cinematographer, Nov 1975). The app's own wobble is about 0.1% as an average, so 0.4 of it -> -60.
         //   flicker: a crystal motor keeps each frame's exposure time the same -> nearly none, -90.
         //   dark corners: no measured difference found, left as they are.
-        // (8 Dec, Pulkit: "banding in 16mm... let's remove 16mm for now") hidden from the shelf (soon), kept whole for its return
+        // (8 Dec, Pulkit: "banding in 16mm... let's remove 16mm for now") it was hidden from the shelf.
+        // (10 Dec, Pulkit: "activate 16mm, but get the grains right") back, between 8mm and 35mm. Its grain is no longer the
+        // separate scan picture (the last thing changed before the banding showed): it is the same grain as the other two
+        // film cameras, made inside the film, sized for a 16mm frame (FilmRenderer, camGs).
         ReelCamera(id: "16mm", name: "16mm", about: "Between the two: sharper and steadier than 8mm.", icon: "movieclapper",
                // (8 Dec, Pulkit's 16mm clip measured: grain a third of real 16mm's once the video was squeezed, corners down to a
                // sixth of the middle's brightness where a 16mm lens loses about half a stop) more grain, much lighter corners
                // (8 Dec, "make it 9.5") the film gate's soft rounded edge, as Super 8 has it
                vals: ["gr": 0, "du": -44, "wo": -60, "fl": -90, "co": -60, "bd": 1, "df": 20], sharp: true, fps: 24,   // (8 Dec) grain -10 measured only 15% up: +20; (8 Dec, references) -30, then on his clip "grain still wrong", faint once grey: 0
                // (8 Dec, "Further") Vision3 50D first, printed on cinema print; dune, laurel, latte and grafit kept; islands (200T) added for lamp light
-               films: ["50D", "VERITA", "500T", "200T", "EKTAR", "BW"], soon: true),
+               films: ["50D", "VERITA", "500T", "200T", "EKTAR", "BW"]),
         // (10 Dec, Pulkit: Reel 8 was "a line by line clone" of Super 8 without the frame: "no point having it"; and of a clean
         // camera to build on, "i am looking forward to this") Reel 8 is the clean camera now: the sharp picture, 24 frames a
         // second, no wobble, flicker, dust or dark corners, and the film's grain at 40%. Any film. The parts of an old camera
@@ -50,7 +53,10 @@ enum Cameras {
         // wider the film, the cleaner the picture. This one (still "reel" inside) is 35mm. A 35mm camera's pin holds the
         // film steadier than a 16mm one's, so a touch of float is left (15% of Super 8's; 16mm has 40%), and no flicker.
         ReelCamera(id: "reel", name: "35mm", about: "Clean and sharp, like cinema. Any film, and yours to build on.", icon: "camera.aperture",
-               vals: ["gr": -60, "wo": -85, "fl": -100, "du": -100, "co": -100], sharp: true, fps: 24, films: []),
+               // (10 Dec, Pulkit's 35mm grain clip, measured at mid grey: grey only, new every frame, each speck about one dot
+               // of a 1080 picture, strength 0.034) the grain is now that fine and that grey (FilmRenderer, camGs), and at the
+               // film's full amount (it was 40%): 0.021 on 500T, about 60% of his clip, so 35mm never out-grains 8mm
+               vals: ["gr": 0, "wo": -85, "fl": -100, "du": -100, "co": -100], sharp: true, fps: 24, films: []),
         // Plastic camera (Holga 120N: one plastic lens, 60mm, marked f/8, on 56 mm film). A stills camera, so nothing moves:
         //   wobble and flicker off (-100). The frame is about ten times wider than Super 8: grain and dust nearly gone (-90).
         //   dark corners: the 60mm lens across a 79 mm diagonal loses 1 stop by geometry alone (cos^4 of 33 degrees), and the
@@ -96,7 +102,7 @@ enum CameraStore {
     struct Kept { var look: Look; var films: String; var film: String; var fps: Int; var sharp: Bool }
     private static let d = UserDefaults.standard
     /// raised whenever the cameras' starting looks change, so a camera saved with older numbers takes the new ones (its films stay)
-    static let presets = 8            // (8 Dec) 3: the new 16mm (grain, corners, gate); 4: 16mm grain +20; 5: 16mm grade and grain; 6: its second pass; 8: Further, 50D on cinema print
+    static let presets = 9            // (10 Dec) 9: 16mm back, 35mm's grain at the film's full amount; (8 Dec) 3: the new 16mm (grain, corners, gate); 4: 16mm grain +20; 5: 16mm grade and grain; 6: its second pass; 8: Further, 50D on cinema print
     static func isCurrent(_ id: String) -> Bool { d.integer(forKey: "camPreset." + id) == presets }
     static func markCurrent(_ id: String) { d.set(presets, forKey: "camPreset." + id) }
 

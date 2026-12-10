@@ -41,6 +41,22 @@ struct FilmScrubber: View {
     var hugLeft = false
     func named(_ k: CGFloat) -> FilmScrubber { var c = self; c.nameK = k; return c }                           // (7 Dec, Pulkit's sketch) icons only: the group sits at the left, not the middle
 
+    /// (10 Dec, Pulkit: "clubbed under film, once pressed they split into three. if i then press on instant, then they
+    /// collapse again") the first groupN names are one family. fold 1: they stand as one name (groupName) in one place;
+    /// fold 0: each has its own place. In between the family opens out, so the split is seen happening.
+    var groupN = 0
+    var groupName = "Film"
+    var fold: CGFloat = 0
+    func folded(_ k: CGFloat) -> FilmScrubber { var c = self; c.fold = k; return c }
+    /// a name's width on the strip at position f; a folded family shares the width of its one name
+    func itemW(_ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat {
+        let w = base(t, i) + extra(t, i) * share(i, f)
+        guard i < groupN, fold > 0 else { return w }
+        return w * (1 - fold) + Self.width(groupName) / CGFloat(groupN) * fold
+    }
+    /// the first name a finger can land on: while folded, the family is one stop (its last name)
+    var firstStop: CGFloat { groupN > 1 && fold > 0.5 ? CGFloat(groupN - 1) : 0 }
+
     @State private var f: CGFloat = -1            // which name is in the middle, with fractions while moving
     @State private var dragFrom: CGFloat?
     @State private var lastTick = -1
@@ -91,8 +107,8 @@ struct FilmScrubber: View {
         }
         var c: [CGFloat] = [], x: CGFloat = 0
         for i in t.indices {
-            let w = base(t, i) + extra(t, i) * share(i, f)
-            c.append(x + w / 2); x += w + gap
+            let w = itemW(t, i, f)
+            c.append(x + w / 2); x += w + (i < groupN - 1 ? gap * (1 - fold) : gap)     // no gaps inside a folded family
         }
         return c
     }
@@ -168,7 +184,8 @@ struct FilmScrubber: View {
             let dir: CGFloat = follow ? -1 : 1
             let step = follow && n > 1 ? max(20, (c[n - 1] - c[0]) / CGFloat(n - 1)) : spacing
 
-            StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, k: nameK, e: showEdit && editIcon != nil ? 1 : 0, size: g.size)
+            StripDrawing(scrubber: self, f: fp, press: pressing ? 1 : 0, k: nameK, e: showEdit && editIcon != nil ? 1 : 0, fold: fold, size: g.size)
+            .animation(Self.snap, value: fold)
             .frame(width: g.size.width, height: g.size.height)        // not clipped: a pressed lens may swell past the strip
             // the icons-only strip clears a little more at an end where its arrow sits, so the arrow has its own room
             .mask(LinearGradient(stops: [.init(color: moreLeft ? .clear : .black, location: 0),
@@ -220,15 +237,16 @@ struct FilmScrubber: View {
                     guard !locked, n > 0 else { return }
                     if dragFrom == nil { dragFrom = fp; lastTick = Int(fp.rounded()); Haptics.prepare() }
                     var q = (dragFrom ?? fp) - dir * v.translation.width / step
-                    let past = q < 0 || q > CGFloat(n - 1)
+                    let lo = firstStop
+                    let past = q < lo || q > CGFloat(n - 1)
                     // stretch at the ends — (8 Dec, Pulkit's screenshot: kiwi's pill slid off the row's end and was cut flat while
                     // pulling past it) a short, firm give that never takes the pill past the row's edge
-                    if q < 0 { q = -min(-q * 0.12, 0.12) }
+                    if q < lo { q = lo - min((lo - q) * 0.12, 0.12) }
                     if q > CGFloat(n - 1) { q = CGFloat(n - 1) + min((q - CGFloat(n - 1)) * 0.12, 0.12) }
                     if past && !atEdge { Haptics.edge() }                              // a soft bump: no more films that way
                     atEdge = past
                     f = q
-                    let u = Int(max(0, min(CGFloat(n - 1), q)).rounded())
+                    let u = Int(max(lo, min(CGFloat(n - 1), q)).rounded())
                     if u != lastTick { Haptics.tick(); lastTick = u }
                 }
                 .onEnded { v in
@@ -237,9 +255,9 @@ struct FilmScrubber: View {
                     if let past = onPastEnd {                                          // pulled well past an end: hand the swipe on
                         // (7 Dec, "a lot of false swipes") only when the row already sat at that end before this drag, and a long pull
                         if from > CGFloat(n - 1) - 0.05 && raw > CGFloat(n - 1) + 1.1 { past(1) }
-                        else if from < 0.05 && raw < -1.1 { past(-1) }
+                        else if from < firstStop + 0.05 && raw < firstStop - 1.1 { past(-1) }
                     }
-                    let target = Int(max(0, min(CGFloat(n - 1), from - dir * (follow ? v.translation.width : v.predictedEndTranslation.width) / step)).rounded())
+                    let target = Int(max(firstStop, min(CGFloat(n - 1), from - dir * (follow ? v.translation.width : v.predictedEndTranslation.width) / step)).rounded())
                     if target != lastTick { Haptics.tick() }
                     atEdge = false
                     dragFrom = nil
@@ -258,7 +276,7 @@ struct FilmScrubber: View {
                 guard !on else { return }
                 DispatchQueue.main.async {
                     guard dragFrom != nil, n > 0 else { return }
-                    let target = Int(max(0, min(CGFloat(n - 1), f)).rounded())
+                    let target = Int(max(firstStop, min(CGFloat(n - 1), f)).rounded())
                     dragFrom = nil; atEdge = false
                     withAnimation(Self.snap) { f = CGFloat(target) }
                     index = target
@@ -294,8 +312,9 @@ struct FilmScrubber: View {
         }
     }
 
-    func name(_ i: Int, color: Color) -> some View {
-        Text(names[i])
+    func name(_ i: Int, color: Color) -> some View { word(names[i], color: color) }
+    func word(_ text: String, color: Color) -> some View {
+        Text(text)
             .font(Font(Self.font)).kerning(Self.kern)
             .foregroundStyle(color)
             .lineLimit(1).fixedSize()
@@ -312,15 +331,17 @@ private struct StripDrawing: View, Animatable {
     var press: CGFloat                    // 0..1, a finger on the strip (animated, so the lens swells smoothly)
     var k: CGFloat                        // the chosen name's share, animated as it fades
     var e: CGFloat                        // (7 Dec) the edit pill coming in
+    var fold: CGFloat = 0                 // (10 Dec) 1: the family stands as one name; 0: opened out
     let size: CGSize
-    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
-        get { .init(.init(f, press), .init(k, e)) }
-        set { f = newValue.first.first; press = newValue.first.second; k = newValue.second.first; e = newValue.second.second }
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>> {
+        get { .init(.init(f, press), .init(k, .init(e, fold))) }
+        set { f = newValue.first.first; press = newValue.first.second; k = newValue.second.first; e = newValue.second.second.first; fold = newValue.second.second.second }
     }
 
     var body: some View {
-        let s = scrubber.named(k).edited(e)
+        let s = scrubber.named(k).edited(e).folded(fold)
         let t = s.textW, n = s.names.count
+        let open: (Int) -> Double = { i in i < s.groupN ? Double(1 - fold) : 1 }       // a folded family's own names are out of sight
         let c = s.centres(t, f, size.width), shift = s.place(c, t, f, size.width).shift, mid = s.centreAt(c, f) + shift     // the lens rides on the chosen film
         let pw = s.pillWidth(t, f), h = FilmScrubber.pillH
         let pill = Capsule().size(width: pw, height: h).offset(x: mid - pw / 2, y: (size.height - h) / 2)
@@ -353,9 +374,15 @@ private struct StripDrawing: View, Animatable {
                             s.icon(i, color: R8.text.opacity(s.alpha(abs(CGFloat(i) - f))))
                                 .position(x: s.iconX(c, t, i, f) + shift, y: size.height / 2)
                         } else {
-                            s.name(i, color: R8.text.opacity(s.alpha(abs(CGFloat(i) - f))))
+                            s.name(i, color: R8.text.opacity(s.alpha(abs(CGFloat(i) - f)))).opacity(open(i))
                                 .position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
                         }
+                    }
+                    // (10 Dec) the family's one name, in the place its members share while folded
+                    if s.groupN > 1, n >= s.groupN, fold > 0.01 {
+                        let l = c[0] - s.itemW(t, 0, f) / 2, r = c[s.groupN - 1] + s.itemW(t, s.groupN - 1, f) / 2
+                        s.word(s.groupName, color: R8.text.opacity(s.alpha(max(0, f - CGFloat(s.groupN - 1))))).opacity(Double(fold))
+                            .position(x: (l + r) / 2 + shift, y: size.height / 2)
                     }
                 }
                 .frame(width: size.width, height: size.height)
@@ -369,10 +396,10 @@ private struct StripDrawing: View, Animatable {
                             s.name(i, color: R8.accent).opacity(Double(max(0, (s.share(i, f) - 0.7) / 0.3) * s.nameK))
                                 .position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
                         } else {
-                            s.name(i, color: R8.accent).position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
+                            s.name(i, color: R8.accent).opacity(open(i)).position(x: s.nameX(c, t, i, f) + shift, y: size.height / 2)
                             if s.iconRoom > 0 && s.share(i, f) > 0.01 {
                                 s.icon(i)
-                                    .opacity(Double(s.share(i, f)))
+                                    .opacity(Double(s.share(i, f)) * open(i))
                                     .scaleEffect(0.6 + 0.4 * s.share(i, f))
                                     .position(x: s.iconX(c, t, i, f) + shift, y: size.height / 2)
                             }

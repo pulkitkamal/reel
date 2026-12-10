@@ -789,7 +789,8 @@ final class FilmRenderer {
         let udG = UserDefaults.standard
         let darkOn = udG.bool(forKey: "grainInside") && udG.integer(forKey: "grainDarkAB") == udG.integer(forKey: "grainDarkMap")
         let darkGrain: Float = darkOn ? (UserDefaults.standard.string(forKey: "cam") == "super8" ? 1100 : 600) : 0
-        let g16On = (is16 || gKind == 3) && grain16Tex != nil && !(is16 && (gKind == 1 || gKind == 2))
+        // (10 Dec) the 16mm camera no longer uses the scan picture for its grain (see camGs below)
+        let g16On = gKind == 3 && grain16Tex != nil
         U["uGrain16"] = .tex(10)
         // (8 Dec, Pulkit: "too strong, looks digital") the grain now lives on the film frame (900 dots on its short side),
         // so it is enlarged and softened with the picture rather than lying sharp on top; and at 0.55 of the scans' strength
@@ -803,8 +804,15 @@ final class FilmRenderer {
         U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, is16 && !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? "") ? 1 : 0])   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
         // and a third bigger and softer, as in his references
-        U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : is16 ? 0.85 : GM.rho)
-        U["uGs"] = .f(GM.gs * gpx * (is16 ? 1.35 : 1) * gSize)
+        // (10 Dec, Pulkit: "activate 16mm, but get the grains right. attached a 35mm grain") one grain for the three film
+        // cameras, sized by the film's width. His 35mm clip measured: grey only, each speck about one dot of a 1080 picture
+        // (neighbouring dots 21% alike). Ours reaches that at 0.35 of Super 8's size (25% alike). A 16mm frame is enlarged
+        // 2.13 times as much as 35mm (10.3 mm against 21.95 mm wide), so its grain is 2.13 times 35mm's: 0.75 of Super 8's.
+        // Super 8 stays as he chose it. 16mm and 35mm grain is mostly grey, as his clip and his 16mm references.
+        let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
+        let camGs: Float = camNow == "reel" ? 0.35 : is16 ? 0.75 : 1
+        U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : (is16 || camNow == "reel") ? 0.85 : GM.rho)
+        U["uGs"] = .f(GM.gs * gpx * camGs * gSize)
         U["uLab8"] = .v([0, 0.14, 0.88, 0.8])      // (8 Dec, Pulkit: "one before") the Super 8 finish is off; set x to isS8 ? 1 : 0 to bring it back
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)

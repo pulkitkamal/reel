@@ -16,6 +16,12 @@ struct Reel8App: App {
             for k in ud.dictionaryRepresentation().keys where k.hasPrefix("filmLook.reel.") { ud.removeObject(forKey: k) }
             ud.set(true, forKey: "reelClean1")
         }
+        // (10 Dec) 35mm's and 16mm's grain changed (finer, grey, 35mm at the film's full amount): sliders kept per film on
+        // those two start from the new grain, once
+        if !ud.bool(forKey: "reelClean2") {
+            for k in ud.dictionaryRepresentation().keys where k.hasPrefix("filmLook.reel.") || k.hasPrefix("filmLook.16mm.") { ud.removeObject(forKey: k) }
+            ud.set(true, forKey: "reelClean2")
+        }
         if ud.object(forKey: "grainDarkMap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainDarkMap") }   // the second blind test's letters
         print("Reel8 grain kept: \(ud.bool(forKey: "grainInside") ? "inside the film" : "on top")")
     }
