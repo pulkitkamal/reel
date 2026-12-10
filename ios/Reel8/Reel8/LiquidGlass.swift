@@ -429,12 +429,21 @@ extension View {
         #endif
     }
 }
+extension R8 {
+    /// (10 Dec, Pulkit: "i want visual consistency... why are other pills lighter... keep them light on viewfinder. all
+    /// the icons") off. The side buttons had their own way of wearing glass (on the button itself, inside a glass group,
+    /// so they could grow out of one another), and iOS draws that glass dark under light icons. The zoom pill wears the
+    /// plain glass behind it and stays light. With this off every button on the picture wears the zoom pill's glass;
+    /// the side buttons fade in instead of growing out of the folded one.
+    static let morphOn = false
+}
+
 struct R8MorphGroup<C: View>: View {
     var spacing: CGFloat = 8
     @ViewBuilder var content: () -> C
     var body: some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) { GlassEffectContainer(spacing: spacing) { content() } } else { content() }
+        if #available(iOS 26.0, *), R8.morphOn { GlassEffectContainer(spacing: spacing) { content() } } else { content() }
         #else
         content()
         #endif
@@ -450,7 +459,7 @@ private struct BarGlassMod<S: InsettableShape>: ViewModifier {
     @AppStorage("glassDark") private var dark = 0.3
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *), R8.realGlass, let m = morph {
+        if #available(iOS 26.0, *), R8.realGlass, R8.morphOn, let m = morph {
             content.glassEffect(Glass.regular.tint(R8.backPillColour.opacity(dark)).interactive(), in: shape)
                 .glassEffectID(m.id, in: m.ns)
         } else {
