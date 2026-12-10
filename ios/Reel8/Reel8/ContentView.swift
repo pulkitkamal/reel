@@ -1166,14 +1166,14 @@ struct ContentView: View {
             recipeNow = ""; FilmRenderer.chartClean = true; FilmRenderer.quietLog = true
             let chart = TestChart.image()
             var got: [(String, UIImage)] = []
-            for c in ["super8", "16mm"] {
+            for (c, film) in ChartMeter.showList {
                 if camID != c { setCamera(Cameras.named(c)); await wait(1.8) }
                 let wasFilm = filmIndex
-                if let i = Films.index(of: "500T") { filmIndex = i }
+                if let i = Films.index(of: film) { filmIndex = i }
                 await wait(1.0)
                 if cam.beginDevelop(chart) != nil {
                     await wait(4)
-                    if let g = await cam.renderer?.grab() { got.append((c, g)) }
+                    if let g = await cam.renderer?.grab() { got.append((c + " " + film, g)) }
                     cam.endDevelop()
                 }
                 filmIndex = wasFilm
