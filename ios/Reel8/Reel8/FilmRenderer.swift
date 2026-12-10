@@ -188,7 +188,7 @@ final class FilmRenderer {
         var stock = "200T", fps = 18
         var open = false                                // step printing: the shutter stays open for the whole frame
         var grainAmt: Float = 1, halAmt: Float = 0, bloomAmt: Float = 1, vigAmt: Float = 1, breathAmt: Float = 1
-        var weaveAmt: Float = 1, dmgAmt: Float = 1, diffAmt: Float = 0, smAmt: Float = 0, filter = 4, con: Float = 0, ev: Float = 0
+        var weaveAmt: Float = 1, dmgAmt: Float = 1, diffAmt: Float = 0, smAmt: Float = 0, filter: Float = 4, con: Float = 0, ev: Float = 0
         var ae = true, burn = true, cmy: [Float] = [1, 1, 1]
         var lab = Lab()                                 // the Lab tab (3 Dec)
         var lens = Lens()                               // the Lens tab (4 Dec)
@@ -201,6 +201,7 @@ final class FilmRenderer {
     }
     private func settings() -> S {
         var lk = look; let fm = film
+        let warm = lk.filter                 // the Warmth slider by itself, before the film's own warmth is added
         // (8 Dec) the film's own colour sits under the sliders (PhoneFilms.ownColour), so it stays when you hold for "before"
         let oc = PhoneFilms.ownColour[fm.id] ?? [:]
         func add(_ k: String, _ v: Float) -> Float { max(-1, min(1, v + Float(oc[k] ?? 0) / 100)) }
@@ -215,7 +216,7 @@ final class FilmRenderer {
         s.lab = lk.lab
         if lk.compare {                                                                    // holding the picture: the web's "Before"
             var b = s.withoutEffects()
-            if let f = oc["fi"] { b.filter = max(0, min(8, 4 - Int((Float(f) / 100 * 4).rounded()))) }   // the film's own warmth stays
+            if let f = oc["fi"] { b.filter = max(0, min(8, 4 - (Float(f) / 100 * 4).rounded())) }   // the film's own warmth stays
             if let p = oc["pc"] { b.lab.punch = Float(p) / 100 }
             return b
         }
@@ -223,7 +224,9 @@ final class FilmRenderer {
         s.diffAmt = clamp01(lk.diffusion); s.smAmt = clamp01(lk.smudge); s.bloomAmt = max(0, 1 + lk.bloom); s.halAmt = max(0, min(2, lk.halation + lk.glow + (PhoneFilms.ownGlow[fm.id] ?? 0)))
         s.grainAmt = max(0, 1 + lk.grain); s.vigAmt = max(0, 1 + lk.corners); s.breathAmt = max(0, 1 + lk.flicker)
         s.weaveAmt = max(0, 1 + lk.wobble); s.dmgAmt = max(0, 1 + lk.dust)
-        s.filter = max(0, min(8, 4 - Int((lk.filter * 4).rounded())))                      // warm ... cool, the web's nine filters
+        // (10 Dec, Pulkit picked "Smooth Warmth + Tint") the slider moved in nine jumps (the web's nine filters); now it glides
+        // between them. The film's own warmth still sits on a whole filter, so every film looks as it did with the slider at rest.
+        s.filter = max(0, min(8, 4 - ((Float(oc["fi"] ?? 0) / 100 * 4).rounded() + warm * 4)))
         return s
     }
     private func clamp01(_ x: Float) -> Float { max(0, min(1, x)) }
@@ -500,7 +503,9 @@ final class FilmRenderer {
         if lutAlone { s.stock = "P400"; s.lab.print = 0; s.lab.cross = 0 }
         var cb = firstCB
         let pw = fg.pw, ph = fg.ph, Pt = fg.Pt
-        let f0 = WebData.filters[s.filter], f = [f0[0] * s.cmy[0], f0[1] * s.cmy[1], f0[2] * s.cmy[2]]
+        let fi = max(0, min(8, s.filter)), fa = WebData.filters[Int(fi)], fb = WebData.filters[min(8, Int(fi) + 1)], ft = fi - Float(Int(fi))
+        let f0 = [fa[0] + (fb[0] - fa[0]) * ft, fa[1] + (fb[1] - fa[1]) * ft, fa[2] + (fb[2] - fa[2]) * ft]     // between two filters
+        let f = [f0[0] * s.cmy[0], f0[1] * s.cmy[1], f0[2] * s.cmy[2]]
         let off1 = [R(), R()], off2 = [R(), R()], seed = R() * 10
         guard let st = WebData.stocks[s.stock] ?? PhoneFilms.stocks[s.stock], let ch0 = WebData.char[s.stock] ?? PhoneFilms.char[s.stock] else { firstCB.commit(); return }
         // (7 Dec, colour sign-off, Pulkit: "use the open source stocks") the everyday looks are rebuilt on the measured film
@@ -775,19 +780,22 @@ final class FilmRenderer {
         // (8 Dec) 16mm grain from real 16mm scans (tools/make_grain16.py): strength 0.405 x 0.210 as the scans at 50% grey,
         // x 0.88 for what a 1152-dot picture keeps of it; the grain slider and pushing scale it; the picture made for a
         // 1152-dot short side, so other sizes read it at their own scale
-        let g16On = is16 && grain16Tex != nil
+        // (10 Dec, Pulkit picked "Both") grain type: 0 the film's own, 1 fine (small, mostly grey), 2 chunky (big, coloured),
+        // 3 the 16mm scan grain on any camera. Grain size: the slider, half as big ... twice as big, on top of the type.
+        let gKind = s.lab.grainKind, gSize = exp2(max(-1, min(1, s.lab.grainSize))) * (gKind == 1 ? 0.65 : gKind == 2 ? 1.6 : 1)
+        let g16On = (is16 || gKind == 3) && grain16Tex != nil && !(is16 && (gKind == 1 || gKind == 2))
         U["uGrain16"] = .tex(10)
         // (8 Dec, Pulkit: "too strong, looks digital") the grain now lives on the film frame (900 dots on its short side),
         // so it is enlarged and softened with the picture rather than lying sharp on top; and at 0.55 of the scans' strength
         // (about half what showed on the phone), as graded 16mm reaches a screen
         U["uLab7"] = .v([g16On ? 1 : 0, 0.405 * 0.210 * 0.55 * s.grainAmt * max(0.4, 1 + 0.25 * stops),
-                         Float(min(pw, ph)) / Float(max(1, min(W, H))), 0])
+                         Float(min(pw, ph)) / Float(max(1, min(W, H))) / gSize, 0])
         // (8 Dec, Pulkit's 16mm references) w: 16mm's grade (muted colour, milky blacks, soft creamy whites, web_film.msl)
         U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, is16 && !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? "") ? 1 : 0])   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
         // and a third bigger and softer, as in his references
-        U["uGrho"] = .f(is16 ? 0.85 : GM.rho)
-        U["uGs"] = .f(GM.gs * gpx * (is16 ? 1.35 : 1))
+        U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : is16 ? 0.85 : GM.rho)
+        U["uGs"] = .f(GM.gs * gpx * (is16 ? 1.35 : 1) * gSize)
         U["uLab8"] = .v([0, 0.14, 0.88, 0.8])      // (8 Dec, Pulkit: "one before") the Super 8 finish is off; set x to isS8 ? 1 : 0 to bring it back
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)

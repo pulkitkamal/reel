@@ -139,14 +139,16 @@ struct MoreSheet: View {
         .look: [Effect(name: "Brightness", key: \.ev, lo: -1, left: "Darker", right: "Brighter", scale: 3, paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
                 Effect(name: "Contrast", key: \.contrast, lo: -1, left: "Softer", right: "Punchier", paint: [[0.50, 0.48, 0.46], [0.50, 0.48, 0.46], [1, 0.97, 0.90]]),
                 Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm", paint: [[0.31, 0.55, 1], [0.85, 0.83, 0.80], [1, 0.56, 0.02]]),
+                // (10 Dec, Pulkit picked "Smooth Warmth + Tint") Tint came here from Colour ("Green or magenta"), right under Warmth
+                Effect(name: "Tint", key: \.magenta, lo: -1, left: "Green", right: "Magenta", paint: [[0.25, 0.76, 0.35], [0.85, 0.83, 0.80], [0.88, 0.25, 0.78]]),
                 Effect(name: "Grain", key: \.grain, lo: -1, hint: "The speckle of film", half: true, paint: [[0.45, 0.43, 0.40], [1, 0.97, 0.90]]),
+                Effect(name: "Grain size", key: \.lab.grainSize, lo: -1, left: "Fine", right: "Chunky", paint: [[0.45, 0.43, 0.40], [1, 0.97, 0.90]]),
                 Effect(name: "Glow", key: \.glow, lo: 0, hint: "Halation: red glow round lights", paint: [[0.80, 0.74, 0.66], [1, 0.35, 0.16]], glow: true),
                 Effect(name: "Fade", key: \.lab.age, lo: 0, hint: "Like old, faded film", paint: [[1, 0.56, 0.02], [0.72, 0.69, 0.63]]),
                 Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas", half: true, paint: [[0.45, 0.43, 0.40], [1, 0.90, 0.70]]),
                 Effect(name: "Mist", key: \.diffusion, lo: 0, hint: "Diffusion: soft and dreamy", paint: [[0.45, 0.43, 0.40], [0.80, 0.88, 1]]),
                 Effect(name: "Soft highlights", key: \.lab.rolloff, lo: 0, hint: "Bright areas fade out gently", paint: [[0.45, 0.43, 0.40], [1, 0.97, 0.90]])],
         .colour: [Effect(name: "Red or cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan", paint: [[1, 0.30, 0.24], [0.85, 0.83, 0.80], [0.13, 0.78, 0.84]]),
-                  Effect(name: "Green or magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta", paint: [[0.25, 0.76, 0.35], [0.85, 0.83, 0.80], [0.88, 0.25, 0.78]]),
                   Effect(name: "Blue or yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow", paint: [[0.24, 0.42, 1], [0.85, 0.83, 0.80], [1, 0.82, 0.12]]),
                   Effect(name: "Colour punch", key: \.lab.punch, lo: -1, left: "Calmer", right: "Deeper", paint: [[0.54, 0.52, 0.50], [0.80, 0.60, 0.45], [1, 0.42, 0.16]])],
         .lens: [Effect(name: "Lens bend", key: \.lens.bend, lo: -1, left: "Pinch", right: "Bulge", hint: "Lines curve in or out"),
@@ -207,7 +209,7 @@ struct MoreSheet: View {
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
     /// the sheet fits the tab that is open, so there is never empty space at the bottom
     static func height(_ t: Tab) -> CGFloat {
-        let body: CGFloat = t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH
+        let body: CGFloat = t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH + (t == .look ? 84 : 0)     // (10 Dec) Basics also holds the grain type row
         return top + headH + 28 + tabsH + 8 + body + 12
     }
     static let height: CGFloat = height(.look)
@@ -289,7 +291,7 @@ struct MoreSheet: View {
         case .lab: labRows
         case .wear: VStack(spacing: 0) { sliders(Self.effects[.wear] ?? []); wearSwitches }
         case .lens: VStack(spacing: 0) { picturePick; divider; sliders(Self.effects[.lens] ?? []) }
-        case .look: VStack(spacing: 0) { sliders(Self.effects[.look] ?? []); stepPick }
+        case .look: VStack(spacing: 0) { sliders(Self.effects[.look] ?? []); grainPick; stepPick }
         default: sliders(Self.effects[tab] ?? [])
         }
     }
@@ -368,6 +370,20 @@ struct MoreSheet: View {
             .frame(height: Self.barH)
         }
         .padding(.horizontal, -15)                               // to the card's edges, less the 4 the lens keeps from them
+    }
+
+    /// (10 Dec, Pulkit picked "Both") the kind of grain, as the Lab's Print row: its name, what it is, the pills
+    private var grainPick: some View {
+        let k = min(max(look.lab.grainKind, 0), Lab.grains.count - 1)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                named("Grain type")
+                Spacer()
+                Text(Lab.grains[k].about).font(.caption).foregroundStyle(R8.accent).lineLimit(1)
+            }
+            GlassChoices(items: Lab.grains.map { $0.short }, selected: k) { i in look.lab.grainKind = i }
+        }
+        .padding(.top, 14).padding(.bottom, 6)
     }
 
     // MARK: - the Lab: darkroom choices for people who want them. All off to start

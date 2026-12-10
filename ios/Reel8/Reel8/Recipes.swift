@@ -22,7 +22,7 @@ enum RecipeCode {
         ("pu", \Look.lab.push), ("pc", \Look.lab.punch), ("ag", \Look.lab.age), ("by", \Look.lab.bypass),
         ("cr", \Look.lab.cross), ("ro", \Look.lab.rolloff), ("ed", \Look.lab.edge), ("se", \Look.lab.smear),
         ("lb", \Look.lens.bend), ("lf", \Look.lens.fringe), ("ls", \Look.lens.soft), ("lp", \Look.lens.purple),
-        ("st", \Look.lens.star), ("pm", \Look.lens.prism)
+        ("st", \Look.lens.star), ("pm", \Look.lens.prism), ("gz", \Look.lab.grainSize)
     ]
 
     static func values(_ l: Look) -> [String: Int] {
@@ -34,6 +34,7 @@ enum RecipeCode {
         }
         if l.lab.print != 0 { out["pr"] = l.lab.print }
         if l.lab.border { out["bd"] = 1 }
+        if l.lab.grainKind != 0 { out["gk"] = l.lab.grainKind }
         return out
     }
 
@@ -49,6 +50,7 @@ enum RecipeCode {
         l.wear = min(1, max(0, l.wear))
         if let p = k["pr"] { l.lab.print = min(max(p, 0), Lab.prints.count - 1) }
         if k["bd"] == 1 { l.lab.border = true }
+        if let g = k["gk"] { l.lab.grainKind = min(max(g, 0), Lab.grains.count - 1) }
         return l
     }
 
