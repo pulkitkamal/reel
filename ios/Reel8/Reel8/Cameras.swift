@@ -47,7 +47,8 @@ enum Cameras {
                // lag, not flicker); even Super 8's full flicker is 0.012, so 0.09 was out of reach and unsupported: +60, 1.6 times Super 8's
                vals: ["gr": 0, "du": -44, "wo": 60, "fl": 60, "co": -60, "bd": 1, "df": 20], sharp: true, fps: 24,   // (8 Dec) grain -10 measured only 15% up: +20; (8 Dec, references) -30, then on his clip "grain still wrong", faint once grey: 0
                // (8 Dec, "Further") Vision3 50D first, printed on cinema print; dune, laurel, latte and grafit kept; islands (200T) added for lamp light
-               films: ["50D", "VERITA", "500T", "200T", "EKTAR", "BW"]),
+               // (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") six more, each with its own 16mm reference table
+               films: ["50D", "VERITA", "500T", "200T", "EKTAR", "K64", "100D", "P400", "GOLD", "VELVIA", "400H", "BW"]),
         // (10 Dec, Pulkit: Reel 8 was "a line by line clone" of Super 8 without the frame: "no point having it"; and of a clean
         // camera to build on, "i am looking forward to this") Reel 8 is the clean camera now: the sharp picture, 24 frames a
         // second, no wobble, flicker, dust or dark corners, and the film's grain at 40%. Any film. The parts of an old camera

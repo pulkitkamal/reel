@@ -1236,7 +1236,7 @@ struct ContentView: View {
             if camID != wasCam.id { setCamera(wasCam) }
             testing = false
             say("Self-test done")
-            for turn in 0..<60 where !out.isEmpty {                  // each film's lines again, one film every 4 seconds
+            for turn in 0..<150 where !out.isEmpty {                  // each film's lines again, one film every 4 seconds
                 await wait(4)
                 print("R8T ---- \(turn % out.count + 1) of \(out.count)")
                 for l in out[turn % out.count] { print(l) }

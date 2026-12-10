@@ -65,6 +65,9 @@ final class FilmRenderer {
     static var testNoAE = false                       // (10 Dec) the self-test's camera card: the exposure lag held off
     static var lastSpeed = ""                         // (10 Dec) the newest speed reading, for the self-test
     static var testOff = ""                           // (10 Dec) self-test: letters of things held off (v corners, d mist, b bloom, m dust, w wobble, s the 16mm light pass)
+    /// (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") slide films on 16mm: no negative and no print,
+    /// their reference table is the film itself as scanned
+    static let slides16: Set<String> = ["K64", "100D", "VELVIA"]
     static var quietLog = false                       // (10 Dec) the self-test's lines are not pushed away by the light log
     private var ref16On = false                       // (10 Dec) 16mm is reading a reference table (web_film.msl, uLab5.w = 3)
     private func table(_ k: String) -> MTLTexture? {
@@ -547,7 +550,7 @@ final class FilmRenderer {
             if !st.sf { ch = PhoneFilms.plain }         // a film drawn without a table had its own colour tuning; the print replaces it
             lt = t
         } else if s.lab.print == 0, UserDefaults.standard.string(forKey: "cam") == "16mm",
-                  !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? ""), let neg = Lab.negative[s.stock],
+                  !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? ""), let neg = Lab.negative[s.stock] ?? (Self.slides16.contains(s.stock) ? s.stock : nil),
                   let t = (neg == s.stock ? table("r16_\(Self.r16Name(neg))") : nil) ?? table("pr_\(neg)_c") {
             // (10 Dec, 16mm step 4) a real film stock on 16mm reads its colour and tone straight from a table made by running
             // the reference itself (spektrafilm: that film on 2383 cinema print), with nothing of ours laid on top: on the

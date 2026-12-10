@@ -35,6 +35,18 @@ struct Reel8App: App {
             }
             ud.set(true, forKey: "wind16c")
         }
+        // (10 Dec) six more films on 16mm's strip: added once to the strip as it is kept, nothing taken off
+        if !ud.bool(forKey: "more16a") {
+            var keys = ["camFilms.16mm"]
+            if ud.string(forKey: "cam") == "16mm" { keys.append("favs") }
+            for k in keys {
+                guard let have = ud.string(forKey: k), !have.isEmpty else { continue }
+                var ids = have.split(separator: ",").map(String.init)
+                for id in ["K64", "100D", "P400", "GOLD", "VELVIA", "400H"] where !ids.contains(id) { ids.append(id) }
+                ud.set(ids.joined(separator: ","), forKey: k)
+            }
+            ud.set(true, forKey: "more16a")
+        }
         if ud.object(forKey: "grainDarkMap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainDarkMap") }   // the second blind test's letters
         print("Reel8 grain kept: \(ud.bool(forKey: "grainInside") ? "inside the film" : "on top")")
     }
