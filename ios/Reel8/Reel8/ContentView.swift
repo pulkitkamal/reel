@@ -353,7 +353,7 @@ struct ContentView: View {
             } : nil)
         }
         // (7 Dec, Pulkit: LUTs) a .cube from the Files app, read and kept on the phone; it goes on at once
-        .fileImporter(isPresented: $lutImporting, allowedContentTypes: [UTType(filenameExtension: "cube") ?? .data, .data, .text]) { res in
+        .fileImporter(isPresented: $lutImporting, allowedContentTypes: [.item])   /* (10 Dec, Pulkit: "it's not identifying .cube files") every file can be picked now; the reader decides if it is a LUT */ { res in
             guard case .success(let url) = res else { return }
             do {
                 let l = try LutStore.importCube(url)
@@ -1102,7 +1102,7 @@ struct ContentView: View {
             }
             .foregroundStyle(R8.text)
             .padding(.horizontal, shapeWord ? 14 : 0)
-            .frame(minWidth: R8.round).frame(height: R8.round)
+            .frame(minWidth: Self.lookRing ? Self.sideWide : R8.round).frame(height: R8.round)
             .barGlass(Capsule())
             .contentShape(Capsule())
         }
@@ -1829,12 +1829,13 @@ struct ContentView: View {
                     // word (film speed, shape) are in the right column, so they grow into free picture.
                     VStack(alignment: .leading, spacing: 8) {
                         if qolOn { HStack(spacing: 8) { focusButton; fpsButton } } else { fpsButton }
-                        HStack(spacing: 8) { lightButton; if Self.lookRing { shapeButton.morph("shape", sideNS) } }
+                        // (10 Dec, Pulkit: "interchange aspect ratios with lock button") the lock sits by the light, the shape is the wide pill below
+                        HStack(spacing: 8) { lightButton; if qolOn { screenLockButton } }
                         HStack(alignment: .top, spacing: 8) {
                             VStack(spacing: 8) { aeLockButton; timerButton; if qolOn { steadyButton } }
                             torchColumn(rows: qolOn ? 3 : 2)
                         }
-                        if qolOn { screenLockPill }
+                        if Self.lookRing { shapeButton.morph("shape", sideNS) }
                     }
                     // (10 Dec, Pulkit: "there's no animation") the buttons grow out of the corner the folded button sits in and
                     // draw back into it, on the spring the open and close already use; the folded button swells into More

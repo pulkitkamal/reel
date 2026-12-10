@@ -1408,7 +1408,7 @@ struct AppSettingsSheet: View {
                         row("Realism check", "The next shutter press runs the realism check", $realismCheck).disabled(recording)
                     }
                     // the credit must stay in sight (CC BY-SA); it is also at the foot of the Lab
-                    Text("About").font(.subheadline.weight(.semibold)).padding(.leading, 16).padding(.top, 30).padding(.bottom, 10)
+                    Color.clear.frame(height: 16)       // (10 Dec) no heading here either; the credits themselves stay
                     Text("Film colours and prints use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0). Instax Wide, CineStill 400D, Eterna 500 and LomoChrome Purple use tables made from Fotufilm's film profiles (fotufilm.com, © MUAStudio Inc., CC BY-SA 4.0; changed: stored as colour tables). The VHS camera follows ntsc-rs by valadaptive (MIT). Some looks use colour grades from t3mujinpack by João Almeida (MIT).")
                         .font(.caption).foregroundStyle(R8.text.opacity(0.55))
                         .padding(.horizontal, 20).padding(.bottom, 36)
@@ -1455,11 +1455,12 @@ struct AppSettingsSheet: View {
     }
     private func group<C: View>(_ title: String, @ViewBuilder _ rows: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.subheadline.weight(.semibold)).padding(.leading, 16).padding(.top, 30).padding(.bottom, 10)
+            // (10 Dec, Pulkit: "no need to have the labels like your own looks, where your shots go") the cards stand without headings
             VStack(alignment: .leading, spacing: 0) { rows() }
                 .padding(.horizontal, 20).padding(.vertical, 8)
                 .containerGlass(RoundedRectangle(cornerRadius: 30, style: .continuous))
         }
+        .padding(.top, 16)
     }
     /// which grid: the same pills as before, the chosen one lit
     private var gridKinds: some View {

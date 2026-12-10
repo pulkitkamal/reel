@@ -235,7 +235,10 @@ enum LutStore {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard size < 40_000_000 else { throw Problem.tooBig }
-        guard let text = (try? String(contentsOf: url, encoding: .utf8)) ?? (try? String(contentsOf: url, encoding: .isoLatin1)) else { throw Problem.broken }
+        // (10 Dec) a file kept in iCloud or another app is asked for properly, so one not yet on the phone is fetched first
+        var data: Data?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: nil) { data = try? Data(contentsOf: $0) }
+        guard let data, let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) ?? String(data: data, encoding: .isoLatin1) else { throw Problem.broken }
         var n = 0, lo: [Float] = [0, 0, 0], hi: [Float] = [1, 1, 1]
         var vals: [Float] = []
         vals.reserveCapacity(65 * 65 * 65 * 3)
