@@ -464,7 +464,8 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         float3 eI = log2(fast::max(c, float3(0.0001)) / float3(0.18));
         float3 pI = float3(1.0) / (float3(1.0) + exp(eI * (-0.9)));
         float3 wI = sqrt(pI * (float3(1.0) - pI)) * 2.0;
-        c *= exp2(nI * wI * (v_179.uGrain * v_179.uGk * v_179.uLab7.w));
+        // (10 Dec) uLab7.w also carries the dark-grain test in its hundreds (see further down); the strength is what is left
+        c *= exp2(nI * wI * (v_179.uGrain * v_179.uGk * fmod(v_179.uLab7.w, 100.0)));
     }
     float3 cl = c;
     float l = dot(c, float3(0.2125999927520751953125, 0.715200006961822509765625, 0.072200000286102294921875));
@@ -657,6 +658,18 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         float3 a = fast::clamp((((float3(1.0) - (v * 2.0)) * v_179.uGskew) / sqrt((v * (float3(1.0) - v)) + float3(0.0199999995529651641845703125))) / float3(5.5), float3(-0.300000011920928955078125), float3(0.300000011920928955078125));
         nn = (nn + (a * ((nn * nn) - float3(1.0)))) / sqrt(float3(1.0) + ((a * 2.0) * a));
         g += (((nn * A) * v_179.uGrain) * v_179.uGk) * (v_179.uLab7.w > 0.0 ? 0.0 : 1.0);
+        // (10 Dec, Pulkit: "i want what a real camera would do"; his second blind test) grain inside the film leaves the dark
+        // areas almost clean, and real film does not: reversal film (most Super 8) is at its densest there. So a mostly grey
+        // grain comes back in the darks only: none in true black, most in the dark greys, gone by the middle. uLab7.w's
+        // hundreds carry how much, in tenths (0 = off).
+        if (v_179.uLab7.w >= 100.0)
+        {
+            float dkI = floor(v_179.uLab7.w / 100.0) / 10.0;
+            float lvI = fast::clamp(dot(g, float3(0.299, 0.587, 0.114)), 0.0, 1.0);
+            float dI = smoothstep(0.008, 0.07, lvI) * (1.0 - smoothstep(0.14, 0.38, lvI));
+            float3 ndI = mix(float3(Ls), nn, float3(0.3));
+            g += ndI * (dI * v_179.uGrain * v_179.uGk * dkI);
+        }
     }
     else
     {
