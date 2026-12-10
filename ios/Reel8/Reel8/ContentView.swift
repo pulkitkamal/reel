@@ -86,7 +86,7 @@ struct ContentView: View {
     @State private var screenLocked = false
     @State private var lockHint = false
     @State private var screenFlashOn = false
-    @State private var lookUndo: [Look] = []                       // (8 Dec) Undo in settings: up to 30 earlier states
+    @State private var lookUndo: [UndoStep] = []                       // (8 Dec) Undo in settings: up to 30 earlier states
     @State private var undoing = false
     @State private var lastUndoMark = Date.distantPast
     @State private var testing = false                        // a test sheet is being made
@@ -435,7 +435,8 @@ struct ContentView: View {
             }
         }
         .onChange(of: look.autoExposure) { _, on in cam.setAutoExposure(on) }
-        .onChange(of: filmIndex) { _, i in
+        .onChange(of: filmIndex) { was, i in
+            if Films.all.indices.contains(was) { recordFilmUndo(Films.all[was].id) }
             HitchWatch.shared.tag = "film change to " + Films.all[i].id
             developSaved = false
             moveMinaColour()
@@ -3184,10 +3185,22 @@ struct ContentView: View {
     /// (8 Dec, Pulkit: "it should directly take us into the deeper settings") the chosen film (or its slider sign) opens every
     /// setting at once, titled with the camera and film as a recipe; Undo there goes back up to 30 steps
     private func openFullSettings() { lookUndo = []; lastUndoMark = .distantPast; showTweak = false; showMore = true }
+    /// (10 Dec, Pulkit: Undo should also undo a film change) the film you were on is one step, with the settings as they were
+    private func recordFilmUndo(_ oldID: String) {
+        guard showMore, !undoing else { return }
+        if Date().timeIntervalSince(lastUndoMark) < 0.15, var last = lookUndo.popLast() {      // the film brought its own colour: one step, not two
+            if last.film == nil { last.film = oldID }
+            lookUndo.append(last)
+        } else {
+            lookUndo.append(UndoStep(look: look, film: oldID))
+            if lookUndo.count > 30 { lookUndo.removeFirst(lookUndo.count - 30) }
+        }
+        lastUndoMark = Date()
+    }
     private func recordUndo(_ old: Look) {
         guard showMore, !undoing else { return }
         if Date().timeIntervalSince(lastUndoMark) > 0.7 {           // one drag of a slider is one step
-            lookUndo.append(old)
+            lookUndo.append(UndoStep(look: old, film: nil))
             if lookUndo.count > 30 { lookUndo.removeFirst(lookUndo.count - 30) }
         }
         lastUndoMark = Date()
@@ -3195,9 +3208,10 @@ struct ContentView: View {
     private func undoSetting() {
         guard let prev = lookUndo.popLast() else { return }
         undoing = true
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { look = prev }
+        if let id = prev.film, let i = Films.index(of: id), i != filmIndex { filmIndex = i }      // (10 Dec, Pulkit: yes) a film change is undone too
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { look = prev.look }
         lastUndoMark = .distantPast
-        DispatchQueue.main.async { undoing = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { undoing = false }
         tick()
     }
     private func openEdit() {

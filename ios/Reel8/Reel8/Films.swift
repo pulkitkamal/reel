@@ -234,3 +234,6 @@ struct Rul: Identifiable {
         Rul(id: "smudge", label: "Lens smudge", key: \.smudge, kind: .one),
     ]
 }
+
+/// (10 Dec) one Undo step in settings: the sliders as they were, and the film you were on when the step was a film change
+struct UndoStep { var look: Look; var film: String? }
