@@ -623,7 +623,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         g = gc;
         le = dot(g, float3(0.299, 0.587, 0.114));
     }
-    else if (v_179.uLab5.w > 0.001)
+    else if (v_179.uLab5.w > 0.001 && v_179.uLab5.w < 1.5)      // (10 Dec) 1 only: at 3 (the reference tables) this old grade ran at three times its strength
     {
         float3 lw = float3(0.2126, 0.7152, 0.0722);
         float y0 = dot(g, lw);
