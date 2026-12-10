@@ -1236,7 +1236,7 @@ struct ContentView: View {
             }
             FilmRenderer.chartClean = false
             // (10 Dec, lens and camera steps) the camera card on 500T with everything the camera does left on: 16 frames
-            if !recording, camID == tc, let i = Films.index(of: "500T") {
+            if !recording, camID == tc, let i = Films.index(of: tc == "16mm" ? "500T" : "500T_B") {
                 filmIndex = i
                 await wait(0.9)
                 FilmRenderer.testNoAE = true
