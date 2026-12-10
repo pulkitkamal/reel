@@ -217,6 +217,7 @@ struct Lab: Equatable, Codable {
         ("Premier", "A richer cinema print", "cp"),
         ("Soft", "Soft paper, kind to skin", "sp"),
         ("Bright", "Bright, clean paper", "bp"),
+        ("Deep", "Deep reds, dark and moody", "ue"),       // (10 Dec, Pulkit picked "d" of four new papers)
     ]
     /// which real negative each film is printed from (films not listed have no print choice)
     static let negative: [String: String] = [
