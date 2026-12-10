@@ -242,7 +242,8 @@ final class FilmRenderer {
         // (10 Dec) the film's own exposure lag (a meter catching up after the light changes) made the same chart read up to a
         // stop darker, depending on what the camera had been pointing at before; for the self-test it is held off, and on the
         // chart the flicker too
-        if Self.chartClean || Self.testNoAE { s.ae = false }
+        // and the brightness and contrast sliders are read as at rest, so a run does not depend on where they were left
+        if Self.chartClean || Self.testNoAE { s.ae = false; s.ev = 0; s.con = 0 }
         if Self.chartClean { s.breathAmt = 0 }
         if Self.chartClean { s.vigAmt = 0; s.diffAmt = 0; s.bloomAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.smAmt = 0; s.lens.bend = 0; s.lens.fringe = 0; s.lens.soft = 0; s.lens.purple = 0 }   // (10 Dec) the lens too: its red edge was being read as glow
         return s
