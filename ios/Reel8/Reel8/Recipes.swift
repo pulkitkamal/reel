@@ -50,7 +50,7 @@ enum RecipeCode {
         l.wear = min(1, max(0, l.wear))
         if let p = k["pr"] { l.lab.print = min(max(p, 0), Lab.prints.count - 1) }
         if k["bd"] == 1 { l.lab.border = true }
-        if let g = k["gk"] { l.lab.grainKind = min(max(g, 0), Lab.grains.count - 1) }
+        if let g = k["gk"], Lab.grains.indices.contains(g) { l.lab.grainKind = g }
         return l
     }
 

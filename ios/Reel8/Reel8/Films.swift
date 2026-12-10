@@ -208,7 +208,8 @@ struct Lab: Equatable, Codable {
         ("Original", "The grain this film comes with"),
         ("Fine", "Small and grey, like slow film"),
         ("Chunky", "Big and colourful, like fast film"),
-        ("16mm", "Made from real 16mm film scans"),
+        // (10 Dec, Pulkit: "16mm grain looks fake", "remove the 16mm pills") the 16mm scan grain is no longer a choice here;
+        // the 16mm camera keeps its own
     ]
     /// print films and papers from spektrafilm (tables CC BY-SA 4.0, Andrea Volpato)
     static let prints: [(short: String, about: String, tag: String)] = [

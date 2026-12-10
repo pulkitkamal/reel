@@ -374,7 +374,7 @@ struct MoreSheet: View {
 
     /// (10 Dec, Pulkit picked "Both") the kind of grain, as the Lab's Print row: its name, what it is, the pills
     private var grainPick: some View {
-        let k = min(max(look.lab.grainKind, 0), Lab.grains.count - 1)
+        let k = Lab.grains.indices.contains(look.lab.grainKind) ? look.lab.grainKind : 0
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 named("Grain type")

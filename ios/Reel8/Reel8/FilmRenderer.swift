@@ -782,7 +782,7 @@ final class FilmRenderer {
         // 1152-dot short side, so other sizes read it at their own scale
         // (10 Dec, Pulkit picked "Both") grain type: 0 the film's own, 1 fine (small, mostly grey), 2 chunky (big, coloured),
         // 3 the 16mm scan grain on any camera. Grain size: the slider, half as big ... twice as big, on top of the type.
-        let gKind = s.lab.grainKind, gSize = exp2(max(-1, min(1, s.lab.grainSize))) * (gKind == 1 ? 0.65 : gKind == 2 ? 1.6 : 1)
+        let gKind = Lab.grains.indices.contains(s.lab.grainKind) ? s.lab.grainKind : 0, gSize = exp2(max(-1, min(1, s.lab.grainSize))) * (gKind == 1 ? 0.65 : gKind == 2 ? 1.6 : 1)
         let g16On = (is16 || gKind == 3) && grain16Tex != nil && !(is16 && (gKind == 1 || gKind == 2))
         U["uGrain16"] = .tex(10)
         // (8 Dec, Pulkit: "too strong, looks digital") the grain now lives on the film frame (900 dots on its short side),
