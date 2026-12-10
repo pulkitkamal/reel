@@ -205,14 +205,14 @@ struct Lab: Equatable, Codable {
     }
     /// (10 Dec) the kinds of grain
     static let grains: [(short: String, about: String)] = [
-        ("Own", "The grain this film comes with"),
+        ("Original", "The grain this film comes with"),
         ("Fine", "Small and grey, like slow film"),
         ("Chunky", "Big and colourful, like fast film"),
         ("16mm", "Made from real 16mm film scans"),
     ]
     /// print films and papers from spektrafilm (tables CC BY-SA 4.0, Andrea Volpato)
     static let prints: [(short: String, about: String, tag: String)] = [
-        ("Own", "The print this film is made with", ""),
+        ("Original", "The print this film is made with", "")     // (10 Dec, Pulkit: "what is own?") was "Own",
         ("Cinema", "Cinema print film, deep and rich", "c"),
         ("Premier", "A richer cinema print", "cp"),
         ("Soft", "Soft paper, kind to skin", "sp"),
