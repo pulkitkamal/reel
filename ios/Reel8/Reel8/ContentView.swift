@@ -1153,7 +1153,7 @@ struct ContentView: View {
     /// then said again in turn for a few minutes so they can be read. Camera, film and look come back as they were.
     @State private var selfTestRan = false
     private func runSelfTest() {
-        guard !selfTestRan, ChartMeter.debugged, UserDefaults.standard.object(forKey: "selfTest") as? Bool ?? true else { return }
+        guard ChartMeter.runOnLaunch, !selfTestRan, ChartMeter.debugged, UserDefaults.standard.object(forKey: "selfTest") as? Bool ?? true else { return }
         guard !recording, !developing, !testing, cam.renderer != nil else { return }
         selfTestRan = true; testing = true
         let wasCam = camera, wasRecipe = recipeNow
@@ -1168,6 +1168,7 @@ struct ContentView: View {
             var out: [[String]] = []
             if cam.beginDevelop(chart) != nil { await wait(3); cam.endDevelop(); await wait(0.5) }   // a first pass nobody reads: the first film once came out a stop dark
             for id in ChartMeter.stocks {
+                if recording { break }                                 // filming has started: the test steps aside
                 guard camID == "16mm", let i = Films.index(of: id), Films.all[i].id == id else { out.append(["R8T \(id) not in the film list"]); continue }
                 filmIndex = i
                 await wait(0.9)
@@ -1179,7 +1180,7 @@ struct ContentView: View {
                 for l in out.last ?? [] { print(l) }
             }
             // the glow round lights on 500T: the white block taken as a light 4 times white (day), then 16 times (dark room)
-            if camID == "16mm", let i = Films.index(of: "500T") {
+            if !recording, camID == "16mm", let i = Films.index(of: "500T") {
                 filmIndex = i
                 await wait(0.9)
                 if cam.beginDevelop(chart) != nil {
@@ -1196,7 +1197,7 @@ struct ContentView: View {
             }
             FilmRenderer.chartClean = false
             // (10 Dec, lens and camera steps) the camera card on 500T with everything the camera does left on: 16 frames
-            if camID == "16mm", let i = Films.index(of: "500T") {
+            if !recording, camID == "16mm", let i = Films.index(of: "500T") {
                 filmIndex = i
                 await wait(0.9)
                 FilmRenderer.testNoAE = true

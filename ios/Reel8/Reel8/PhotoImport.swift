@@ -102,6 +102,9 @@ enum TestChart {
 /// same way the chart pictures were measured by hand: tones, colours, grain, bars and edges. One film gives two short
 /// lines of whole numbers, printed in Xcode, so a run needs nobody at the phone. Only ever started from Xcode.
 enum ChartMeter {
+    /// (10 Dec) the self-test runs by itself only in a build where this is true. It is false in every build left on the
+    /// phone for use: a test that starts while Pulkit is filming would change films under him.
+    static let runOnLaunch = false
     static let stocks = ["500T", "50D", "200T", "VERITA", "EKTAR"]      // "50D" is the film shown as Vision3 250D
     /// what each of the 24 colours should come out as (red, green, blue in thousandths): 500T from the reference's own
     /// render of the chart, the rest from that film's reference table
