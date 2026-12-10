@@ -211,18 +211,17 @@ struct MoreSheet: View {
     static let height: CGFloat = height(.look)
     private static let labH: CGFloat = 5 * settingH + 8          // the Lab scrolls: it has more than fits
 
-    /// (10 Dec, Pulkit: "can the preset live in between both the cards") the presets, Reset, Undo and Redo stand on black
-    /// between the picture and the settings card, in line with the card's labels; they were the card's first row
+    /// the card's first row: "Presets" in plain words, the letters and Reset in one glass pill, Undo and Redo in another
     private var presetRow: some View {
                 HStack(spacing: 6) {      // (10 Dec) the presets, Reset, Undo and Redo share this row: kept close so all fit on a 393-wide phone
                 // (10 Dec, Pulkit: "let go of super 8 since it's there on the picture frame, and the letters interchange
                 // the position") the pair's name is on the picture; its presets stand here
                 if presetKey.isEmpty { Text(recipeTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8) } else {
+                    // (10 Dec, Pulkit: "can the preset be outside the glass pill?") the word stands by itself, as the names
+                    // of the rows under it do; the pill holds the three letters, and Reset behind a thin line while the
+                    // lit one has changes (it was a round button of its own: two pills in the row now, not three)
+                    Text("Presets").font(.subheadline).lineLimit(1).fixedSize().padding(.trailing, 4)
                     presetPill
-                    // (10 Dec, Pulkit: "when you have made a tweak - should the reset button live on the right side
-                    // of the preset pill?") Reset stands by the presets, and only while the lit one differs from how
-                    // the camera comes. It left the picture, where it sat by the tick.
-                    if presetTweaked { presetReset }
                 }
                 Spacer(minLength: 8)
                 if let onUndo {
@@ -249,13 +248,12 @@ struct MoreSheet: View {
                     .padding(.horizontal, 2).containerGlass(Capsule())
                 }
             }
-            .frame(height: Self.titleH).padding(.bottom, 10).padding(.horizontal, 19)
+            .frame(height: Self.titleH).padding(.top, 10)
             .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetTweaked)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if inline && !recipeTitle.isEmpty { presetRow }
             card
         }
         .preferredColorScheme(.dark)
@@ -264,6 +262,8 @@ struct MoreSheet: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // (10 Dec, Pulkit, of the row standing between the cards: "i don't like this. revert to it being inside")
+            if inline && !recipeTitle.isEmpty { presetRow }
             if !inline {
                 header
                 Spacer().frame(height: 28)
@@ -332,10 +332,9 @@ struct MoreSheet: View {
         let letter = PresetStore.letters[min(presetOn, PresetStore.letters.count - 1)]
         return Button { presetResetAsk = true } label: {
             Image(systemName: "arrow.counterclockwise").font(R8.iconSmall).foregroundStyle(R8.text.opacity(0.7))   // (10 Dec, Pulkit) as A, B and C
-                .frame(width: 36, height: 36).contentShape(Circle())
+                .frame(width: 36, height: 30).contentShape(Rectangle())
         }
         .buttonStyle(GlassPress())
-        .containerGlass(Circle())
         .accessibilityLabel("Reset preset \(letter)")
         .transition(.scale(scale: 0.6).combined(with: .opacity))
         .alert("Reset preset \(letter)?", isPresented: $presetResetAsk) {
@@ -368,7 +367,6 @@ struct MoreSheet: View {
     private var presetPill: some View {
         let fresh = freshLook?()
         return HStack(spacing: 2) {
-            Text("Presets").font(.subheadline).foregroundStyle(R8.text.opacity(0.6)).lineLimit(1).fixedSize().padding(.leading, 12).padding(.trailing, 2)
             ForEach(presets.indices, id: \.self) { i in
                 let on = presetOn == i, letter = PresetStore.letters[i]
                 Button { usePreset(i) } label: {
@@ -385,8 +383,13 @@ struct MoreSheet: View {
                 .accessibilityLabel("Preset \(letter)")
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
+            if presetTweaked {
+                Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 18).padding(.horizontal, 2)
+                presetReset
+            }
         }
-        .padding(.trailing, 3).frame(height: 36).containerGlass(Capsule())
+        .padding(.horizontal, 3).frame(height: 36).containerGlass(Capsule())
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetTweaked)
     }
 
     @ViewBuilder private var tabContent: some View {
