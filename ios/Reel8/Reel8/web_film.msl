@@ -401,7 +401,11 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         float l0 = dot(c, Yw);
         c = fast::max(float3(l0) + (cb - float3(dot(cb, Yw))) * (1.0 + 0.6 * ks), float3(0.0));
     }
-    c = pow(c, float3(2.2000000476837158203125));
+    // (10 Dec, 16mm step 7: deepest shadows) screen values turn into light by the screen standard's own curve, which is
+    // straight near black, not by a plain 2.2 power, which gives a 0.18 grey a sixth less light and near-black a third
+    // of it. The chart read 0.041 where the reference has 0.059. Only where a reference table is in use (uLab5.w = 3).
+    if (v_179.uLab5.w > 2.5) { c = mix(c / 12.92, pow((c + float3(0.055)) / 1.055, float3(2.4)), step(float3(0.04045), c)); }
+    else { c = pow(c, float3(2.2000000476837158203125)); }
     // (7 Dec, Pulkit's night clip: street lights came out grey and sandy) how bright the camera saw this spot, before any
     // look: near the camera's own ceiling it is a light source, which on film burns through to clean white
     float srcL = dot(c, float3(0.2126, 0.7152, 0.0722));
