@@ -809,9 +809,9 @@ final class FilmRenderer {
         // (neighbouring dots 21% alike). Ours reaches that at 0.35 of Super 8's size (25% alike). A 16mm frame is enlarged
         // 2.13 times as much as 35mm (10.3 mm against 21.95 mm wide), so its grain is 2.13 times 35mm's: 0.75 of Super 8's.
         // Super 8 stays as he chose it. 16mm and 35mm grain is mostly grey, as his clip and his 16mm references.
-        let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
-        let camGs: Float = camNow == "reel" ? 0.35 : is16 ? 0.75 : 1
-        U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : (is16 || camNow == "reel") ? 0.85 : GM.rho)
+        let camGrain = UserDefaults.standard.string(forKey: "cam") ?? ""
+        let camGs: Float = camGrain == "reel" ? 0.35 : is16 ? 0.75 : 1
+        U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : (is16 || camGrain == "reel") ? 0.85 : GM.rho)
         U["uGs"] = .f(GM.gs * gpx * camGs * gSize)
         U["uLab8"] = .v([0, 0.14, 0.88, 0.8])      // (8 Dec, Pulkit: "one before") the Super 8 finish is off; set x to isS8 ? 1 : 0 to bring it back
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
