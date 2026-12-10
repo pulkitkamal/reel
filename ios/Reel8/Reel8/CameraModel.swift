@@ -240,8 +240,24 @@ final class CameraModel: NSObject, ObservableObject,
         let t = CMTime(value: 1, timescale: CMTimeScale(rate))
         dev.activeVideoMinFrameDuration = t
         dev.activeVideoMaxFrameDuration = t
+        // (10 Dec, Pulkit: bands across the picture at 24 frames a second, "when i go from 24 -> 18 fps, it gets sorted")
+        // Lamps on mains power pulse 100 times a second (120 where the mains is 60 Hz). The phone reads its picture line by
+        // line, so an exposure that is not a whole number of pulses catches a different part of the pulse on each line:
+        // bands. At 24 the camera takes 48 pictures a second and in dim light held each open for 1/48 s (2.08 pulses).
+        // The longest exposure is now the largest whole number of pulses that fits: 1/50 s here (1/60 on 60 Hz mains).
+        let half = 1.0 / (Self.mains60 ? 120.0 : 100.0), frame = 1.0 / Double(rate)
+        let pulses = max(1, (frame / half + 0.001).rounded(.down))
+        let longest = CMTime(seconds: pulses * half, preferredTimescale: 1_000_000)
+        let f = dev.activeFormat
+        if CMTimeCompare(longest, f.minExposureDuration) >= 0, CMTimeCompare(longest, f.maxExposureDuration) <= 0 { dev.activeMaxExposureDuration = longest }
+        print(String(format: "Reel8 lamps: %d pictures a second, longest exposure 1/%.0f s", rate, 1 / (pulses * half)))
         dev.unlockForConfiguration()
     }
+    /// mains power at 60 Hz (the Americas, Korea, Taiwan, the Philippines, Saudi Arabia, half of Japan); 50 Hz elsewhere
+    private static let mains60: Bool = {
+        let r = Locale.current.region?.identifier ?? ""
+        return ["US", "CA", "MX", "BR", "CO", "VE", "PE", "EC", "CU", "DO", "GT", "HN", "NI", "CR", "PA", "SV", "PR", "KR", "TW", "PH", "SA", "JP"].contains(r)
+    }()
 
     /// (5 Dec) Tap the picture: the camera focuses there and judges its exposure there. p is a share of the picture
     /// (0...1 from its top left). The camera's own grid lies on its side, hence the turn; the front camera is mirrored.

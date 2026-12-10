@@ -604,7 +604,9 @@ final class FilmRenderer {
         // few hundredths of a millimetre on any film, so on a bigger frame it covers less of the picture. Super 8 is what the
         // width was tuned on; 16mm's frame is 1.78 times wider, so its edge is 0.56 as wide. The plastic camera's film is
         // about ten times wider: its edge would all but vanish, so it is held at 0.35 to stay smooth.
-        let camHal: Float = ["16mm": 0.56, "plastic": 0.35][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
+        // (10 Dec, Pulkit: "16mm and 35 look alike") 35mm's frame is 3.8 times wider than Super 8's, so its glow edge would be
+        // 0.26 as wide; held at 0.35, as the plastic camera's, to stay smooth. It was drawn as wide as Super 8's.
+        let camHal: Float = ["16mm": 0.56, "plastic": 0.35, "reel": 0.35][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
         let sig = H0["sig"]! * fgw * halReach * (s.stock == "NEON" ? 1.6 : 0.7) * camHal
         func stp(_ v: Float) -> Float { v / 1.45 }
         func blur1(_ src: WebGPU.Target, _ a: WebGPU.Target, _ b: WebGPU.Target, _ s1: Float) { blur(src, a, [s1 / fgw, 0]); blur(a, b, [0, s1 / fgh]) }
@@ -758,7 +760,10 @@ final class FilmRenderer {
         U["uTone"] = .v(st.tone)
         U["uVexp"] = .f(WebData.s8Vexp)
         let lb = s.lab, stops = lb.push * 2
-        U["uGrain"] = .f(stG * s.grainAmt * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
+        // (10 Dec, Pulkit: "16mm and 35 look alike") the same film enlarged 2.13 times as much shows stronger grain, not only
+        // bigger: 1.5 times 35mm's here (the full 2.13 only where every speck is smaller than a dot of the picture)
+        let grain16: Float = UserDefaults.standard.string(forKey: "cam") == "16mm" ? 1.5 : 1
+        U["uGrain"] = .f(stG * s.grainAmt * grain16 * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
         // (4 Dec) on the Sharp frame the outline and the smear were measured in its smaller dots, so both came out about half
@@ -771,7 +776,7 @@ final class FilmRenderer {
         let is16 = UserDefaults.standard.string(forKey: "cam") == "16mm"
         // (8 Dec) star filter; rainbow streak: stays in one place (Pulkit: sliding across the screen looked weird) and
         // slowly brightens and dims over 12 s, never fully gone; a photo gets it at full strength
-        let prism = clamp01(s.lens.prism)
+        let prism: Float = 0 * clamp01(s.lens.prism)      // (10 Dec, Pulkit: "remove the prism filter") never drawn now
         let prPh = Float((CACurrentMediaTime() / 12).truncatingRemainder(dividingBy: 1))
         lock.lock(); let forPhoto = photoWanted != nil; lock.unlock()
         let env: Float = forPhoto ? 1 : 0.65 + 0.35 * sin(2 * Float.pi * prPh)

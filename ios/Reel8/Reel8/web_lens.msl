@@ -35,31 +35,51 @@ fragment fs_lens_out fs_lens(fs_lens_in in [[stage_in]], constant UB& u [[buffer
     float r2 = dot(d, d);
     // up: the middle swells and lines curve outward, toward a fisheye (the corners stay in the corners).
     // down: the corners are pulled out and lines curve inward (the middle stays as it was).
+    // (10 Dec, Pulkit: "when the lens bends, it should have realistic chromatic aberration and distortion, like we have in
+    // real lenses") The bend follows the lens makers' model (Brown 1966, Conrady 1919): a square term and a fourth-power
+    // term of the opposite sign, so the curve eases toward the corners as on real wide lenses, not one even bow.
+    // The colour: glass bends blue light more than red, so each colour has its own, slightly different bend. That
+    // difference IS the colour fringing of a real lens (Mallon and Whelan 2007; Rudakova and Monasse 2014: each colour's
+    // picture is the green one, bent a little more or less). Its size is the glass's dispersion: 1/58 of the bend between
+    // blue and red for crown glass or acrylic (Abbe number 58), and by Cauchy's law it goes with 1/wavelength squared, so
+    // blue parts from green about twice as far as red does. Seven to thirteen wavelengths are drawn, not three colours,
+    // so a fringe is a soft band of colour and not three sharp copies.
     float k = (u.uBend >= 0.0) ? (u.uBend * 0.9) : (u.uBend * 0.3);
-    float2 src = d * (1.0 + (k * r2));
-    if (u.uBend >= 0.0)
-    {
-        src = src / float2(1.0 + k);
-    }
-    float a = (u.uFringe * 0.018) * r2;
+    float k2 = -0.18 * k;
+    float norm = (u.uBend >= 0.0) ? ((1.0 + k) + k2) : 1.0;
+    float cd = 0.01724;                       // 1 / 58
+    float cm = 0.0015 * u.uBend;              // the whole picture a hair larger in one colour than another
+    float cf = (u.uFringe * 0.036) * r2;      // the slider "colour at the rims", on top, in the same way
+    bool chroma = (abs(u.uBend) > 0.001) || (u.uFringe > 0.001);
     float rad = (u.uSoft * 0.035) * smoothstep(0.15, 1.0, sqrt(r2));
-    int n = (rad > 0.0005) ? 13 : 1;
+    int n = (rad > 0.0005) ? 13 : (chroma ? 7 : 1);
     float3 acc = float3(0.0);
+    float3 wsum = float3(0.0);
     for (int i = 0; i < n; i++)
     {
         float fi = float(i);
         float rr = rad * sqrt(fi / 12.0);
         float th = fi * 2.3999631;
-        float2 p = src + (float2(cos(th), sin(th)) * rr);
-        float3 c = uTex.sample(uTexSmplr, float2(0.5) + (p / sc)).xyz;
-        if (a > 0.00001)
+        // this tap's wavelength, 0.43 to 0.66 micrometres, in a shuffled order so colour and blur do not line up
+        float tj = (float((i * 5) % n) + 0.5) / float(n);
+        float l = 0.43 + (0.23 * tj);
+        float dl = ((1.0 / (l * l)) - 3.429) / 2.052;          // 0 at green (0.54), blue minus red = 1
+        float3 w = float3(1.0);
+        if (n > 1)
         {
-            c.x = uTex.sample(uTexSmplr, float2(0.5) + ((p * (1.0 + a)) / sc)).x;
-            c.z = uTex.sample(uTexSmplr, float2(0.5) + ((p * (1.0 - a)) / sc)).z;
+            float3 q = (float3(l) - float3(0.600, 0.540, 0.455)) / float3(0.045, 0.045, 0.035);
+            w = exp(-(q * q));
         }
-        acc += (c * c);
+        float kc = 1.0 + (cd * dl);
+        float2 sl = d * (((1.0 + ((k * kc) * r2)) + (((k2 * kc) * r2) * r2)) / norm);
+        sl = sl * ((1.0 + (cm * dl)) - (cf * dl));
+        float2 p = sl + (float2(cos(th), sin(th)) * rr);
+        float3 c = uTex.sample(uTexSmplr, float2(0.5) + (p / sc)).xyz;
+        acc += ((c * c) * w);
+        wsum += w;
     }
-    float3 res = sqrt(acc / float3(float(n)));
+    float3 res = sqrt(acc / fast::max(wsum, float3(0.000001)));
+    float2 src = d * (((1.0 + (k * r2)) + ((k2 * r2) * r2)) / norm);
     if (u.uPurple > 0.001)
     {
         // how bright this point is, and how bright its near surroundings are: where the surroundings are brighter,
