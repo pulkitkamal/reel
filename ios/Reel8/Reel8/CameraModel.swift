@@ -45,6 +45,15 @@ final class CameraModel: NSObject, ObservableObject,
             for n in [AVCaptureSession.wasInterruptedNotification, AVCaptureSession.runtimeErrorNotification] {
                 NotificationCenter.default.addObserver(forName: n, object: session, queue: .main) { [weak self] _ in self?.onInterrupted?() }
             }
+            // (11 Dec, audit) after a camera error iOS stops the camera and does not start it again by itself: the picture
+            // stayed frozen until the app was left and opened again. Now it is started again a moment later.
+            NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                guard UIApplication.shared.applicationState != .background else { return }
+                self.videoQueue.asyncAfter(deadline: .now() + 0.5) {
+                    if self.configured, !self.session.isRunning { self.session.startRunning() }
+                }
+            }
         }
         #if targetEnvironment(simulator)
         if let r = renderer { StandIn.start(r) }                // (6 Dec) the Simulator has no camera: a drawn room instead

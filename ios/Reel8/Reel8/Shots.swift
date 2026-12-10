@@ -165,7 +165,7 @@ final class Shots: ObservableObject {
     private func saveInfo() {
         var d: [String: Info] = [:]
         for s in list { d[s.url.lastPathComponent] = Info(file: s.url.lastPathComponent, film: s.film, fps: s.fps, saved: s.saved, secs: s.secs, ratio: Double(s.ratio), tag: s.tag, recipe: s.recipe) }
-        if let data = try? JSONEncoder().encode(d) { try? data.write(to: Self.infoURL) }
+        if let data = try? JSONEncoder().encode(d) { try? data.write(to: Self.infoURL, options: .atomic) }   // (11 Dec, audit) whole or not at all: a half-written list lost every shot's film name and saved mark
     }
 
     static func small(_ im: UIImage) -> UIImage {
@@ -351,7 +351,7 @@ final class Shots: ObservableObject {
         }
         return keep.sorted { $0.deleted > $1.deleted }
     }
-    private func writeGone() { if let d = try? JSONEncoder().encode(gone) { try? d.write(to: Self.goneInfo) } }
+    private func writeGone() { if let d = try? JSONEncoder().encode(gone) { try? d.write(to: Self.goneInfo, options: .atomic) } }
 
     func delete(_ s: Shot) {
         let fm = FileManager.default
