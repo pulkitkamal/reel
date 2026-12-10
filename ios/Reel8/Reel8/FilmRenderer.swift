@@ -217,7 +217,7 @@ final class FilmRenderer {
         var lk = look; let fm = film
         let warm = lk.filter                 // the Warmth slider by itself, before the film's own warmth is added
         // (8 Dec) the film's own colour sits under the sliders (PhoneFilms.ownColour), so it stays when you hold for "before"
-        let oc = PhoneFilms.ownColour[fm.id] ?? [:]
+        let oc: [String: Int] = Self.chartClean ? [:] : (PhoneFilms.ownColour[fm.id] ?? [:])   // (10 Dec) the self-test's chart reads the film without the colour laid on it by hand (mina)
         func add(_ k: String, _ v: Float) -> Float { max(-1, min(1, v + Float(oc[k] ?? 0) / 100)) }
         lk.cyan = add("cy", lk.cyan); lk.magenta = add("ma", lk.magenta); lk.yellow = add("ye", lk.yellow)
         lk.filter = add("fi", lk.filter); lk.lab.punch = add("pc", lk.lab.punch)
@@ -883,7 +883,7 @@ final class FilmRenderer {
         // (10 Dec) each film's grain on 16mm against the reference's own render of the chart (mid grey: 500T 0.0286, 250D
         // 0.0288, 200T 0.0250, Verita 0.0235, Ektar 0.0253). The film kept as "50D" is shown as Vision3 250D and carried
         // 50D's fine grain: 0.0175 on the phone, so it is raised; 200T a touch.
-        let grain16: Float = (["16mm": 1.42][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1) * (ref16On ? (["50D": 1.65, "200T": 1.04][s.stock] ?? 1) : 1)
+        let grain16: Float = (["16mm": 1.42][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1) * (ref16On ? (["50D": 1.65, "200T": 1.04, "P400": 0.76, "GOLD": 0.755, "400H": 0.81, "K64": 0.80, "100D": 0.82, "VELVIA": 0.63][s.stock] ?? 1) : 1)   // the six added films: mid-grey grain against their own reference (400H not yet read)
         U["uGrain"] = .f(stG * s.grainAmt * grain16 * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
@@ -932,7 +932,7 @@ final class FilmRenderer {
         // (10 Dec, 16mm step 2, from Pulkit's test chart off the phone against the reference) the 16mm grade (w) is switched
         // off: it lifted black to 0.12 where the film on cinema print gives 0.01, tinted the darks blue-green and muted the
         // colours (24 colour patches off by 0.155 on average). 16mm now shows the film and print as they are, as 35mm does.
-        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, ref16On ? (Self.chartClean ? 3.5 : 3) : 0])   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
+        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, ref16On ? ((Self.slides16.contains(s.stock) ? 4 : 3) + (Self.chartClean ? 0.5 : 0)) : 0])   // 3 negative, 4 slide film; +0.5 on the self-test's chart   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
         // and a third bigger and softer, as in his references
         // (10 Dec, Pulkit: "activate 16mm, but get the grains right. attached a 35mm grain") one grain for the three film
