@@ -651,7 +651,7 @@ struct ContentView: View {
                         if !showMore && !developing && !recording {
                             // (6 Dec) one layout: in Pro the camera takes the label's place, a glass pill level with easy/pro
                             if Self.unified && Self.lookRing && !easy { camButton.padding(12).transition(.opacity) }
-                            else if readoutOn && !(Self.oneMode && sideOpen && !recording) { proReadout.frame(height: 44).padding(.leading, 18).padding(.top, 12).transition(.opacity) }   // (6 Dec, Pulkit) centred on easy/pro's height
+                            else if readoutOn && !(Self.oneMode && sideOpen && !recording) { proReadout.frame(height: 44).padding(.leading, 18).padding(.top, 40).transition(.opacity) }   /* (10 Dec, Pulkit: "text overlapping") it sat on the corner contrast number: now under it */   // (6 Dec, Pulkit) centred on easy/pro's height
                             else if !(Self.lookRing && easy) { filmLabel.padding(.leading, 16).padding(.top, 6).transition(.opacity) }   // (6 Dec, Pulkit) not in Easy
                         }
                     }
@@ -749,7 +749,7 @@ struct ContentView: View {
                                     }
                                     .buttonStyle(GlassPress()).accessibilityLabel("Films")
                                 }
-                                FinderStar(film: film, say: say)
+                                if Self.starOn { FinderStar(film: film, say: say) }      // (10 Dec, Pulkit: "Hide the star for now") until favourites have a job
                             }
                             .padding(12).transition(.opacity)
                         }
@@ -1779,16 +1779,23 @@ struct ContentView: View {
         }
     }
     /// (10 Dec, Pulkit) quick settings open: the button they came out of is now the way to every app setting
+    static let starOn = false
     private var settingsGear: some View {
         Button { tick(); showAppSettings = true } label: {
-            Image(systemName: "gearshape").font(R8.iconFont).foregroundStyle(R8.text)
-                .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
-                .frame(width: R8.round, height: R8.round)
-                .barGlass(Circle())
-                .contentShape(Circle())
+            // (10 Dec, Pulkit picked A: "a pill with the word") the only side button with a word, so it reads as the way to more
+            HStack(spacing: 6) {
+                Image(systemName: "gearshape").font(R8.iconFont)
+                    .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
+                Text("More").font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(R8.text)
+            .padding(.leading, 12).padding(.trailing, 15)
+            .frame(height: R8.round)
+            .barGlass(Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(GlassPress())
-        .accessibilityLabel("Settings")
+        .accessibilityLabel("More settings")
         .accessibilityHint("Saving, grid, sound, selfies and more")
     }
     private var sideFolded: some View {

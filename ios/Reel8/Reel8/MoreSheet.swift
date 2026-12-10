@@ -139,34 +139,34 @@ struct MoreSheet: View {
         .look: [Effect(name: "Brightness", key: \.ev, lo: -1, left: "Darker", right: "Brighter", scale: 3, paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
                 Effect(name: "Contrast", key: \.contrast, lo: -1, left: "Softer", right: "Punchier", paint: [[0.50, 0.48, 0.46], [0.50, 0.48, 0.46], [1, 0.97, 0.90]]),
                 Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm", paint: [[0.31, 0.55, 1], [0.85, 0.83, 0.80], [1, 0.56, 0.02]]),
-                Effect(name: "Grain", key: \.grain, lo: -1, hint: "The speckle of film", half: true),
+                Effect(name: "Grain", key: \.grain, lo: -1, hint: "The speckle of film", half: true, paint: [[0.45, 0.43, 0.40], [1, 0.97, 0.90]]),
                 Effect(name: "Glow", key: \.glow, lo: 0, hint: "Halation: red glow round lights", paint: [[0.80, 0.74, 0.66], [1, 0.35, 0.16]], glow: true),
                 Effect(name: "Fade", key: \.lab.age, lo: 0, hint: "Like old, faded film", paint: [[1, 0.56, 0.02], [0.72, 0.69, 0.63]]),
-                Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas", half: true),
-                Effect(name: "Mist", key: \.diffusion, lo: 0, hint: "Diffusion: soft and dreamy"),
-                Effect(name: "Soft highlights", key: \.lab.rolloff, lo: 0, hint: "Bright areas fade out gently")],
+                Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas", half: true, paint: [[0.45, 0.43, 0.40], [1, 0.90, 0.70]]),
+                Effect(name: "Mist", key: \.diffusion, lo: 0, hint: "Diffusion: soft and dreamy", paint: [[0.45, 0.43, 0.40], [0.80, 0.88, 1]]),
+                Effect(name: "Soft highlights", key: \.lab.rolloff, lo: 0, hint: "Bright areas fade out gently", paint: [[0.45, 0.43, 0.40], [1, 0.97, 0.90]])],
         .colour: [Effect(name: "Red or cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan", paint: [[1, 0.30, 0.24], [0.85, 0.83, 0.80], [0.13, 0.78, 0.84]]),
                   Effect(name: "Green or magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta", paint: [[0.25, 0.76, 0.35], [0.85, 0.83, 0.80], [0.88, 0.25, 0.78]]),
                   Effect(name: "Blue or yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow", paint: [[0.24, 0.42, 1], [0.85, 0.83, 0.80], [1, 0.82, 0.12]]),
                   Effect(name: "Colour punch", key: \.lab.punch, lo: -1, left: "Calmer", right: "Deeper", paint: [[0.54, 0.52, 0.50], [0.80, 0.60, 0.45], [1, 0.42, 0.16]])],
         .lens: [Effect(name: "Lens bend", key: \.lens.bend, lo: -1, left: "Pinch", right: "Bulge", hint: "Lines curve in or out"),
-                Effect(name: "Colour fringing", key: \.lens.fringe, lo: 0, hint: "Red and blue edges"),
-                Effect(name: "Purple fringing", key: \.lens.purple, lo: 0, hint: "Purple edge on bright things"),
-                Effect(name: "Star filter", key: \.lens.star, lo: 0, hint: "Bright points turn into stars"),
-                Effect(name: "Rainbow streaks", key: \.lens.prism, lo: 0, hint: "Lines of coloured light drift across"),
+                Effect(name: "Colour fringing", key: \.lens.fringe, lo: 0, hint: "Red and blue edges", paint: [[0.45, 0.43, 0.40], [1, 0.30, 0.24], [0.24, 0.42, 1]]),
+                Effect(name: "Purple fringing", key: \.lens.purple, lo: 0, hint: "Purple edge on bright things", paint: [[0.45, 0.43, 0.40], [0.70, 0.35, 1]]),
+                Effect(name: "Star filter", key: \.lens.star, lo: 0, hint: "Bright points turn into stars", paint: [[0.45, 0.43, 0.40], [1, 0.85, 0.35]]),
+                Effect(name: "Rainbow streaks", key: \.lens.prism, lo: 0, hint: "Lines of coloured light drift across", paint: [[1, 0.30, 0.24], [1, 0.82, 0.12], [0.25, 0.76, 0.35], [0.13, 0.78, 0.84], [0.24, 0.42, 1], [0.88, 0.25, 0.78]]),
                 Effect(name: "Soft edges", key: \.lens.soft, lo: 0, hint: "Blurry toward the corners"),
-                Effect(name: "Dark corners", key: \.corners, lo: -1, half: true),
-                Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens")],
-        .wear: [Effect(name: "Dust and hairs", key: \.dust, lo: -1, half: true), Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers", half: true),
+                Effect(name: "Dark corners", key: \.corners, lo: -1, half: true, paint: [[0.85, 0.83, 0.80], [0.22, 0.20, 0.19]]),
+                Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens", paint: [[0.45, 0.43, 0.40], [0.85, 0.88, 0.92]])],
+        .wear: [Effect(name: "Dust and hairs", key: \.dust, lo: -1, half: true), Effect(name: "Flicker", key: \.flicker, lo: -1, hint: "The light wavers", half: true, paint: [[0.45, 0.43, 0.40], [1, 0.88, 0.45]]),
                 Effect(name: "Wobble", key: \.wobble, lo: -1, hint: "The picture shakes", half: true),
                 Effect(name: "Edge outline", key: \.lab.edge, lo: 0, hint: "Like old video tape"),
-                Effect(name: "Colour smear", key: \.lab.smear, lo: 0, hint: "Like old video tape")],
+                Effect(name: "Colour smear", key: \.lab.smear, lo: 0, hint: "Like old video tape", paint: [[1, 0.30, 0.24], [0.25, 0.76, 0.35], [0.24, 0.42, 1]])],
         .lab: [Effect(name: "Push / pull", key: \.lab.push, lo: -1, fmt: { v in
                     let st = Double(v) * 2
                     return abs(st) < 0.05 ? "None" : String(format: st > 0 ? "Push %.1f stop" : "Pull %.1f stop", abs(st)) + (abs(st) > 1.05 ? "s" : "")
-               }),
-               Effect(name: "Bleach bypass", key: \.lab.bypass, lo: 0, hint: "Silvery, less colour"),
-               Effect(name: "Cross process", key: \.lab.cross, lo: 0, hint: "Shifted colours")],
+               }, paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
+               Effect(name: "Bleach bypass", key: \.lab.bypass, lo: 0, hint: "Silvery, less colour", paint: [[1, 0.56, 0.02], [0.78, 0.80, 0.82]]),
+               Effect(name: "Cross process", key: \.lab.cross, lo: 0, hint: "Shifted colours", paint: [[0.25, 0.76, 0.35], [0.85, 0.83, 0.80], [0.88, 0.25, 0.78]])],
     ]
 
     @State private var tab: Tab = .look
@@ -558,12 +558,14 @@ struct RulerSlider: View {
         GeometryReader { g in
             let w = g.size.width - 22, x0: CGFloat = 11        // room at each end for the round knob
             let heat = glow ? CGFloat(max(0, min(1, (value - 0.5) / 0.5))) : 0
-            RulerDrawing(value: CGFloat(value), lo: lo, paint: paint)
+            RulerDrawing(value: CGFloat(value), lo: lo, paint: paint, heat: heat)
+                // (10 Dec, Pulkit: "glow slider clips") the halo was wider than the room beside the knob at 100 and was cut
+                // by the card's edge. It is small now (it ends inside the margin) and the knob itself turns warm.
                 .background {
                     if glow {
                         Circle().fill(Color(red: 1, green: 0.35, blue: 0.16))
-                            .frame(width: 30 + 14 * heat, height: 30 + 14 * heat).blur(radius: 9)
-                            .opacity(Double(heat) * 0.9)
+                            .frame(width: 26, height: 26).blur(radius: 4)
+                            .opacity(Double(heat))
                             .position(x: x0 + CGFloat((value - lo) / (1 - lo)) * w, y: g.size.height / 2)
                             .allowsHitTesting(false)
                             .animation(.easeOut(duration: 0.15), value: heat)
@@ -592,6 +594,7 @@ private struct RulerDrawing: View, Animatable {
     var value: CGFloat
     let lo: Float
     var paint: [[Double]]? = nil
+    var heat: CGFloat = 0               // (10 Dec) 0...1: how far the Glow knob has warmed
     var animatableData: CGFloat { get { value } set { value = newValue } }
     /// the painted ruler's colour at a place along it, 0 (left) to 1 (right)
     private func tint(_ u: Double) -> Color? {
@@ -627,7 +630,9 @@ private struct RulerDrawing: View, Animatable {
             // (4 Dec, Pulkit) a round knob in place of the thin marker: plainly something to take hold of
             let r = min(10, size.height / 2), cy = size.height / 2
             ctx.fill(Path(ellipseIn: CGRect(x: xv - r - 1.5, y: cy - r - 1.5, width: 2 * r + 3, height: 2 * r + 3)), with: .color(.black))   // a dark rim, so the ticks stop short of it
-            ctx.fill(Path(ellipseIn: CGRect(x: xv - r, y: cy - r, width: 2 * r, height: 2 * r)), with: .color(R8.text))
+            let k = Double(heat)
+            let knob = k > 0 ? Color(red: 0.965 + (1 - 0.965) * k, green: 0.925 - 0.345 * k, blue: 0.847 - 0.547 * k) : R8.text
+            ctx.fill(Path(ellipseIn: CGRect(x: xv - r, y: cy - r, width: 2 * r, height: 2 * r)), with: .color(knob))
         }
     }
 }
