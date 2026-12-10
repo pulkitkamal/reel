@@ -90,20 +90,9 @@ struct MoreSheet: View {
     }
     /// (7 Dec, quality of life) which grid: our pills, the chosen one lit
     private var gridKinds: some View {
-        HStack(spacing: 8) {
-            ForEach(0..<3, id: \.self) { k in
-                let on = gridKind == k
-                Text(["Thirds", "Centre", "Square"][k]).font(R8.small)
-                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
-                    .padding(.horizontal, 12).frame(height: 30)
-                    .background(Capsule().fill(on ? R8.selectedPillColour : Color.white.opacity(0.08)))
-                    .contentShape(Capsule())
-                    .onTapGesture { gridKind = k; Haptics.tick() }
-                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.bottom, 8)
+        GlassChoices(items: ["Thirds", "Centre", "Square"], selected: gridKind) { gridKind = $0 }
+            .frame(width: 240).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 8)
     }
     private func switchRow(_ name: String, _ on: Binding<Bool>) -> some View {
         HStack(spacing: 8) {
@@ -332,7 +321,7 @@ struct MoreSheet: View {
     private var presetReset: some View {
         let letter = PresetStore.letters[min(presetOn, PresetStore.letters.count - 1)]
         return Button { presetResetAsk = true } label: {
-            Image(systemName: "arrow.counterclockwise").font(R8.iconSmall).foregroundStyle(R8.text)
+            Image(systemName: "arrow.counterclockwise").font(R8.iconSmall).foregroundStyle(R8.text.opacity(0.7))   // (10 Dec, Pulkit) as A, B and C
                 .frame(width: 36, height: 36).contentShape(Circle())
         }
         .buttonStyle(GlassPress())
@@ -349,8 +338,26 @@ struct MoreSheet: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("Its sliders go back to how this camera starts.") }
     }
+    /// (10 Dec, Pulkit: "if you made a change then - we should show that the changes have been made") an orange dot on a
+    /// preset whose sliders differ from how the camera comes, and on a tab that holds one of those sliders
+    private func presetHasChanges(_ i: Int, fresh: Look?) -> Bool {
+        guard let fresh else { return false }
+        let l = i == presetOn ? look : presets[i]
+        return l.map { PresetStore.norm($0) != PresetStore.norm(fresh) } ?? false
+    }
+    private func tabHasChanges(_ t: Tab) -> Bool {
+        guard !presetKey.isEmpty, let f = freshLook?() else { return false }
+        if (Self.effects[t] ?? []).contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 }) { return true }
+        switch t {
+        case .lab: return look.lab.print != f.lab.print
+        case .look: return look.lab.grainKind != f.lab.grainKind
+        default: return false
+        }
+    }
+    private var changeDot: some View { Circle().fill(R8.accent).frame(width: 6, height: 6) }
     private var presetPill: some View {
-        HStack(spacing: 2) {
+        let fresh = freshLook?()
+        return HStack(spacing: 2) {
             Text("Presets").font(.subheadline).foregroundStyle(R8.text.opacity(0.6)).lineLimit(1).fixedSize().padding(.leading, 12).padding(.trailing, 2)
             ForEach(presets.indices, id: \.self) { i in
                 let on = presetOn == i, letter = PresetStore.letters[i]
@@ -361,6 +368,7 @@ struct MoreSheet: View {
                         // (10 Dec, Pulkit: "Liquid glass please, i don't want to repeat this again") the app's own glass lens
                         // marks the lit letter, as on the films, the zoom and the ways to shoot; it was a flat fill
                         .background { if on { LensOnly() } }
+                        .overlay(alignment: .topTrailing) { if presetHasChanges(i, fresh: fresh) { changeDot.offset(x: -3, y: 2) } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(GlassPress())
@@ -426,6 +434,7 @@ struct MoreSheet: View {
                 Image(systemName: Self.tabIcons[t] ?? "circle").font(R8.iconTab)
                     .symbolEffect(.bounce, value: on)
                     .frame(height: 22)
+                    .overlay(alignment: .topTrailing) { if tabHasChanges(t) { changeDot.offset(x: 9, y: -3) } }
                 Text(t.rawValue).font(.system(size: 10.5, weight: on ? .semibold : .regular))
             }
             .foregroundStyle(on ? R8.accent : R8.text.opacity(0.6))
@@ -1306,18 +1315,49 @@ struct GlassChoices: View {
     let selected: Int
     var height: CGFloat = 36
     var pick: (Int) -> Void
-    private static let styled: Void = {
-        UISegmentedControl.appearance().setTitleTextAttributes([.foregroundColor: UIColor(R8.accent)], for: .selected)
-        UISegmentedControl.appearance().setTitleTextAttributes([.foregroundColor: UIColor(R8.text.opacity(0.8))], for: .normal)
-    }()
+    // (10 Dec, Pulkit: "don't like the treatment of print sliders - weak points wherever this slider has come... can we
+    // harmonise them?") every row of choices in the app is this one control now, made as the Presets pill: the app's glass
+    // capsule, and the glass lens with orange words on the one chosen. It was Apple's grey segmented control.
+    // ("don't you think it looks cramped?") up to four choices share the width; more than four keep their own width with
+    // air round each word, and the row slides sideways, the chosen one brought into view.
+    private func cell(_ i: Int, wide: Bool) -> some View {
+        let on = selected == i
+        return Button { pick(i); Haptics.tick() } label: {
+            Group {
+                if let icons, i < icons.count { Image(systemName: icons[i]).accessibilityLabel(items[i]) } else { Text(items[i]) }
+            }
+            .font(.subheadline.weight(on ? .semibold : .regular))
+            .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 16)
+            .frame(maxWidth: wide ? .infinity : nil).frame(height: height - 6)
+            .background { if on { LensOnly() } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
     var body: some View {
-        let _ = Self.styled
-        Picker("", selection: Binding(get: { selected }, set: { i in pick(i); Haptics.tick() })) {
-            ForEach(items.indices, id: \.self) { i in
-                if let icons, i < icons.count { Image(systemName: icons[i]).accessibilityLabel(items[i]).tag(i) } else { Text(items[i]).tag(i) }
+        Group {
+            if items.count > 4 {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 2) { ForEach(items.indices, id: \.self) { i in cell(i, wide: false).id(i) } }
+                            .padding(.horizontal, 3)
+                    }
+                    .scrollIndicators(.hidden)
+                    .onAppear { proxy.scrollTo(selected, anchor: .center) }
+                    .onChange(of: selected) { _, n in withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { proxy.scrollTo(n, anchor: .center) } }
+                }
+            } else {
+                HStack(spacing: 2) { ForEach(items.indices, id: \.self) { i in cell(i, wide: true) } }
+                    .padding(.horizontal, 3)
             }
         }
-        .pickerStyle(.segmented).labelsHidden()
+        .frame(height: height)
+        .clipShape(Capsule())
+        .containerGlass(Capsule())
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: selected)
     }
 }
 
@@ -1573,19 +1613,8 @@ struct AppSettingsSheet: View {
     }
     /// which grid: the same pills as before, the chosen one lit
     private var gridKinds: some View {
-        HStack(spacing: 8) {
-            ForEach(0..<3, id: \.self) { k in
-                let on = gridKind == k
-                Text(["Thirds", "Centre", "Square"][k]).font(R8.small)
-                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
-                    .padding(.horizontal, 12).frame(height: 30)
-                    .background(Capsule().fill(on ? R8.selectedPillColour : Color.white.opacity(0.08)))
-                    .contentShape(Capsule())
-                    .onTapGesture { gridKind = k; Haptics.tick() }
-                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.bottom, 14)
+        GlassChoices(items: ["Thirds", "Centre", "Square"], selected: gridKind) { gridKind = $0 }
+            .frame(width: 240).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 14)
     }
 }
