@@ -102,7 +102,7 @@ enum TestChart {
 /// same way the chart pictures were measured by hand: tones, colours, grain, bars and edges. One film gives two short
 /// lines of whole numbers, printed in Xcode, so a run needs nobody at the phone. Only ever started from Xcode.
 enum ChartMeter {
-    static let stocks = ["500T", "50D", "200T", "250D", "VERITA", "EKTAR"]
+    static let stocks = ["500T", "50D", "200T", "VERITA", "EKTAR"]      // "50D" is the film shown as Vision3 250D
     /// what each of the 24 colours should come out as (red, green, blue in thousandths): 500T from the reference's own
     /// render of the chart, the rest from that film's reference table
     static let colours: [String: [Int]] = [
@@ -169,7 +169,7 @@ enum ChartMeter {
         // the 24 colours against what they should be
         var miss: Float = 0, worst: Float = 0, worstAt = 0
         var greyRow: [Int] = []
-        let want = colours[stock] ?? []
+        let want = colours[FilmRenderer.r16Name(stock)] ?? []
         for i in 0..<24 {
             let x0 = (i % 6) * 192 + 40, y0 = 770 + (i / 6) * 96 + 20
             var r: Float = 0, g: Float = 0, b: Float = 0

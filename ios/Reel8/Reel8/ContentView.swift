@@ -1171,7 +1171,7 @@ struct ContentView: View {
                 filmIndex = i
                 await wait(0.9)
                 guard cam.beginDevelop(chart) != nil else { out.append(["R8T \(id) could not open the chart"]); continue }
-                await wait(0.9)
+                await wait(2.5)                                   // long enough for everything that eases in to settle
                 let ref = cam.renderer?.ref16Now ?? false
                 if let g = await cam.renderer?.grab() { out.append(ChartMeter.lines(g, stock: id, ref: ref)) } else { out.append(["R8T \(id) no picture came back"]) }
                 cam.endDevelop()

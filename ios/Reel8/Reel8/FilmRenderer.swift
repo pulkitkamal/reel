@@ -57,6 +57,9 @@ final class FilmRenderer {
     private var texLoader: MTKTextureLoader?
     /// a spektrafilm table by name, loaded the first time it is wanted (the Lab's prints and the newer films: 3 Dec)
     var ref16Now: Bool { ref16On }                    // (10 Dec) read by the self-test
+    /// (10 Dec, Pulkit: "let's fix it") the film kept as "50D" is the one shown as Vision3 250D, so on 16mm it reads the
+    /// 250D reference table, not the 50D one
+    static func r16Name(_ stock: String) -> String { stock == "50D" ? "250D" : stock }
     static var quietLog = false                       // (10 Dec) the self-test's lines are not pushed away by the light log
     private var ref16On = false                       // (10 Dec) 16mm is reading a reference table (web_film.msl, uLab5.w = 3)
     private func table(_ k: String) -> MTLTexture? {
@@ -530,11 +533,11 @@ final class FilmRenderer {
             lt = t
         } else if s.lab.print == 0, UserDefaults.standard.string(forKey: "cam") == "16mm",
                   !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? ""), let neg = Lab.negative[s.stock],
-                  let t = (neg == s.stock ? table("r16_\(neg)") : nil) ?? table("pr_\(neg)_c") {
+                  let t = (neg == s.stock ? table("r16_\(Self.r16Name(neg))") : nil) ?? table("pr_\(neg)_c") {
             // (10 Dec, 16mm step 4) a real film stock on 16mm reads its colour and tone straight from a table made by running
             // the reference itself (spektrafilm: that film on 2383 cinema print), with nothing of ours laid on top: on the
             // test chart the table is within 0.01 of the reference on every grey and 0.009 on the 24 colours.
-            ref16On = neg == s.stock && sfLut["r16_\(neg)"] != nil
+            ref16On = neg == s.stock && sfLut["r16_\(Self.r16Name(neg))"] != nil
             // (8 Dec, Pulkit picked "Further") 16mm prints its film on cinema print film by default, as 16mm was shown, and
             // nothing tuned on top: the 16mm finish (web_film.msl, uLab5.w) does the rest
             ch = PhoneFilms.plain
