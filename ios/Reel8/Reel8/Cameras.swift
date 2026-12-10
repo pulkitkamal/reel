@@ -40,7 +40,10 @@ enum Cameras {
                // (8 Dec, Pulkit's 16mm clip measured: grain a third of real 16mm's once the video was squeezed, corners down to a
                // sixth of the middle's brightness where a 16mm lens loses about half a stop) more grain, much lighter corners
                // (8 Dec, "make it 9.5") the film gate's soft rounded edge, as Super 8 has it
-               vals: ["gr": 0, "du": -44, "wo": -60, "fl": -90, "co": -60, "bd": 1, "df": 20], sharp: true, fps: 24,   // (8 Dec) grain -10 measured only 15% up: +20; (8 Dec, references) -30, then on his clip "grain still wrong", faint once grey: 0
+               // (10 Dec, Pulkit: "looser hand-wound one with more wobble and flicker") measured on the self-test's card at -60 and
+               // -90: wobble 0.26 dots sideways and 0.38 up and down, flicker 0.035 of a stop, a registration-pin camera. A
+               // hand-wound camera is aimed at: about 1.5 dots up and down, flicker near 0.09 of a stop (my figures, no source)
+               vals: ["gr": 0, "du": -44, "wo": 60, "fl": -70, "co": -60, "bd": 1, "df": 20], sharp: true, fps: 24,   // (8 Dec) grain -10 measured only 15% up: +20; (8 Dec, references) -30, then on his clip "grain still wrong", faint once grey: 0
                // (8 Dec, "Further") Vision3 50D first, printed on cinema print; dune, laurel, latte and grafit kept; islands (200T) added for lamp light
                films: ["50D", "VERITA", "500T", "200T", "EKTAR", "BW"]),
         // (10 Dec, Pulkit: Reel 8 was "a line by line clone" of Super 8 without the frame: "no point having it"; and of a clean
