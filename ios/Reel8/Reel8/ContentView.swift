@@ -1177,6 +1177,19 @@ struct ContentView: View {
                 cam.endDevelop()
                 for l in out.last ?? [] { print(l) }
             }
+            // the glow round lights once more as in a dark room, on 500T
+            if camID == "16mm", let i = Films.index(of: "500T") {
+                filmIndex = i; FilmRenderer.chartDay = 0
+                await wait(0.9)
+                if cam.beginDevelop(chart) != nil {
+                    await wait(3.5)
+                    if let g = await cam.renderer?.grab(), let h = ChartMeter.lines(g, stock: "500T", ref: true).last {
+                        out.append([h.replacingOccurrences(of: "R8T 500T h", with: "R8T 500T night h")]); print(out.last![0])
+                    }
+                    cam.endDevelop()
+                }
+                FilmRenderer.chartDay = 1
+            }
             FilmRenderer.chartClean = false
             filmIndex = was16Film; recipeNow = wasRecipe
             await wait(0.3)

@@ -60,6 +60,7 @@ final class FilmRenderer {
     /// (10 Dec, Pulkit: "let's fix it") the film kept as "50D" is the one shown as Vision3 250D, so on 16mm it reads the
     /// 250D reference table, not the 50D one
     static func r16Name(_ stock: String) -> String { stock == "50D" ? "250D" : stock }
+    static var chartDay: Float = 1                    // (10 Dec) the self-test's chart: 1 daylight, 0 a dark room (the glow round lights differs)
     static var quietLog = false                       // (10 Dec) the self-test's lines are not pushed away by the light log
     private var ref16On = false                       // (10 Dec) 16mm is reading a reference table (web_film.msl, uLab5.w = 3)
     private func table(_ k: String) -> MTLTexture? {
@@ -696,7 +697,7 @@ final class FilmRenderer {
         }
         // (10 Dec, self-test) the same chart read 0.006 darker from one run to the next: the glow round bright things is
         // set by how dark the room is, as the camera sees it. For the chart it is held at daylight so runs agree.
-        if Self.chartClean { real = ["uReal": .f(1), "uRealDay": .f(1), "uRealExp": .f(1)] }
+        if Self.chartClean { real = ["uReal": .f(1), "uRealDay": .f(Self.chartDay), "uRealExp": .f(1)] }
         let hv: [String: WebGPU.V] = ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uArea": .f(H0["area"]!), "uBn": .f(H0["night"]!), "uBd": .f(H0["day"]!), "uEmax": .f(1)]
         _ = gpu.use("hotw", hv.merging(real) { $1 })
         gpu.draw(HC)
