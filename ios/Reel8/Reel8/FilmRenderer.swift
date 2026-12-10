@@ -574,6 +574,22 @@ final class FilmRenderer {
             gpu.draw(PX)
             Ps = PX
         }
+        // (10 Dec, 16mm step 6: sharpness) Kodak's own curve for Vision3 500T (data sheet H-1-5219, green): full sharpness to
+        // 20 lines a millimetre, about 85% at 37, 60% at 50, a third at 75. On a 16mm frame those are bars 8, 4, 3 and 2 dots
+        // wide: the film alone is sharp. What softens 16mm is the whole chain, a lens and a scan as well; the reference's
+        // own render of the chart gives 89%, 51%, 43%, 26% and 13% for bars 16, 8, 6, 4 and 3 dots wide, and a fair lens and
+        // scan worked out by hand give about the same. The phone's chart read 100%, 91%, 79%, 64%, 56%. The gap is closed
+        // with two blurs before the film sees the picture: three quarters of it 0.8 of a dot wide (lens and film), a
+        // quarter 2.5 dots wide (light scattered in the film), sizes on the 1152-dot picture.
+        if ref16On, gpu.has("lerp") {
+            let SA = gpu.target("S16a", pw, ph), SB = gpu.target("S16b", pw, ph), SC = gpu.target("S16c", pw, ph), asp = fpw / fph
+            let d1: Float = 0.8 / 1.69 / 1152, d2: Float = 2.37 / 1.69 / 1152
+            blur(Ps, SA, [d1, 0]); blur(SA, SB, [0, d1 * asp])
+            blur(SB, SA, [d2, 0]); blur(SA, SC, [0, d2 * asp])
+            gpu.bind(0, SB.tex); gpu.bind(1, SC.tex)
+            _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(0.25)]); gpu.draw(SA)
+            Ps = SA
+        }
         // (10 Dec, Pulkit: old, dirty, aged glass; "factually correct") web_glass.msl says what each part is and why
         let glassAmt = clamp01(s.lens.glass)
         if glassAmt > 0.001, let dirt = smudgeTex, gpu.has("glass"), gpu.has("glin") {
@@ -868,7 +884,7 @@ final class FilmRenderer {
         // 2.13 times as much as 35mm (10.3 mm against 21.95 mm wide), so its grain is 2.13 times 35mm's: 0.75 of Super 8's.
         // Super 8 stays as he chose it. 16mm and 35mm grain is mostly grey, as his clip and his 16mm references.
         let camGrain = UserDefaults.standard.string(forKey: "cam") ?? ""
-        let camGs: Float = camGrain == "reel" ? 0.35 : is16 ? 0.68 : 1      // (10 Dec, step 3: at 0.80 it read 56%) (step 2) 16mm: on the phone's chart neighbouring dots were 19% alike at 0.52, against the reference's 40%
+        let camGs: Float = camGrain == "reel" ? 0.35 : is16 ? 0.64 : 1      // (step 6: 44% at 0.68, the reference 41%) (10 Dec, step 3: at 0.80 it read 56%) (step 2) 16mm: on the phone's chart neighbouring dots were 19% alike at 0.52, against the reference's 40%
         U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : is16 ? 0.30 : camGrain == "reel" ? 0.85 : GM.rho)
         U["uGs"] = .f(GM.gs * gpx * camGs * gSize)
         U["uLab8"] = .v([0, 0.14, 0.88, 0.8])      // (8 Dec, Pulkit: "one before") the Super 8 finish is off; set x to isS8 ? 1 : 0 to bring it back
