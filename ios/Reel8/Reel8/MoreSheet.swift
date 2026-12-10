@@ -33,7 +33,9 @@ struct MoreSheet: View {
     var presetKey: String = ""
     var say: (String) -> Void = { _ in }
     @State private var presets: [Look?] = PresetStore.letters.map { _ in nil }
-    @State private var presetOn: Int? = nil
+    @State private var presetOn = 0
+    /// what a version starts as before it has been touched: the camera as it comes
+    var freshLook: (() -> Look)? = nil
     @AppStorage("showNumbersV2") private var showNumbers = false    // (6 Dec) off by default, a choice in Lab
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
@@ -232,14 +234,7 @@ struct MoreSheet: View {
                     // (10 Dec, Pulkit: "let go of super 8 since it's there on the picture frame, and the letters interchange
                     // the position") the pair's name is on the picture; its presets stand here
                     if presetKey.isEmpty { Text(recipeTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8) } else {
-                        // (10 Dec, Pulkit: "can the update pill sit next to the preset pill?") Update stands beside the
-                        // presets while the one in use has changes. Where the row is too narrow for both, the word
-                        // "Presets" steps aside until Update is gone.
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 8) { presetPill(label: true); if presetChanged { updatePill } }
-                            HStack(spacing: 8) { presetPill(label: false); if presetChanged { updatePill } }
-                        }
-                        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetChanged)
+                        presetPill
                     }
                     Spacer(minLength: 8)
                     if let onUndo {
@@ -304,87 +299,44 @@ struct MoreSheet: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: tab)
     }
 
-    // MARK: - presets (10 Dec): three for each camera and film pair
-    private var presetChanged: Bool {
-        guard let i = presetOn, presets.indices.contains(i), let p = presets[i] else { return false }
-        return PresetStore.norm(p) != PresetStore.norm(look)
-    }
+    // MARK: - presets (10 Dec): three versions of the look for each camera and film pair
+    // (10 Dec, Pulkit, of the first build: "i made tweak and clicked on abc. all of them saved. so confusing") no plus, no
+    // Save, no Update. A, B and C are three versions and one is always lit: the sliders on screen are the lit one's, and
+    // stay with it. Tapping a letter only moves to that version. The lit version is the film's own look (kept as before);
+    // the other two wait here.
     private func loadPresets() {
         presets = PresetStore.load(presetKey)
-        let i = UserDefaults.standard.object(forKey: "presetOn." + presetKey) as? Int
-        if let i, presets.indices.contains(i), presets[i] != nil { presetOn = i } else { presetOn = nil }
+        let i = UserDefaults.standard.integer(forKey: "presetOn." + presetKey)
+        presetOn = presets.indices.contains(i) ? i : 0
     }
-    private func setOn(_ i: Int?) {
-        presetOn = i
-        if let i { UserDefaults.standard.set(i, forKey: "presetOn." + presetKey) } else { UserDefaults.standard.removeObject(forKey: "presetOn." + presetKey) }
-    }
-    private func keepPreset(_ i: Int, word: String) {
-        presets[i] = PresetStore.norm(look); PresetStore.save(presets, presetKey); setOn(i)
-        Haptics.tick(); say(word)
-    }
-    private func usePreset(_ i: Int) {
-        guard let p = presets[i] else { return }
-        var n = p; n.leak = look.leak; n.autoExposure = look.autoExposure; n.compare = false
+    private func usePreset(_ j: Int) {
+        guard j != presetOn, presets.indices.contains(j), presets.indices.contains(presetOn) else { return }
+        presets[presetOn] = PresetStore.norm(look)                       // the version being left keeps its sliders
+        var n = presets[j] ?? freshLook?() ?? look.resetEffects()        // one never touched starts as the camera comes
+        n.leak = look.leak; n.autoExposure = look.autoExposure; n.compare = false
+        PresetStore.save(presets, presetKey)
+        presetOn = j; UserDefaults.standard.set(j, forKey: "presetOn." + presetKey)
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look = n }
-        setOn(i); Haptics.tick()
+        Haptics.tick()
     }
-    private func clearPreset(_ i: Int) {
-        presets[i] = nil; PresetStore.save(presets, presetKey)
-        if presetOn == i { setOn(nil) }
-        say("Preset \(PresetStore.letters[i]) cleared")
-    }
-    /// "Presets", then three places: a letter where one is saved (orange when in use, a dot when its sliders have moved),
-    /// a plus on the first free place, an empty ring on the rest
-    private func presetPill(label: Bool) -> some View {
-        let free = presets.firstIndex(where: { $0 == nil })
-        return HStack(spacing: 2) {
-            if label { Text("Presets").font(.subheadline).foregroundStyle(R8.text.opacity(0.6)).lineLimit(1).fixedSize().padding(.leading, 12).padding(.trailing, 4) }
-            ForEach(presets.indices, id: \.self) { i in presetPlace(i, free: free) }
-        }
-        .padding(.leading, label ? 0 : 3).padding(.trailing, 3).frame(height: 36).containerGlass(Capsule())
-    }
-    @ViewBuilder private func presetPlace(_ i: Int, free: Int?) -> some View {
-        let on = presetOn == i, letter = PresetStore.letters[i]
-        if presets[i] != nil {
-            Button { usePreset(i) } label: {
-                Text(letter).font(.subheadline.weight(.semibold))
-                    .foregroundStyle(on ? R8.accent : R8.text)
-                    .frame(width: 36, height: 30)
-                    .background { if on { Capsule().fill(R8.selectedPillColour) } }
-                    .overlay(alignment: .topTrailing) {
-                        if on && presetChanged { Circle().fill(R8.accent).frame(width: 6, height: 6).offset(x: -2, y: 1) }
-                    }
-                    .contentShape(Rectangle())
+    private var presetPill: some View {
+        HStack(spacing: 2) {
+            Text("Presets").font(.subheadline).foregroundStyle(R8.text.opacity(0.6)).lineLimit(1).fixedSize().padding(.leading, 12).padding(.trailing, 4)
+            ForEach(presets.indices, id: \.self) { i in
+                let on = presetOn == i, letter = PresetStore.letters[i]
+                Button { usePreset(i) } label: {
+                    Text(letter).font(.subheadline.weight(.semibold))
+                        .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
+                        .frame(width: 38, height: 30)
+                        .background { if on { Capsule().fill(R8.selectedPillColour) } }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(GlassPress())
+                .accessibilityLabel("Preset \(letter)")
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
-            .buttonStyle(GlassPress())
-            .contextMenu { Button("Clear preset \(letter)", role: .destructive) { clearPreset(i) } }
-            .accessibilityLabel("Preset \(letter)")
-            .accessibilityAddTraits(on ? .isSelected : [])
-        } else if free == i {
-            Button { keepPreset(i, word: "Saved as preset \(letter)") } label: {
-                Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(R8.text.opacity(0.85))
-                    .frame(width: 26, height: 26)
-                    .overlay(Circle().strokeBorder(R8.text.opacity(0.4), lineWidth: 1))
-                    .frame(width: 36, height: 30).contentShape(Rectangle())
-            }
-            .buttonStyle(GlassPress())
-            .accessibilityLabel("Save these settings as preset \(letter)")
-        } else {
-            Circle().strokeBorder(R8.text.opacity(0.18), lineWidth: 1).frame(width: 26, height: 26).frame(width: 36, height: 30)
-                .accessibilityHidden(true)
         }
-    }
-    /// the one word that saves the moved sliders into the preset in use; tapping the preset's letter goes back to it as saved
-    private var updatePill: some View {
-        let i = presetOn ?? 0, letter = PresetStore.letters[min(i, PresetStore.letters.count - 1)]
-        return Button { keepPreset(i, word: "Preset \(letter) updated") } label: {
-            Text("Update").font(.subheadline.weight(.semibold)).foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
-                .lineLimit(1).fixedSize()
-                .padding(.horizontal, 14).frame(height: 36).background(Capsule().fill(R8.accent))
-        }
-        .buttonStyle(GlassPress())
-        .accessibilityLabel("Update preset \(letter) with these settings")
-        .transition(.scale(scale: 0.6, anchor: .leading).combined(with: .opacity))
+        .padding(.trailing, 3).frame(height: 36).containerGlass(Capsule())
     }
 
     @ViewBuilder private var tabContent: some View {

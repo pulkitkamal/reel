@@ -2200,7 +2200,8 @@ struct ContentView: View {
         return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
                          shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
                          recipeTitle: "\(camera.name) + \(film.name.prefix(1).uppercased() + film.name.dropFirst())", canUndo: !lookUndo.isEmpty, onUndo: { undoSetting() }, canRedo: !lookRedo.isEmpty, onRedo: { redoSetting() },
-                         presetKey: lookRecipeNow == nil ? "\(camID).\(film.id)" : "", say: { say($0) })
+                         presetKey: lookRecipeNow == nil ? "\(camID).\(film.id)" : "", say: { say($0) },
+                         freshLook: { camera.vals == nil ? look.resetEffects() : CameraStore.fresh(camera, base: look, films: favs, film: film.id).look })
     }
     private var testSheetAction: (() -> Void)? {
         guard Self.oneMode else { return nil }
