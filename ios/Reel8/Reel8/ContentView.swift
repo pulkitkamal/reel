@@ -409,6 +409,7 @@ struct ContentView: View {
             }
             cam.onFilmPicked = { i in                                     // Camera Control: slide along the side button for films
                 guard !recording, Films.all.indices.contains(i), i != filmIndex else { return }
+                swapFilmLook(to: Films.all[i].id)
                 withAnimation(.snappy) { filmIndex = i }; tick()
             }
             cam.showFilm(filmIndex)
@@ -1045,6 +1046,7 @@ struct ContentView: View {
                                             if let r = lookRecipeNow, Films.all.first(where: { $0.id == r.film })?.family == "bw", Films.all[vis[i]].family != "bw" {
                                                 say("\(lookNowName) stays black and white"); return
                                             }
+                                            if vis[i] != filmIndex { swapFilmLook(to: Films.all[vis[i]].id) }
                                             filmIndex = vis[i]; lutNow = ""; if lookRecipeNow == nil { recipeNow = "" }; noteGearChange()
                                         }
                                         else if ls.indices.contains(i - vis.count) { lutNow = ls[i - vis.count].id; recipeNow = "" }
@@ -2033,6 +2035,7 @@ struct ContentView: View {
         guard !recording else { return }
         if id == "add" { showTray = true; tick(); lookCentre = ringNowID; return }
         if id.hasPrefix("film:"), let i = Films.all.firstIndex(where: { "film:" + $0.id == id }), i != filmIndex {
+            swapFilmLook(to: Films.all[i].id)
             filmIndex = i; recipeNow = ""                    // a film picked by hand: no look is on any more
         }
     }
@@ -3886,6 +3889,32 @@ struct ContentView: View {
     }
     /// (8 Dec) mina's colour moved into the film itself: the sliders Pulkit set by hand on Reel 8 + mina go back to 0, once,
     /// the first time that pair is on, so the colour is not doubled. (The first try ran only at launch, when mocha was on.)
+    /// (10 Dec, Pulkit: "If exposure and contrast are tweaked in cortado, then it should be filter specific, not global.
+    /// Same with internal settings. If I have changed the value of cyan magenta etc, it reflects everywhere") each film
+    /// on each camera keeps its own sliders. Picking another film puts this one's away and brings that one's back (or
+    /// the camera's own start the first time). What belongs to the camera's body (wobble, flicker, dust, corners, frame,
+    /// lens) and the shot's switches stay as they are. With a look on, the look's settings stay (a film picked inside
+    /// a look only changes what is underneath).
+    private static let bodyKeys: Set<String> = ["wo", "fl", "du", "co", "lb", "lf", "ls", "lp"]
+    private func swapFilmLook(to newID: String) {
+        guard newID != film.id, lookRecipeNow == nil else { return }
+        let d = UserDefaults.standard
+        var mine = look; mine.compare = false
+        if let data = try? JSONEncoder().encode(mine) { d.set(data, forKey: "filmLook.\(camID).\(film.id)") }
+        var next: Look
+        if let data = d.data(forKey: "filmLook.\(camID).\(newID)"), let l = try? JSONDecoder().decode(Look.self, from: data) { next = l }
+        else { next = RecipeCode.apply(camera.vals ?? [:], to: Look()); next.ev = 0; next.contrast = 0 }
+        for f in RecipeCode.floats where Self.bodyKeys.contains(f.key) { next[keyPath: f.path] = mine[keyPath: f.path] }
+        next.lab.border = mine.lab.border; next.leak = mine.leak; next.autoExposure = mine.autoExposure; next.compare = false
+        if showMore && !undoing {                    // one Undo step: the film you were on, with its sliders as they were
+            lookUndo.append(UndoStep(look: mine, film: film.id))
+            if lookUndo.count > 30 { lookUndo.removeFirst(lookUndo.count - 30) }
+            lookRedo = []; lastUndoMark = Date()
+        }
+        undoing = true                               // the swap itself is not a second step
+        look = next
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { undoing = false }
+    }
     private func moveMinaColour() {
         let key = "ownColourMoved2.400H"
         guard !UserDefaults.standard.bool(forKey: key), Films.all.indices.contains(filmIndex), Films.all[filmIndex].id == "400H", camID == "reel" else { return }

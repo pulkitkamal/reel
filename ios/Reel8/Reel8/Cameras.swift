@@ -101,7 +101,7 @@ enum CameraStore {
     /// that belong to the shot, not to the camera.
     static func load(_ c: ReelCamera, base: Look, films: String, film: String) -> Kept {
         if let data = d.data(forKey: "camLook." + c.id), var l = try? JSONDecoder().decode(Look.self, from: data) {
-            l.compare = false; l.ev = base.ev; l.contrast = base.contrast
+            l.compare = false      // (10 Dec, Pulkit: brightness and contrast are "filter specific, not global") they stay with the camera and film they were set on
             let savedFilms = d.string(forKey: "camFilms." + c.id) ?? films, savedFilm = d.string(forKey: "camFilm." + c.id) ?? film
             if c.vals != nil && !isCurrent(c.id) {          // saved with older starting numbers: the new look, its own films
                 var f = fresh(c, base: base, films: films, film: film); f.films = savedFilms; f.film = savedFilm
@@ -117,6 +117,7 @@ enum CameraStore {
     /// The camera as it comes, before anyone has changed it.
     static func fresh(_ c: ReelCamera, base: Look, films: String, film: String) -> Kept {
         markCurrent(c.id)
+        var base = base; base.ev = 0; base.contrast = 0       // (10 Dec) a camera as it comes has no brightness or contrast change
         guard let v = c.vals else { return Kept(look: base, films: films, film: film, fps: c.fps, sharp: c.sharp) }
         let known = c.films.filter { id in Films.all.contains { $0.id == id } }
         return Kept(look: RecipeCode.apply(v, to: base), films: known.isEmpty ? films : known.joined(separator: ","),
