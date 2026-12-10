@@ -62,6 +62,7 @@ final class FilmRenderer {
     static func r16Name(_ stock: String) -> String { stock == "50D" ? "250D" : stock }
     static var chartDay: Float = 1                    // (10 Dec) the self-test's chart: 1 daylight, 0 a dark room (the glow round lights differs)
     static var chartGlow: Float = 0                   // (10 Dec) the self-test's chart: how far over white its lights are taken (0: left at white)
+    static var testNoAE = false                       // (10 Dec) the self-test's camera card: the exposure lag held off
     static var quietLog = false                       // (10 Dec) the self-test's lines are not pushed away by the light log
     private var ref16On = false                       // (10 Dec) 16mm is reading a reference table (web_film.msl, uLab5.w = 3)
     private func table(_ k: String) -> MTLTexture? {
@@ -238,6 +239,11 @@ final class FilmRenderer {
         // (10 Dec, 16mm step 5) while the test chart is open the camera's own doings are held off (dark corners, mist, bloom,
         // wobble, dust), so the chart shows the film alone: on the fourth chart the corners' darkening reached the top grey
         // bands and read as a third of a stop too dark, and the mist as too bright higher up
+        // (10 Dec) the film's own exposure lag (a meter catching up after the light changes) made the same chart read up to a
+        // stop darker, depending on what the camera had been pointing at before; for the self-test it is held off, and on the
+        // chart the flicker too
+        if Self.chartClean || Self.testNoAE { s.ae = false }
+        if Self.chartClean { s.breathAmt = 0 }
         if Self.chartClean { s.vigAmt = 0; s.diffAmt = 0; s.bloomAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.smAmt = 0; s.lens.bend = 0; s.lens.fringe = 0; s.lens.soft = 0; s.lens.purple = 0 }   // (10 Dec) the lens too: its red edge was being read as glow
         return s
     }

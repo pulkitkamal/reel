@@ -1199,6 +1199,7 @@ struct ContentView: View {
             if camID == "16mm", let i = Films.index(of: "500T") {
                 filmIndex = i
                 await wait(0.9)
+                FilmRenderer.testNoAE = true
                 if cam.beginDevelop(ChartMeter.cameraCard()) != nil {
                     await wait(3)
                     var frames: [[Float]] = []
@@ -1209,6 +1210,7 @@ struct ContentView: View {
                     out.append(ChartMeter.cameraLines(frames)); print(out.last![0])
                     cam.endDevelop()
                 }
+                FilmRenderer.testNoAE = false
             }
             filmIndex = was16Film; recipeNow = wasRecipe
             await wait(0.3)
