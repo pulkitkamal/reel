@@ -87,6 +87,8 @@ struct ContentView: View {
     @State private var lockHint = false
     @State private var screenFlashOn = false
     @State private var lookUndo: [UndoStep] = []                       // (8 Dec) Undo in settings: up to 30 earlier states
+    @State private var lookRedo: [UndoStep] = []                       // (10 Dec, Pulkit: "undo + redo as well") what Undo took away, until a new change
+    @State private var resetAsk = false                                // (10 Dec, Pulkit) Reset asks yes or no first
     @State private var undoing = false
     @State private var lastUndoMark = Date.distantPast
     @State private var testing = false                        // a test sheet is being made
@@ -748,7 +750,7 @@ struct ContentView: View {
                         if showMore {
                             FinderActions(look: $look,
                                           fresh: { camera.vals == nil ? look.resetEffects() : CameraStore.fresh(camera, base: look, films: favs, film: film.id).look },
-                                          onReset: { developSaved = false; say("Settings reset. Undo brings them back.") },
+                                          onReset: { developSaved = false; say("Settings reset") },
                                           onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
                                 .padding(.trailing, 14).padding(.bottom, 16)
                                 .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
@@ -2022,7 +2024,7 @@ struct ContentView: View {
         let done: () -> Void = { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } }
         return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
                          shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
-                         recipeTitle: "\(camera.name) + \(film.name.prefix(1).uppercased() + film.name.dropFirst())", canUndo: !lookUndo.isEmpty, onUndo: { undoSetting() })
+                         recipeTitle: "\(camera.name) + \(film.name.prefix(1).uppercased() + film.name.dropFirst())", canUndo: !lookUndo.isEmpty, onUndo: { undoSetting() }, canRedo: !lookRedo.isEmpty, onRedo: { redoSetting() })
     }
     private var testSheetAction: (() -> Void)? {
         guard Self.oneMode else { return nil }
@@ -3184,10 +3186,11 @@ struct ContentView: View {
     }
     /// (8 Dec, Pulkit: "it should directly take us into the deeper settings") the chosen film (or its slider sign) opens every
     /// setting at once, titled with the camera and film as a recipe; Undo there goes back up to 30 steps
-    private func openFullSettings() { lookUndo = []; lastUndoMark = .distantPast; showTweak = false; showMore = true }
+    private func openFullSettings() { lookUndo = []; lookRedo = []; lastUndoMark = .distantPast; showTweak = false; showMore = true }
     /// (10 Dec, Pulkit: Undo should also undo a film change) the film you were on is one step, with the settings as they were
     private func recordFilmUndo(_ oldID: String) {
         guard showMore, !undoing else { return }
+        lookRedo = []
         if Date().timeIntervalSince(lastUndoMark) < 0.15, var last = lookUndo.popLast() {      // the film brought its own colour: one step, not two
             if last.film == nil { last.film = oldID }
             lookUndo.append(last)
@@ -3199,6 +3202,7 @@ struct ContentView: View {
     }
     private func recordUndo(_ old: Look) {
         guard showMore, !undoing else { return }
+        lookRedo = []
         if Date().timeIntervalSince(lastUndoMark) > 0.7 {           // one drag of a slider is one step
             lookUndo.append(UndoStep(look: old, film: nil))
             if lookUndo.count > 30 { lookUndo.removeFirst(lookUndo.count - 30) }
@@ -3208,8 +3212,19 @@ struct ContentView: View {
     private func undoSetting() {
         guard let prev = lookUndo.popLast() else { return }
         undoing = true
+        lookRedo.append(UndoStep(look: look, film: film.id))
         if let id = prev.film, let i = Films.index(of: id), i != filmIndex { filmIndex = i }      // (10 Dec, Pulkit: yes) a film change is undone too
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { look = prev.look }
+        lastUndoMark = .distantPast
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { undoing = false }
+        tick()
+    }
+    private func redoSetting() {
+        guard let next = lookRedo.popLast() else { return }
+        undoing = true
+        lookUndo.append(UndoStep(look: look, film: film.id))
+        if let id = next.film, let i = Films.index(of: id), i != filmIndex { filmIndex = i }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { look = next.look }
         lastUndoMark = .distantPast
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { undoing = false }
         tick()
@@ -3732,8 +3747,12 @@ struct ContentView: View {
             HStack {
                 Text(Self.looksOn ? lookNowName + (lookEdited ? " · edited" : "") : "\(camera.name) · \(film.name)").font(.headline)   // (8 Dec) the look stays on when you change it; looks off: the camera and film you are on
                 Spacer()
-                Button("Reset") { resetTweaks(); tick(); if !recording { say("Settings reset") } }
+                Button("Reset") { resetAsk = true; tick() }
                 .font(.subheadline.weight(.medium)).foregroundStyle(R8.accent).disabled(recording)
+                .alert("Reset all settings?", isPresented: $resetAsk) {
+                    Button("Reset", role: .destructive) { resetTweaks(); if !recording { say("Settings reset") } }
+                    Button("Cancel", role: .cancel) {}
+                } message: { Text("The sliders go back to how they started.") }
                 Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showTweak = false }; tick() } label: {
                     Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
                         .modifier(RoundAction(fill: R8.accent, glyph: 13))

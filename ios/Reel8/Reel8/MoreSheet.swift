@@ -27,6 +27,8 @@ struct MoreSheet: View {
     var recipeTitle: String = ""
     var canUndo = false
     var onUndo: (() -> Void)? = nil
+    var canRedo = false                 // (10 Dec, Pulkit: "undo + redo as well")
+    var onRedo: (() -> Void)? = nil
     @AppStorage("showNumbersV2") private var showNumbers = false    // (6 Dec) off by default, a choice in Lab
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
@@ -210,16 +212,27 @@ struct MoreSheet: View {
                     Text(recipeTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 8)
                     if let onUndo {
-                        Button { onUndo() } label: {
-                            HStack(spacing: 6) {
+                        // (10 Dec) Undo and Redo share one glass capsule, as the films and the zoom numbers do
+                        HStack(spacing: 0) {
+                            Button { onUndo() } label: {
                                 Image(systemName: "arrow.uturn.backward").font(R8.iconSmall)
-                                Text("Undo").font(R8.body)
+                                    .foregroundStyle(canUndo ? R8.accent : R8.text.opacity(0.3))
+                                    .frame(width: 44, height: 36).contentShape(Rectangle())
                             }
-                            .foregroundStyle(canUndo ? R8.accent : R8.text.opacity(0.3))
-                            .padding(.horizontal, 14).frame(height: 36).containerGlass(Capsule())
+                            .buttonStyle(GlassPress()).disabled(!canUndo)
+                            .accessibilityLabel("Undo the last change")
+                            if let onRedo {
+                                Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 18)
+                                Button { onRedo() } label: {
+                                    Image(systemName: "arrow.uturn.forward").font(R8.iconSmall)
+                                        .foregroundStyle(canRedo ? R8.accent : R8.text.opacity(0.3))
+                                        .frame(width: 44, height: 36).contentShape(Rectangle())
+                                }
+                                .buttonStyle(GlassPress()).disabled(!canRedo)
+                                .accessibilityLabel("Redo the change you undid")
+                            }
                         }
-                        .buttonStyle(GlassPress()).disabled(!canUndo)
-                        .accessibilityLabel("Undo the last change")
+                        .padding(.horizontal, 2).containerGlass(Capsule())
                     }
                 }
                 .frame(height: Self.titleH).padding(.top, 10)
@@ -777,15 +790,22 @@ struct FinderActions: View {
     var fresh: (() -> Look)? = nil
     var onReset: () -> Void = {}       // (10 Dec, Pulkit: "pressing reset should have a toast of confirmation")
     var onDone: () -> Void
+    @State private var ask = false      // (10 Dec, Pulkit: "reset should have a pop of yes or no, no accidental damage")
 
     var body: some View {
         HStack(spacing: 10) {
-            Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = fresh?() ?? look.resetEffects() }; Haptics.reset(); onReset() } label: {
+            Button { ask = true } label: {
                 Image(systemName: "arrow.counterclockwise").foregroundStyle(R8.text)
                     .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
             }
             .buttonStyle(GlassPress())
             .accessibilityLabel("Reset every effect")
+            .alert("Reset all settings?", isPresented: $ask) {
+                Button("Reset", role: .destructive) {
+                    withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = fresh?() ?? look.resetEffects() }; Haptics.reset(); onReset()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("The sliders go back to how this camera starts.") }
             Button(action: onDone) {
                 Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
                     .modifier(RoundAction(fill: R8.accent, glyph: 13))
