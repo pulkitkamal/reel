@@ -19,18 +19,11 @@ struct ReelCamera: Identifiable, Equatable {
 
 enum Cameras {
     static let all: [ReelCamera] = [
-        // (10 Dec, Pulkit: Reel 8 was "a line by line clone" of Super 8 without the frame: "no point having it"; and of a clean
-        // camera to build on, "i am looking forward to this") Reel 8 is the clean camera now: the sharp picture, 24 frames a
-        // second, no wobble, flicker, dust or dark corners, and the film's grain at 40%. Any film. The parts of an old camera
-        // (lens bend, fringing, smudge, soft edges...) are yours to add in its settings. It had no numbers of its own before
-        // (vals nil: "your settings, as you left them"), which is what made it Super 8 by another name.
-        ReelCamera(id: "reel", name: "Reel 8", about: "Clean and sharp. Any film, and yours to build on.", icon: "camera.aperture",
-               vals: ["gr": -60, "wo": -100, "fl": -100, "du": -100, "co": -100], sharp: true, fps: 24, films: []),
         // (5 Dec, Pulkit: "no guess work") How these numbers were set. With every slider at 0 the app already draws Super 8: its
         // grain, wobble, flicker, dust and dark corners were matched to Super 8 earlier (the s8 numbers in WebData). So Super 8
         // changes nothing, and the other two are worked out from it by the size of the real film frame:
         //   Super 8 frame 5.79 x 4.01 mm (Kodak), 16mm 10.3 x 7.5 mm (Arri 16SR3 manual), plastic camera 56 x 56 mm (Holga 120N).
-        ReelCamera(id: "super8", name: "Super 8", about: "Soft, grainy and wobbly. Home movies.", icon: "film",
+        ReelCamera(id: "super8", name: "8mm", about: "Soft, grainy and wobbly. Home movies on Super 8.", icon: "film",
                vals: ["bd": 1], sharp: false, fps: 18,
                films: ["K64", "200T", "50D", "500T", "EKTAR", "MOCHA"]),   // (9 Dec, Pulkit: "add latte and mocha as well")
         // 16mm. The frame is 1.78 times wider, so the same film is enlarged 0.56 times as much:
@@ -40,13 +33,24 @@ enum Cameras {
         //   flicker: a crystal motor keeps each frame's exposure time the same -> nearly none, -90.
         //   dark corners: no measured difference found, left as they are.
         // (8 Dec, Pulkit: "banding in 16mm... let's remove 16mm for now") hidden from the shelf (soon), kept whole for its return
-        ReelCamera(id: "16mm", name: "16mm", about: "Sharper and steadier. Looks like cinema.", icon: "movieclapper",
+        ReelCamera(id: "16mm", name: "16mm", about: "Between the two: sharper and steadier than 8mm.", icon: "movieclapper",
                // (8 Dec, Pulkit's 16mm clip measured: grain a third of real 16mm's once the video was squeezed, corners down to a
                // sixth of the middle's brightness where a 16mm lens loses about half a stop) more grain, much lighter corners
                // (8 Dec, "make it 9.5") the film gate's soft rounded edge, as Super 8 has it
                vals: ["gr": 0, "du": -44, "wo": -60, "fl": -90, "co": -60, "bd": 1, "df": 20], sharp: true, fps: 24,   // (8 Dec) grain -10 measured only 15% up: +20; (8 Dec, references) -30, then on his clip "grain still wrong", faint once grey: 0
                // (8 Dec, "Further") Vision3 50D first, printed on cinema print; dune, laurel, latte and grafit kept; islands (200T) added for lamp light
                films: ["50D", "VERITA", "500T", "200T", "EKTAR", "BW"], soon: true),
+        // (10 Dec, Pulkit: Reel 8 was "a line by line clone" of Super 8 without the frame: "no point having it"; and of a clean
+        // camera to build on, "i am looking forward to this") Reel 8 is the clean camera now: the sharp picture, 24 frames a
+        // second, no wobble, flicker, dust or dark corners, and the film's grain at 40%. Any film. The parts of an old camera
+        // (lens bend, fringing, smudge, soft edges...) are yours to add in its settings. It had no numbers of its own before
+        // (vals nil: "your settings, as you left them"), which is what made it Super 8 by another name.
+        // (10 Dec, Pulkit: "instead of super 8 as the top layer, we can have [(8mm), (16mm), (35mm)]... reel 8 could be 35mm";
+        // "agreed on renaming it") the three film cameras are named by the width of their film and stand in that order: the
+        // wider the film, the cleaner the picture. This one (still "reel" inside) is 35mm. A 35mm camera's pin holds the
+        // film steadier than a 16mm one's, so a touch of float is left (15% of Super 8's; 16mm has 40%), and no flicker.
+        ReelCamera(id: "reel", name: "35mm", about: "Clean and sharp, like cinema. Any film, and yours to build on.", icon: "camera.aperture",
+               vals: ["gr": -60, "wo": -85, "fl": -100, "du": -100, "co": -100], sharp: true, fps: 24, films: []),
         // Plastic camera (Holga 120N: one plastic lens, 60mm, marked f/8, on 56 mm film). A stills camera, so nothing moves:
         //   wobble and flicker off (-100). The frame is about ten times wider than Super 8: grain and dust nearly gone (-90).
         //   dark corners: the 60mm lens across a 79 mm diagonal loses 1 stop by geometry alone (cos^4 of 33 degrees), and the

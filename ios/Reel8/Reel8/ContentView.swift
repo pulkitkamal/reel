@@ -2241,7 +2241,7 @@ struct ContentView: View {
         + savedLooks.map { ($0.id.uuidString, $0.name, $0, [Color(white: 0.35), Color(white: 0.6)]) }
     }
     static let lookOrder: [Vibe] = {
-        let rank = ["reel": 0, "super8": 1, "16mm": 2, "plastic": 3, "instant": 4, "disposable": 5, "minidv": 6, "vhs": 7]
+        let rank = ["super8": 0, "16mm": 1, "reel": 2, "plastic": 3, "instant": 4, "disposable": 5, "minidv": 6, "vhs": 7]
         let sorted = Vibes.all.enumerated().sorted { (rank[$0.element.recipe.cam ?? ""] ?? 9, $0.offset) < (rank[$1.element.recipe.cam ?? ""] ?? 9, $1.offset) }.map { $0.element }
         // (8 Dec) the newest looks first, so they can be found
         let newIDs = Vibes.newest.map { "5EE18000-0000-4000-8000-" + String(format: "%012d", $0) }
