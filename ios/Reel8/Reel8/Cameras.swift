@@ -19,8 +19,13 @@ struct ReelCamera: Identifiable, Equatable {
 
 enum Cameras {
     static let all: [ReelCamera] = [
-        ReelCamera(id: "reel", name: "Reel 8", about: "The app's own look. Your settings, as you left them.", icon: "camera.aperture",
-               vals: nil, sharp: false, fps: 18, films: []),
+        // (10 Dec, Pulkit: Reel 8 was "a line by line clone" of Super 8 without the frame: "no point having it"; and of a clean
+        // camera to build on, "i am looking forward to this") Reel 8 is the clean camera now: the sharp picture, 24 frames a
+        // second, no wobble, flicker, dust or dark corners, and the film's grain at 40%. Any film. The parts of an old camera
+        // (lens bend, fringing, smudge, soft edges...) are yours to add in its settings. It had no numbers of its own before
+        // (vals nil: "your settings, as you left them"), which is what made it Super 8 by another name.
+        ReelCamera(id: "reel", name: "Reel 8", about: "Clean and sharp. Any film, and yours to build on.", icon: "camera.aperture",
+               vals: ["gr": -60, "wo": -100, "fl": -100, "du": -100, "co": -100], sharp: true, fps: 24, films: []),
         // (5 Dec, Pulkit: "no guess work") How these numbers were set. With every slider at 0 the app already draws Super 8: its
         // grain, wobble, flicker, dust and dark corners were matched to Super 8 earlier (the s8 numbers in WebData). So Super 8
         // changes nothing, and the other two are worked out from it by the size of the real film frame:
