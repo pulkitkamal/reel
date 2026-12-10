@@ -56,6 +56,7 @@ final class FilmRenderer {
     private var sfLut: [String: MTLTexture] = [:]
     private var texLoader: MTKTextureLoader?
     /// a spektrafilm table by name, loaded the first time it is wanted (the Lab's prints and the newer films: 3 Dec)
+    private var ref16On = false                       // (10 Dec) 16mm is reading a reference table (web_film.msl, uLab5.w = 3)
     private func table(_ k: String) -> MTLTexture? {
         if let t = sfLut[k] { return t }
         guard let l = texLoader, let u = Bundle.main.url(forResource: "sf_" + k, withExtension: "png"),
@@ -516,18 +517,23 @@ final class FilmRenderer {
         var lt: MTLTexture? = (st.sf || measured != nil) ? (sfLut[lutKey] ?? table(lutKey)) : nil      // S.colour is 0: only the films that are made with a table use one
         var ch = measured != nil ? (Self.measuredChar[s.stock] ?? PhoneFilms.plain) : ch0
         // the Lab's print (3 Dec): the same negative printed on another print film or paper, straight from spektrafilm
+        ref16On = false
         if s.lab.print > 0, s.lab.print < Lab.prints.count, let neg = Lab.negative[s.stock], let t = table("pr_\(neg)_\(Lab.prints[s.lab.print].tag)") {
             if !st.sf { ch = PhoneFilms.plain }         // a film drawn without a table had its own colour tuning; the print replaces it
             lt = t
         } else if s.lab.print == 0, UserDefaults.standard.string(forKey: "cam") == "16mm",
                   !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? ""), let neg = Lab.negative[s.stock],
-                  let t = table("pr_\(neg)_c") {
+                  let t = (neg == s.stock ? table("r16_\(neg)") : nil) ?? table("pr_\(neg)_c") {
+            // (10 Dec, 16mm step 4) a real film stock on 16mm reads its colour and tone straight from a table made by running
+            // the reference itself (spektrafilm: that film on 2383 cinema print), with nothing of ours laid on top: on the
+            // test chart the table is within 0.01 of the reference on every grey and 0.009 on the 24 colours.
+            ref16On = neg == s.stock && sfLut["r16_\(neg)"] != nil
             // (8 Dec, Pulkit picked "Further") 16mm prints its film on cinema print film by default, as 16mm was shown, and
             // nothing tuned on top: the 16mm finish (web_film.msl, uLab5.w) does the rest
             ch = PhoneFilms.plain
             lt = t
         }
-        if lutAlone { lt = table("plain"); ch = PhoneFilms.plain }
+        if lutAlone { lt = table("plain"); ch = PhoneFilms.plain; ref16On = false }
         let fpw = Float(pw), fph = Float(ph)
         func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
             gpu.bind(0, src.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v(dir), "uThr": .f(thr)]); gpu.draw(dst)
@@ -732,7 +738,7 @@ final class FilmRenderer {
         U["uHalCore"] = .f(H0["core"]!)
         U["uHalNear"] = .f(H0["near"]!)
         U["uHalE"] = .f(1)
-        U["uShoulder"] = .f(WebData.lookShoulder)
+        U["uShoulder"] = .f(ref16On ? 0 : WebData.lookShoulder)
         U["uNoise"] = .tex(2)
         U["uGate"] = .tex(8)
         U["uDustTex"] = .tex(3)
@@ -798,7 +804,8 @@ final class FilmRenderer {
         // measured against spektrafilm's own render of Vision3 500T on 2383 print at a 16mm frame (10.26 mm across 1536 dots),
         // at mid grey: red 0.049, green 0.032, blue 0.050, brightness 0.029; red and green 32% alike; neighbouring dots 41%
         // alike. Ours now: 0.048, 0.032, 0.047, 0.029; 32%; 41% (worked out from the grain picture, not yet seen on the phone).
-        let grain16: Float = ["16mm": 1.47][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
+        // (step 4, third chart) 1.36: with the tones right, mid-tone grain read about 8% over
+        let grain16: Float = ["16mm": 1.36][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
         U["uGrain"] = .f(stG * s.grainAmt * grain16 * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
@@ -847,7 +854,7 @@ final class FilmRenderer {
         // (10 Dec, 16mm step 2, from Pulkit's test chart off the phone against the reference) the 16mm grade (w) is switched
         // off: it lifted black to 0.12 where the film on cinema print gives 0.01, tinted the darks blue-green and muted the
         // colours (24 colour patches off by 0.155 on average). 16mm now shows the film and print as they are, as 35mm does.
-        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, is16 && !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? "") ? 2 : 0])   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
+        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, ref16On ? 3 : 0])   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
         // and a third bigger and softer, as in his references
         // (10 Dec, Pulkit: "activate 16mm, but get the grains right. attached a 35mm grain") one grain for the three film
@@ -862,7 +869,7 @@ final class FilmRenderer {
         U["uLab8"] = .v([0, 0.14, 0.88, 0.8])      // (8 Dec, Pulkit: "one before") the Super 8 finish is off; set x to isS8 ? 1 : 0 to bring it back
         U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
-        U["uLift"] = .f(st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
+        U["uLift"] = .f(ref16On ? 0 : st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
         U["uBw"] = .f(st.bw)
         U["uFlicker"] = .f(1 + ((R() - 0.5) * 0.03 + dyn.breath) * s.breathAmt)
         // the film frame sits a hair differently on each frame, as film does in its gate; still while the wobble is right down

@@ -495,11 +495,14 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     if (v_179.uLutOn > 0.5)
     {
         float3 param_11 = pow(fast::clamp(cl, float3(0.0), float3(1.0)), float3(0.4545454680919647216796875));
+        // (10 Dec, 16mm step 4) uLab5.w = 3: a reference table. Its scale runs to twice white, and it holds the finished
+        // picture, so it is read at the picture's own exposure and nothing is added to it.
+        if (v_179.uLab5.w > 2.5) { param_11 = pow(fast::clamp(cl * 0.70710678, float3(0.0), float3(1.0)), float3(0.4545454680919647216796875)); }
         float3 _1131 = lut3(param_11, uLut, uLutSmplr);
         // (3 Dec) the tables stop near 80% grey: let the brightest parts reach close to white. (7 Dec) on brightness, all colours
         // together: done colour by colour it pushed red past white first and turned bright skies and lamps orange
         float ty = dot(_1131, float3(0.299, 0.587, 0.114));
-        g = _1131 * (1.0 + 0.18 * ty * ty * ty);
+        g = _1131 * (1.0 + ((v_179.uLab5.w > 2.5) ? 0.0 : (0.18 * ty * ty * ty)));
         le = dot(g, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625));
     }
     if (v_179.uBw < 0.5)
@@ -561,7 +564,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         // (6 Dec, "crazy hotspots") this started far too low: a pale sky at two-thirds bright was lifted to near white and
         // flattened, so windows became flat peach patches. It now only touches what is truly at the top, keeps the
         // picture's own brightness (no lifting, so detail stays), and goes softer.
-        float hw = smoothstep(0.88, 0.98, hMn) * smoothstep(0.94, 0.995, hMx);
+        float hw = (smoothstep(0.88, 0.98, hMn) * smoothstep(0.94, 0.995, hMx)) * ((v_179.uLab5.w > 2.5) ? 0.0 : 1.0);
         float lw = dot(g, float3(0.299, 0.587, 0.114));
         float3 paper = mix(float3(1.0, 0.99, 0.975), float3(0.97), float3(v_179.uBw));   // (7 Dec) near-neutral, not cream
         g = mix(g, paper * lw, float3(hw * 0.6));
@@ -596,7 +599,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     // chart, as the phone drew them (kx) and as spektrafilm draws Vision3 500T on 2383 print at a 16mm frame (ky): black
     // 0.008 (ours was 0.047), mid grey the same, white 0.80 and a little warm (ours was 0.98). Each colour goes through the
     // same curve; the print's warm white is put in at the top.
-    if (v_179.uLab5.w > 1.5)
+    if (v_179.uLab5.w > 1.5 && v_179.uLab5.w < 2.5)
     {
         float kx[11] = { 0.047, 0.058, 0.067, 0.105, 0.178, 0.311, 0.459, 0.618, 0.800, 0.874, 0.979 };
         float ky[11] = { 0.008, 0.009, 0.016, 0.059, 0.146, 0.295, 0.445, 0.594, 0.704, 0.775, 0.803 };
@@ -694,10 +697,9 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         // a print still shows its grain there. The missing share is laid on, on the 16mm camera only (uLab5.y).
         if (v_179.uLab7.w > 0.0 && v_179.uLab5.y > 0.01)
         {
-            // (step 3, second chart) bright parts: 0.62 at 0.70, easing to 0.29 at white; lower mid-tones: the reference has
-            // 0.022 and 0.029 where ours had 0.012 and 0.023, so 0.58 is laid on between 0.14 and 0.30, none by mid grey
-            float3 Ah = (smoothstep(float3(0.60), float3(0.70), v) * 0.62) * (float3(1.0) - (smoothstep(float3(0.70), float3(0.81), v) * 0.55));
-            Ah += (smoothstep(float3(0.02), float3(0.14), v) * 0.58) * (float3(1.0) - smoothstep(float3(0.30), float3(0.44), v));
+            // (step 4, third chart) with the tones right the film's own grain covers all but the very top, so only a
+            // little is laid on there (0.19 above 0.76)
+            float3 Ah = smoothstep(float3(0.74), float3(0.78), v) * 0.19;
             g += (((nn * float3(1.5, 1.0, 1.5)) * Ah) * v_179.uGrain) * v_179.uGk;
         }
         // (10 Dec, Pulkit: "i want what a real camera would do"; his second blind test) grain inside the film leaves the dark
