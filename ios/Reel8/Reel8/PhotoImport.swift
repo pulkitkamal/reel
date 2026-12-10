@@ -217,9 +217,26 @@ enum ChartMeter {
             wid += Float(i90 - i10); edges += 1
         } }
         if edges > 0 { mtf = mtf.map { $0 / Float(edges) }; wid /= Float(edges) }
+        // (10 Dec, glow round lights) the white block on black: its own colour, then the colour 2, 4, 8, 16, 32 and 64 dots
+        // outside its left edge (found by where the brightness crosses half), in thousandths
+        var halo: [Int] = []
+        do {
+            var r = [Float](repeating: 0, count: 300), g = r, b = r
+            for x in 0..<300 { for y in 1400..<1480 { let c = rgb(700 + x, y); r[x] += c.0 / 80; g[x] += c.1 / 80; b[x] += c.2 / 80 } }
+            var br: Float = 0, bg: Float = 0, bb: Float = 0
+            for x in 240..<270 { br += r[x] / 30; bg += g[x] / 30; bb += b[x] / 30 }
+            var e = 200
+            for x in 100..<260 where g[x] > bg * 0.5 { e = x; break }
+            halo = [Int((br * 1000).rounded()), Int((bg * 1000).rounded()), Int((bb * 1000).rounded())]
+            for d in [2, 4, 8, 16, 32, 64] {
+                let x = max(1, e - d)
+                halo.append(Int(((r[x] + r[x - 1]) * 500).rounded())); halo.append(Int(((g[x] + g[x - 1]) * 500).rounded())); halo.append(Int(((b[x] + b[x - 1]) * 500).rounded()))
+            }
+        }
         func j(_ a: [Int]) -> String { a.map(String.init).joined(separator: " ") }
         let size = "\(cg.width)x\(cg.height)"
         return ["R8T \(stock) ref\(ref ? 1 : 0) \(size) t \(j(tone)) c \(Int((miss * 1000).rounded())) \(Int((worst * 1000).rounded())) p\(worstAt) k \(j(greyRow))",
-                "R8T \(stock) g \(j(grain)) a \(j(Array(alike[3...8]))) b \(j(bars)) e \(j(mtf.map { Int(($0 * 100).rounded()) })) w \(Int((wid * 10).rounded())) n\(edges)"]
+                "R8T \(stock) g \(j(grain)) a \(j(Array(alike[3...8]))) b \(j(bars)) e \(j(mtf.map { Int(($0 * 100).rounded()) })) w \(Int((wid * 10).rounded())) n\(edges)",
+                "R8T \(stock) h \(j(halo))"]
     }
 }
