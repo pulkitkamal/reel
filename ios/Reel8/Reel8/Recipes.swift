@@ -22,7 +22,7 @@ enum RecipeCode {
         ("pu", \Look.lab.push), ("pc", \Look.lab.punch), ("ag", \Look.lab.age), ("by", \Look.lab.bypass),
         ("cr", \Look.lab.cross), ("ro", \Look.lab.rolloff), ("ed", \Look.lab.edge), ("se", \Look.lab.smear),
         ("lb", \Look.lens.bend), ("lf", \Look.lens.fringe), ("ls", \Look.lens.soft), ("lp", \Look.lens.purple),
-        ("st", \Look.lens.star), ("pm", \Look.lens.prism), ("gz", \Look.lab.grainSize)
+        ("st", \Look.lens.star), ("pm", \Look.lens.prism), ("gz", \Look.lab.grainSize), ("og", \Look.lens.glass)
     ]
 
     static func values(_ l: Look) -> [String: Int] {

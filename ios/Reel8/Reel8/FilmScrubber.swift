@@ -142,7 +142,7 @@ struct FilmScrubber: View {
         let n = t.count
         let total = lastC + (base(t, n - 1) + extra(t, n - 1) * share(n - 1, f)) / 2
         _ = lastT
-        let padL = plain ? 14 : 14 * (1 - share(0, f)), padR = plain ? 14 : 14 * (1 - share(n - 1, f))     // a bare name keeps a little air; the pill sits at the edge
+        let bare = plain || none, padL = bare ? 14 : 14 * (1 - share(0, f)), padR = bare ? 14 : 14 * (1 - share(n - 1, f))     // a bare name keeps a little air; the pill sits at the edge
         if total + padL + padR <= width { return (iconsOnly && !hugLeft ? (width - total) / 2 : padL, total) }   // (7 Dec) the signs sit together in the middle
         return (min(padL, max(width - padR - total, centred)), total)
     }
@@ -173,7 +173,7 @@ struct FilmScrubber: View {
     /// 1 in the pill, 0.6 for the next, 0.3 beyond, then gone: the Figma's five.
     func alpha(_ d: CGFloat) -> Double {
         // (5 Dec) every film that fits in the capsule shows; the ends of the capsule do the fading now, not the distance
-        none ? 0.85 : Double(d <= 1 ? 1 - 0.4 * d : 0.6)
+        none ? 0.6 : Double(d <= 1 ? 1 - 0.4 * d : 0.6)      // (10 Dec, Pulkit's screenshot: "pure white on the right pill") names not chosen are the same 60% cream in both pills
     }
 
     var body: some View {

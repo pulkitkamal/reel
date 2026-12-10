@@ -1,0 +1,76 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (10 Dec, Pulkit: "think of older lenses with murky / imperfect image renderings. the glasses on the lens are dirty,
+// smudges and aged"; "i'd like to see factually correct"; "all the glass effects should be checked for realism")
+// Old glass, five things, each as it happens on a real lens:
+// 1 An oily film. Grease on the glass scatters light: a clouded look, lower contrast and a glow round highlights and
+//   lamps (not sharp flare shapes). Only bright light shows it. Thicker in some places than others, so the glow
+//   reaches further there.
+// 2 A wiped smudge. A wipe leaves fine parallel ridges of grease, and they throw a streak of light across each lamp
+//   AT RIGHT ANGLES to the wipe (not along it). The streak is drawn before this pass (FilmRenderer) and laid on here.
+// 3 Stray light. Light scattered inside dirty, uncoated glass falls over the whole picture as an even veil, in
+//   proportion to how bright the whole scene is (ISO 9358 calls it veiling glare). It lifts the blacks and barely
+//   touches the whites. Full strength here is a veil of 6% of the scene's average light.
+// 4 Yellowed glass. Old glass (thorium glass most of all) browns with age and passes less blue: about half a stop
+//   lost in an ordinary case, one to one and a half in a bad one. Full strength here is one stop of blue. The camera
+//   sets its exposure through the lens, so the picture is not darker, only warmer.
+// 5 Specks. Dust on the front glass is far out of focus: it never shows as dark dots. It shows as pale soft discs,
+//   and only where bright light falls across the glass.
+struct UB
+{
+    float uAmt;
+    float uAsp;
+};
+
+struct fs_glass_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_glass_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_glass_out fs_glass(fs_glass_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], texture2d<float> uNear [[texture(2)]], texture2d<float> uFar [[texture(3)]], texture2d<float> uStk [[texture(4)]], texture2d<float> uVeil [[texture(5)]], texture2d<float> uDirt [[texture(6)]], sampler uTexSmplr [[sampler(1)]], sampler uNearSmplr [[sampler(2)]], sampler uFarSmplr [[sampler(3)]], sampler uStkSmplr [[sampler(4)]], sampler uVeilSmplr [[sampler(5)]], sampler uDirtSmplr [[sampler(6)]])
+{
+    fs_glass_out out = {};
+    float o = clamp(u.uAmt, 0.0, 1.0);
+    float2 uv = in.vUv;
+    float3 c = uTex.sample(uTexSmplr, uv).xyz;
+    float2 q = uv - float2(0.5);
+    float a = u.uAsp;
+    if (a < 1.0) { q = float2(q.y, -q.x); a = 1.0 / a; }       // the dirt picture is 16:9, turned for an upright frame
+    if (a < 1.7778) { q.x *= (a / 1.7778); } else { q.y *= (1.7778 / a); }
+    float3 dt = uDirt.sample(uDirtSmplr, q + float2(0.5)).xyz;
+    float dl = dot(dt, float3(0.3333));
+    // how thick the oily film is from place to place: slow and uneven, never quite clean
+    float film = (0.55 + ((0.25 * sin((q.x * 5.1) + 1.3)) * sin((q.y * 3.7) + 0.4))) + (0.20 * sin(((q.x + q.y) * 2.3) + 2.1));
+    film = clamp(film, 0.1, 1.0);
+    // scattered light keeps the lamp's colour, only paler: the bright-light pictures are cut off colour by colour, which
+    // would leave a warm lamp's scatter pure red, so each is pulled half way to its own brightness
+    float3 nr = uNear.sample(uNearSmplr, uv).xyz;
+    nr = mix(float3(dot(nr, float3(0.3333))), nr, float3(0.5));
+    float3 fr = uFar.sample(uFarSmplr, uv).xyz;
+    fr = mix(float3(dot(fr, float3(0.3333))), fr, float3(0.5));
+    float3 bleed = mix(nr, fr, float3(film)) * (0.25 + (0.45 * film));
+    float l = dot(fr, float3(0.3333));
+    float g = l / (l + 0.03);
+    float3 speck = (mix(float3(1.0), fr / float3(fast::max(l, 0.002)), float3(0.5)) * g) * (dl * 0.4);
+    float3 stk = uStk.sample(uStkSmplr, uv).xyz;
+    stk = mix(float3(dot(stk, float3(0.3333))), stk, float3(0.5)) * (0.5 + film);
+    float3 vl = uVeil.sample(uVeilSmplr, float2(0.5)).xyz;
+    vl += uVeil.sample(uVeilSmplr, float2(0.25, 0.25)).xyz;
+    vl += uVeil.sample(uVeilSmplr, float2(0.75, 0.25)).xyz;
+    vl += uVeil.sample(uVeilSmplr, float2(0.25, 0.75)).xyz;
+    vl += uVeil.sample(uVeilSmplr, float2(0.75, 0.75)).xyz;
+    float3 veil = (vl * 0.2) * (0.28 * pow(o, 0.45));
+    float3 x = fast::min((((bleed + speck) + (stk * 0.8)) * o) + veil, float3(0.85));
+    c = float3(1.0) - ((float3(1.0) - c) * (float3(1.0) - x));    // light laid over the picture: lifts the darks, hardly the brights
+    c = clamp(c * pow(float3(1.06, 1.0, 0.786), float3(o)), float3(0.0), float3(1.0));
+    out.oColor = float4(c, 1.0);
+    return out;
+}

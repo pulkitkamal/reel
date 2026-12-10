@@ -152,6 +152,7 @@ struct MoreSheet: View {
                 Effect(name: "Purple fringing", key: \.lens.purple, lo: 0, hint: "Purple edge on bright things", paint: [[0.45, 0.43, 0.40], [0.70, 0.35, 1]]),
                 Effect(name: "Star filter", key: \.lens.star, lo: 0, hint: "Bright points turn into stars", paint: [[0.45, 0.43, 0.40], [1, 0.85, 0.35]]),
                 // (10 Dec, Pulkit: "remove the prism filter") Rainbow streaks is out of the list; looks saved with it draw without it
+                Effect(name: "Old glass", key: \.lens.glass, lo: 0, hint: "Dirty, smudged, yellowed lens", paint: [[0.45, 0.43, 0.40], [0.80, 0.66, 0.36]]),
                 Effect(name: "Soft edges", key: \.lens.soft, lo: 0, hint: "Blurry toward the corners"),
                 Effect(name: "Dark corners", key: \.corners, lo: -1, half: true, paint: [[0.85, 0.83, 0.80], [0.22, 0.20, 0.19]]),
                 Effect(name: "Lens smudge", key: \.smudge, lo: 0, hint: "A hazy lens", paint: [[0.45, 0.43, 0.40], [0.85, 0.88, 0.92]])],

@@ -131,6 +131,13 @@ struct Lens: Equatable, Codable {
     var star: Float { get { starOpt ?? 0 } set { starOpt = newValue } }
     var prismOpt: Float? = nil
     var prism: Float { get { prismOpt ?? 0 } set { prismOpt = newValue } }
+    /// (10 Dec, Pulkit: "old glass - not needed on 8mm, can have it in 35mm") old, dirty, aged glass, 0...1 (web_glass.msl).
+    /// Never set: the camera's own amount, which is half on 35mm and none on the others.
+    var glassOpt: Float? = nil
+    var glass: Float {
+        get { glassOpt ?? (UserDefaults.standard.string(forKey: "cam") == "reel" ? 0.5 : 0) }
+        set { glassOpt = newValue }
+    }
 }
 
 struct Look: Equatable, Codable {

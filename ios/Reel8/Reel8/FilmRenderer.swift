@@ -563,6 +563,28 @@ final class FilmRenderer {
             gpu.draw(PX)
             Ps = PX
         }
+        // (10 Dec, Pulkit: old, dirty, aged glass; "factually correct") web_glass.msl says what each part is and why
+        let glassAmt = clamp01(s.lens.glass)
+        if glassAmt > 0.001, let dirt = smudgeTex, gpu.has("glass") {
+            let GX = gpu.target("GX", pw, ph), gw = max(16, pw >> 2), gh = max(16, ph >> 2), asp = fpw / fph
+            let GA = gpu.target("GA", gw, gh), GN = gpu.target("GN", gw, gh), GF = gpu.target("GF", gw, gh)
+            let GS = gpu.target("GS", gw, gh), GV = gpu.target("GV", gw, gh)
+            // bright light only (a lamp, the sun, a white sky), spread a little (near) and a lot (far)
+            blur(Ps, GA, [0.007, 0], 0.55); blur(GA, GN, [0, 0.007 * asp])
+            blur(GN, GA, [0.018, 0]); blur(GA, GN, [0, 0.018 * asp])
+            blur(GN, GA, [0.045, 0]); blur(GA, GF, [0, 0.045 * asp])
+            // the wiped smudge: the wipe went up to the right at 28 degrees, so the streak lies across it, at 118
+            let th: Float = 118 * .pi / 180, sx = cos(th), sy = sin(th) * asp
+            blur(Ps, GA, [sx * 0.006, sy * 0.006], 0.55); blur(GA, GS, [sx * 0.02, sy * 0.02])
+            blur(GS, GA, [sx * 0.05, sy * 0.05]); blur(GA, GS, [sx * 0.012, sy * 0.012])
+            // the whole scene's light, for the veil
+            blur(Ps, GA, [0.03, 0]); blur(GA, GV, [0, 0.03 * asp]); blur(GV, GA, [0.09, 0]); blur(GA, GV, [0, 0.09 * asp])
+            gpu.bind(0, Ps.tex); gpu.bind(1, GN.tex); gpu.bind(2, GF.tex); gpu.bind(3, GS.tex); gpu.bind(4, GV.tex); gpu.bind(5, dirt)
+            _ = gpu.use("glass", ["uTex": .tex(0), "uNear": .tex(1), "uFar": .tex(2), "uStk": .tex(3), "uVeil": .tex(4), "uDirt": .tex(5),
+                                  "uAmt": .f(glassAmt), "uAsp": .f(asp)])
+            gpu.draw(GX)
+            Ps = GX
+        }
         // (4 Dec) the softening is a share of the frame's width, so on the Sharp frame it grew with it and blurred away
         // most of what Sharp had gained (Pulkit: "i am not seeing any difference"). On Sharp it is cut to under a third.
         let sharpK: Float = min(pw, ph) > 600 ? 0.3 : 1
@@ -769,7 +791,9 @@ final class FilmRenderer {
         // 0.032 on screen at mid grey: 0.7 and 1.5 of what this number gave before, and 16mm is 2.13 times 35mm, the
         // ratio of the two frames. Slower films are finer in the same proportion (each film's own grain number).
         // (10 Dec, Pulkit on 8mm: "its too intense, actually make the default 25%") 8mm's grain is a quarter of what it was.
-        let grain16: Float = ["16mm": 1.5, "reel": 0.7, "super8": 0.25][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
+        // (10 Dec, Pulkit: "revert the grain state pls") back to how it was before these numbers: 8mm and 35mm at the film's
+        // full amount, 16mm at 1.5 (it was: 16mm 1.5, 35mm 0.7, 8mm 0.25)
+        let grain16: Float = ["16mm": 1.5][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
         U["uGrain"] = .f(stG * s.grainAmt * grain16 * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
