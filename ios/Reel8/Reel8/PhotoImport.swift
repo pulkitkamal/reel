@@ -104,11 +104,11 @@ enum TestChart {
 enum ChartMeter {
     /// (10 Dec) the self-test runs by itself only in a build where this is true. It is false in every build left on the
     /// phone for use: a test that starts while Pulkit is filming would change films under him.
-    static let runOnLaunch = true
+    static let runOnLaunch = false
     static let stocks = ["500T", "50D", "200T", "VERITA", "EKTAR", "P400", "GOLD", "400H", "K64", "100D", "VELVIA"]
     /// (11 Dec, Pulkit: the same measuring for Super 8) which camera a test build reads, and that camera's films
     static let testCam = "super8"
-    static let showMode = true          // (11 Dec) a test build that only holds the charts on the screen to be looked at
+    static let showMode = false         // (11 Dec) a test build that only holds the charts on the screen to be looked at
     static func stocksFor(_ cam: String) -> [String] { cam == "16mm" ? stocks : ["500T", "200T", "50D", "EKTAR", "K64"] }      // "50D" is the film shown as Vision3 250D
     /// what each of the 24 colours should come out as (red, green, blue in thousandths): 500T from the reference's own
     /// render of the chart, the rest from that film's reference table
