@@ -29,6 +29,8 @@ fragment fs_s16mix_out fs_s16mix(fs_s16mix_in in [[stage_in]], constant UB& u [[
     // blue least. Shares worked out against the reference's render of lights 4, 16 and 64 times white.
     float3 t1 = fast::max(uC.sample(uCSmplr, in.vUv).xyz, float3(0.0)) * float3(0.049, 0.038, 0.025);
     float3 t2 = fast::max(uD.sample(uDSmplr, in.vUv).xyz, float3(0.0)) * float3(0.006, 0.0036, 0.0007);
-    out.oColor = float4(pow(fast::min(mix(a, b, float3(u.uK)) + t1 + t2, float3(4.0)), float3(0.45454545)), 1.0);
+    // the tails are light moved, not light added: the whole is scaled back so a flat grey stays as bright as it was
+    float3 all = (mix(a, b, float3(u.uK)) + t1 + t2) / (float3(1.0) + float3(0.049, 0.038, 0.025) + float3(0.006, 0.0036, 0.0007));
+    out.oColor = float4(pow(fast::min(all, float3(4.0)), float3(0.45454545)), 1.0);
     return out;
 }

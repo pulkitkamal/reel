@@ -1166,6 +1166,7 @@ struct ContentView: View {
             FilmRenderer.chartClean = true; FilmRenderer.quietLog = true
             let chart = TestChart.image()
             var out: [[String]] = []
+            if cam.beginDevelop(chart) != nil { await wait(3); cam.endDevelop(); await wait(0.5) }   // a first pass nobody reads: the first film once came out a stop dark
             for id in ChartMeter.stocks {
                 guard camID == "16mm", let i = Films.index(of: id), Films.all[i].id == id else { out.append(["R8T \(id) not in the film list"]); continue }
                 filmIndex = i
