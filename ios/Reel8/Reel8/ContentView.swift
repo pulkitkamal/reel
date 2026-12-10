@@ -308,6 +308,7 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .onAppear {
             phoneTurn.start()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { runSelfTest() }      // (10 Dec) only when launched from Xcode
             // (7 Dec, quality of life) the zoom as it was left
             let z = UserDefaults.standard.double(forKey: "zoomLast")
             if z > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { let c = min(zoomMax, max(zoomMin, CGFloat(z))); zoom = c; cam.setZoom(c) } }
@@ -1145,6 +1146,49 @@ struct ContentView: View {
                     }
                 }
             }
+        }
+    }
+    /// (10 Dec, Pulkit: yes) the 16mm self-test. Started only when the app was launched from Xcode: the test chart goes
+    /// through 16mm once for each real film, is measured on the phone (ChartMeter) and the numbers are printed in Xcode,
+    /// then said again in turn for a few minutes so they can be read. Camera, film and look come back as they were.
+    @State private var selfTestRan = false
+    private func runSelfTest() {
+        guard !selfTestRan, ChartMeter.debugged, UserDefaults.standard.object(forKey: "selfTest") as? Bool ?? true else { return }
+        guard !recording, !developing, !testing, cam.renderer != nil else { return }
+        selfTestRan = true; testing = true
+        let wasCam = camera, wasRecipe = recipeNow
+        say("Self-test: 16mm chart, about 20 seconds")
+        Task { @MainActor in
+            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            if camID != "16mm" { setCamera(Cameras.named("16mm")); await wait(1.5) }
+            let was16Film = filmIndex
+            recipeNow = ""
+            FilmRenderer.chartClean = true; FilmRenderer.quietLog = true
+            let chart = TestChart.image()
+            var out: [[String]] = []
+            for id in ChartMeter.stocks {
+                guard camID == "16mm", let i = Films.index(of: id), Films.all[i].id == id else { out.append(["R8T \(id) not in the film list"]); continue }
+                filmIndex = i
+                await wait(0.9)
+                guard cam.beginDevelop(chart) != nil else { out.append(["R8T \(id) could not open the chart"]); continue }
+                await wait(0.9)
+                let ref = cam.renderer?.ref16Now ?? false
+                if let g = await cam.renderer?.grab() { out.append(ChartMeter.lines(g, stock: id, ref: ref)) } else { out.append(["R8T \(id) no picture came back"]) }
+                cam.endDevelop()
+                for l in out.last ?? [] { print(l) }
+            }
+            FilmRenderer.chartClean = false
+            filmIndex = was16Film; recipeNow = wasRecipe
+            await wait(0.3)
+            if camID != wasCam.id { setCamera(wasCam) }
+            testing = false
+            say("Self-test done")
+            for turn in 0..<60 where !out.isEmpty {                  // each film's lines again, one film every 4 seconds
+                await wait(4)
+                print("R8T ---- \(turn % out.count + 1) of \(out.count)")
+                for l in out[turn % out.count] { print(l) }
+            }
+            FilmRenderer.quietLog = false
         }
     }
     private func makeChartSheet() {

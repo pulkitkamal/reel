@@ -97,3 +97,129 @@ enum TestChart {
         }
     }
 }
+
+/// (10 Dec, Pulkit: "would you be able to run this by yourself?" - yes) Measures a developed test chart on the phone, the
+/// same way the chart pictures were measured by hand: tones, colours, grain, bars and edges. One film gives two short
+/// lines of whole numbers, printed in Xcode, so a run needs nobody at the phone. Only ever started from Xcode.
+enum ChartMeter {
+    static let stocks = ["500T", "50D", "200T", "250D", "VERITA", "EKTAR"]
+    /// what each of the 24 colours should come out as (red, green, blue in thousandths): 500T from the reference's own
+    /// render of the chart, the rest from that film's reference table
+    static let colours: [String: [Int]] = [
+        "500T": [455, 195, 99, 761, 521, 437, 171, 471, 578, 289, 348, 95, 447, 511, 670, 211, 654, 630, 718, 347, 82, 61, 339, 498, 614, 147, 350, 255, 114, 417, 659, 570, 107, 777, 483, 104, 24, 229, 400, 113, 437, 137, 531, 83, 189, 812, 580, 123, 585, 158, 560, 46, 446, 510, 807, 791, 748, 742, 726, 695, 630, 618, 602, 465, 467, 459, 240, 272, 270, 60, 88, 76],
+        "50D": [507, 227, 142, 799, 545, 464, 116, 467, 569, 253, 383, 132, 451, 515, 694, 107, 601, 597, 746, 371, 86, 39, 314, 464, 646, 159, 362, 311, 125, 395, 652, 600, 112, 807, 517, 108, 21, 197, 380, 45, 411, 209, 543, 82, 218, 837, 611, 120, 628, 162, 516, 34, 405, 479, 818, 806, 768, 757, 745, 717, 646, 637, 620, 484, 487, 481, 254, 298, 304, 57, 97, 93],
+        "200T": [472, 213, 126, 771, 534, 460, 179, 483, 591, 319, 375, 95, 460, 512, 684, 182, 647, 606, 732, 365, 86, 62, 332, 498, 606, 138, 352, 268, 112, 417, 676, 587, 107, 792, 506, 107, 23, 206, 386, 91, 415, 116, 515, 76, 200, 829, 606, 126, 574, 137, 538, 33, 411, 466, 811, 799, 754, 745, 733, 702, 636, 626, 609, 481, 483, 477, 257, 297, 300, 61, 100, 89],
+        "250D": [504, 215, 127, 790, 540, 464, 105, 456, 546, 241, 366, 119, 445, 518, 676, 114, 597, 590, 744, 365, 87, 40, 319, 462, 647, 163, 374, 315, 127, 396, 643, 591, 116, 802, 510, 108, 21, 200, 373, 55, 410, 198, 554, 87, 239, 829, 599, 120, 633, 172, 517, 34, 398, 465, 809, 795, 753, 744, 730, 702, 635, 625, 610, 480, 482, 477, 247, 287, 288, 57, 89, 78],
+        "VERITA": [493, 206, 128, 782, 532, 461, 112, 463, 557, 256, 368, 110, 450, 521, 684, 117, 595, 587, 734, 360, 81, 38, 334, 467, 629, 144, 366, 322, 120, 402, 623, 569, 104, 788, 495, 99, 22, 238, 394, 45, 393, 187, 549, 85, 231, 813, 584, 112, 627, 165, 520, 34, 408, 472, 803, 789, 757, 734, 721, 705, 626, 617, 608, 479, 482, 477, 260, 299, 303, 46, 82, 82],
+        "EKTAR": [503, 161, 85, 821, 500, 429, 73, 462, 546, 194, 340, 85, 418, 541, 718, 85, 581, 586, 715, 284, 68, 38, 356, 483, 628, 124, 315, 302, 106, 394, 671, 567, 99, 799, 456, 92, 26, 242, 414, 39, 376, 152, 580, 87, 164, 837, 563, 106, 634, 148, 512, 44, 457, 509, 836, 807, 781, 776, 750, 736, 664, 643, 637, 484, 486, 477, 201, 258, 261, 26, 50, 42],
+    ]
+    static var debugged: Bool {
+        var info = kinfo_proc(); var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return false }
+        return (info.kp_proc.p_flag & P_TRACED) != 0
+    }
+    static func lines(_ image: UIImage, stock: String, ref: Bool) -> [String] {
+        let W = 1152, H = 1536
+        guard let cg = image.cgImage else { return ["R8T \(stock) no picture"] }
+        var px = [UInt8](repeating: 0, count: W * H * 4)
+        let ok: Bool = px.withUnsafeMutableBytes { p in
+            guard let c = CGContext(data: p.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            c.interpolationQuality = .high
+            c.draw(cg, in: CGRect(x: 0, y: 0, width: W, height: H)); return true
+        }
+        guard ok else { return ["R8T \(stock) no picture"] }
+        func rgb(_ x: Int, _ y: Int) -> (Float, Float, Float) {
+            let i = (y * W + x) * 4
+            return (Float(px[i]) / 255, Float(px[i + 1]) / 255, Float(px[i + 2]) / 255)
+        }
+        func lum(_ x: Int, _ y: Int) -> Float { let c = rgb(x, y); return 0.2126 * c.0 + 0.7152 * c.1 + 0.0722 * c.2 }
+        func colMeans(_ x0: Int, _ x1: Int, _ y0: Int, _ y1: Int) -> [Float] {
+            var o = [Float](repeating: 0, count: x1 - x0)
+            for x in x0..<x1 { var s: Float = 0; for y in y0..<y1 { s += lum(x, y) }; o[x - x0] = s / Float(y1 - y0) }
+            return o
+        }
+        func pct(_ v: [Float], _ q: Float) -> Float {
+            let s = v.sorted(); let p: Float = q / 100 * Float(s.count - 1); let i = Int(p); let f: Float = p - Float(i)
+            return i + 1 < s.count ? s[i] * (1 - f) + s[i + 1] * f : s[i]
+        }
+        // the eleven grey bands: brightness, grain (what is left once each 8 by 8 block's average is taken away), and how
+        // alike neighbouring dots of that grain are
+        var tone: [Int] = [], grain: [Int] = [], alike: [Int] = []
+        for b in 0..<11 {
+            let y0 = b * 70 + 14, x0 = 120, bw = 904, bh = 40
+            var hp = [Float](repeating: 0, count: bw * bh), sum: Float = 0
+            for by in stride(from: 0, to: bh, by: 8) { for bx in stride(from: 0, to: bw, by: 8) {
+                var m: Float = 0
+                for y in 0..<8 { for x in 0..<8 { m += lum(x0 + bx + x, y0 + by + y) } }
+                m /= 64; sum += m
+                for y in 0..<8 { for x in 0..<8 { hp[(by + y) * bw + bx + x] = lum(x0 + bx + x, y0 + by + y) - m } }
+            } }
+            var v: Float = 0; for h in hp { v += h * h }; v /= Float(hp.count)
+            var ch: Float = 0, cv: Float = 0
+            for y in 0..<bh { for x in 0..<(bw - 1) { ch += hp[y * bw + x] * hp[y * bw + x + 1] } }
+            for y in 0..<(bh - 1) { for x in 0..<bw { cv += hp[y * bw + x] * hp[(y + 1) * bw + x] } }
+            ch /= Float(bh * (bw - 1)); cv /= Float((bh - 1) * bw)
+            let tn: Float = sum / Float((bw / 8) * (bh / 8)) * 1000, gn: Float = v.squareRoot() * 10000
+            tone.append(Int(tn.rounded())); grain.append(Int(gn.rounded()))
+            let al: Float = v > 0 ? (ch + cv) / 2 / v * 100 : 0
+            alike.append(Int(al.rounded()))
+        }
+        // the 24 colours against what they should be
+        var miss: Float = 0, worst: Float = 0, worstAt = 0
+        var greyRow: [Int] = []
+        let want = colours[stock] ?? []
+        for i in 0..<24 {
+            let x0 = (i % 6) * 192 + 40, y0 = 770 + (i / 6) * 96 + 20
+            var r: Float = 0, g: Float = 0, b: Float = 0
+            for y in y0..<(y0 + 56) { for x in x0..<(x0 + 112) { let c = rgb(x, y); r += c.0; g += c.1; b += c.2 } }
+            let n = Float(56 * 112); r /= n; g /= n; b /= n
+            if want.count == 72 {
+                let dr: Float = abs(r - Float(want[i * 3]) / 1000), dg: Float = abs(g - Float(want[i * 3 + 1]) / 1000), db: Float = abs(b - Float(want[i * 3 + 2]) / 1000)
+                let d: Float = max(dr, max(dg, db))
+                miss += d / 24; if d > worst { worst = d; worstAt = i }
+            }
+            if i == 21 { greyRow = [Int((r * 1000).rounded()), Int((g * 1000).rounded()), Int((b * 1000).rounded())] }
+        }
+        // bars 16, 8, 6, 4, 3 dots wide: how far they swing between dark and bright
+        var bars: [Int] = []
+        for k in 0..<5 { let m = colMeans(600 + k * 90, 678 + k * 90, 1190, 1310); let sw: Float = (pct(m, 92) - pct(m, 8)) * 100; bars.append(Int(sw.rounded())) }
+        // the edges between colour patches: how much of a 16, 8, 6, 4, 3 dot wave gets across, and the edge's width
+        var mtf = [Float](repeating: 0, count: 5), wid: Float = 0, edges = 0
+        let pers: [Float] = [16, 8, 6, 4, 3]
+        for row0 in [770, 866, 962, 1058] { for xe in [192, 384, 576, 768, 960] {
+            let p = colMeans(xe - 40, xe + 40, row0 + 12, row0 + 84)
+            var lo: Float = 0, hi: Float = 0
+            for i in 0..<12 { lo += p[i] / 12; hi += p[68 + i] / 12 }
+            let step: Float = hi - lo
+            if abs(step) < 0.12 { continue }
+            var d = [Float](repeating: 0, count: 79)
+            for i in 0..<79 { d[i] = (p[i + 1] - p[i]) / step }
+            var c = 0, best: Float = -1
+            for i in 0..<79 {
+                let before: Float = i > 0 ? d[i - 1] : 0, after: Float = i < 78 ? d[i + 1] : 0
+                let a: Float = abs((before + d[i] + after) / 3)
+                if a > best { best = a; c = i }
+            }
+            if c < 20 || c > 58 { continue }
+            var l = [Float](repeating: 0, count: 41), s: Float = 0
+            for n in 0..<41 { let win: Float = 0.5 - 0.5 * cos(2 * Float.pi * Float(n) / 40); l[n] = d[c - 20 + n] * win; s += l[n] }
+            if s == 0 { continue }
+            for n in 0..<41 { l[n] /= s }
+            for (j, per) in pers.enumerated() {
+                let k: Float = (240 / per).rounded(); var re: Float = 0, im: Float = 0
+                for n in 0..<41 { let a: Float = 2 * Float.pi * k * Float(n) / 240; re += l[n] * cos(a); im -= l[n] * sin(a) }
+                mtf[j] += (re * re + im * im).squareRoot()
+            }
+            var i10 = 0, i90 = 0, got10 = false, got90 = false
+            for i in 0..<80 { let v: Float = (p[i] - lo) / step; if !got10 && v > 0.1 { i10 = i; got10 = true }; if !got90 && v > 0.9 { i90 = i; got90 = true } }
+            wid += Float(i90 - i10); edges += 1
+        } }
+        if edges > 0 { mtf = mtf.map { $0 / Float(edges) }; wid /= Float(edges) }
+        func j(_ a: [Int]) -> String { a.map(String.init).joined(separator: " ") }
+        let size = "\(cg.width)x\(cg.height)"
+        return ["R8T \(stock) ref\(ref ? 1 : 0) \(size) t \(j(tone)) c \(Int((miss * 1000).rounded())) \(Int((worst * 1000).rounded())) p\(worstAt) k \(j(greyRow))",
+                "R8T \(stock) g \(j(grain)) a \(j(Array(alike[3...8]))) b \(j(bars)) e \(j(mtf.map { Int(($0 * 100).rounded()) })) w \(Int((wid * 10).rounded())) n\(edges)"]
+    }
+}

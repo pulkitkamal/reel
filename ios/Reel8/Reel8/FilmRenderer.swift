@@ -56,6 +56,8 @@ final class FilmRenderer {
     private var sfLut: [String: MTLTexture] = [:]
     private var texLoader: MTKTextureLoader?
     /// a spektrafilm table by name, loaded the first time it is wanted (the Lab's prints and the newer films: 3 Dec)
+    var ref16Now: Bool { ref16On }                    // (10 Dec) read by the self-test
+    static var quietLog = false                       // (10 Dec) the self-test's lines are not pushed away by the light log
     private var ref16On = false                       // (10 Dec) 16mm is reading a reference table (web_film.msl, uLab5.w = 3)
     private func table(_ k: String) -> MTLTexture? {
         if let t = sfLut[k] { return t }
@@ -686,7 +688,7 @@ final class FilmRenderer {
             // true exposure, eased over a second and a half. The exposure correction stays off: it made the glow far too strong.
             real = ["uReal": .f(1), "uRealDay": .f(Float(day)), "uRealExp": .f(Self.realLight ? Float(ex) : 1)]
 #if DEBUG
-            if now - realLogT > 2000 { realLogT = now; print(String(format: "Reel8 light: camera %.3f  film %.3f  day %.2f  exp %.2f", camGain, exp2(filmLog), day, ex) + (UserDefaults.standard.bool(forKey: "grainInside") ? "  grain IN" : "  grain TOP") + "  dmap \(UserDefaults.standard.integer(forKey: "grainDarkMap"))") }
+            if now - realLogT > 2000, !Self.quietLog { realLogT = now; print(String(format: "Reel8 light: camera %.3f  film %.3f  day %.2f  exp %.2f", camGain, exp2(filmLog), day, ex) + (UserDefaults.standard.bool(forKey: "grainInside") ? "  grain IN" : "  grain TOP") + "  dmap \(UserDefaults.standard.integer(forKey: "grainDarkMap"))") }
             #endif
         }
         let hv: [String: WebGPU.V] = ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uArea": .f(H0["area"]!), "uBn": .f(H0["night"]!), "uBd": .f(H0["day"]!), "uEmax": .f(1)]
