@@ -37,10 +37,10 @@ struct ContentView: View {
     static let sideFont = Font.system(size: 15, weight: .semibold).width(.condensed)
     @Namespace private var sideNS                       // (7 Dec) the side buttons' glass morphs within this
     @State private var flashOpen = false                // (7 Dec) the flash button stretched into its three choices
-    @State private var sideOpen = true                  // (7 Dec) the side buttons, open or folded into one
+    @State private var sideOpen = false                 // (7 Dec) the side buttons, open or folded into one
     @State private var sideTimer: DispatchWorkItem?
     @State private var sideClosedAt = Date.distantPast    // (10 Dec) when the camera-settings button last put the grid away
-    @State private var waysOpen = true                  // (8 Dec, Pulkit: "only that slider should open") the right column folds on its own
+    @State private var waysOpen = false                 // (8 Dec, Pulkit: "only that slider should open") the right column folds on its own
     @State private var waysTimer: DispatchWorkItem?
     @AppStorage("fpsNow") private var fps = 18          // (5 Dec) kept between launches: each camera sets its own
     // (5 Dec) cameras: the one in use, the viewfinder's slide while swiping to the next, the shelf
@@ -147,7 +147,7 @@ struct ContentView: View {
     @StateObject private var phoneTurn = PhoneTurn()
     private var turnAngle: Angle { .degrees(Double(phoneTurn.value)) }
     /// (7 Dec, Pulkit: "let's keep luts for next release") built and kept, switched off: no button, no LUTs in the row
-    static let lutsOn = false
+    static let lutsOn = true          // (10 Dec, Pulkit: "both can be ways to add luts") your own .cube LUTs: added from the film row's end or from Settings
     @State private var lutImporting = false
     @State private var luts: [UserLut] = ContentView.lutsOn ? LutStore.all() : []
     @AppStorage("lutNow") private var lutNow = ""
@@ -364,7 +364,10 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showAppSettings) {
             AppSettingsSheet(cam: cam, recording: recording, looksOn: Self.looksOn, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() },
-                             onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil)
+                             onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
+                             luts: luts,
+                             onAddLut: { showAppSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { lutImporting = true } },
+                             onDeleteLut: { id in LutStore.delete(id); luts = LutStore.all(); if lutNow == id { lutNow = "" } })
                 .presentationDragIndicator(.visible)            // (10 Dec) the Gallery's own handle
         }
         .sheet(isPresented: $showCameras) { CameraShelf(current: camID) { c in switchTo(c) } }
@@ -605,13 +608,8 @@ struct ContentView: View {
                     }
                     .animation(.easeOut(duration: 0.2), value: dialShown)
                     .overlay(alignment: .top) { finderControls.padding(12) }         // 18 fps and the torch in the top corners
-                    // (10 Dec, Pulkit's drawing, the second of two; "build it") the film and camera, centred at the top between
-                    // the two corner numbers. Not while filming: the clip's timer has that place.
-                    .overlay(alignment: .top) {
-                        if readoutOn && !showMore && !developing && !recording {
-                            readoutTitle.frame(height: 16).padding(.top, 24).transition(.opacity)
-                        }
-                    }
+                    // (10 Dec, Pulkit: "remove the text from top that says reel 8 - filter name") the name is no longer on the picture;
+                    // the film and camera rows under it already say both
                     // (7 Dec, Pulkit: "brightness and contrast nos ... on the screen all the time, faded on top left and right. c20, e-1")
                     // contrast on the left (its slide's side), light on the right, quiet white numbers
                     .overlay(alignment: .top) {
@@ -1047,8 +1045,9 @@ struct ContentView: View {
         // (7 Dec, Pulkit: LUTs) the user's own LUTs follow the films; one goes over the film in use, a film picked takes it off
         let ls = Self.lutsOn ? luts : []
         let more = showsAllFilms ? [String]() : ["More films"]
-        return FilmScrubber(names: vis.map { Films.all[$0].name } + ls.map { $0.name } + more,
-                     icons: vis.map { Films.all[$0].icon } + ls.map { _ in "camera.filters" } + more.map { _ in "plus" },
+        let add = Self.lutsOn ? ["Add a LUT"] : [String]()          // (10 Dec, his pick A and B) the last place on the row
+        return FilmScrubber(names: vis.map { Films.all[$0].name } + ls.map { $0.name } + more + add,
+                     icons: vis.map { Films.all[$0].icon } + ls.map { _ in "camera.filters" } + more.map { _ in "plus" } + add.map { _ in "square.and.arrow.down" },
                      index: Binding(get: { if let j = ls.firstIndex(where: { $0.id == lutNow }) { return vis.count + j }; return vis.firstIndex(of: filmIndex) ?? 0 },
                                     set: { i in
                                         if vis.indices.contains(i) {
@@ -1064,6 +1063,11 @@ struct ContentView: View {
                                         else if !more.isEmpty, i == vis.count + ls.count {
                                             // "More films": the rest join the row after this camera's own; the film stays as it was
                                             withAnimation(.easeOut(duration: 0.25)) { _ = allFilmsFor.insert(camID) }
+                                        }
+                                        else if !add.isEmpty, i == vis.count + ls.count + more.count {
+                                            // "Add a LUT": the Files picker; the film stays as it was
+                                            guard !recording else { say("Stop recording to add a LUT."); return }
+                                            tick(); lutImporting = true
                                         }
                                     }),
                      locked: recording,
@@ -1842,7 +1846,8 @@ struct ContentView: View {
             }
             }
             .simultaneousGesture(TapGesture().onEnded { sideWake() })
-            .onAppear { sideWake() }
+            // (10 Dec, Pulkit: "when the app opens, both the camera and setting panel auto open... I want it to only open when
+            // tapped") they start folded now; nothing opens them but a tap
             .padding(12).transition(.opacity)
         }
     }
@@ -2803,7 +2808,7 @@ struct ContentView: View {
     private var filmPos: (i: Int, n: Int) {
         let vis = visibleFilms, ls = Self.lutsOn ? luts : []
         let i = ls.firstIndex(where: { $0.id == lutNow }).map { vis.count + $0 } ?? (vis.firstIndex(of: filmIndex) ?? 0)
-        return (i, vis.count + ls.count + (showsAllFilms ? 0 : 1))     // (9 Dec) "More films" is one more place on the row
+        return (i, vis.count + ls.count + (showsAllFilms ? 0 : 1) + (Self.lutsOn ? 1 : 0))     // (9 Dec) "More films" is one more place on the row
     }
     private func filmCapsuleBody(fadeEnds: Bool = false) -> some View {
         let fp = filmPos
@@ -3132,15 +3137,7 @@ struct ContentView: View {
         .containerGlass(Capsule())
         .onAppear {
             fitWay()
-            waysWake()                                    // shown open at first, then folds after its wait, as the left one does
-            guard !waysHinted else { return }
-            waysHinted = true
-            waysWake()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                withAnimation(.easeOut(duration: 0.3)) { wayNamesShown = true }
-                waysWake()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { withAnimation(.easeIn(duration: 0.4)) { wayNamesShown = false } }
-            }
+// (10 Dec, Pulkit) it no longer opens by itself when the app starts: only a tap opens it
         }
         .onChange(of: camID) { _, _ in fitWay() }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: easyStyle)

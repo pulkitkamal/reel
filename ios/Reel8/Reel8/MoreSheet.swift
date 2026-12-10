@@ -1243,6 +1243,11 @@ struct AppSettingsSheet: View {
     var onChartSheet: (() -> Void)? = nil
     var onColourCheck: (() -> Void)? = nil
     var onLookPhotos: (([UIImage]) -> Void)? = nil
+    /// (10 Dec, Pulkit: "both can be ways to add luts") your own LUTs: add one here too, and delete the ones you have
+    var luts: [UserLut] = []
+    var onAddLut: (() -> Void)? = nil
+    var onDeleteLut: ((String) -> Void)? = nil
+    @State private var lutToDelete: UserLut?
     @Environment(\.dismiss) private var dismiss
     @State private var lookPicks: [PhotosPickerItem] = []
     @AppStorage("showNumbersV2") private var showNumbers = false
@@ -1288,6 +1293,33 @@ struct AppSettingsSheet: View {
                         Text("How Reel 8 behaves").font(.footnote).foregroundStyle(R8.text.opacity(0.55))
                     }
                     .padding(.leading, 2).padding(.top, 10).padding(.bottom, 0)
+                    if let onAddLut {
+                        group("Your own looks") {
+                            Button { Haptics.tick(); onAddLut() } label: {
+                                HStack(spacing: 8) {
+                                    words("Add a LUT", "Bring in a .cube file from Files. It joins your films")
+                                    Spacer()
+                                    Image(systemName: "plus").font(R8.iconRow).foregroundStyle(R8.accent)
+                                }
+                                .padding(.vertical, 12).frame(minHeight: Self.rowH).contentShape(Rectangle())
+                            }
+                            .buttonStyle(GlassPress()).disabled(recording)
+                            ForEach(luts) { l in
+                                line
+                                HStack(spacing: 8) {
+                                    words(l.name, "Your LUT. Find it at the end of the film row")
+                                    Spacer()
+                                    Button("Delete") { lutToDelete = l }
+                                        .font(.subheadline).foregroundStyle(R8.text.opacity(0.6))
+                                }
+                                .padding(.vertical, 12).frame(minHeight: Self.rowH)
+                            }
+                        }
+                        .alert("Delete this LUT?", isPresented: Binding(get: { lutToDelete != nil }, set: { if !$0 { lutToDelete = nil } })) {
+                            Button("Delete", role: .destructive) { if let l = lutToDelete { onDeleteLut?(l.id) }; lutToDelete = nil }
+                            Button("Cancel", role: .cancel) { lutToDelete = nil }
+                        } message: { Text(lutToDelete?.name ?? "") }
+                    }
                     group("Where your shots go") {
                         row("Save to Photos", "Each shot also goes to your Photos app", $autoPhotos)
                         if qolOn { line; row("Reel 8 album", "Collects your Reel 8 shots in one album", $albumOn) }
