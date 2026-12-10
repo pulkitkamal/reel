@@ -1784,7 +1784,7 @@ struct ContentView: View {
                         if flashOpen && cam.hasLight { torchButton.morph("torch", sideNS) }       // its three choices lie along the row
                         else { HStack(spacing: 8) { torchButton.morph("torch", sideNS); settingsGear.morph("more", sideNS) } }   // (10 Dec, his recording: the pill was blank) inside the glass group a button must carry its glass on itself, or the glass is drawn over its icon and word
                     }
-                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottomLeading)))
+                    .transition(.opacity)                    // (10 Dec, Pulkit: "the setting buttons now have a dark bg") as it was: with a scale on the group the glass lost the picture behind it
                 }
                 sideFolded.morph("flash", sideNS)
             }
