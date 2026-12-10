@@ -253,7 +253,10 @@ struct ContentView: View {
             VStack(spacing: 12) {
                 viewfinder
                 // (10 Dec, Pulkit's second layout) the live numbers in one row under the picture, off the picture itself
-                if readoutOn && !showMore && !developing { readoutNumbers.padding(.vertical, -3).transition(.opacity) }
+                // (10 Dec, Pulkit: "the text on screen and both the camera and filter rows can be closer... bring the camera and
+                // filter rows closer to the shutter") the numbers, the cameras, the films and the shutter sit closer together;
+                // the room saved (about 37 points) goes to the picture
+                if readoutOn && !showMore && !developing { readoutNumbers.padding(.top, -3).padding(.bottom, -7).transition(.opacity) }
                 Group {
                     if showMore {
                         // settings take the place of the buttons; the picture moves up and stays whole (3 Dec, Pulkit's idea)
@@ -3212,7 +3215,7 @@ struct ContentView: View {
                 StackBreak { cardWindow(onlyPage) }     // (8 Dec) one page left: just that card, no title or dots
             }
         }
-            .frame(height: headerShown(bothPages ? cardPage : onlyPage) || bothPages ? 100 + R8.round + 10 + 20 : 100 + 20)
+            .frame(height: headerShown(bothPages ? cardPage : onlyPage) || bothPages ? 100 + R8.round + 10 + 20 : Self.rowsTight + 4)
             .onAppear { if !bothPages { cardPage = onlyPage } }
             .animation(.spring(response: 0.42, dampingFraction: 0.86), value: switchWords)
             .task(id: cardPage) {                                  // (8 Dec) after 3 s still, the titles fold to signs; a turn wakes them
@@ -3223,11 +3226,13 @@ struct ContentView: View {
             }
             .onChange(of: bothPages) { _, b in if !b { cardPage = onlyPage } }     // (7 Dec, "left space on the left") no extra side padding: the card lines up with the picture
     }
+    /// (10 Dec) the camera and film rows by themselves, drawn close: cameras 36, 2 between, films 44
+    private static let rowsTight: CGFloat = 36 + 2 + R8.round
     private var pagedCard: some View {
         // (7 Dec, Pulkit: "should we just group it till the first two rows, the preview - shutter and flip stays static")
         // only the rows swipe; the shutter row, Edit and the dots stay where your thumb is. The swipe lives in its own small
         // view, so a moving finger redraws only the rows and not the whole camera screen
-        VStack(spacing: 12) {
+        VStack(spacing: bothPages ? 12 : 8) {
             // (7 Dec, Pulkit: "i want the card/box to end below the filter row") the dark card holds only the rows; the shutter
             // row and Edit sit on the black below it
             // (7 Dec, Pulkit picked B) Camera | Looks are tabs along the card's top: the card says what it holds
@@ -3264,7 +3269,7 @@ struct ContentView: View {
         // to the picture's edges (where the fades are), and a little even air above and below. Was 12 at the sides, 8 top, 12 bottom.
         // (9 Dec, Pulkit's screenshot: Provia 100F's pill cut flat at the right end) a few points at the sides so the chosen
         // pill at either end of the row keeps its whole shape, edit sign and rim included
-        .padding(.vertical, 6).padding(.horizontal, 4)
+        .padding(.vertical, bothPages ? 6 : 2).padding(.horizontal, 4)
         // (9 Dec, Pulkit: "remove the big Liquid Glass fill from the two rows") no card behind the camera and film rows: they sit
         // on the black. The card was a dark fill (white 0.04) with a faint rim (white 0.08, 1 pt), radius 32. Its rounded
         // clip cut the pill at the row's ends, so it only clips now when two pages can slide (with looks on).
@@ -3273,12 +3278,12 @@ struct ContentView: View {
     /// one window's rows: camera and film, or the looks
     @ViewBuilder private func cardRows(_ p: Int) -> some View {
         if p == 0 {
-            VStack(spacing: 8) {
-                cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
+            VStack(spacing: bothPages ? 8 : 2) {
+                cameraRow.padding(.horizontal, 4).frame(height: bothPages ? R8.round : 36)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
                     .mask(Self.edgeFade(left: camPos.i > 0, right: camPos.i < camPos.n - 1).padding(.vertical, -16).padding(.horizontal, -16))   // (7 Dec) faded edges, only where cut
                 StackBreak { filmCapsuleBody(fadeEnds: true) }      // (8 Dec, Pulkit: "bottom pill will be like this") no capsule behind the films either, as the cameras
             }
-            .frame(height: 100)
+            .frame(height: bothPages ? 100 : Self.rowsTight)
         } else {
             lookFramesRow.frame(height: 100)
         }
