@@ -29,6 +29,11 @@ struct MoreSheet: View {
     var onUndo: (() -> Void)? = nil
     var canRedo = false                 // (10 Dec, Pulkit: "undo + redo as well")
     var onRedo: (() -> Void)? = nil
+    /// (10 Dec, Pulkit's presets) the camera and film pair the presets belong to ("" for none), and a way to say a word
+    var presetKey: String = ""
+    var say: (String) -> Void = { _ in }
+    @State private var presets: [Look?] = PresetStore.letters.map { _ in nil }
+    @State private var presetOn: Int? = nil
     @AppStorage("showNumbersV2") private var showNumbers = false    // (6 Dec) off by default, a choice in Lab
     @Environment(\.dismiss) private var dismiss
     @AppStorage("whiteBalance") private var whiteBalance = 0
@@ -224,7 +229,18 @@ struct MoreSheet: View {
             if !inline { tabs; Spacer().frame(height: 8) }
             if inline && !recipeTitle.isEmpty {
                 HStack(spacing: 10) {
-                    Text(recipeTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                    // (10 Dec, Pulkit: "let go of super 8 since it's there on the picture frame, and the letters interchange
+                    // the position") the pair's name is on the picture; its presets stand here
+                    if presetKey.isEmpty { Text(recipeTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8) } else {
+                        // (10 Dec, Pulkit: "can the update pill sit next to the preset pill?") Update stands beside the
+                        // presets while the one in use has changes. Where the row is too narrow for both, the word
+                        // "Presets" steps aside until Update is gone.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { presetPill(label: true); if presetChanged { updatePill } }
+                            HStack(spacing: 8) { presetPill(label: false); if presetChanged { updatePill } }
+                        }
+                        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetChanged)
+                    }
                     Spacer(minLength: 8)
                     if let onUndo {
                         // (10 Dec) Undo and Redo share one glass capsule, as the films and the zoom numbers do
@@ -268,6 +284,8 @@ struct MoreSheet: View {
                     // (4 Dec, Pulkit: "scroll comes over the nos.") no scroll bar: it sat on top of the values. The fade at the
                     // foot and the row peeking through it say there is more below
                     .scrollIndicators(.hidden)
+                    .onAppear { loadPresets() }
+                    .onChange(of: presetKey) { _, _ in loadPresets() }
                 Rectangle().fill(R8.text.opacity(0.1)).frame(height: 1).padding(.horizontal, -19)
                 tabBar
             } else { tabContent }
@@ -284,6 +302,89 @@ struct MoreSheet: View {
         .preferredColorScheme(.dark)
         .presentationDetents([.height(Self.height(tab))])
         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: tab)
+    }
+
+    // MARK: - presets (10 Dec): three for each camera and film pair
+    private var presetChanged: Bool {
+        guard let i = presetOn, presets.indices.contains(i), let p = presets[i] else { return false }
+        return PresetStore.norm(p) != PresetStore.norm(look)
+    }
+    private func loadPresets() {
+        presets = PresetStore.load(presetKey)
+        let i = UserDefaults.standard.object(forKey: "presetOn." + presetKey) as? Int
+        if let i, presets.indices.contains(i), presets[i] != nil { presetOn = i } else { presetOn = nil }
+    }
+    private func setOn(_ i: Int?) {
+        presetOn = i
+        if let i { UserDefaults.standard.set(i, forKey: "presetOn." + presetKey) } else { UserDefaults.standard.removeObject(forKey: "presetOn." + presetKey) }
+    }
+    private func keepPreset(_ i: Int, word: String) {
+        presets[i] = PresetStore.norm(look); PresetStore.save(presets, presetKey); setOn(i)
+        Haptics.tick(); say(word)
+    }
+    private func usePreset(_ i: Int) {
+        guard let p = presets[i] else { return }
+        var n = p; n.leak = look.leak; n.autoExposure = look.autoExposure; n.compare = false
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look = n }
+        setOn(i); Haptics.tick()
+    }
+    private func clearPreset(_ i: Int) {
+        presets[i] = nil; PresetStore.save(presets, presetKey)
+        if presetOn == i { setOn(nil) }
+        say("Preset \(PresetStore.letters[i]) cleared")
+    }
+    /// "Presets", then three places: a letter where one is saved (orange when in use, a dot when its sliders have moved),
+    /// a plus on the first free place, an empty ring on the rest
+    private func presetPill(label: Bool) -> some View {
+        let free = presets.firstIndex(where: { $0 == nil })
+        return HStack(spacing: 2) {
+            if label { Text("Presets").font(.subheadline).foregroundStyle(R8.text.opacity(0.6)).lineLimit(1).fixedSize().padding(.leading, 12).padding(.trailing, 4) }
+            ForEach(presets.indices, id: \.self) { i in presetPlace(i, free: free) }
+        }
+        .padding(.leading, label ? 0 : 3).padding(.trailing, 3).frame(height: 36).containerGlass(Capsule())
+    }
+    @ViewBuilder private func presetPlace(_ i: Int, free: Int?) -> some View {
+        let on = presetOn == i, letter = PresetStore.letters[i]
+        if presets[i] != nil {
+            Button { usePreset(i) } label: {
+                Text(letter).font(.subheadline.weight(.semibold))
+                    .foregroundStyle(on ? R8.accent : R8.text)
+                    .frame(width: 36, height: 30)
+                    .background { if on { Capsule().fill(R8.selectedPillColour) } }
+                    .overlay(alignment: .topTrailing) {
+                        if on && presetChanged { Circle().fill(R8.accent).frame(width: 6, height: 6).offset(x: -2, y: 1) }
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(GlassPress())
+            .contextMenu { Button("Clear preset \(letter)", role: .destructive) { clearPreset(i) } }
+            .accessibilityLabel("Preset \(letter)")
+            .accessibilityAddTraits(on ? .isSelected : [])
+        } else if free == i {
+            Button { keepPreset(i, word: "Saved as preset \(letter)") } label: {
+                Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(R8.text.opacity(0.85))
+                    .frame(width: 26, height: 26)
+                    .overlay(Circle().strokeBorder(R8.text.opacity(0.4), lineWidth: 1))
+                    .frame(width: 36, height: 30).contentShape(Rectangle())
+            }
+            .buttonStyle(GlassPress())
+            .accessibilityLabel("Save these settings as preset \(letter)")
+        } else {
+            Circle().strokeBorder(R8.text.opacity(0.18), lineWidth: 1).frame(width: 26, height: 26).frame(width: 36, height: 30)
+                .accessibilityHidden(true)
+        }
+    }
+    /// the one word that saves the moved sliders into the preset in use; tapping the preset's letter goes back to it as saved
+    private var updatePill: some View {
+        let i = presetOn ?? 0, letter = PresetStore.letters[min(i, PresetStore.letters.count - 1)]
+        return Button { keepPreset(i, word: "Preset \(letter) updated") } label: {
+            Text("Update").font(.subheadline.weight(.semibold)).foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                .lineLimit(1).fixedSize()
+                .padding(.horizontal, 14).frame(height: 36).background(Capsule().fill(R8.accent))
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Update preset \(letter) with these settings")
+        .transition(.scale(scale: 0.6, anchor: .leading).combined(with: .opacity))
     }
 
     @ViewBuilder private var tabContent: some View {
@@ -691,6 +792,8 @@ struct SidewaysDrag: UIViewRepresentable {
 /// "the clear version"). The buttons live in a row under the picture, each saying what it does.
 struct FilmHeader: View {
     let film: Film
+    /// (10 Dec, Pulkit picked "Super 8 + Pro 160Ns" on the picture) the camera's name goes before the film's
+    var camera: String? = nil
 
     /// "Everyday snaps, fresh greens. In the spirit of Fujicolor C200" -> ("Everyday snaps, fresh greens.", "Fujicolor C200")
     static func split(_ about: String) -> (words: String, stock: String?) {
@@ -701,7 +804,9 @@ struct FilmHeader: View {
     var body: some View {
         let (words, stock) = Self.split(film.about)
         VStack(alignment: .leading, spacing: 3) {
-            Text(film.name.capitalized).font(.title2.weight(.semibold))
+            // (10 Dec) the name was written "Pro 160Ns" here and "Pro 160NS" on the sheet: the film's own capitals stay now
+            Text((camera.map { $0 + " + " } ?? "") + film.name.prefix(1).uppercased() + film.name.dropFirst())
+                .font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
             Text(words).font(.subheadline).foregroundStyle(R8.text.opacity(0.8))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             if let stock {

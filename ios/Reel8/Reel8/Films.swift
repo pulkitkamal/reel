@@ -228,6 +228,30 @@ struct Lab: Equatable, Codable {
     ]
 }
 
+/// (10 Dec, Pulkit: "save that as a preset for that sequence... (a) (b) (c)... edited and resaved") three presets for each
+/// camera and film pair: the sliders as they stood when saved. Kept by the pair's name ("super8.500T").
+enum PresetStore {
+    static let letters = ["A", "B", "C"]
+    static func load(_ key: String) -> [Look?] {
+        guard !key.isEmpty, let d = UserDefaults.standard.data(forKey: "presets." + key),
+              let l = try? JSONDecoder().decode([Look?].self, from: d), l.count == letters.count else { return letters.map { _ in nil } }
+        return l
+    }
+    static func save(_ l: [Look?], _ key: String) {
+        guard !key.isEmpty, let d = try? JSONEncoder().encode(l) else { return }
+        UserDefaults.standard.set(d, forKey: "presets." + key)
+    }
+    /// a look as a preset keeps it: the sliders only. Light leak and auto exposure are the camera's switches, not the look's;
+    /// and a part never touched reads the same as one put back to its start, so "changed" means a slider really moved.
+    static func norm(_ l: Look) -> Look {
+        var n = l
+        n.compare = false; n.leak = true; n.autoExposure = true
+        n.labOpt = n.lab
+        var le = n.lens; le.purpleOpt = le.purple; le.starOpt = le.star; le.prismOpt = le.prism; n.lensOpt = le
+        return n
+    }
+}
+
 /// A slider row, as on the web: its label, where it lives and what kind it is.
 struct Rul: Identifiable {
     enum Kind { case one, two, temp }

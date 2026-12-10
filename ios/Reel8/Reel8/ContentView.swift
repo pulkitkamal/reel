@@ -725,7 +725,7 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (4 Dec, Pulkit) the film's name sits on the foot of the picture while settings are open
                         if showMore {
-                            FilmHeader(film: film)
+                            FilmHeader(film: film, camera: camera.name)
                                 .shadow(color: .black.opacity(0.35), radius: 6)
                                 .padding(.top, 72)
                                 .background(                                // (4 Dec) one gentle, eased fade: no visible band where it starts
@@ -2199,7 +2199,8 @@ struct ContentView: View {
         let done: () -> Void = { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } }
         return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
                          shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
-                         recipeTitle: "\(camera.name) + \(film.name.prefix(1).uppercased() + film.name.dropFirst())", canUndo: !lookUndo.isEmpty, onUndo: { undoSetting() }, canRedo: !lookRedo.isEmpty, onRedo: { redoSetting() })
+                         recipeTitle: "\(camera.name) + \(film.name.prefix(1).uppercased() + film.name.dropFirst())", canUndo: !lookUndo.isEmpty, onUndo: { undoSetting() }, canRedo: !lookRedo.isEmpty, onRedo: { redoSetting() },
+                         presetKey: lookRecipeNow == nil ? "\(camID).\(film.id)" : "", say: { say($0) })
     }
     private var testSheetAction: (() -> Void)? {
         guard Self.oneMode else { return nil }
