@@ -251,6 +251,8 @@ struct ContentView: View {
             // Spacing (Pulkit, 3 Dec 14:06): 12 at the sides, 0 top and bottom, 12 picture to controls, 16 to the shutter row, 12 inside the picture
             VStack(spacing: 12) {
                 viewfinder
+                // (10 Dec, Pulkit's second layout) the live numbers in one row under the picture, off the picture itself
+                if readoutOn && !showMore && !developing { readoutNumbers.padding(.vertical, -3).transition(.opacity) }
                 Group {
                     if showMore {
                         // settings take the place of the buttons; the picture moves up and stays whole (3 Dec, Pulkit's idea)
@@ -603,6 +605,13 @@ struct ContentView: View {
                     }
                     .animation(.easeOut(duration: 0.2), value: dialShown)
                     .overlay(alignment: .top) { finderControls.padding(12) }         // 18 fps and the torch in the top corners
+                    // (10 Dec, Pulkit's drawing, the second of two; "build it") the film and camera, centred at the top between
+                    // the two corner numbers. Not while filming: the clip's timer has that place.
+                    .overlay(alignment: .top) {
+                        if readoutOn && !showMore && !developing && !recording {
+                            readoutTitle.frame(height: 16).padding(.top, 24).transition(.opacity)
+                        }
+                    }
                     // (7 Dec, Pulkit: "brightness and contrast nos ... on the screen all the time, faded on top left and right. c20, e-1")
                     // contrast on the left (its slide's side), light on the right, quiet white numbers
                     .overlay(alignment: .top) {
@@ -654,7 +663,7 @@ struct ContentView: View {
                         if !showMore && !developing && !recording {
                             // (6 Dec) one layout: in Pro the camera takes the label's place, a glass pill level with easy/pro
                             if Self.unified && Self.lookRing && !easy { camButton.padding(12).transition(.opacity) }
-                            else if readoutOn && !(Self.oneMode && sideOpen && !recording) { proReadout.frame(height: 44).padding(.leading, 18).padding(.top, 40).transition(.opacity) }   /* (10 Dec, Pulkit: "text overlapping") it sat on the corner contrast number: now under it */   // (6 Dec, Pulkit) centred on easy/pro's height
+                            else if readoutOn { EmptyView() }      // (10 Dec, Pulkit's second layout) the readout left this corner: the name is centred at the top, the numbers are in a row under the picture
                             else if !(Self.lookRing && easy) { filmLabel.padding(.leading, 16).padding(.top, 6).transition(.opacity) }   // (6 Dec, Pulkit) not in Easy
                         }
                     }
@@ -1416,6 +1425,40 @@ struct ContentView: View {
     /// (6 Dec, Pulkit: "things like Mina and the log profile... specifications like you get on zoom lenses, the pro
     /// cameras") Pro's readout on the picture, in small monospace capitals: the film and its stock, the camera; then the
     /// live numbers (frames a second, ISO, shutter, colour of the light, exposure), read once a second. Hold for the test sheet.
+    private var readoutTitle: some View {
+        let stock = film.id.lowercased() == film.name.lowercased() ? "" : " " + film.id
+        return Text((film.name + stock + " · " + camera.name).uppercased())
+            .font(.system(size: 10, weight: .semibold, design: .monospaced)).kerning(0.6)
+            .foregroundStyle(.white.opacity(0.7))
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .shadow(color: .black.opacity(0.9), radius: 1.2).shadow(color: .black.opacity(0.5), radius: 4)
+            .frame(maxWidth: 230)
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: 0.8) { makeTestSheet() }
+            .accessibilityLabel("\(film.name), \(camera.name)")
+    }
+    /// frames a second, ISO, shutter, colour of the light, exposure: read once a second, spread across the picture's width
+    private var readoutNumbers: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            let r = cam.readout
+            let ev = look.ev
+            let evText = abs(ev) < 0.05 ? "±0EV" : String(format: "%+.1fEV", ev)
+            let shutter = r.map { $0.shutter > 0 ? "1/\(Int((1 / $0.shutter).rounded()))" : "" } ?? ""
+            let items = ["\(fps)FPS", r.map { "ISO \($0.iso)" } ?? "", shutter, r.map { "\($0.kelvin)K" } ?? "", evText].filter { !$0.isEmpty }
+            HStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.offset) { i, t in
+                    if i > 0 { Spacer(minLength: 4) }
+                    Text(t)
+                }
+            }
+            .font(.system(size: 10, weight: .semibold, design: .monospaced)).kerning(0.6)
+            .foregroundStyle(R8.accent.opacity(0.6))
+            .lineLimit(1)
+            .padding(.horizontal, 28)
+            .frame(height: 14)
+        }
+        .accessibilityElement(children: .combine)
+    }
     private var proReadout: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let r = cam.readout
