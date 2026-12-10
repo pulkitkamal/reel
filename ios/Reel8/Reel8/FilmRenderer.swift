@@ -493,7 +493,7 @@ final class FilmRenderer {
         // (8 Dec, Pulkit's 16mm references measured: fine detail 0.32 of the mid detail, ours 0.42) 16mm's frame is drawn at
         // 900 on its short side (760 first: "too soft"), between Super 8's 520 and Sharp's 1080, so it comes out soft as a scan of 16mm does
         let cam16 = UserDefaults.standard.string(forKey: "cam") == "16mm"
-        let pShort = UserDefaults.standard.bool(forKey: "sharpPicture") ? (cam16 ? 1152 : 1080) : Int(WebData.s8PShort), a = geo(s).a
+        let pShort = UserDefaults.standard.bool(forKey: "sharpPicture") ? (cam16 ? 900 : 1080) : Int(WebData.s8PShort), a = geo(s).a
         let pw = a >= 1 ? Int((Float(pShort) * a).rounded()) : pShort, ph = a >= 1 ? pShort : Int((Float(pShort) / a).rounded())
         gpu.target("P2", pw, ph); gpu.target("PB", pw, ph)
         FG = (pw, ph, gpu.target("P", pw, ph))

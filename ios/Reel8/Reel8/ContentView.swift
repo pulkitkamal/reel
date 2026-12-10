@@ -1157,19 +1157,20 @@ struct ContentView: View {
         guard !recording, !developing, !testing, cam.renderer != nil else { return }
         selfTestRan = true; testing = true
         let wasCam = camera, wasRecipe = recipeNow
-        say("Self-test: 16mm chart, about 20 seconds")
+        let tc = ChartMeter.testCam                                // (11 Dec) which camera this build tests
+        say("Self-test: \(tc) chart")
         Task { @MainActor in
             func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
-            if camID != "16mm" { setCamera(Cameras.named("16mm")); await wait(1.5) }
+            if camID != tc { setCamera(Cameras.named(tc)); await wait(1.5) }
             let was16Film = filmIndex
             recipeNow = ""
             FilmRenderer.chartClean = true; FilmRenderer.quietLog = true
             let chart = TestChart.image()
             var out: [[String]] = []
             if cam.beginDevelop(chart) != nil { await wait(3); cam.endDevelop(); await wait(0.5) }   // a first pass nobody reads: the first film once came out a stop dark
-            for id in ChartMeter.stocks {
+            for id in ChartMeter.stocksFor(tc) {
                 if recording { break }                                 // filming has started: the test steps aside
-                guard camID == "16mm", let i = Films.index(of: id), Films.all[i].id == id else { out.append(["R8T \(id) not in the film list"]); continue }
+                guard camID == tc, let i = Films.index(of: id), Films.all[i].id == id else { out.append(["R8T \(id) not in the film list"]); continue }
                 filmIndex = i
                 await wait(0.9)
                 guard cam.beginDevelop(chart) != nil else { out.append(["R8T \(id) could not open the chart"]); continue }
@@ -1180,7 +1181,7 @@ struct ContentView: View {
                 for l in out.last ?? [] { print(l) }
             }
             // the glow round lights on 500T: the white block taken as a light 4 times white (day), then 16 times (dark room)
-            if !recording, camID == "16mm", let i = Films.index(of: "500T") {
+            if !recording, tc == "16mm", camID == tc, let i = Films.index(of: "500T") {
                 filmIndex = i
                 await wait(0.9)
                 if cam.beginDevelop(chart) != nil {
@@ -1197,7 +1198,7 @@ struct ContentView: View {
             }
             FilmRenderer.chartClean = false
             // (10 Dec, lens and camera steps) the camera card on 500T with everything the camera does left on: 16 frames
-            if !recording, camID == "16mm", let i = Films.index(of: "500T") {
+            if !recording, camID == tc, let i = Films.index(of: "500T") {
                 filmIndex = i
                 await wait(0.9)
                 FilmRenderer.testNoAE = true
@@ -1225,7 +1226,7 @@ struct ContentView: View {
                 FilmRenderer.testNoAE = false
             }
             // speed on the live camera: with the 16mm light pass, then without it
-            if !recording, camID == "16mm" {
+            if !recording, camID == tc {
                 await wait(6.5); let on = FilmRenderer.lastSpeed
                 FilmRenderer.testOff = "s"; await wait(6.5); let off = FilmRenderer.lastSpeed
                 FilmRenderer.testOff = ""
