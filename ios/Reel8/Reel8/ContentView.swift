@@ -1789,10 +1789,12 @@ struct ContentView: View {
                         }
                         if qolOn { screenLockPill }
                     }
-                    .transition(.opacity)
-                    settingsGear.morph("flash", sideNS).transition(.opacity)
+                    // (10 Dec, Pulkit: "there's no animation") the buttons grow out of the corner the folded button sits in and
+                    // draw back into it, on the spring the open and close already use; the folded button swells into More
+                    .transition(.scale(scale: 0.15, anchor: .bottomLeading).combined(with: .opacity))
+                    settingsGear.morph("flash", sideNS).transition(.scale(scale: 0.6, anchor: .leading).combined(with: .opacity))
                 } else {
-                    sideFolded.morph("flash", sideNS).transition(.opacity)
+                    sideFolded.morph("flash", sideNS).transition(.scale(scale: 0.6, anchor: .leading).combined(with: .opacity))
                 }
             }
             }
@@ -1812,7 +1814,7 @@ struct ContentView: View {
                 Text("More").font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(R8.text)
-            .frame(width: Self.sideWide, height: R8.round)       // (10 Dec) as wide as the two columns, like the pill above it
+            .frame(width: 80, height: R8.round)       // (10 Dec, his screenshot: "(more) clashes with the pill") at the two columns' width it touched the zoom pill; 80 leaves the same air as between the other buttons
             .barGlass(Capsule())
             .contentShape(Capsule())
         }
