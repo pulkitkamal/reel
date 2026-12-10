@@ -375,16 +375,23 @@ struct ShutterOrb: View {
                        with: .conicGradient(ring, center: CGPoint(x: w / 2, y: h / 2), angle: .radians(t * 0.25)), lineWidth: 1.2)
             // (10 Dec, Pulkit: "i want to see dispersion on the edges") light split into its colours where it leaves the
             // glass: red outermost, then green, then blue, each a hair further in, lit on two arcs that sway slowly
-            let arcs: [(SIMD3<Double>, Double)] = [(.init(1.0, 0.22, 0.18), 1.6), (.init(0.45, 1.0, 0.40), 3.0), (.init(0.25, 0.50, 1.0), 4.4)]
+            // (10 Dec, Pulkit: "dispersion is too faint") twice as wide, full strength, spread further apart, lit over more
+            // of the edge, and each colour with a soft bloom under its sharp line
+            let arcs: [(SIMD3<Double>, Double)] = [(.init(1.0, 0.16, 0.12), 1.5), (.init(1.0, 0.85, 0.10), 3.4), (.init(0.20, 1.0, 0.45), 5.3), (.init(0.20, 0.45, 1.0), 7.2)]
             var g = ctx
             g.blendMode = .plusLighter
+            let centre = CGPoint(x: w / 2, y: h / 2), turn = Angle.radians(2.2 + 0.35 * sin(t * 0.21))
             for (c, inset) in arcs {
-                let lit = Gradient(stops: [.init(color: colour(c, 0), location: 0), .init(color: colour(c, 0.8), location: 0.12),
-                                           .init(color: colour(c, 0), location: 0.30), .init(color: colour(c, 0), location: 0.50),
-                                           .init(color: colour(c, 0.55), location: 0.64), .init(color: colour(c, 0), location: 0.80),
-                                           .init(color: colour(c, 0), location: 1)])
-                g.stroke(Path(ellipseIn: CGRect(x: inset, y: inset, width: w - inset * 2, height: h - inset * 2)),
-                         with: .conicGradient(lit, center: CGPoint(x: w / 2, y: h / 2), angle: .radians(2.2 + 0.35 * sin(t * 0.21))), lineWidth: 1.6)
+                func lit(_ a: Double) -> Gradient {
+                    Gradient(stops: [.init(color: colour(c, 0), location: 0), .init(color: colour(c, a), location: 0.10),
+                                     .init(color: colour(c, a), location: 0.24), .init(color: colour(c, 0), location: 0.40),
+                                     .init(color: colour(c, 0), location: 0.50), .init(color: colour(c, a * 0.8), location: 0.62),
+                                     .init(color: colour(c, a * 0.8), location: 0.72), .init(color: colour(c, 0), location: 0.86),
+                                     .init(color: colour(c, 0), location: 1)])
+                }
+                let edge = Path(ellipseIn: CGRect(x: inset, y: inset, width: w - inset * 2, height: h - inset * 2))
+                g.stroke(edge, with: .conicGradient(lit(0.35), center: centre, angle: turn), lineWidth: 5.5)      // the bloom
+                g.stroke(edge, with: .conicGradient(lit(1), center: centre, angle: turn), lineWidth: 2.2)         // the line
             }
         }
     }
