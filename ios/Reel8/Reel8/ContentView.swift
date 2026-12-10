@@ -151,7 +151,6 @@ struct ContentView: View {
     @State private var lutImporting = false
     @State private var luts: [UserLut] = ContentView.lutsOn ? LutStore.all() : []
     @AppStorage("lutNow") private var lutNow = ""
-    @AppStorage("grainDarkAB") private var grainDarkAB = 0          // (10 Dec) the second blind grain test's switch
     @AppStorage("lutAmt") private var lutAmt: Double = 1
     @AppStorage("lutFlat") private var lutFlat = false
     @AppStorage("lutRightsSeen") private var lutRightsSeen = false
@@ -615,27 +614,7 @@ struct ContentView: View {
                     // (10 Dec, Pulkit: "remove the text from top that says reel 8 - filter name") the name is no longer on the picture;
                     // the film and camera rows under it already say both
                     // (10 Dec) the first blind grain test's A/B switch stood here; he picked B (grain inside the film)
-                    // (10 Dec, Pulkit: "let's do A/B on this as well") the second test: B as it is, against B with grain in the
-                    // dark areas. A test switch, to come out after the test.
-                    .overlay(alignment: .top) {
-                        if !showMore && !recording {
-                            HStack(spacing: 0) {
-                                ForEach(0..<2, id: \.self) { k in
-                                    Button { grainDarkAB = k; tick() } label: {
-                                        Text(k == 0 ? "A" : "B").font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(grainDarkAB == k ? R8.accent : R8.text.opacity(0.7))
-                                            .frame(width: 44, height: 36)
-                                            .background { if grainDarkAB == k { LensOnly().padding(3) } }
-                                            .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(k == 0 ? "Grain A" : "Grain B")
-                                }
-                            }
-                            .barGlass(Capsule())
-                            .padding(.top, 12)
-                        }
-                    }
+                    // (10 Dec) the second blind test (grain in the dark areas) stood here too: he chose the one without it
                     // (7 Dec, Pulkit: "brightness and contrast nos ... on the screen all the time, faded on top left and right. c20, e-1")
                     // contrast on the left (its slide's side), light on the right, quiet white numbers
                     .overlay(alignment: .top) {

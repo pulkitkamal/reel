@@ -787,7 +787,9 @@ final class FilmRenderer {
         // and kept, "grainDarkMap"): Super 8 gets the most, as its film was reversal film; the others a little over half.
         // Carried in uLab7.w's hundreds, in tenths (web_film.msl).
         let udG = UserDefaults.standard
-        let darkOn = udG.bool(forKey: "grainInside") && udG.integer(forKey: "grainDarkAB") == udG.integer(forKey: "grainDarkMap")
+        // (10 Dec, Pulkit, blind: "I am inclined towards b grain") B was the letter without the dark grain, so it stays off.
+        // "grainDark" turns it on (nothing in the app sets it yet): kept for a shadow-grain setting, should he want one.
+        let darkOn = udG.bool(forKey: "grainInside") && udG.bool(forKey: "grainDark")
         let darkGrain: Float = darkOn ? (UserDefaults.standard.string(forKey: "cam") == "super8" ? 1100 : 600) : 0
         let g16On = (is16 || gKind == 3) && grain16Tex != nil && !(is16 && (gKind == 1 || gKind == 2))
         U["uGrain16"] = .tex(10)
