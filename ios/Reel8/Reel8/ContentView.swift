@@ -1773,7 +1773,7 @@ struct ContentView: View {
             R8MorphGroup(spacing: 8) {
             VStack(alignment: Self.sideInner, spacing: 8) {
                 // (10 Dec, Pulkit's drawing: "can the icons open in a grid? Make sure the icons don't overlap with anything")
-                // two columns above the camera-settings button, which stays where it is and closes them again. The buttons
+                // two columns above the camera-settings button. The buttons
                 // that stretch into a word (shape, film speed) are in the right column, so they grow into free picture.
                 if sideOpen && !recording {
                     VStack(alignment: .leading, spacing: 8) {
@@ -1781,15 +1781,18 @@ struct ContentView: View {
                         HStack(spacing: 8) { aeLockButton; fpsButton }
                         HStack(spacing: 8) { timerButton; if qolOn { focusButton } }
                         if qolOn { HStack(spacing: 8) { steadyButton; screenLockButton } }
-                        if flashOpen && cam.hasLight { torchButton.morph("torch", sideNS) }       // its three choices lie along the row
-                        else { HStack(spacing: 8) { torchButton.morph("torch", sideNS); settingsGear.morph("more", sideNS) } }   // (10 Dec, his recording: the pill was blank) inside the glass group a button must carry its glass on itself, or the glass is drawn over its icon and word
+                        torchButton.morph("torch", sideNS)            // its three choices lie along the row
                     }
-                    .transition(.opacity)                    // (10 Dec, Pulkit: "the setting buttons now have a dark bg") as it was: with a scale on the group the glass lost the picture behind it
+                    .transition(.opacity)                    // as it was: with a scale on the group the glass lost the picture behind it
+                    // (10 Dec, Pulkit: "more should replace the bottom most pill. why have one more pill for that?") the
+                    // camera-settings button itself turns into More while the grid is open; the grid folds away by itself
+                    settingsGear.morph("flash", sideNS).transition(.opacity)
+                } else {
+                    sideFolded.morph("flash", sideNS).transition(.opacity)
                 }
-                sideFolded.morph("flash", sideNS)
             }
             }
-            .simultaneousGesture(TapGesture().onEnded { if Date().timeIntervalSince(sideClosedAt) > 0.4 { sideWake() } })
+            .simultaneousGesture(TapGesture().onEnded { sideWake() })
             .onAppear { sideWake() }
             .padding(12).transition(.opacity)
         }
@@ -1815,14 +1818,10 @@ struct ContentView: View {
         .accessibilityHint("Saving, grid, sound, selfies and more")
     }
     private var sideFolded: some View {
-        Button {
-            // (10 Dec) it stays in place: a tap opens the buttons, a tap while they are open puts them away
-            if sideOpen && !recording {
-                sideClosedAt = Date(); sideTimer?.cancel(); tick()
-                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { sideOpen = false; flashOpen = false }
-            } else { sideWake() }
-        } label: {
-            Image(systemName: "camera.aperture").font(R8.iconFont).foregroundStyle(cam.torch || (sideOpen && !recording) ? R8.accent : R8.text)
+        // (10 Dec, Pulkit: "i have to double tap the icon to get it to work") it only opens now. As an open-and-close
+        // switch, one tap reached it twice (the button and the group's own tap), opening and closing in the same touch.
+        Button { sideWake()         } label: {
+            Image(systemName: "camera.aperture").font(R8.iconFont).foregroundStyle(cam.torch ? R8.accent : R8.text)
                 .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
                 .frame(width: R8.round, height: R8.round)
                 .barGlass(Circle())
