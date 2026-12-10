@@ -1776,16 +1776,20 @@ struct ContentView: View {
                 // two columns above the camera-settings button. The buttons
                 // that stretch into a word (shape, film speed) are in the right column, so they grow into free picture.
                 if sideOpen && !recording {
+                    // (10 Dec, Pulkit's second drawing, "i want it like this"; "you can add an extra pill on top") round buttons
+                    // in two columns; the flash's three choices always in sight, standing in the right column beside three
+                    // rows; then pills as wide as both columns: lock the screen, and More. The two that stretch into a
+                    // word (film speed, shape) are in the right column, so they grow into free picture.
                     VStack(alignment: .leading, spacing: 8) {
+                        if qolOn { HStack(spacing: 8) { focusButton; fpsButton } } else { fpsButton }
                         HStack(spacing: 8) { lightButton; if Self.lookRing { shapeButton.morph("shape", sideNS) } }
-                        HStack(spacing: 8) { aeLockButton; fpsButton }
-                        HStack(spacing: 8) { timerButton; if qolOn { focusButton } }
-                        if qolOn { HStack(spacing: 8) { steadyButton; screenLockButton } }
-                        torchButton.morph("torch", sideNS)            // its three choices lie along the row
+                        HStack(alignment: .top, spacing: 8) {
+                            VStack(spacing: 8) { aeLockButton; timerButton; if qolOn { steadyButton } }
+                            torchColumn(rows: qolOn ? 3 : 2)
+                        }
+                        if qolOn { screenLockPill }
                     }
-                    .transition(.opacity)                    // as it was: with a scale on the group the glass lost the picture behind it
-                    // (10 Dec, Pulkit: "more should replace the bottom most pill. why have one more pill for that?") the
-                    // camera-settings button itself turns into More while the grid is open; the grid folds away by itself
+                    .transition(.opacity)
                     settingsGear.morph("flash", sideNS).transition(.opacity)
                 } else {
                     sideFolded.morph("flash", sideNS).transition(.opacity)
@@ -1808,14 +1812,57 @@ struct ContentView: View {
                 Text("More").font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(R8.text)
-            .padding(.leading, 12).padding(.trailing, 15)
-            .frame(height: R8.round)
+            .frame(width: Self.sideWide, height: R8.round)       // (10 Dec) as wide as the two columns, like the pill above it
             .barGlass(Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel("More settings")
         .accessibilityHint("Saving, grid, sound, selfies and more")
+    }
+    /// (10 Dec, Pulkit's drawing: "3 flash icons") off, auto and on, always in sight in one tall pill: one tap, no opening
+    private func torchColumn(rows: Int) -> some View {
+        let h = CGFloat(rows) * R8.round + CGFloat(rows - 1) * 8
+        return VStack(spacing: 0) {
+            ForEach(0..<3, id: \.self) { m in
+                let on = flashMode == m
+                Button {
+                    guard cam.hasLight else { say("No flash on the front camera"); return }
+                    flashMode = m; cam.setTorch(m == 2); tick()
+                } label: {
+                    Image(systemName: ["bolt.slash.fill", "bolt.badge.automatic.fill", "bolt.fill"][m]).font(R8.iconFont)
+                        .foregroundStyle(on ? (m == 2 ? R8.accent : R8.text) : R8.text.opacity(0.35))
+                        .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
+                        .frame(width: R8.round, height: h / 3)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(GlassPress())
+                .accessibilityLabel(["Flash off", "Flash auto", "Flash on"][m])
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .frame(width: R8.round, height: h)
+        .barGlass(Capsule())
+        .opacity(cam.hasLight ? 1 : 0.5)
+    }
+    /// the two columns' full width: two round buttons and the gap between them
+    private static let sideWide: CGFloat = 2 * R8.round + 8
+    private var screenLockPill: some View {
+        Button {
+            screenLocked = true; lockHint = true; tick()
+            say("Screen locked. Hold the screen to open it")
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "lock.iphone").font(R8.iconFont)
+                Text("Lock").font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(R8.text)
+            .frame(width: Self.sideWide, height: R8.round)
+            .barGlass(Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Lock the screen")
     }
     private var sideFolded: some View {
         // (10 Dec, Pulkit: "i have to double tap the icon to get it to work") it only opens now. As an open-and-close
