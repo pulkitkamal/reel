@@ -775,11 +775,12 @@ struct FinderActions: View {
     @Binding var look: Look
     /// what Reset goes back to: the camera as it comes (nil: every effect to zero)
     var fresh: (() -> Look)? = nil
+    var onReset: () -> Void = {}       // (10 Dec, Pulkit: "pressing reset should have a toast of confirmation")
     var onDone: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
-            Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = fresh?() ?? look.resetEffects() }; Haptics.reset() } label: {
+            Button { withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = fresh?() ?? look.resetEffects() }; Haptics.reset(); onReset() } label: {
                 Image(systemName: "arrow.counterclockwise").foregroundStyle(R8.text)
                     .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
             }

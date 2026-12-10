@@ -184,6 +184,10 @@ struct ContentView: View {
     @State private var flash = false
     // (4 Dec) developing a photo brought in from the library: it sits where the camera's picture was
     @State private var developing = false
+    /// (10 Dec, Pulkit: "clicking tick saves, but it keeps saving if I keep pressing it") this version of the photo is
+    /// already in Gallery; any change (film, camera, a slider, another photo) makes it saveable again
+    @State private var developSaved = false
+    @State private var developSaving = false
     @State private var developRatio: CGFloat = 4.0 / 3.0
     @State private var showRecipes = false        // saved looks (4 Dec)
     @State private var gotRecipe: Recipe?         // a recipe that came in by link, waiting for a yes
@@ -312,7 +316,8 @@ struct ContentView: View {
             if !on { focusOpen = false; focusManual = false; cam.setManualFocus(nil); screenLocked = false }
             if !recording { cam.reconfigure() }               // Steady follows the switch
         }
-        .onChange(of: camID) { _, _ in focusManual = false }        // a new camera focuses by itself again
+        .onChange(of: camID) { _, _ in focusManual = false; developSaved = false }        // a new camera focuses by itself again
+        .onChange(of: developing) { _, _ in developSaved = false; developSaving = false }
         .onChange(of: cam.front) { _, _ in focusManual = false }
         // (5 Dec, Pulkit: "go back by swiping... or the shots can open as a card") Shots is a card now: pull it down to close
         .sheet(isPresented: $showShots) {
@@ -320,6 +325,7 @@ struct ContentView: View {
                 // (4 Dec) bring in your own photo: it takes the camera's place, to be developed with any film and every slider
                 guard !recording, let r = cam.beginDevelop(photo) else { done(false); return }
                 developRatio = r
+                developSaved = false
                 done(true)
                 showShots = false
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { developing = true }
@@ -418,7 +424,7 @@ struct ContentView: View {
             print("Reel8 now: camera \(camID), film \(film.id) (\(film.name)), look \(lookRecipeNow?.name ?? "none"), values \(RecipeCode.values(look).sorted { $0.key < $1.key })")   // (8 Dec) what is on, for turning Pulkit's changes into defaults
         }
         .onChange(of: look) { _, l in
-            push()
+            push(); developSaved = false
             // saved once the change settles, not on every slider step (that was making the app stutter)
             saveTask?.cancel()
             saveTask = Task { @MainActor in
@@ -431,6 +437,7 @@ struct ContentView: View {
         .onChange(of: look.autoExposure) { _, on in cam.setAutoExposure(on) }
         .onChange(of: filmIndex) { _, i in
             HitchWatch.shared.tag = "film change to " + Films.all[i].id
+            developSaved = false
             moveMinaColour()
             push(); UserDefaults.standard.set(i, forKey: "film"); UserDefaults.standard.set(Films.all[i].id, forKey: "filmID"); cam.showFilm(i)
             filmFade = 0.4; withAnimation(.easeOut(duration: 0.35)) { filmFade = 0 }     // the new film's look fades in
@@ -740,6 +747,7 @@ struct ContentView: View {
                         if showMore {
                             FinderActions(look: $look,
                                           fresh: { camera.vals == nil ? look.resetEffects() : CameraStore.fresh(camera, base: look, films: favs, film: film.id).look },
+                                          onReset: { developSaved = false; say("Settings reset. Undo brings them back.") },
                                           onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
                                 .padding(.trailing, 14).padding(.bottom, 16)
                                 .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
@@ -1933,12 +1941,18 @@ struct ContentView: View {
             .buttonStyle(GlassPress())
             .accessibilityLabel("Close your photo and go back to the camera")
             Button {
+                guard !developSaving else { return }
+                guard !developSaved else { tick(); say("Already saved. Change something to save a new version."); return }
                 Haptics.shutter(); fxPulse += 1
                 let name = film.name
-                cam.renderer?.takePhoto { img in
+                guard let r = cam.renderer else { say("Could not save the photo."); return }
+                developSaving = true
+                r.takePhoto { img in
                     DispatchQueue.main.async {
+                        developSaving = false
                         guard let img else { say("Could not save the photo."); return }
                         shots.addPhoto(img, film: name)
+                        developSaved = true
                         say("Saved to Gallery in \(name.capitalized)")
                     }
                 }
@@ -3704,7 +3718,7 @@ struct ContentView: View {
             HStack {
                 Text(Self.looksOn ? lookNowName + (lookEdited ? " · edited" : "") : "\(camera.name) · \(film.name)").font(.headline)   // (8 Dec) the look stays on when you change it; looks off: the camera and film you are on
                 Spacer()
-                Button("Reset") { resetTweaks(); tick() }
+                Button("Reset") { resetTweaks(); tick(); if !recording { say("Settings reset") } }
                 .font(.subheadline.weight(.medium)).foregroundStyle(R8.accent).disabled(recording)
                 Button { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showTweak = false }; tick() } label: {
                     Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
