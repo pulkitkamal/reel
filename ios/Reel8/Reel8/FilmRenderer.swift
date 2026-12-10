@@ -694,6 +694,9 @@ final class FilmRenderer {
             if now - realLogT > 2000, !Self.quietLog { realLogT = now; print(String(format: "Reel8 light: camera %.3f  film %.3f  day %.2f  exp %.2f", camGain, exp2(filmLog), day, ex) + (UserDefaults.standard.bool(forKey: "grainInside") ? "  grain IN" : "  grain TOP") + "  dmap \(UserDefaults.standard.integer(forKey: "grainDarkMap"))") }
             #endif
         }
+        // (10 Dec, self-test) the same chart read 0.006 darker from one run to the next: the glow round bright things is
+        // set by how dark the room is, as the camera sees it. For the chart it is held at daylight so runs agree.
+        if Self.chartClean { real = ["uReal": .f(1), "uRealDay": .f(1), "uRealExp": .f(1)] }
         let hv: [String: WebGPU.V] = ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uArea": .f(H0["area"]!), "uBn": .f(H0["night"]!), "uBd": .f(H0["day"]!), "uEmax": .f(1)]
         _ = gpu.use("hotw", hv.merging(real) { $1 })
         gpu.draw(HC)
