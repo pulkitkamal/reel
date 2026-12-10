@@ -1209,9 +1209,27 @@ struct ContentView: View {
                         await wait(0.2)
                     }
                     out.append(ChartMeter.cameraLines(frames)); print(out.last![0])
+                    // what lifts the grey: the card's centre with one thing held off at a time
+                    var lift = "R8C lift"
+                    for off in ["", "v", "d", "b", "m", "w", "vdbmw"] {
+                        FilmRenderer.testOff = off
+                        await wait(1.2)
+                        var c: Float = 0, n: Float = 0
+                        for _ in 0..<4 { if let g = await cam.renderer?.grab(), let px = ChartMeter.pixels(g) { c += ChartMeter.cameraFrame(px)[0]; n += 1 }; await wait(0.15) }
+                        lift += " \(off.isEmpty ? "all" : off) \(Int((c / max(1, n) * 1000).rounded()))"
+                    }
+                    FilmRenderer.testOff = ""
+                    out.append([lift]); print(lift)
                     cam.endDevelop()
                 }
                 FilmRenderer.testNoAE = false
+            }
+            // speed on the live camera: with the 16mm light pass, then without it
+            if !recording, camID == "16mm" {
+                await wait(6.5); let on = FilmRenderer.lastSpeed
+                FilmRenderer.testOff = "s"; await wait(6.5); let off = FilmRenderer.lastSpeed
+                FilmRenderer.testOff = ""
+                out.append(["R8S with \(on) | without \(off)"]); print(out.last![0])
             }
             filmIndex = was16Film; recipeNow = wasRecipe
             await wait(0.3)

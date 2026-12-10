@@ -63,6 +63,8 @@ final class FilmRenderer {
     static var chartDay: Float = 1                    // (10 Dec) the self-test's chart: 1 daylight, 0 a dark room (the glow round lights differs)
     static var chartGlow: Float = 0                   // (10 Dec) the self-test's chart: how far over white its lights are taken (0: left at white)
     static var testNoAE = false                       // (10 Dec) the self-test's camera card: the exposure lag held off
+    static var lastSpeed = ""                         // (10 Dec) the newest speed reading, for the self-test
+    static var testOff = ""                           // (10 Dec) self-test: letters of things held off (v corners, d mist, b bloom, m dust, w wobble, s the 16mm light pass)
     static var quietLog = false                       // (10 Dec) the self-test's lines are not pushed away by the light log
     private var ref16On = false                       // (10 Dec) 16mm is reading a reference table (web_film.msl, uLab5.w = 3)
     private func table(_ k: String) -> MTLTexture? {
@@ -244,6 +246,10 @@ final class FilmRenderer {
         // chart the flicker too
         // and the brightness and contrast sliders are read as at rest, so a run does not depend on where they were left
         if Self.chartClean || Self.testNoAE { s.ae = false; s.ev = 0; s.con = 0 }
+        if !Self.testOff.isEmpty {
+            if Self.testOff.contains("v") { s.vigAmt = 0 }; if Self.testOff.contains("d") { s.diffAmt = 0 }; if Self.testOff.contains("b") { s.bloomAmt = 0 }
+            if Self.testOff.contains("m") { s.dmgAmt = 0 }; if Self.testOff.contains("w") { s.weaveAmt = 0 }
+        }
         if Self.chartClean { s.breathAmt = 0 }
         if Self.chartClean { s.vigAmt = 0; s.diffAmt = 0; s.bloomAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.smAmt = 0; s.lens.bend = 0; s.lens.fringe = 0; s.lens.soft = 0; s.lens.purple = 0 }   // (10 Dec) the lens too: its red edge was being read as glow
         return s
@@ -603,7 +609,7 @@ final class FilmRenderer {
         // (10 Dec, glow round lights) the same pass now carries the glow. A spot at the very top of the camera's range is
         // taken as a light brighter than white (4 times by day, 16 in a dark room), and the light is spread a little
         // further in two faint warm tails. On the chart the lights are left at white unless the self-test asks (chartGlow).
-        if ref16On, gpu.has("s16lin"), gpu.has("s16mix") {
+        if ref16On, !Self.testOff.contains("s"), gpu.has("s16lin"), gpu.has("s16mix") {
             let SA = gpu.target("S16la", pw, ph, true), SB = gpu.target("S16lb", pw, ph, true), SC = gpu.target("S16o", pw, ph), asp = fpw / fph
             let hw = max(16, pw / 2), hh = max(16, ph / 2)
             let TA = gpu.target("S16ta", hw, hh, true), TB = gpu.target("S16tb", hw, hh, true), TC = gpu.target("S16tc", hw, hh, true)
@@ -1246,6 +1252,8 @@ final class FilmRenderer {
                     if self.perfT > 0 && FilmRenderer.speedLog { let el = t0 - self.perfT, busy = (self.perfIn + self.perfPre + self.perfGpu) / (el * 10)
                     print(String(format: "Reel8 speed: camera %.0f/s, film %.1f/s | chip busy %.0f%% | per film frame: extra camera pictures %.1f ms (%ld), develop %.1f ms, film pass + screen %.1f ms | %ldx%ld | video thread %.1f ms per camera picture | heat %@",
                                  Double(self.perfCam) / el, Double(self.perfN) / el, busy, self.perfIn / Double(max(1, self.perfN)), self.perfInN, self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h, self.perfCpu / Double(max(1, self.perfCam)), ["normal", "warm", "hot (slowed)", "very hot (slowed a lot)"][ProcessInfo.processInfo.thermalState.rawValue] as NSString)) }
+                    if self.perfT > 0 { let el2 = t0 - self.perfT, n2 = Double(max(1, self.perfN))      // (10 Dec) kept for the self-test to read
+                        FilmRenderer.lastSpeed = String(format: "film %.1f/s busy %.0f%% develop %.1f pass %.1f", Double(self.perfN) / el2, (self.perfIn + self.perfPre + self.perfGpu) / (el2 * 10), self.perfPre / n2, self.perfGpu / n2) }
                     self.perfT = t0; self.perfGpu = 0; self.perfPre = 0; self.perfN = 0; self.perfIn = 0; self.perfInN = 0; self.perfCam = 0; self.perfCpu = 0
                 }
             }
