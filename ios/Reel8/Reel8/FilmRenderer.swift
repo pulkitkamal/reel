@@ -488,8 +488,16 @@ final class FilmRenderer {
     }
 
     // ---------------------------------------------------------------- develop: the web's develop() for film
-    private func develop(now: Double, s: S, cb firstCB: MTLCommandBuffer, keep: (CVMetalTexture?, CVMetalTexture?), time: CMTime) {
+    private func develop(now: Double, s s0: S, cb firstCB: MTLCommandBuffer, keep: (CVMetalTexture?, CVMetalTexture?), time: CMTime) {
         guard let fg = FG else { firstCB.commit(); return }
+        // (10 Dec, Pulkit: an Eterna LUT over LomoChrome Purple "didn't get read well"; "yes" to a LUT working alone) with
+        // the user's LUT on, the film gives no colour of its own: a plain film and a plain table (sf_plain.png hands the
+        // camera's picture through unchanged), so the LUT further down meets a clean picture. Grain, glow, fade, the frame
+        // and the sliders still work.
+        var s = s0
+        let lutAlone = ContentView.lutsOn && previewRecipe == nil && !(UserDefaults.standard.string(forKey: "lutNow") ?? "").isEmpty
+            && FileManager.default.fileExists(atPath: LutStore.file(UserDefaults.standard.string(forKey: "lutNow") ?? "").path) && table("plain") != nil
+        if lutAlone { s.stock = "P400"; s.lab.print = 0; s.lab.cross = 0 }
         var cb = firstCB
         let pw = fg.pw, ph = fg.ph, Pt = fg.Pt
         let f0 = WebData.filters[s.filter], f = [f0[0] * s.cmy[0], f0[1] * s.cmy[1], f0[2] * s.cmy[2]]
@@ -514,6 +522,7 @@ final class FilmRenderer {
             ch = PhoneFilms.plain
             lt = t
         }
+        if lutAlone { lt = table("plain"); ch = PhoneFilms.plain }
         let fpw = Float(pw), fph = Float(ph)
         func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
             gpu.bind(0, src.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v(dir), "uThr": .f(thr)]); gpu.draw(dst)
