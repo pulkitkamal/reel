@@ -501,18 +501,10 @@ struct ContentView: View {
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
                 // (5 Dec) the Films button became the plus on the film row, and the film speed moved to settings: only the light is here
-                // (10 Dec, Pulkit: "I want setting revamped with separate icon") Settings, top right of the picture (his mockup
-                // pick pending: A top right, B top left, C bottom row). Under the corner numbers when those are on.
-                if !recording && !developing && !showMore {
-                    Button { tick(); showAppSettings = true } label: {
-                        Image(systemName: "gearshape").font(R8.iconFont).foregroundStyle(R8.text)
-                            .frame(width: 44, height: 44).containerGlass(Circle())
-                    }
-                    .buttonStyle(GlassPress())
-                    .accessibilityLabel("Settings")
-                    .padding(.top, readoutOn ? 30 : 0)
-                    .transition(.opacity)
-                } else { Color.clear.frame(width: 44, height: 44) }        // keeps the timer centred
+                // (10 Dec, Pulkit: "this acts as a quick setting and deeper turns into a deeper setting icon") Settings has no
+                // button of its own up here: the camera-settings button at the picture's foot opens the quick ones, and turns
+                // into the Settings button while they are open
+                Color.clear.frame(width: 44, height: 44)        // keeps the timer centred
             }
         }
     }
@@ -1772,7 +1764,8 @@ struct ContentView: View {
                 if sideOpen && !recording {
                     VStack(alignment: Self.sideInner, spacing: 8) {
                         if Self.lookRing { shapeButton.morph("shape", sideNS) }            // (6 Dec, Pulkit) the shape stands above the film speed
-                        quickControls; torchButton.morph("flash", sideNS)
+                        quickControls; torchButton.morph("torch", sideNS)
+                        settingsGear.morph("flash", sideNS)          // (10 Dec) the folded button's own place: it turns into Settings
                     }
                     .transition(.opacity)                    // (7 Dec) the glass itself grows out of the folded button
                 } else {
@@ -1784,6 +1777,19 @@ struct ContentView: View {
             .onAppear { sideWake() }
             .padding(12).transition(.opacity)
         }
+    }
+    /// (10 Dec, Pulkit) quick settings open: the button they came out of is now the way to every app setting
+    private var settingsGear: some View {
+        Button { tick(); showAppSettings = true } label: {
+            Image(systemName: "gearshape").font(R8.iconFont).foregroundStyle(R8.text)
+                .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
+                .frame(width: R8.round, height: R8.round)
+                .barGlass(Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Settings")
+        .accessibilityHint("Saving, grid, sound, selfies and more")
     }
     private var sideFolded: some View {
         Button { sideWake() } label: {
@@ -4450,6 +4456,10 @@ struct ContentView: View {
     /// (5 Dec) tap the picture to focus and set the exposure there, as every camera does
     private func focusTap(_ p: CGPoint) {
         guard !developing, !showMore, !switching else { return }
+        // (10 Dec, Pulkit: "pressing setting doesn't register and it triggers tap to focus") a tap that lands on the folded
+        // camera-settings button but reaches the picture opens the buttons; it never focuses under them
+        let onSide = Self.oneMode ? p.x < 0.2 : p.x > 0.8
+        if !sideOpen, !recording, onSide, p.y > 0.88 { sideWake(); return }
         // (8 Dec, QoL) tap the square while it shows: focus and brightness lock there, "Locked" stays until the next tap
         if let f = focusAt, !focusLocked, hypot(f.x - p.x, (f.y - p.y) * 1.3) < 0.09 {
             cam.lockFocus(at: f); Haptics.notch()
