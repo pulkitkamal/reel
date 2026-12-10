@@ -651,7 +651,7 @@ final class FilmRenderer {
             blur(SA, TA, [d3, 0]); blur(TA, TB, [0, d3 * asp])            // TB: 4.5 dots, at half size
             blur(TB, TA, [d4, 0]); blur(TA, TC, [0, d4 * asp])            // TC: 13 dots
             gpu.bind(0, Ps.tex); gpu.bind(1, SA.tex); gpu.bind(2, TB.tex); gpu.bind(3, TC.tex)
-            _ = gpu.use("s16mix", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uK": .f(0.25)]); gpu.draw(SC)
+            _ = gpu.use("s16mix", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uK": .f(ref8On ? 0.40 : 0.25)]); gpu.draw(SC)   // (11 Dec) Super 8: at a quarter its bars read 57/48/42 against the reference's 43/28/25
             Ps = SC
         }
         // (10 Dec, Pulkit: old, dirty, aged glass; "factually correct") web_glass.msl says what each part is and why
