@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// (4 Dec, Pulkit) Small animations on the shutter, one for each way of shooting:
 /// photo: the button blinks shut like a shutter and a ring of light spreads out;
@@ -220,5 +221,152 @@ struct FrameFX: View {
         }
         .frame(width: w, height: h)
         .allowsHitTesting(false)
+    }
+}
+
+
+// MARK: - the orb (10 Dec)
+/// (10 Dec, Pulkit's reference clip: a glass ball with soft light drifting inside; "colours that change as we change the
+/// filters. better + more organic animation") the shutter's face: four soft lights in a dark ball (a deep ember low down,
+/// a wide warm sun, a pale band that crosses it, a small bright core), each riding two or three slow waves of unrelated
+/// lengths so the drift never visibly repeats, and a hairline rim that turns slowly. The lights take the film's own
+/// colours: four known colours are sent through the film's colour table and what comes back is the palette.
+struct OrbPalette: Equatable {
+    var sun, ember, band, core, base: SIMD3<Double>
+    static let plain = OrbPalette(sun: .init(1.0, 0.72, 0.05), ember: .init(0.88, 0.28, 0.06), band: .init(0.60, 0.78, 0.96),
+                                  core: .init(0.86, 1.0, 0.96), base: .init(0.04, 0.03, 0.12))
+    static func mix(_ a: OrbPalette, _ b: OrbPalette, _ k: Double) -> OrbPalette {
+        func m(_ x: SIMD3<Double>, _ y: SIMD3<Double>) -> SIMD3<Double> { x + (y - x) * k }
+        return OrbPalette(sun: m(a.sun, b.sun), ember: m(a.ember, b.ember), band: m(a.band, b.band), core: m(a.core, b.core), base: m(a.base, b.base))
+    }
+    private func each(_ f: (SIMD3<Double>) -> SIMD3<Double>) -> OrbPalette {
+        OrbPalette(sun: f(sun), ember: f(ember), band: f(band), core: f(core), base: base)
+    }
+    private static var cache: [String: OrbPalette] = [:]
+    private static let zero = SIMD3<Double>(repeating: 0), one = SIMD3<Double>(repeating: 1)
+    private static func luma(_ c: SIMD3<Double>) -> Double { 0.299 * c.x + 0.587 * c.y + 0.114 * c.z }
+
+    /// a colour table's dots (1089 x 33: 33 slices side by side, red across, green down, blue from slice to slice)
+    private static func dots(_ url: URL) -> [UInt8]? {
+        guard let img = UIImage(contentsOfFile: url.path)?.cgImage, img.width == 1089, img.height == 33 else { return nil }
+        var buf = [UInt8](repeating: 0, count: 1089 * 33 * 4)
+        let ok: Bool = buf.withUnsafeMutableBytes { raw in
+            guard let c = CGContext(data: raw.baseAddress, width: 1089, height: 33, bitsPerComponent: 8, bytesPerRow: 1089 * 4,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            c.draw(img, in: CGRect(x: 0, y: 0, width: 1089, height: 33))
+            return true
+        }
+        return ok ? buf : nil
+    }
+    private static func through(_ px: [UInt8], _ c: SIMD3<Double>, dim: Double) -> SIMD3<Double> {
+        let u = (c * dim).clamped(lowerBound: zero, upperBound: one)
+        let r = Int((u.x * 32).rounded()), g = Int((u.y * 32).rounded()), b = Int((u.z * 32).rounded())
+        let o = (g * 1089 + r + 33 * b) * 4
+        guard o + 2 < px.count else { return c }
+        return SIMD3<Double>(Double(px[o]), Double(px[o + 1]), Double(px[o + 2])) / 255
+    }
+    /// what the table makes of a colour, brought back to the colour's own brightness and with the film's lean made
+    /// stronger, so two films that differ a little on a photo differ plainly on a button this small
+    private static func lean(_ px: [UInt8], _ c: SIMD3<Double>, dim: Double) -> SIMD3<Double> {
+        var m = through(px, c, dim: dim)
+        let lm = max(0.02, luma(m)), lc = luma(c)
+        m = m * (lc / lm)
+        let neutral = through(px, SIMD3<Double>(repeating: lc), dim: dim)
+        let tint = neutral * (lc / max(0.02, luma(neutral))) - SIMD3<Double>(repeating: lc)      // what the film does to grey
+        return (c + (m - c) * 2.0 + tint * 1.5).clamped(lowerBound: zero, upperBound: one)
+    }
+    /// the film's palette (kept once made)
+    static func film(_ id: String) -> OrbPalette {
+        if let p = cache[id] { return p }
+        let stockID = id == "BW" ? "B&W" : id
+        let st = WebData.stocks[stockID] ?? PhoneFilms.stocks[stockID]
+        var p = plain
+        if let st, st.bw > 0.5 {
+            let tone = SIMD3<Double>(Double(st.tone[0]), Double(st.tone[1]), Double(st.tone[2]))
+            p = plain.each { tone * luma($0) }
+            p.base = SIMD3<Double>(repeating: 0.05)
+        } else {
+            let key: String? = FilmRenderer.measured[stockID] ?? ((st?.sf ?? false) ? (st?.lut ?? stockID) : nil)
+            if let key, let url = Bundle.main.url(forResource: "sf_" + key, withExtension: "png"), let px = dots(url) {
+                p = plain.each { lean(px, $0, dim: 0.854) }
+            }
+        }
+        cache[id] = p
+        return p
+    }
+    /// a LUT of the user's own (the same table layout, read straight)
+    static func lut(_ id: String) -> OrbPalette {
+        if let p = cache["lut:" + id] { return p }
+        var p = plain
+        if let px = dots(LutStore.file(id)) { p = plain.each { lean(px, $0, dim: 1) } }
+        cache["lut:" + id] = p
+        return p
+    }
+}
+
+/// the orb's own clock: it runs faster while a clip is being shot, and never jumps when its speed changes
+final class OrbClock {
+    private var last: Date?
+    private var phase = 0.0
+    func tick(_ now: Date, speed: Double) -> Double {
+        if let last { phase += min(0.1, max(0, now.timeIntervalSince(last))) * speed }
+        last = now
+        return phase
+    }
+}
+
+struct ShutterOrb: View {
+    let palette: OrbPalette
+    var lively = false
+    @State private var from = OrbPalette.plain
+    @State private var to = OrbPalette.plain
+    @State private var changed = Date.distantPast
+    @State private var clock = OrbClock()
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    private func blend(at now: Date) -> OrbPalette {
+        if still { return to }
+        let k = min(1, max(0, now.timeIntervalSince(changed) / 0.7)), e = k * k * (3 - 2 * k)
+        return OrbPalette.mix(from, to, e)
+    }
+    var body: some View {
+        // thirty pictures a second is plenty for a drift this slow, and costs little beside the camera's picture
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { tl in
+            Canvas { ctx, size in
+                let t = clock.tick(tl.date, speed: lively ? 2.4 : 1)
+                Self.draw(&ctx, size, t, blend(at: tl.date), rim: !lively)
+            }
+        }
+        .onAppear { from = palette; to = palette }
+        .onChange(of: palette) { _, n in from = blend(at: Date()); to = n; changed = Date() }
+        .accessibilityHidden(true)
+    }
+
+    private static func colour(_ c: SIMD3<Double>, _ a: Double) -> Color { Color(red: c.x, green: c.y, blue: c.z).opacity(a) }
+    private static func draw(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, _ p: OrbPalette, rim: Bool) {
+        let w = Double(size.width), h = Double(size.height), r = min(w, h)
+        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(colour(p.base, 1)))
+        func blob(_ c: SIMD3<Double>, x: Double, y: Double, rx: Double, ry: Double, a: Double) {
+            var g = ctx
+            g.translateBy(x: w * x, y: h * y)
+            g.scaleBy(x: 1, y: ry / rx)
+            let rad = r * rx
+            let fade = Gradient(stops: [.init(color: colour(c, a), location: 0), .init(color: colour(c, a * 0.6), location: 0.42),
+                                        .init(color: colour(c, a * 0.18), location: 0.75), .init(color: colour(c, 0), location: 1)])
+            g.fill(Path(ellipseIn: CGRect(x: -rad, y: -rad, width: rad * 2, height: rad * 2)),
+                   with: .radialGradient(fade, center: .zero, startRadius: 0, endRadius: rad))
+        }
+        let s1 = sin(t * 0.31), s2 = sin(t * 0.47 + 1.3), s3 = sin(t * 0.73 + 2.1), s4 = cos(t * 0.23 + 0.4), s5 = sin(t * 0.59 + 4.0)
+        let cross = sin(t * 0.19 + 0.7) * 0.8 + sin(t * 0.41 + 2.6) * 0.2        // the band's slow passage up and down
+        blob(p.ember, x: 0.5 + 0.10 * s4, y: 0.80 + 0.07 * s2, rx: 0.66, ry: 0.42, a: 0.95)
+        blob(p.sun, x: 0.5 + 0.09 * s3, y: 0.50 + 0.19 * s1, rx: 0.58 + 0.06 * s5, ry: 0.52 + 0.05 * s2, a: 1)
+        blob(p.band, x: 0.5 + 0.06 * s5, y: 0.50 + 0.34 * cross, rx: 0.90, ry: 0.17 + 0.06 * s3, a: 0.78)
+        blob(p.core, x: 0.5 + 0.12 * s2, y: 0.57 + 0.15 * s4, rx: 0.27 + 0.05 * s1, ry: 0.18 + 0.04 * s5, a: 0.95)
+        if rim {
+            // the hairline rim: the lights' own colours, turning slowly
+            let ring = Gradient(colors: [colour(p.sun, 1), colour(p.ember, 0.9), colour(p.band, 0.9), colour(p.core, 0.9), colour(p.sun, 1)])
+            ctx.stroke(Path(ellipseIn: CGRect(x: 0.6, y: 0.6, width: w - 1.2, height: h - 1.2)),
+                       with: .conicGradient(ring, center: CGPoint(x: w / 2, y: h / 2), angle: .radians(t * 0.25)), lineWidth: 1.2)
+        }
     }
 }

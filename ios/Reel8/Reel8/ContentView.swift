@@ -4266,9 +4266,12 @@ struct ContentView: View {
         Button(action: shutterTap) {
             ZStack {
                 // the orange button sits on its glass ring (the glass is behind it, never over it)
-                RoundedRectangle(cornerRadius: recording ? 8 : 33, style: .continuous)
-                    .fill(burstFlash ? Color.white : R8.accent)                 // a burst flash: the button goes white for a moment
+                // (10 Dec, Pulkit's reference clip; "colours that change as we change the filters") the button's face is a
+                // glass ball of slow drifting light in the film's own colours (ShutterFX.swift); it was plain orange
+                ShutterOrb(palette: lutInUse.map { OrbPalette.lut($0.id) } ?? OrbPalette.film(film.id), lively: recording && !paused)
+                    .overlay(Color.white.opacity(burstFlash ? 1 : 0))           // a burst flash: the button goes white for a moment
                     .frame(width: recording ? 30 : 66, height: recording ? 30 : 66)
+                    .clipShape(RoundedRectangle(cornerRadius: recording ? 8 : 33, style: .continuous))
                     .shadow(color: .black.opacity(0.53), radius: 2.6, x: 4, y: 4)
                     .scaleEffect(shutterDip ? 0.84 : 1)
                     .opacity(recording && stepPrint > 0 ? 0 : 1)                // step print draws its own turning square
