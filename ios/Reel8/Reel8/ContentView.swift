@@ -1195,6 +1195,21 @@ struct ContentView: View {
                 FilmRenderer.chartGlow = 0
             }
             FilmRenderer.chartClean = false
+            // (10 Dec, lens and camera steps) the camera card on 500T with everything the camera does left on: 16 frames
+            if camID == "16mm", let i = Films.index(of: "500T") {
+                filmIndex = i
+                await wait(0.9)
+                if cam.beginDevelop(ChartMeter.cameraCard()) != nil {
+                    await wait(3)
+                    var frames: [[Float]] = []
+                    for _ in 0..<16 {
+                        if let g = await cam.renderer?.grab(), let px = ChartMeter.pixels(g) { frames.append(ChartMeter.cameraFrame(px)) }
+                        await wait(0.2)
+                    }
+                    out.append(ChartMeter.cameraLines(frames)); print(out.last![0])
+                    cam.endDevelop()
+                }
+            }
             filmIndex = was16Film; recipeNow = wasRecipe
             await wait(0.3)
             if camID != wasCam.id { setCamera(wasCam) }

@@ -119,9 +119,21 @@ enum ChartMeter {
         guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return false }
         return (info.kp_proc.p_flag & P_TRACED) != 0
     }
-    static func lines(_ image: UIImage, stock: String, ref: Bool) -> [String] {
+    /// (10 Dec, lens and camera steps) a flat grey picture with a black square in the middle and a white bar near the right
+    /// edge, to read what the camera body and lens do: dark corners, wobble, flicker, colour fringe
+    static func cameraCard() -> UIImage {
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: 1152, height: 1536), format: f).image { r in
+            let c = r.cgContext
+            c.setShouldAntialias(false)
+            c.setFillColor(UIColor(white: 0.46, alpha: 1).cgColor); c.fill(CGRect(x: 0, y: 0, width: 1152, height: 1536))
+            c.setFillColor(UIColor.black.cgColor); c.fill(CGRect(x: 528, y: 720, width: 96, height: 96))
+            c.setFillColor(UIColor(white: 0.9, alpha: 1).cgColor); c.fill(CGRect(x: 1000, y: 600, width: 40, height: 300))
+        }
+    }
+    static func pixels(_ image: UIImage) -> [UInt8]? {
         let W = 1152, H = 1536
-        guard let cg = image.cgImage else { return ["R8T \(stock) no picture"] }
+        guard let cg = image.cgImage else { return nil }
         var px = [UInt8](repeating: 0, count: W * H * 4)
         let ok: Bool = px.withUnsafeMutableBytes { p in
             guard let c = CGContext(data: p.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4,
@@ -129,7 +141,55 @@ enum ChartMeter {
             c.interpolationQuality = .high
             c.draw(cg, in: CGRect(x: 0, y: 0, width: W, height: H)); return true
         }
-        guard ok else { return ["R8T \(stock) no picture"] }
+        return ok ? px : nil
+    }
+    /// one frame of the camera card: centre brightness, four corners, where the black square sits, and how far apart the
+    /// red and blue edges of the white bar are
+    static func cameraFrame(_ px: [UInt8]) -> [Float] {
+        let W = 1152
+        func ch(_ x: Int, _ y: Int, _ k: Int) -> Float { Float(px[(y * W + x) * 4 + k]) / 255 }
+        func lum(_ x: Int, _ y: Int) -> Float { 0.2126 * ch(x, y, 0) + 0.7152 * ch(x, y, 1) + 0.0722 * ch(x, y, 2) }
+        func box(_ x0: Int, _ y0: Int, _ w: Int, _ h: Int) -> Float {
+            var s: Float = 0
+            for y in y0..<(y0 + h) { for x in x0..<(x0 + w) { s += lum(x, y) } }
+            return s / Float(w * h)
+        }
+        let centre: Float = box(250, 690, 200, 160)
+        let corners: [Float] = [box(70, 90, 60, 60), box(1022, 90, 60, 60), box(70, 1386, 60, 60), box(1022, 1386, 60, 60)]
+        let mids: [Float] = [box(546, 60, 60, 60), box(60, 738, 60, 60)]          // middle of the top edge, middle of the left edge
+        var sw: Float = 0, sx: Float = 0, sy: Float = 0
+        for y in 670..<866 { for x in 478..<674 {
+            let d: Float = max(0, centre * 0.5 - lum(x, y))
+            sw += d; sx += d * Float(x); sy += d * Float(y)
+        } }
+        let cx: Float = sw > 0 ? sx / sw : 0, cy: Float = sw > 0 ? sy / sw : 0
+        func crossing(_ k: Int) -> Float {                       // where this colour crosses half way up the bar's left edge
+            var row = [Float](repeating: 0, count: 120)
+            for x in 0..<120 { var s: Float = 0; for y in 650..<850 { s += ch(940 + x, y, k) }; row[x] = s / 200 }
+            var lo: Float = 0, hi: Float = 0
+            for i in 0..<15 { lo += row[i] / 15 }
+            var top: Float = 0
+            for v in row { top = max(top, v) }
+            hi = top
+            let half: Float = (lo + hi) / 2
+            for x in 1..<120 where row[x] >= half && row[x - 1] < half { return Float(x - 1) + (half - row[x - 1]) / (row[x] - row[x - 1]) }
+            return 0
+        }
+        return [centre] + corners + mids + [cx, cy, crossing(0), crossing(1), crossing(2)]
+    }
+    static func cameraLines(_ frames: [[Float]]) -> [String] {
+        guard let f0 = frames.first, f0.count == 12 else { return ["R8C nothing read"] }
+        let n = Float(frames.count)
+        func mean(_ i: Int) -> Float { var s: Float = 0; for f in frames { s += f[i] }; return s / n }
+        func sd(_ i: Int) -> Float { let m = mean(i); var s: Float = 0; for f in frames { s += (f[i] - m) * (f[i] - m) }; return (s / n).squareRoot() }
+        func k(_ v: Float, _ by: Float) -> String { String(Int((v * by).rounded())) }
+        let tones: String = (0..<7).map { k(mean($0), 1000) }.joined(separator: " ")
+        let rb: Float = mean(9) - mean(11), rg: Float = mean(9) - mean(10)
+        return ["R8C n\(frames.count) centre,corners4,top,left \(tones) flicker \(k(sd(0), 10000)) wobble x \(k(sd(7), 100)) y \(k(sd(8), 100)) square \(k(mean(7), 10)) \(k(mean(8), 10)) fringe r-b \(k(rb, 100)) r-g \(k(rg, 100))"]
+    }
+    static func lines(_ image: UIImage, stock: String, ref: Bool) -> [String] {
+        let W = 1152, H = 1536
+        guard let cg = image.cgImage, let px = pixels(image) else { return ["R8T \(stock) no picture"] }
         func rgb(_ x: Int, _ y: Int) -> (Float, Float, Float) {
             let i = (y * W + x) * 4
             return (Float(px[i]) / 255, Float(px[i + 1]) / 255, Float(px[i + 2]) / 255)
