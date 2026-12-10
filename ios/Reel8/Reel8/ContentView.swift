@@ -651,7 +651,7 @@ struct ContentView: View {
                         if !showMore && !developing && !recording {
                             // (6 Dec) one layout: in Pro the camera takes the label's place, a glass pill level with easy/pro
                             if Self.unified && Self.lookRing && !easy { camButton.padding(12).transition(.opacity) }
-                            else if readoutOn { proReadout.frame(height: 44).padding(.leading, 18).padding(.top, 12).transition(.opacity) }   // (6 Dec, Pulkit) centred on easy/pro's height
+                            else if readoutOn && !(Self.oneMode && sideOpen && !recording) { proReadout.frame(height: 44).padding(.leading, 18).padding(.top, 12).transition(.opacity) }   // (6 Dec, Pulkit) centred on easy/pro's height
                             else if !(Self.lookRing && easy) { filmLabel.padding(.leading, 16).padding(.top, 6).transition(.opacity) }   // (6 Dec, Pulkit) not in Easy
                         }
                     }

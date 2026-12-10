@@ -118,6 +118,10 @@ struct MoreSheet: View {
         var half = false
         /// (10 Dec) the value's own size when it is not -1...1: Brightness is kept in stops, -3...3
         var scale: Float = 1
+        /// (10 Dec, Pulkit: "warmth slider can have gradient... glow slider can glow once it reaches 100") the colours the
+        /// ruler is painted with, left to right (red, green, blue each 0...1), and whether the knob glows near the top
+        var paint: [[Double]]? = nil
+        var glow = false
         var id: String { name }
     }
     enum Tab: String, CaseIterable { case look = "Basics", colour = "Colour", lens = "Lens", wear = "Wear", lab = "Lab" }
@@ -132,19 +136,19 @@ struct MoreSheet: View {
         // (10 Dec, Pulkit: settings "should be understood by a 8 year old to 80 year old") the first tab is Basics: the
         // sliders most people need, in plain words, then the rest of Look below them. Warmth came here from Colour.
         // Fade is the Lab's "Expired film" (the same setting), so it is here only.
-        .look: [Effect(name: "Brightness", key: \.ev, lo: -1, left: "Darker", right: "Brighter", scale: 3),
-                Effect(name: "Contrast", key: \.contrast, lo: -1, left: "Softer", right: "Punchier"),
-                Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm"),
+        .look: [Effect(name: "Brightness", key: \.ev, lo: -1, left: "Darker", right: "Brighter", scale: 3, paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
+                Effect(name: "Contrast", key: \.contrast, lo: -1, left: "Softer", right: "Punchier", paint: [[0.50, 0.48, 0.46], [0.50, 0.48, 0.46], [1, 0.97, 0.90]]),
+                Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm", paint: [[0.31, 0.55, 1], [0.85, 0.83, 0.80], [1, 0.56, 0.02]]),
                 Effect(name: "Grain", key: \.grain, lo: -1, hint: "The speckle of film", half: true),
-                Effect(name: "Glow", key: \.glow, lo: 0, hint: "Halation: red glow round lights"),
-                Effect(name: "Fade", key: \.lab.age, lo: 0, hint: "Like old, faded film"),
+                Effect(name: "Glow", key: \.glow, lo: 0, hint: "Halation: red glow round lights", paint: [[0.80, 0.74, 0.66], [1, 0.35, 0.16]], glow: true),
+                Effect(name: "Fade", key: \.lab.age, lo: 0, hint: "Like old, faded film", paint: [[1, 0.56, 0.02], [0.72, 0.69, 0.63]]),
                 Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas", half: true),
                 Effect(name: "Mist", key: \.diffusion, lo: 0, hint: "Diffusion: soft and dreamy"),
                 Effect(name: "Soft highlights", key: \.lab.rolloff, lo: 0, hint: "Bright areas fade out gently")],
-        .colour: [Effect(name: "Red or cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan"),
-                  Effect(name: "Green or magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta"),
-                  Effect(name: "Blue or yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow"),
-                  Effect(name: "Colour punch", key: \.lab.punch, lo: -1, left: "Calmer", right: "Deeper")],
+        .colour: [Effect(name: "Red or cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan", paint: [[1, 0.30, 0.24], [0.85, 0.83, 0.80], [0.13, 0.78, 0.84]]),
+                  Effect(name: "Green or magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta", paint: [[0.25, 0.76, 0.35], [0.85, 0.83, 0.80], [0.88, 0.25, 0.78]]),
+                  Effect(name: "Blue or yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow", paint: [[0.24, 0.42, 1], [0.85, 0.83, 0.80], [1, 0.82, 0.12]]),
+                  Effect(name: "Colour punch", key: \.lab.punch, lo: -1, left: "Calmer", right: "Deeper", paint: [[0.54, 0.52, 0.50], [0.80, 0.60, 0.45], [1, 0.42, 0.16]])],
         .lens: [Effect(name: "Lens bend", key: \.lens.bend, lo: -1, left: "Pinch", right: "Bulge", hint: "Lines curve in or out"),
                 Effect(name: "Colour fringing", key: \.lens.fringe, lo: 0, hint: "Red and blue edges"),
                 Effect(name: "Purple fringing", key: \.lens.purple, lo: 0, hint: "Purple edge on bright things"),
@@ -414,7 +418,7 @@ struct MoreSheet: View {
                     .animation(.snappy(duration: 0.2), value: v)
                     .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
             }
-            RulerSlider(value: Binding(get: { e.half ? (look[keyPath: e.key] / e.scale + 1) / 2 : look[keyPath: e.key] / e.scale }, set: { look[keyPath: e.key] = toLook($0); if touched != e.name { withAnimation(.easeOut(duration: 0.2)) { touched = e.name } } }), lo: e.half ? 0 : e.lo,
+            RulerSlider(value: Binding(get: { e.half ? (look[keyPath: e.key] / e.scale + 1) / 2 : look[keyPath: e.key] / e.scale }, set: { look[keyPath: e.key] = toLook($0); if touched != e.name { withAnimation(.easeOut(duration: 0.2)) { touched = e.name } } }), lo: e.half ? 0 : e.lo, paint: e.paint, glow: e.glow,
                         reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look[keyPath: e.key] = 0 }; tick() })   // double-tap the row to put it back
                 .frame(height: 22)
                 .padding(.horizontal, inline ? -11 : 0)        // the knob's room hangs into the margin, so the ticks start under the label
@@ -545,13 +549,26 @@ struct MoreSheet: View {
 struct RulerSlider: View {
     @Binding var value: Float
     let lo: Float
+    var paint: [[Double]]? = nil        // (10 Dec) the ruler's own colours, left to right
+    var glow = false                    // (10 Dec) the knob lights up as the value nears the top
     /// two taps anywhere on the row: back to where it starts
     var reset: (() -> Void)? = nil
 
     var body: some View {
         GeometryReader { g in
             let w = g.size.width - 22, x0: CGFloat = 11        // room at each end for the round knob
-            RulerDrawing(value: CGFloat(value), lo: lo)
+            let heat = glow ? CGFloat(max(0, min(1, (value - 0.5) / 0.5))) : 0
+            RulerDrawing(value: CGFloat(value), lo: lo, paint: paint)
+                .background {
+                    if glow {
+                        Circle().fill(Color(red: 1, green: 0.35, blue: 0.16))
+                            .frame(width: 30 + 14 * heat, height: 30 + 14 * heat).blur(radius: 9)
+                            .opacity(Double(heat) * 0.9)
+                            .position(x: x0 + CGFloat((value - lo) / (1 - lo)) * w, y: g.size.height / 2)
+                            .allowsHitTesting(false)
+                            .animation(.easeOut(duration: 0.15), value: heat)
+                    }
+                }
                 // (4 Dec, Pulkit: "i keep dragging, nothing happens") the finger had to land on the ruler itself, a strip
                 // 22 points tall; a touch a little above it, on the name, did nothing. Now the whole row takes the drag.
                 .overlay(SidewaysDrag(doubleTap: reset) { x in
@@ -574,7 +591,16 @@ struct RulerSlider: View {
 private struct RulerDrawing: View, Animatable {
     var value: CGFloat
     let lo: Float
+    var paint: [[Double]]? = nil
     var animatableData: CGFloat { get { value } set { value = newValue } }
+    /// the painted ruler's colour at a place along it, 0 (left) to 1 (right)
+    private func tint(_ u: Double) -> Color? {
+        guard let p = paint, p.count >= 2 else { return nil }
+        let f = max(0, min(1, u)) * Double(p.count - 1), i = min(p.count - 2, Int(f)), k = f - Double(i)
+        let a = p[i], b = p[i + 1]
+        guard a.count == 3, b.count == 3 else { return nil }
+        return Color(red: a[0] + (b[0] - a[0]) * k, green: a[1] + (b[1] - a[1]) * k, blue: a[2] + (b[2] - a[2]) * k)
+    }
 
     var body: some View {
         Canvas { ctx, size in
@@ -587,8 +613,11 @@ private struct RulerDrawing: View, Animatable {
                 let lit = t >= a - 0.001 && t <= b + 0.001 && abs(v) > 0.005
                 let tall = i % 10 == 0
                 let h: CGFloat = tall ? 10 : 6
+                // (10 Dec) a painted ruler shows its colours along its whole length, quietly; the part you have set is bright
+                let ink: Color = tint(Double(i) / Double(n)).map { $0.opacity(lit ? (tall ? 1 : 0.85) : (tall ? 0.5 : 0.3)) }
+                    ?? (lit ? R8.accent.opacity(tall ? 1 : 0.7) : Color.white.opacity(tall ? 0.3 : 0.12))
                 ctx.fill(Path(CGRect(x: x - 0.5, y: (size.height - h) / 2, width: 1, height: h)),
-                         with: .color(lit ? R8.accent.opacity(tall ? 1 : 0.7) : Color.white.opacity(tall ? 0.3 : 0.12)))      // (4 Dec) the small ticks step back, the tens stay
+                         with: .color(ink))      // (4 Dec) the small ticks step back, the tens stay
             }
             if lo < 0 {
                 let xz = x0 + CGFloat((0 - lo) / (1 - lo)) * w
