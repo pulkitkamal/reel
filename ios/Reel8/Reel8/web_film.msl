@@ -592,7 +592,35 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     // lifted to 0.10 with some density dug back just above, a long creamy shoulder from 0.55 to 0.82. Then colour pulled
     // apart by hue: skin a hair redder, yellows warmer and richer, greens to olive and quieter, blues to teal. Then shadows
     // a touch teal, highlights a touch warm. Before the grain, so the grain sits in the finished picture.
-    if (v_179.uLab5.w > 0.001)
+    // (10 Dec, 16mm step 3) uLab5.w = 2: the picture is set to the reference's own tones. Eleven grey bands of the test
+    // chart, as the phone drew them (kx) and as spektrafilm draws Vision3 500T on 2383 print at a 16mm frame (ky): black
+    // 0.008 (ours was 0.047), mid grey the same, white 0.80 and a little warm (ours was 0.98). Each colour goes through the
+    // same curve; the print's warm white is put in at the top.
+    if (v_179.uLab5.w > 1.5)
+    {
+        float kx[11] = { 0.047, 0.058, 0.067, 0.105, 0.178, 0.311, 0.459, 0.618, 0.800, 0.874, 0.979 };
+        float ky[11] = { 0.008, 0.009, 0.016, 0.059, 0.146, 0.295, 0.445, 0.594, 0.704, 0.775, 0.803 };
+        float3 gc = g;
+        for (int ci = 0; ci < 3; ci++)
+        {
+            float x = fast::clamp(g[ci], 0.0, 1.2);
+            float y = ky[0] * (x / kx[0]);
+            if (x >= kx[10]) { y = ky[10] + ((x - kx[10]) * 0.25); }
+            else
+            {
+                for (int si = 0; si < 10; si++)
+                {
+                    if (x >= kx[si] && x < kx[si + 1]) { y = ky[si] + ((ky[si + 1] - ky[si]) * ((x - kx[si]) / (kx[si + 1] - kx[si]))); }
+                }
+            }
+            gc[ci] = y;
+        }
+        float yc = dot(gc, float3(0.2126, 0.7152, 0.0722));
+        gc = gc * mix(float3(1.0), float3(1.016, 1.0, 0.945), float3(smoothstep(0.55, 0.80, yc)));
+        g = gc;
+        le = dot(g, float3(0.299, 0.587, 0.114));
+    }
+    else if (v_179.uLab5.w > 0.001)
     {
         float3 lw = float3(0.2126, 0.7152, 0.0722);
         float y0 = dot(g, lw);
@@ -666,7 +694,10 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         // a print still shows its grain there. The missing share is laid on, on the 16mm camera only (uLab5.y).
         if (v_179.uLab7.w > 0.0 && v_179.uLab5.y > 0.01)
         {
-            float3 Ah = (smoothstep(float3(0.62), float3(0.72), v) * 0.55) * (float3(1.0) - (smoothstep(float3(0.72), float3(0.80), v) * 0.45));
+            // (step 3, second chart) bright parts: 0.62 at 0.70, easing to 0.29 at white; lower mid-tones: the reference has
+            // 0.022 and 0.029 where ours had 0.012 and 0.023, so 0.58 is laid on between 0.14 and 0.30, none by mid grey
+            float3 Ah = (smoothstep(float3(0.60), float3(0.70), v) * 0.62) * (float3(1.0) - (smoothstep(float3(0.70), float3(0.81), v) * 0.55));
+            Ah += (smoothstep(float3(0.02), float3(0.14), v) * 0.58) * (float3(1.0) - smoothstep(float3(0.30), float3(0.44), v));
             g += (((nn * float3(1.5, 1.0, 1.5)) * Ah) * v_179.uGrain) * v_179.uGk;
         }
         // (10 Dec, Pulkit: "i want what a real camera would do"; his second blind test) grain inside the film leaves the dark
