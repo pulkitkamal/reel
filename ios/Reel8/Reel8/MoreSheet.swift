@@ -813,7 +813,7 @@ struct FilmPicker: View {
         default: return Self.modelled.contains(f.id) ? 0 : 1
         }
     }
-    static let modelled: Set<String> = ["BW", "NOIRA", "PEACH", "NEON", "SAGE", "ZEST", "P160", "P800", "C200", "VERITA", "PROVIA"]
+    static let modelled: Set<String> = ["BW", "NOIRA", "PEACH", "NEON", "SAGE", "ZEST", "P160", "P800", "C200", "VERITA", "PROVIA", "IWIDE", "C400D", "ETERNA", "LPURPLE"]
     /// real films first, then everyday, latte, black and white, odd
     static let films: [Film] = Films.all.enumerated().sorted { a, b in
         // (5 Dec) the grid's 13 first, in the grid's order; the rest after them, grouped as before
@@ -1377,7 +1377,7 @@ struct AppSettingsSheet: View {
                     }
                     // the credit must stay in sight (CC BY-SA); it is also at the foot of the Lab
                     Text("About").font(.subheadline.weight(.semibold)).padding(.leading, 16).padding(.top, 30).padding(.bottom, 10)
-                    Text("Film colours and prints use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0). The VHS camera follows ntsc-rs by valadaptive (MIT). Some looks use colour grades from t3mujinpack by João Almeida (MIT).")
+                    Text("Film colours and prints use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0). Instax Wide, CineStill 400D, Eterna 500 and LomoChrome Purple use tables made from Fotufilm's film profiles (fotufilm.com, © MUAStudio Inc., CC BY-SA 4.0; changed: stored as colour tables). The VHS camera follows ntsc-rs by valadaptive (MIT). Some looks use colour grades from t3mujinpack by João Almeida (MIT).")
                         .font(.caption).foregroundStyle(R8.text.opacity(0.55))
                         .padding(.horizontal, 20).padding(.bottom, 36)
                 }

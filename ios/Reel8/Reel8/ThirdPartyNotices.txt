@@ -30,3 +30,12 @@ THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRI
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+Fotufilm film profiles
+----------------------
+The colour tables sf_fx_IWIDE.png, sf_fx_C400D.png, sf_fx_ETERNA.png and sf_fx_LPURPLE.png were made from Fotufilm's film
+profiles (instaxwide, cinestill400d, eterna500, lomochromepurple), https://fotufilm.com, Copyright MUAStudio Inc., licensed
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Changes: each profile was rendered through the Fotufilm
+engine into a 33-step colour table (10 December 2026) with the exposure and bright end set for this app. These four tables
+are offered under CC BY-SA 4.0.

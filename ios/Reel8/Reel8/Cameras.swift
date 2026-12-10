@@ -58,7 +58,7 @@ enum Cameras {
         // Instant: a still, so nothing moves; soft, creamy, faded, lifted blacks, a little bloom
         ReelCamera(id: "instant", name: "Instant", about: "Soft, creamy instant photos.", icon: "photo.on.rectangle",
                vals: ["gr": -70, "du": -80, "wo": -100, "fl": -100, "ag": 30, "df": 25, "co": 25, "bl": 20, "ls": 20],
-               sharp: false, fps: 24, films: ["400H", "CORTADO", "P400"]),
+               sharp: false, fps: 24, films: ["400H", "CORTADO", "P400", "IWIDE"]),      // (10 Dec) Instax Wide joins the Instant camera's own films
         // Disposable: cheap plastic 35mm; grainy, dark corners, soft edges, colour fringes, punchy
         ReelCamera(id: "disposable", name: "Disposable", about: "A cheap throwaway camera. Grain and dark corners.", icon: "camera",
                vals: ["gr": 40, "co": 35, "ls": 25, "lf": 20, "pc": 20, "wo": -100, "fl": -100, "du": -85],   // (9 Dec, Pulkit) dust almost none, as Instant and Plastic

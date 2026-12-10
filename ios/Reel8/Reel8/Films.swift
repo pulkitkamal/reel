@@ -28,6 +28,7 @@ enum Films {
         "LAGRA": "shuffle", "ROSEL": "camera.macro", "NOCTAR": "moon", "UMBRIN": "hourglass", "RUBRA": "flame", "NOIRA": "moon.stars",
         "PEACH": "sun.haze", "NEON": "lightbulb.max", "SAGE": "laurel.leading", "ZEST": "sparkles",
         "P160": "wind", "P800": "fireplace", "C200": "bird", "VERITA": "sun.dust", "PROVIA": "sun.min",
+        "IWIDE": "photo.on.rectangle", "C400D": "film", "ETERNA": "movieclapper", "LPURPLE": "paintpalette",
     ]
     /// every film ever made, kept in the code; the app shows only `all`
     static let everything: [Film] = web + PhoneFilms.films     // the web's films, then the iPhone's own (3 Dec)
@@ -47,6 +48,7 @@ enum Films {
         "200T": "1000island", "500T": "Vision3 500T", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
         "VELVIA": "Velvia 50", "400H": "Pro 400H", "P400": "Portra 400", "GOLD": "Gold 200", "EKTAR": "Ektar 100",
         "BW": "HP5 Plus", "NOIRA": "Tri-X 400", "P160": "Pro 160NS", "C200": "C200", "VERITA": "Verita 200D",
+        "IWIDE": "Instax Wide", "C400D": "CineStill 400D", "ETERNA": "Eterna 500", "LPURPLE": "LomoChrome Purple",
         "PROVIA": "Provia 100F", "ZEST": "UltraMax 400", "SAGE": "Superia 400", "NEON": "CineStill 800T", "P800": "Portra 800",
     ]
     static let all: [Film] = everything.filter { replacedBy[$0.id] == nil }.map { f in
@@ -108,7 +110,8 @@ enum Films {
         "P400": 0.58, "GOLD": 0.5, "EKTAR": 0.4, "MOCHA": 0.4, "CHAI": 0.4, "MATCHA": 0.4, "ESPRESSO": 0.4, "CORTADO": 0.4, "BW": 0.53,
         "CINDRA": 0.6, "SOLANE": 0.5, "LAGRA": 0.46, "ROSEL": 0.55, "NOCTAR": 0.6, "UMBRIN": 0.55, "RUBRA": 0.4, "NOIRA": 1.05,
         "PEACH": 0.55, "NEON": 0.62, "SAGE": 0.58, "ZEST": 0.62,
-        "P160": 0.42, "P800": 0.66, "C200": 0.55, "VERITA": 0.48, "PROVIA": 0.36, "GULAL": 0.6]
+        "P160": 0.42, "P800": 0.66, "C200": 0.55, "VERITA": 0.48, "PROVIA": 0.36, "GULAL": 0.6,
+        "IWIDE": 0.3, "C400D": 0.55, "ETERNA": 0.56, "LPURPLE": 0.6]
     static let families: [(String, String)] = [("all", "All"), ("classic", "Classic"), ("latte", "Latte"), ("odd", "Odd"), ("bw", "B&W")]
 }
 

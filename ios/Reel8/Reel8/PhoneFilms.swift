@@ -20,6 +20,14 @@ enum PhoneFilms {
         // saved settings and fitted to its edited preview. Warm and a little dark, a violet-pink cast in the bright parts
         // (his highlight tone: hue 278), yellow-green in the shadows (hue 94), colour pulled back, grain.
         Film(id: "GULAL", name: "gulal", about: "Pink dusk skies, olive shadows. From your own edit", family: "odd"),
+        // (10 Dec, Pulkit: "more colour profiles... via our sources"; "okay with your reco") four films made straight from
+        // Fotufilm's measured profiles (CC BY-SA, credited in Settings; not sold as a paid pack): each its own table,
+        // nothing added on top. The table is made so the app's half-stop-down start and its lift of the bright end give
+        // back Fotufilm's own exposure.
+        Film(id: "IWIDE", name: "wide", about: "Instant film, the wide kind: soft, creamy, pale shadows", family: "classic"),
+        Film(id: "C400D", name: "halo", about: "Cinema film for daylight, with a red glow round lights", family: "classic"),
+        Film(id: "ETERNA", name: "reel", about: "Soft, low-contrast cinema film", family: "classic"),
+        Film(id: "LPURPLE", name: "violet", about: "Greens turn purple. A film for play", family: "odd"),
     ]
 
     private static func like(_ k: String, lut: String?, sf: Bool, grain: Float, hal: Float, bloom: Float,
@@ -40,6 +48,10 @@ enum PhoneFilms {
         "VERITA": like("250D", lut: "pr_VERITA", sf: true, grain: 0.48, hal: 4.6, bloom: 0.12),
         "PROVIA": like("VELVIA", lut: "pr_PROVIA", sf: true, grain: 0.36, hal: 2.6, bloom: 0.07),
         "GULAL": like("250D", lut: nil, sf: false, grain: 0.6, hal: 4.2, bloom: 0.12),
+        "IWIDE": like("P400", lut: "fx_IWIDE", sf: true, grain: 0.3, hal: 3.6, bloom: 0.14),
+        "C400D": like("P400", lut: "fx_C400D", sf: true, grain: 0.55, hal: 8.5, bloom: 0.16),
+        "ETERNA": like("P400", lut: "fx_ETERNA", sf: true, grain: 0.56, hal: 4.6, bloom: 0.12),
+        "LPURPLE": like("P400", lut: "fx_LPURPLE", sf: true, grain: 0.6, hal: 4.4, bloom: 0.12),
     ]
     // ch is [contrast, saturation, pivot], as the web's charU
     static let char: [String: WebChar] = [
@@ -48,6 +60,7 @@ enum PhoneFilms {
         "SAGE": WebChar(m0: [0.95, 0.05, 0.0], m1: [0.0, 1.08, 0.0], m2: [0.0, 0.07, 0.97], shT: [-0.03, 0.06, 0.015], hiT: [0.01, 0.022, 0.004], ch: [1.06, 1.06, 0.46]),
         "ZEST": WebChar(m0: [1.08, 0.04, -0.02], m1: [0.04, 1.0, -0.02], m2: [-0.02, 0.02, 0.84], shT: [0.02, 0.008, -0.02], hiT: [0.05, 0.04, -0.02], ch: [1.14, 1.25, 0.46]),
         "P160": plain, "P800": plain, "C200": plain, "VERITA": plain, "PROVIA": plain,
+        "IWIDE": plain, "C400D": plain, "ETERNA": plain, "LPURPLE": plain,
         "GULAL": WebChar(m0: [0.97, 0.02, -0.01], m1: [0.01, 0.9, 0.0], m2: [0.0, 0.01, 0.78], shT: [0.045, 0.05, 0.0], hiT: [0.15, -0.11, 0.13], ch: [1.2, 0.74, 0.5]),
     ]
     /// no tuning on top of the table: the film's own colour as spektrafilm prints it
