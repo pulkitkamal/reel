@@ -1431,7 +1431,7 @@ struct ContentView: View {
     /// live numbers (frames a second, ISO, shutter, colour of the light, exposure), read once a second. Hold for the test sheet.
     private var readoutTitle: some View {
         let stock = film.id.lowercased() == film.name.lowercased() ? "" : " " + film.id
-        return Text((film.name + stock + " · " + camera.name).uppercased())
+        return Text(((lutInUse?.name ?? film.name + stock) + " · " + camera.name).uppercased())
             .font(.system(size: 10, weight: .semibold, design: .monospaced)).kerning(0.6)
             .foregroundStyle(.white.opacity(0.7))
             .lineLimit(1).minimumScaleFactor(0.7)
@@ -1473,7 +1473,7 @@ struct ContentView: View {
                 .filter { !$0.isEmpty }.joined(separator: " ")
             let stock = film.id.lowercased() == film.name.lowercased() ? "" : " " + film.id
             VStack(alignment: .leading, spacing: 3) {
-                Text((film.name + stock + " · " + camera.name).uppercased())
+                Text(((lutInUse?.name ?? film.name + stock) + " · " + camera.name).uppercased())
                     .foregroundStyle(.white.opacity(0.85))
                 Text(line2.uppercased()).foregroundStyle(R8.accent)
             }
@@ -1490,20 +1490,24 @@ struct ContentView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// (10 Dec, Pulkit: "the new lut name didn't show up on the viewfinder screen") a LUT in use gives its own name wherever
+    /// the screen names the film
+    private var lutInUse: UserLut? { Self.lutsOn && !lutNow.isEmpty ? luts.first { $0.id == lutNow } : nil }
     private var filmLabel: some View {
         // (later, Pulkit: "Plastic cam / kiwi c200") the camera, then the film's name and type
         let type = film.id.lowercased() == film.name.lowercased() ? "" : " \(film.id.lowercased())"
         let vibe = Vibes.all.first { $0.id.uuidString == recipeNow }       // a vibe in use shows its own name
-        return Text(vibe.map { $0.recipe.name + " / " + film.name } ?? (camera.name + " / " + film.name + type))
+        return Text(lutInUse.map { camera.name + " / " + $0.name } ?? vibe.map { $0.recipe.name + " / " + film.name } ?? (camera.name + " / " + film.name + type))
             .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.6))
             .shadow(color: .black.opacity(0.6), radius: 4, y: 1)
             .lineLimit(1).truncationMode(.tail).frame(maxWidth: 176, alignment: .leading)      // the quick controls are to its right
             .contentTransition(.opacity)
             .animation(.easeOut(duration: 0.25), value: film.id)
+            .animation(.easeOut(duration: 0.25), value: lutNow)
             .padding(.vertical, 8).padding(.trailing, 8)
             .contentShape(Rectangle())
             .onLongPressGesture(minimumDuration: 0.8) { makeTestSheet() }      // (5 Dec) press and hold: the test sheet
-            .accessibilityLabel("Film: \(film.name)")
+            .accessibilityLabel(lutInUse.map { "LUT: \($0.name)" } ?? "Film: \(film.name)")
     }
 
     /// (5 Dec, Pulkit: "Changing the shape should animate, where now it just jumps" and, for the camera flip, "use same

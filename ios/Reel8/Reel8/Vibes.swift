@@ -285,7 +285,14 @@ enum LutStore {
                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
                                provider: prov, decode: nil, shouldInterpolate: false, intent: .defaultIntent),
               let png = UIImage(cgImage: cg).pngData() else { throw Problem.broken }
-        let lut = UserLut(id: UUID().uuidString, name: url.deletingPathExtension().lastPathComponent)
+        // (10 Dec, Pulkit: "Luts gets added twice, if pressed twice") a LUT of the same name is kept once: the file added again
+        // takes the place of the one already here
+        let name = url.deletingPathExtension().lastPathComponent
+        if let old = all().first(where: { $0.name == name }) {
+            try png.write(to: file(old.id))
+            return old
+        }
+        let lut = UserLut(id: UUID().uuidString, name: name)
         try png.write(to: file(lut.id))
         save(all() + [lut])
         return lut
