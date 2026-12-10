@@ -453,6 +453,19 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         lk = leak(param_4, v_179, uNoise, uNoiseSmplr);
         c += (lk * v_179.uLkWb);
     }
+    // (10 Dec, Pulkit's blind test: grain inside the film) uLab7.w > 0: the speckle is put in the light the film receives,
+    // layer by layer, before the film's colour, so the film colours and shapes it. Strongest where about half a layer's
+    // grains would develop, none where none or all do. The grain laid on afterwards is then left out (further down).
+    if (v_179.uLab7.w > 0.0 && v_179.uLab7.x < 0.5 && v_179.uGm > 1.5)
+    {
+        float LsI = ((((0.8 * f1.y) + (0.52 * f2.y)) + (0.3 * f3.y)) + (0.3 * mtl)) * 5.32;
+        float3 IcI = float3((0.8 * f1.x) + (0.6 * f2.x), (0.8 * f3.x) + (0.6 * f3.z), (0.74 * f1.z) + (0.67 * f2.z)) * 5.32;
+        float3 nI = mix((float3(LsI) * sqrt(v_179.uGrho)) + (IcI * sqrt(1.0 - v_179.uGrho)), float3(LsI), float3(v_179.uBw));
+        float3 eI = log2(fast::max(c, float3(0.0001)) / float3(0.18));
+        float3 pI = float3(1.0) / (float3(1.0) + exp(eI * (-0.9)));
+        float3 wI = sqrt(pI * (float3(1.0) - pI)) * 2.0;
+        c *= exp2(nI * wI * (v_179.uGrain * v_179.uGk * v_179.uLab7.w));
+    }
     float3 cl = c;
     float l = dot(c, float3(0.2125999927520751953125, 0.715200006961822509765625, 0.072200000286102294921875));
     c = mix(float3(l), c, float3(v_179.uSat));
@@ -643,7 +656,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         A = fast::max(A, float3(v_179.uLab5.y) * (float3(1.0) - smoothstep(float3(0.9), float3(1.0), v)));
         float3 a = fast::clamp((((float3(1.0) - (v * 2.0)) * v_179.uGskew) / sqrt((v * (float3(1.0) - v)) + float3(0.0199999995529651641845703125))) / float3(5.5), float3(-0.300000011920928955078125), float3(0.300000011920928955078125));
         nn = (nn + (a * ((nn * nn) - float3(1.0)))) / sqrt(float3(1.0) + ((a * 2.0) * a));
-        g += (((nn * A) * v_179.uGrain) * v_179.uGk);
+        g += (((nn * A) * v_179.uGrain) * v_179.uGk) * (v_179.uLab7.w > 0.0 ? 0.0 : 1.0);
     }
     else
     {
