@@ -28,6 +28,13 @@ enum PhoneFilms {
         Film(id: "C400D", name: "halo", about: "Cinema film for daylight, with a red glow round lights", family: "classic"),
         Film(id: "ETERNA", name: "reel", about: "Soft, low-contrast cinema film", family: "classic"),
         Film(id: "LPURPLE", name: "violet", about: "Greens turn purple. A film for play", family: "odd"),
+        // (11 Dec) the B films: the real-film version of the film each stands beside (Films.pairB), to compare A against B
+        Film(id: "500T_B", name: "laurel b", about: "Vision3 500T as real film. Compare with A", family: "classic"),
+        Film(id: "200T_B", name: "islands b", about: "Vision3 200T as real film. Compare with A", family: "classic"),
+        Film(id: "50D_B", name: "meadow b", about: "Vision3 250D as real film. Compare with A", family: "classic"),
+        Film(id: "EKTAR_B", name: "ektar b", about: "Ektar 100 as real film. Compare with A", family: "classic"),
+        Film(id: "K64_B", name: "kodachrome b", about: "Kodachrome 64 as real film. Compare with A", family: "classic"),
+        Film(id: "P400_B", name: "portra b", about: "Portra 400 as real film. Compare with A", family: "classic"),
     ]
 
     private static func like(_ k: String, lut: String?, sf: Bool, grain: Float, hal: Float, bloom: Float,
@@ -37,7 +44,13 @@ enum PhoneFilms {
                         sat: b.sat, k: k2 ?? b.k, gain: b.gain, off: b.off, sh: b.sh, hd: b.hd, grain: grain, hal: hal, bloom: bloom,
                         bw: b.bw, sf: sf, lut: lut)
     }
-    static let stocks: [String: WebStock] = [
+    /// the films defined here, plus each B film (Films.pairB) carrying its A's own settings
+    static let stocks: [String: WebStock] = {
+        var all: [String: WebStock] = stocksOwn
+        for (b, a) in Films.pairB { if let st = WebData.stocks[a] { all[b] = st } }
+        return all
+    }()
+    private static let stocksOwn: [String: WebStock] = [
         "PEACH": like("P400", lut: "P400", sf: true, grain: 0.55, hal: 4.4, bloom: 0.13),
         "NEON": like("500T", lut: nil, sf: false, grain: 0.62, hal: 9.5, bloom: 0.2),
         "SAGE": like("400H", lut: "400H", sf: true, grain: 0.58, hal: 4.6, bloom: 0.13),
@@ -54,7 +67,12 @@ enum PhoneFilms {
         "LPURPLE": like("P400", lut: "fx_LPURPLE", sf: true, grain: 0.6, hal: 4.4, bloom: 0.12),
     ]
     // ch is [contrast, saturation, pivot], as the web's charU
-    static let char: [String: WebChar] = [
+    static let char: [String: WebChar] = {
+        var all: [String: WebChar] = charOwn
+        for b in Films.pairB.keys { all[b] = plain }
+        return all
+    }()
+    private static let charOwn: [String: WebChar] = [
         "PEACH": WebChar(m0: [1.09, 0.02, -0.01], m1: [0.02, 0.93, 0.04], m2: [0.01, 0.04, 0.88], shT: [0.025, 0.0, 0.035], hiT: [0.085, 0.03, 0.05], ch: [0.76, 0.95, 0.42]),   // pushed from temple (3 Dec): peachy-pink highlights, mauve shadows, soft
         "NEON": WebChar(m0: [1.0, 0.02, 0.0], m1: [0.0, 1.0, 0.02], m2: [0.0, 0.04, 1.04], shT: [-0.03, 0.01, 0.04], hiT: [0.02, 0.01, -0.01], ch: [1.15, 0.9, 0.45]),
         "SAGE": WebChar(m0: [0.95, 0.05, 0.0], m1: [0.0, 1.08, 0.0], m2: [0.0, 0.07, 0.97], shT: [-0.03, 0.06, 0.015], hiT: [0.01, 0.022, 0.004], ch: [1.06, 1.06, 0.46]),

@@ -60,6 +60,19 @@ struct Reel8App: App {
             }
             ud.set(true, forKey: "only16a")
         }
+        // (11 Dec) the B films: each is put right after its A on the kept 8mm strip, once (Portra 400 joins with its B)
+        if !ud.bool(forKey: "pairB8a") {
+            var keys = ["camFilms.super8"]
+            if ud.string(forKey: "cam") == "super8" { keys.append("favs") }
+            for k in keys {
+                guard let have = ud.string(forKey: k), !have.isEmpty else { continue }
+                var ids = have.split(separator: ",").map(String.init)
+                if !ids.contains("P400") { ids.append("P400") }
+                for (b, a) in Films.pairB where !ids.contains(b) { if let i = ids.firstIndex(of: a) { ids.insert(b, at: i + 1) } }
+                ud.set(ids.joined(separator: ","), forKey: k)
+            }
+            ud.set(true, forKey: "pairB8a")
+        }
         if ud.object(forKey: "grainDarkMap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainDarkMap") }   // the second blind test's letters
         print("Reel8 grain kept: \(ud.bool(forKey: "grainInside") ? "inside the film" : "on top")")
     }

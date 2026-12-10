@@ -59,7 +59,9 @@ final class FilmRenderer {
     var ref16Now: Bool { ref16On }                    // (10 Dec) read by the self-test
     /// (10 Dec, Pulkit: "let's fix it") the film kept as "50D" is the one shown as Vision3 250D, so on 16mm it reads the
     /// 250D reference table, not the 50D one
-    static func r16Name(_ stock: String) -> String { stock == "50D" ? "250D" : stock }
+    static func r16Name(_ stock: String) -> String { let a = Films.pairB[stock] ?? stock; return a == "50D" ? "250D" : a }
+    /// (11 Dec) a B film (Films.pairB) on any camera but 16mm is worked as Super 8: the same film at a 5.79 mm frame
+    private var ref8On = false
     static var chartDay: Float = 1                    // (10 Dec) the self-test's chart: 1 daylight, 0 a dark room (the glow round lights differs)
     static var chartGlow: Float = 0                   // (10 Dec) the self-test's chart: how far over white its lights are taken (0: left at white)
     static var testNoAE = false                       // (10 Dec) the self-test's camera card: the exposure lag held off
@@ -493,7 +495,7 @@ final class FilmRenderer {
         // (8 Dec, Pulkit's 16mm references measured: fine detail 0.32 of the mid detail, ours 0.42) 16mm's frame is drawn at
         // 900 on its short side (760 first: "too soft"), between Super 8's 520 and Sharp's 1080, so it comes out soft as a scan of 16mm does
         let cam16 = UserDefaults.standard.string(forKey: "cam") == "16mm"
-        let pShort = UserDefaults.standard.bool(forKey: "sharpPicture") ? (cam16 ? 900 : 1080) : Int(WebData.s8PShort), a = geo(s).a
+        let pShort = UserDefaults.standard.bool(forKey: "sharpPicture") ? (cam16 ? 900 : 1080) : (Films.pairB[s.stock] != nil ? 900 : Int(WebData.s8PShort)), a = geo(s).a   // a B film is drawn as 16mm is (900), its softness then made as light
         let pw = a >= 1 ? Int((Float(pShort) * a).rounded()) : pShort, ph = a >= 1 ? pShort : Int((Float(pShort) / a).rounded())
         gpu.target("P2", pw, ph); gpu.target("PB", pw, ph)
         FG = (pw, ph, gpu.target("P", pw, ph))
@@ -545,9 +547,14 @@ final class FilmRenderer {
         var lt: MTLTexture? = (st.sf || measured != nil) ? (sfLut[lutKey] ?? table(lutKey)) : nil      // S.colour is 0: only the films that are made with a table use one
         var ch = measured != nil ? (Self.measuredChar[s.stock] ?? PhoneFilms.plain) : ch0
         // the Lab's print (3 Dec): the same negative printed on another print film or paper, straight from spektrafilm
-        ref16On = false
+        ref16On = false; ref8On = false
         if s.lab.print > 0, s.lab.print < Lab.prints.count, let neg = Lab.negative[s.stock], let t = table("pr_\(neg)_\(Lab.prints[s.lab.print].tag)") {
             if !st.sf { ch = PhoneFilms.plain }         // a film drawn without a table had its own colour tuning; the print replaces it
+            lt = t
+        } else if s.lab.print == 0, let aFilm = Films.pairB[s.stock], let t = table("r16_\(Self.r16Name(aFilm))") {
+            // (11 Dec) a B film: its A's real-film table on any camera, worked as Super 8 unless the camera is 16mm
+            ref16On = true; ref8On = UserDefaults.standard.string(forKey: "cam") != "16mm"
+            ch = PhoneFilms.plain
             lt = t
         } else if s.lab.print == 0, UserDefaults.standard.string(forKey: "cam") == "16mm",
                   !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? ""), let neg = Lab.negative[s.stock] ?? (Self.slides16.contains(s.stock) ? s.stock : nil),
@@ -629,7 +636,10 @@ final class FilmRenderer {
             let hw = max(16, pw / 2), hh = max(16, ph / 2)
             let SA = gpu.target("S16ha", hw, hh, true), SB = gpu.target("S16hb", hw, hh, true), SC = gpu.target("S16o", pw, ph), asp = fpw / fph
             let TA = gpu.target("S16ta", hw, hh, true), TB = gpu.target("S16tb", hw, hh, true), TC = gpu.target("S16tc", hw, hh, true)
-            let d2: Float = 2.2 / 1.69 / 1152, d3: Float = 3.93 / 1.69 / 1152, d4: Float = 12.2 / 1.69 / 1152
+            // (11 Dec) Super 8's frame is 1.77 times smaller than 16mm's, so on the picture the same spread of light is
+            // 1.77 times as wide
+            let wide: Float = ref8On ? 10.26 / 5.79 : 1
+            let d2: Float = 2.2 * wide / 1.69 / 1152, d3: Float = 3.93 * wide / 1.69 / 1152, d4: Float = 12.2 * wide / 1.69 / 1152
             let lo16: Float = log2(0.4), hi16: Float = log2(6.0)
             let tn: Float = max(0, min(1, (Float(filmLog) - lo16) / (hi16 - lo16)))
             let dayNow: Float = filmLog == 0 ? 1 : 1 - tn * tn * (3 - 2 * tn)
@@ -885,7 +895,7 @@ final class FilmRenderer {
         // (10 Dec) each film's grain on 16mm against the reference's own render of the chart (mid grey: 500T 0.0286, 250D
         // 0.0288, 200T 0.0250, Verita 0.0235, Ektar 0.0253). The film kept as "50D" is shown as Vision3 250D and carried
         // 50D's fine grain: 0.0175 on the phone, so it is raised; 200T a touch.
-        let grain16: Float = (["16mm": 1.42][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1) * (ref16On ? (["50D": 1.65, "200T": 1.04, "P400": 0.76, "GOLD": 0.755, "400H": 0.755, "K64": 0.80, "100D": 0.82, "VELVIA": 0.63][s.stock] ?? 1) : 1)   // the six added films: mid-grey grain against their own reference (400H not yet read)
+        let grain16: Float = (ref8On ? 1.42 * 1.75 : (["16mm": 1.42][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1)) * (ref16On ? (["50D": 1.65, "200T": 1.04, "P400": 0.76, "GOLD": 0.755, "400H": 0.755, "K64": 0.80, "100D": 0.82, "VELVIA": 0.63][Films.pairB[s.stock] ?? s.stock] ?? 1) : 1)   // the six added films: mid-grey grain against their own reference (400H not yet read)
         U["uGrain"] = .f(stG * s.grainAmt * grain16 * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
@@ -934,7 +944,7 @@ final class FilmRenderer {
         // (10 Dec, 16mm step 2, from Pulkit's test chart off the phone against the reference) the 16mm grade (w) is switched
         // off: it lifted black to 0.12 where the film on cinema print gives 0.01, tinted the darks blue-green and muted the
         // colours (24 colour patches off by 0.155 on average). 16mm now shows the film and print as they are, as 35mm does.
-        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, ref16On ? ((Self.slides16.contains(s.stock) ? 4 : 3) + (Self.chartClean ? 0.5 : 0)) : 0])   // 3 negative, 4 slide film; +0.5 on the self-test's chart   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
+        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, (is16 || ref8On) ? 0.4 : 0, is16 ? 0.6 : 1, ref16On ? ((Self.slides16.contains(Films.pairB[s.stock] ?? s.stock) ? 4 : 3) + (Self.chartClean ? 0.5 : 0)) : 0])   // 3 negative, 4 slide film; +0.5 on the self-test's chart   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
         // and a third bigger and softer, as in his references
         // (10 Dec, Pulkit: "activate 16mm, but get the grains right. attached a 35mm grain") one grain for the three film
@@ -943,8 +953,8 @@ final class FilmRenderer {
         // 2.13 times as much as 35mm (10.3 mm against 21.95 mm wide), so its grain is 2.13 times 35mm's: 0.75 of Super 8's.
         // Super 8 stays as he chose it. 16mm and 35mm grain is mostly grey, as his clip and his 16mm references.
         let camGrain = UserDefaults.standard.string(forKey: "cam") ?? ""
-        let camGs: Float = camGrain == "reel" ? 0.35 : is16 ? 0.54 : 1      // (step 6: 44% at 0.68, the reference 41%) (10 Dec, step 3: at 0.80 it read 56%) (step 2) 16mm: on the phone's chart neighbouring dots were 19% alike at 0.52, against the reference's 40%
-        U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : is16 ? 0.30 : camGrain == "reel" ? 0.85 : GM.rho)
+        let camGs: Float = camGrain == "reel" ? 0.35 : (is16 || ref8On) ? 0.54 : 1      // (step 6: 44% at 0.68, the reference 41%) (10 Dec, step 3: at 0.80 it read 56%) (step 2) 16mm: on the phone's chart neighbouring dots were 19% alike at 0.52, against the reference's 40%
+        U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : (is16 || ref8On) ? 0.30 : camGrain == "reel" ? 0.85 : GM.rho)
         U["uGs"] = .f(GM.gs * gpx * camGs * gSize)
         U["uLab8"] = .v([0, 0.14, 0.88, 0.8])      // (8 Dec, Pulkit: "one before") the Super 8 finish is off; set x to isS8 ? 1 : 0 to bring it back
         // (10 Dec) on a 16mm reference table the glow round lights is made as light before the film (the S16 pass above),

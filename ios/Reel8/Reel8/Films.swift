@@ -7,13 +7,13 @@ struct Film: Identifiable, Hashable {
     let about: String     // one line, as on the web
     let family: String    // classic, latte, odd, bw
     /// each film's colour, baked from the web app's own engine
-    var lut: String? { "web_" + id }
+    var lut: String? { "web_" + (Films.pairB[id] ?? id) }
     /// black-and-white films: grain and dust stay grey
     var bw: Bool { family == "bw" }
     /// the film's own grain, from the web
-    var grain: Float { Films.grain[id] ?? 0.45 }
+    var grain: Float { Films.grain[id] ?? Films.grain[Films.pairB[id] ?? ""] ?? 0.45 }
     /// its little icon (Apple's SF Symbols), shown beside the name when the film is chosen (3 Dec, Pulkit's pick 1)
-    var icon: String { Films.icons[id] ?? "film" }
+    var icon: String { Films.icons[id] ?? Films.icons[Films.pairB[id] ?? ""] ?? "film" }
 }
 
 enum Films {
@@ -44,12 +44,17 @@ enum Films {
     /// (9 Dec, Pulkit: "keep the original names, Portra 400 etc. we'll change the names if there's an issue in future") each
     /// real film shows the name of the film it is matched to; our own names stay in the code. Set false to show ours again.
     static let realNames = true
+    /// (11 Dec, Pulkit: "add your new filters right next to the existing so that I can a/b test them... it'll be
+    /// porta400a/porta400b") each B film is the real-film version of the film it stands beside (its A): the film's own
+    /// reference table, grain, softness and glow, matched to the film at Super 8's frame size. Key: the B, value: its A.
+    static let pairB: [String: String] = ["500T_B": "500T", "200T_B": "200T", "50D_B": "50D", "EKTAR_B": "EKTAR", "K64_B": "K64", "P400_B": "P400"]
     static let realName: [String: String] = [
         "200T": "1000island", "500T": "Vision3 500T", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
         "VELVIA": "Velvia 50", "400H": "Pro 400H", "P400": "Portra 400", "GOLD": "Gold 200", "EKTAR": "Ektar 100",
         "BW": "HP5 Plus", "NOIRA": "Tri-X 400", "P160": "Pro 160NS", "C200": "C200", "VERITA": "Verita 200D",
         "IWIDE": "Instax Wide", "C400D": "CineStill 400D", "ETERNA": "Eterna 500", "LPURPLE": "LomoChrome Purple",
         "PROVIA": "Provia 100F", "ZEST": "UltraMax 400", "SAGE": "Superia 400", "NEON": "CineStill 800T", "P800": "Portra 800",
+        "500T_B": "Vision3 500T B", "200T_B": "1000island B", "50D_B": "Vision3 250D B", "EKTAR_B": "Ektar 100 B", "K64_B": "Kodachrome 64 B", "P400_B": "Portra 400 B",
     ]
     static let all: [Film] = everything.filter { replacedBy[$0.id] == nil }.map { f in
         var g = f
