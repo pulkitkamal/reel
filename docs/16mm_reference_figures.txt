@@ -23,3 +23,6 @@ PHONE8 50D(250D) t 101 166 308 488 679 799 843 972 c 143 g 31 57 144 222 201 103
 PHONE8 EKTAR t 83 133 283 484 691 807 846 972 c 135 g 25 63 208 312 262 121 36 11 a 70 b 80 64 44 32 e 78 38 21 12
 PHONE8 K64 t 228 296 399 502 617 707 762 961 c 178 g 45 74 129 164 173 128 70 12 a 67 b 63 38 25 21 e 76 36 18 7
 PHONE8 card: centre 437 corners 302 (vignette off 486), flicker 31, wobble x 0.71 y 0.75 dots, fringe r-b -0.79, specks 7 (most 35), 18 pictures a second, chip 27-43% busy
+
+Vision3 50D (added 11 Dec), 16mm reference: t 59 152 299 446 600 716 784 811 | g 108 184 228 242 224 169 102 71 | a 39 | b 71 43 37 22 | e 107 84 65 38
+  phone, grain factor 1.44: t 62 161 307 455 607 722 789 815 | c 6 | g 101 187 215 248 232 168 106 76 | a 40 | b 66 46 39 36 | e 90 68 60 42
