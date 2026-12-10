@@ -25,6 +25,14 @@ fragment fs_fx_out fs_fx(fs_fx_in in [[stage_in]], constant UB& _24 [[buffer(0)]
 {
     fs_fx_out out = {};
     float3 c = uTex.sample(uTexSmplr, in.vUv).xyz;
+    // (10 Dec, 16mm) below zero: the mist worked as light. uDiff then holds the picture as light, spread wide; half of the
+    // mist's amount is the share of light that is swapped for it, so a plain surface stays exactly as bright as it was
+    if (_24.uDf < 0.0)
+    {
+        float3 bl = fast::max(uDiff.sample(uDiffSmplr, in.vUv).xyz, float3(0.0));
+        float3 cl = pow(fast::max(c, float3(0.0)), float3(2.2));
+        c = pow(fast::min(mix(cl, bl, float3(-_24.uDf * 0.5)), float3(1.0)), float3(0.45454545));
+    }
     if (_24.uDf > 0.0)
     {
         float3 b = uDiff.sample(uDiffSmplr, in.vUv).xyz;

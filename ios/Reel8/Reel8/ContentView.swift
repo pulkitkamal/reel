@@ -1187,7 +1187,7 @@ struct ContentView: View {
                     for (name, over) in [("glow4", Float(3)), ("glow16", Float(15))] {
                         FilmRenderer.chartGlow = over
                         await wait(2.5)
-                        if let g = await cam.renderer?.grab(), let h = ChartMeter.lines(g, stock: "500T", ref: true).last {
+                        if let g = await cam.renderer?.grab(), let h = ChartMeter.lines(g, stock: "500T", ref: true).first(where: { $0.hasPrefix("R8T 500T h") }) {
                             out.append([h.replacingOccurrences(of: "R8T 500T h", with: "R8T 500T \(name) h")]); print(out.last![0])
                         }
                     }
@@ -1236,10 +1236,16 @@ struct ContentView: View {
             if camID != wasCam.id { setCamera(wasCam) }
             testing = false
             say("Self-test done")
-            for turn in 0..<150 where !out.isEmpty {                  // each film's lines again, one film every 4 seconds
-                await wait(4)
-                print("R8T ---- \(turn % out.count + 1) of \(out.count)")
-                for l in out[turn % out.count] { print(l) }
+            // said again in turn so it can be read: the films' short lines four at a time, then the other lines four at a time
+            var short: [String] = [], rest: [String] = []
+            for group in out { for l in group {
+                if l.hasPrefix("S ") { short.append(l) } else if !l.hasPrefix("R8T") || l.contains("glow") { rest.append(l) }
+            } }
+            var pages: [[String]] = []
+            for list in [short, rest] { var i = 0; while i < list.count { pages.append(Array(list[i..<min(i + 4, list.count)])); i += 4 } }
+            for turn in 0..<120 where !pages.isEmpty {
+                await wait(5)
+                for l in pages[turn % pages.count] { print(l) }
             }
             FilmRenderer.quietLog = false
         }

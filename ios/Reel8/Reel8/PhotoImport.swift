@@ -306,6 +306,8 @@ enum ChartMeter {
         let size = "\(cg.width)x\(cg.height)"
         return ["R8T \(stock) ref\(ref ? 1 : 0) \(size) t \(j(tone)) c \(Int((miss * 1000).rounded())) \(Int((worst * 1000).rounded())) p\(worstAt) k \(j(greyRow))",
                 "R8T \(stock) g \(j(grain)) a \(j(Array(alike[3...8]))) b \(j(bars)) e \(j(mtf.map { Int(($0 * 100).rounded()) })) w \(Int((wid * 10).rounded())) n\(edges)",
-                "R8T \(stock) h \(j(halo))"]
+                "R8T \(stock) h \(j(halo))",
+                // one short line with what is compared most, so four films fit on the console at once
+                "S \(stock) r\(ref ? 1 : 0) t \(j(Array(tone[3...10]))) c \(Int((miss * 1000).rounded())) g \(j(Array(grain[3...10]))) a \(alike[6]) b \(j(Array(bars[0...3]))) e \(j(Array(mtf[0...3].map { Int(($0 * 100).rounded()) }))) h \(j(Array(halo[3...8])))"]
     }
 }

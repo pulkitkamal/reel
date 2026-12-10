@@ -585,15 +585,26 @@ final class FilmRenderer {
                 blur(MB, MA, [0.022, 0]); blur(MA, MB, [0, 0.022 * fpw / fph])
                 blur(MB, MA, [0.045, 0]); blur(MA, MB, [0, 0.045 * fpw / fph])
             }
-            if s.diffAmt > 0 {                          // a wide, soft copy of the picture
+            // (10 Dec, 16mm, self-test) the mist lifted a plain grey card by 0.30 of a stop: it added light, where a mist
+            // filter only moves it. On a 16mm reference table the mist is now worked as light: the picture as light (lights
+            // above white counted as brighter, web_glin.msl) is spread wide, and a share of the light is swapped for it.
+            let mistLight = s.diffAmt > 0 && ref16On && gpu.has("glin")
+            var mistTex = DB.tex
+            if mistLight {
+                let LG = gpu.target("DLg", dw, dh, true), LA = gpu.target("DLa", dw, dh, true), LB = gpu.target("DLb", dw, dh, true)
+                gpu.bind(0, Ps.tex); _ = gpu.use("glin", ["uTex": .tex(0), "uPx": .v([1 / fpw, 1 / fph])]); gpu.draw(LG)
+                blur(LG, LA, [0.0055, 0]); blur(LA, LB, [0, 0.0055 * fpw / fph])
+                blur(LB, LA, [0.016, 0]); blur(LA, LB, [0, 0.016 * fpw / fph])
+                mistTex = LB.tex
+            } else if s.diffAmt > 0 {                   // a wide, soft copy of the picture
                 blur(Ps, DA, [0.0055, 0]); blur(DA, DB, [0, 0.0055 * fpw / fph])
                 blur(DB, DA, [0.016, 0]); blur(DA, DB, [0, 0.016 * fpw / fph])
             }
-            gpu.bind(1, s.diffAmt > 0 ? DB.tex : noiseTex); gpu.bind(4, smOn ? MB.tex : noiseTex)
+            gpu.bind(1, s.diffAmt > 0 ? mistTex : noiseTex); gpu.bind(4, smOn ? MB.tex : noiseTex)
             gpu.bind(6, smOn ? smudgeTex : noiseTex); gpu.bind(5, noiseTex)
             gpu.bind(0, Ps.tex)
             _ = gpu.use("fx", ["uTex": .tex(0), "uDiff": .tex(1), "uSmH": .tex(4), "uDirt": .tex(6), "uStk": .tex(5), "uAsp": .f(fpw / fph),
-                               "uDf": .f(s.diffAmt), "uSm": .f(s.smAmt), "uSmK": .v([Self.smHaze, Self.smStreak])])
+                               "uDf": .f(mistLight ? -s.diffAmt : s.diffAmt), "uSm": .f(s.smAmt), "uSmK": .v([Self.smHaze, Self.smStreak])])
             gpu.draw(PX)
             Ps = PX
         }
