@@ -88,6 +88,7 @@ struct ContentView: View {
     @State private var screenFlashOn = false
     @State private var lookUndo: [UndoStep] = []                       // (8 Dec) Undo in settings: up to 30 earlier states
     @State private var lookRedo: [UndoStep] = []                       // (10 Dec, Pulkit: "undo + redo as well") what Undo took away, until a new change
+    @State private var showAppSettings = false                         // (10 Dec) Settings, its own screen
     @State private var resetAsk = false                                // (10 Dec, Pulkit) Reset asks yes or no first
     @State private var undoing = false
     @State private var lastUndoMark = Date.distantPast
@@ -358,6 +359,10 @@ struct ContentView: View {
                 lutRightsSeen = true
             } catch { say(error.localizedDescription) }
         }
+        .sheet(isPresented: $showAppSettings) {
+            AppSettingsSheet(cam: cam, recording: recording, looksOn: Self.looksOn, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() },
+                             onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil)
+        }
         .sheet(isPresented: $showCameras) { CameraShelf(current: camID) { c in switchTo(c) } }
         .sheet(isPresented: $showRecipes) { RecipesSheet(look: look, film: film, use: useRecipe) }
         // (4 Dec) a recipe link opened the app: ask first, then add it to the list and put it on the camera
@@ -496,7 +501,18 @@ struct ContentView: View {
                 if recording { recBadge.padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
                 // (5 Dec) the Films button became the plus on the film row, and the film speed moved to settings: only the light is here
-                Color.clear.frame(width: 44, height: 44)        // keeps the timer centred (5 Dec, Pulkit: the flash moved to the picture's bottom right)
+                // (10 Dec, Pulkit: "I want setting revamped with separate icon") Settings, top right of the picture (his mockup
+                // pick pending: A top right, B top left, C bottom row). Under the corner numbers when those are on.
+                if !recording && !developing && !showMore {
+                    Button { tick(); showAppSettings = true } label: {
+                        Image(systemName: "gearshape").font(R8.iconFont).foregroundStyle(R8.text)
+                            .frame(width: 44, height: 44).containerGlass(Circle())
+                    }
+                    .buttonStyle(GlassPress())
+                    .accessibilityLabel("Settings")
+                    .padding(.top, readoutOn ? 30 : 0)
+                    .transition(.opacity)
+                } else { Color.clear.frame(width: 44, height: 44) }        // keeps the timer centred
             }
         }
     }

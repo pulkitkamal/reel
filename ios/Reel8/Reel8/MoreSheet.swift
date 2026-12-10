@@ -116,9 +116,11 @@ struct MoreSheet: View {
         var hint: String? = nil
         /// (8 Dec, Pulkit: "either it is 0 or 100, there shouldn't be negative") shown 0 to 100: 0 none, 50 the film's own amount
         var half = false
+        /// (10 Dec) the value's own size when it is not -1...1: Brightness is kept in stops, -3...3
+        var scale: Float = 1
         var id: String { name }
     }
-    enum Tab: String, CaseIterable { case look = "Look", colour = "Colour", lens = "Lens", wear = "Wear", lab = "Lab" }
+    enum Tab: String, CaseIterable { case look = "Basics", colour = "Colour", lens = "Lens", wear = "Wear", lab = "Lab" }
     /// (4 Dec, Pulkit: "the previous menu was better in terms of control") every slider one tap away again, in five
     /// tabs. Wear's sliders sit in Look. Film sound, roll countdown and photo frame were taken out of the app (4 Dec);
     /// they are in the project's history if they come back.
@@ -127,13 +129,21 @@ struct MoreSheet: View {
     // own buttons). Lab: how the film is developed and printed.
     static let shown: [Tab] = [.look, .colour, .lens, .wear, .lab]
     static let effects: [Tab: [Effect]] = [
-        .look: [Effect(name: "Grain", key: \.grain, lo: -1, half: true), Effect(name: "Halation", key: \.glow, lo: 0, hint: "Red glow round lights"),      // (4 Dec, Pulkit) its real name; "Glow" read too much like Bloom
-                Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas", half: true), Effect(name: "Diffusion", key: \.diffusion, lo: 0, hint: "Soft and misty"),
-                Effect(name: "Highlight roll-off", key: \.lab.rolloff, lo: 0, hint: "Gentler bright areas")],
-        .colour: [Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm"),
-                  Effect(name: "Cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan"),
-                  Effect(name: "Magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta"),
-                  Effect(name: "Yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow"),
+        // (10 Dec, Pulkit: settings "should be understood by a 8 year old to 80 year old") the first tab is Basics: the
+        // sliders most people need, in plain words, then the rest of Look below them. Warmth came here from Colour.
+        // Fade is the Lab's "Expired film" (the same setting), so it is here only.
+        .look: [Effect(name: "Brightness", key: \.ev, lo: -1, left: "Darker", right: "Brighter", scale: 3),
+                Effect(name: "Contrast", key: \.contrast, lo: -1, left: "Softer", right: "Punchier"),
+                Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm"),
+                Effect(name: "Grain", key: \.grain, lo: -1, hint: "The speckle of film", half: true),
+                Effect(name: "Glow", key: \.glow, lo: 0, hint: "Halation: red glow round lights"),
+                Effect(name: "Fade", key: \.lab.age, lo: 0, hint: "Like old, faded film"),
+                Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas", half: true),
+                Effect(name: "Mist", key: \.diffusion, lo: 0, hint: "Diffusion: soft and dreamy"),
+                Effect(name: "Soft highlights", key: \.lab.rolloff, lo: 0, hint: "Bright areas fade out gently")],
+        .colour: [Effect(name: "Red or cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan"),
+                  Effect(name: "Green or magenta", key: \.magenta, lo: -1, left: "Green", right: "Magenta"),
+                  Effect(name: "Blue or yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow"),
                   Effect(name: "Colour punch", key: \.lab.punch, lo: -1, left: "Calmer", right: "Deeper")],
         .lens: [Effect(name: "Lens bend", key: \.lens.bend, lo: -1, left: "Pinch", right: "Bulge", hint: "Lines curve in or out"),
                 Effect(name: "Colour fringing", key: \.lens.fringe, lo: 0, hint: "Red and blue edges"),
@@ -151,7 +161,6 @@ struct MoreSheet: View {
                     let st = Double(v) * 2
                     return abs(st) < 0.05 ? "None" : String(format: st > 0 ? "Push %.1f stop" : "Pull %.1f stop", abs(st)) + (abs(st) > 1.05 ? "s" : "")
                }),
-               Effect(name: "Expired film", key: \.lab.age, lo: 0, hint: "Old, faded stock"),
                Effect(name: "Bleach bypass", key: \.lab.bypass, lo: 0, hint: "Silvery, less colour"),
                Effect(name: "Cross process", key: \.lab.cross, lo: 0, hint: "Shifted colours")],
     ]
@@ -373,130 +382,8 @@ struct MoreSheet: View {
                 .padding(.top, 14).padding(.bottom, 6)
             }
             ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
-            if !developing {
-                divider
-                switchRow("Show numbers", $showNumbers).tint(R8.accent)
-                // (7 Dec, quality of life) the camera's own habits
-                divider
-                switchRow("Save to Photos too", $autoPhotos).tint(R8.accent)
-                // (8 Dec, QoL round) the new features, all behind one switch while they are tested
-                divider
-                switchRow("New features (test)", $qolOn).tint(R8.accent)
-                if qolOn {
-                    divider
-                    switchRow("Reel 8 album in Photos", $albumOn).tint(R8.accent)
-                    divider
-                    switchRow("Brightness graph", $graphOn).tint(R8.accent)
-                    divider
-                    pillRow("Roll counter", ["Off", "3:20", "10:00"], selected: rollLen == 200 ? 1 : rollLen == 600 ? 2 : 0) { i in
-                        rollLen = [0, 200, 600][i]; rollUsed = 0
-                    }
-                    divider
-                    switchRow("Screen flash for selfies", $screenFlash).tint(R8.accent)
-                }
-                divider
-                if ContentView.looksOn {                       // (8 Dec) looks hidden: there is only the camera page
-                    switchRow("Camera page", $camPageOn).tint(R8.accent)
-                        .onChange(of: camPageOn) { _, on in if !on && !looksPageOn { looksPageOn = true } }
-                    divider
-                    switchRow("Looks page", $looksPageOn).tint(R8.accent)
-                        .onChange(of: looksPageOn) { _, on in if !on && !camPageOn { camPageOn = true } }
-                    divider
-                }
-                switchRow("Grid", $gridOn).tint(R8.accent)
-                if gridOn { gridKinds }
-                divider
-                switchRow("Bright-spot warning", $zebraOn).tint(R8.accent)
-                divider
-                switchRow("Location on photos", $placeOn).tint(R8.accent)
-                    .onChange(of: placeOn) { _, on in if on { Place.shared.start() } else { Place.shared.stop() } }
-                divider
-                switchRow("Level", $levelOn).tint(R8.accent)
-                divider
-                switchRow("Shutter vibration", $shutterBuzz).tint(R8.accent)
-                divider
-                switchRow("Date stamp", $dateStamp).tint(R8.accent)
-                divider
-                switchRow("Record sound", $recordSound).tint(R8.accent)
-                divider
-                switchRow("Mirror selfies", $mirrorFront).tint(R8.accent)
-                if let onTestSheet {
-                    divider
-                    Button { onTestSheet(); tick() } label: {
-                        HStack(spacing: 8) {
-                            named("Make a test sheet")
-                            Spacer()
-                            Image(systemName: "square.grid.3x3").font(R8.iconRow).foregroundStyle(R8.accent)
-                        }
-                        .frame(height: inline ? 60 : Self.rowH).contentShape(Rectangle())
-                    }
-                    .buttonStyle(GlassPress()).disabled(recording)
-                    .accessibilityHint("Every film on what the camera sees now, as one picture")
-                }
-                if let onChartSheet {
-                    divider
-                    Button { onChartSheet(); tick() } label: {
-                        HStack(spacing: 8) {
-                            named("Colour chart sheet")
-                            Spacer()
-                            Image(systemName: "swatchpalette").font(R8.iconRow).foregroundStyle(R8.accent)
-                        }
-                        .frame(height: inline ? 60 : Self.rowH).contentShape(Rectangle())
-                    }
-                    .buttonStyle(GlassPress()).disabled(recording)
-                    .accessibilityHint("Every film on a known colour chart, to check the colours")
-                }
-                if let onColourCheck {
-                    divider
-                    Button { onColourCheck(); tick() } label: {
-                        HStack(spacing: 8) {
-                            named("Colour check")
-                            Spacer()
-                            Image(systemName: "checkmark.seal").font(R8.iconRow).foregroundStyle(R8.accent)
-                        }
-                        .frame(height: inline ? 60 : Self.rowH).contentShape(Rectangle())
-                    }
-                    .buttonStyle(GlassPress()).disabled(recording)
-                    .accessibilityHint("Every film on every camera, one sheet per camera, to check the colours")
-                }
-                if let onLookPhotos {
-                    divider
-                    PhotosPicker(selection: $lookPicks, maxSelectionCount: 6, matching: .images) {
-                        HStack(spacing: 8) {
-                            named("Every look on my photos")
-                            Spacer()
-                            Image(systemName: "photo.stack").font(R8.iconRow).foregroundStyle(R8.accent)
-                        }
-                        .frame(height: inline ? 60 : Self.rowH).contentShape(Rectangle())
-                    }
-                    .buttonStyle(GlassPress()).disabled(recording)
-                    .accessibilityHint("Pick up to 6 photos; each is shown in every look and saved")
-                    .onChange(of: lookPicks) { _, items in
-                        guard !items.isEmpty else { return }
-                        lookPicks = []
-                        Task {
-                            var ims: [UIImage] = []
-                            for it in items { if let d = try? await it.loadTransferable(type: Data.self), let im = UIImage(data: d) { ims.append(im) } }
-                            await MainActor.run { if !ims.isEmpty { onLookPhotos(ims) } }
-                        }
-                    }
-                }
-                // (8 Dec, test) the phone's HDR picture: more held in lamps, windows and skies
-                divider
-                switchRow("HDR picture (test)", $hdrPicture).tint(R8.accent)
-                    .disabled(recording)
-                    .onChange(of: hdrPicture) { _, _ in cam.reconfigure() }
-                // (8 Dec, Pulkit: "let's call this a developer session") the next shutter press runs a fixed sequence by itself
-                divider
-                switchRow("Developer session", $devSession).tint(R8.accent)
-                    .disabled(recording)
-                divider
-                switchRow("Stress test", $stressTest).tint(R8.accent)
-                    .disabled(recording)
-                divider
-                switchRow("Realism check", $realismCheck).tint(R8.accent)
-                    .disabled(recording)
-            }
+            // (10 Dec, Pulkit: "I want setting revamped with separate icon") the app's own switches (saving, grid, sound,
+            // selfies, test tools) left the Lab for Settings, behind its own button on the camera screen (AppSettings.swift)
             // the credit must stay in sight (CC BY-SA): the films' own line sat on the Camera tab, which is gone (5 Dec)
             Text("Film colours and prints use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0). The VHS camera follows ntsc-rs by valadaptive (MIT). Some looks use colour grades from t3mujinpack by João Almeida (MIT).")
                 .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
@@ -515,8 +402,8 @@ struct MoreSheet: View {
     }
 
     private func sliderRow(_ e: Effect) -> some View {
-        let raw = look[keyPath: e.key], v = e.half ? (raw + 1) / 2 : raw
-        let toLook: (Float) -> Float = { e.half ? $0 * 2 - 1 : $0 }
+        let raw = look[keyPath: e.key] / e.scale, v = e.half ? (raw + 1) / 2 : raw
+        let toLook: (Float) -> Float = { (e.half ? $0 * 2 - 1 : $0) * e.scale }
         return VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 named(e.name)
@@ -527,7 +414,7 @@ struct MoreSheet: View {
                     .animation(.snappy(duration: 0.2), value: v)
                     .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
             }
-            RulerSlider(value: Binding(get: { e.half ? (look[keyPath: e.key] + 1) / 2 : look[keyPath: e.key] }, set: { look[keyPath: e.key] = toLook($0); if touched != e.name { withAnimation(.easeOut(duration: 0.2)) { touched = e.name } } }), lo: e.half ? 0 : e.lo,
+            RulerSlider(value: Binding(get: { e.half ? (look[keyPath: e.key] / e.scale + 1) / 2 : look[keyPath: e.key] / e.scale }, set: { look[keyPath: e.key] = toLook($0); if touched != e.name { withAnimation(.easeOut(duration: 0.2)) { touched = e.name } } }), lo: e.half ? 0 : e.lo,
                         reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look[keyPath: e.key] = 0 }; tick() })   // double-tap the row to put it back
                 .frame(height: 22)
                 .padding(.horizontal, inline ? -11 : 0)        // the knob's room hangs into the margin, so the ticks start under the label
@@ -545,7 +432,7 @@ struct MoreSheet: View {
     private func label(_ e: Effect, _ v: Float) -> String {
         let n = Int((v * 100).rounded())
         if let f = e.fmt { return f(v) }
-        if let l = e.left, let r = e.right { return n == 0 ? "None" : n > 0 ? "\(r) \(n)" : "\(l) \(-n)" }
+        if let l = e.left, let r = e.right { return n == 0 ? "0" : n > 0 ? "\(r) \(n)" : "\(l) \(-n)" }   // (10 Dec) a two-way slider rests at 0, not "None"
         // (6 Dec, seen in the Simulator: "0" and "None" side by side) at zero, a slider that only adds says None; one
         // that starts from the film's own amount (it can go either way) says Normal; anything else is the number
         if e.half { return n == 0 ? "None" : "\(n)" }
