@@ -228,11 +228,16 @@ final class FilmRenderer {
         // (10 Dec, Pulkit picked "Smooth Warmth + Tint") the slider moved in nine jumps (the web's nine filters); now it glides
         // between them. The film's own warmth still sits on a whole filter, so every film looks as it did with the slider at rest.
         s.filter = max(0, min(8, 4 - ((Float(oc["fi"] ?? 0) / 100 * 4).rounded() + warm * 4)))
+        // (10 Dec, 16mm step 5) while the test chart is open the camera's own doings are held off (dark corners, mist, bloom,
+        // wobble, dust), so the chart shows the film alone: on the fourth chart the corners' darkening reached the top grey
+        // bands and read as a third of a stop too dark, and the mist as too bright higher up
+        if Self.chartClean { s.vigAmt = 0; s.diffAmt = 0; s.bloomAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.smAmt = 0 }
         return s
     }
     private func clamp01(_ x: Float) -> Float { max(0, min(1, x)) }
     /// (3 Dec, Pulkit: "looks too over exposed") the films lifted middle grey about half a stop: start half a stop down
     static let evBase: Float = -0.5
+    static var chartClean = false
     /// (7 Dec) look -> the measured film table it now stands on (tools/lookbench.py: each passes grey, skin and colour checks)
     static let measured: [String: String] = [
         "50D": "50D", "100D": "100D", "K64": "K64", "VELVIA": "VELVIA", "400H": "400H", "P400": "P400", "GOLD": "GOLD",

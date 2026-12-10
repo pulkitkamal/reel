@@ -327,7 +327,7 @@ struct ContentView: View {
             if !recording { cam.reconfigure() }               // Steady follows the switch
         }
         .onChange(of: camID) { _, _ in focusManual = false; developSaved = false }        // a new camera focuses by itself again
-        .onChange(of: developing) { _, _ in developSaved = false; developSaving = false }
+        .onChange(of: developing) { _, d in developSaved = false; developSaving = false; if !d { FilmRenderer.chartClean = false } }
         .onChange(of: cam.front) { _, _ in focusManual = false }
         // (5 Dec, Pulkit: "go back by swiping... or the shots can open as a card") Shots is a card now: pull it down to close
         .sheet(isPresented: $showShots) {
@@ -4427,6 +4427,7 @@ struct ContentView: View {
         if testChart && !timed && !developing && !recording && !devRunning && !stressRunning {
             testChart = false
             guard let r = cam.beginDevelop(TestChart.image()) else { say("Test chart: could not open"); return }
+            FilmRenderer.chartClean = true
             developRatio = r; developSaved = false
             withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { developing = true }
             say("Test chart: pick camera and film, then tick to save")

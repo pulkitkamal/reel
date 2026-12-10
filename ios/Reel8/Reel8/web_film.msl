@@ -699,7 +699,9 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         {
             // (step 4, third chart) with the tones right the film's own grain covers all but the very top, so only a
             // little is laid on there (0.19 above 0.76)
-            float3 Ah = smoothstep(float3(0.74), float3(0.78), v) * 0.19;
+            // (step 5, fourth chart) the brights now read a fifth over and the darker tones a fifth under: nothing laid on at
+            // the top, 0.30 laid on between 0.10 and 0.20
+            float3 Ah = (smoothstep(float3(0.03), float3(0.10), v) * 0.30) * (float3(1.0) - smoothstep(float3(0.20), float3(0.32), v));
             g += (((nn * float3(1.5, 1.0, 1.5)) * Ah) * v_179.uGrain) * v_179.uGk;
         }
         // (10 Dec, Pulkit: "i want what a real camera would do"; his second blind test) grain inside the film leaves the dark
