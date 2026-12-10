@@ -212,7 +212,7 @@ struct Lab: Equatable, Codable {
     ]
     /// print films and papers from spektrafilm (tables CC BY-SA 4.0, Andrea Volpato)
     static let prints: [(short: String, about: String, tag: String)] = [
-        ("Original", "The print this film is made with", "")     // (10 Dec, Pulkit: "what is own?") was "Own",
+        ("Original", "The print this film is made with", ""),     // (10 Dec, Pulkit: "what is own?") was "Own"
         ("Cinema", "Cinema print film, deep and rich", "c"),
         ("Premier", "A richer cinema print", "cp"),
         ("Soft", "Soft paper, kind to skin", "sp"),
