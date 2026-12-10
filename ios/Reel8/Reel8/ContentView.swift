@@ -39,6 +39,7 @@ struct ContentView: View {
     @State private var flashOpen = false                // (7 Dec) the flash button stretched into its three choices
     @State private var sideOpen = true                  // (7 Dec) the side buttons, open or folded into one
     @State private var sideTimer: DispatchWorkItem?
+    @State private var sideClosedAt = Date.distantPast    // (10 Dec) when the camera-settings button last put the grid away
     @State private var waysOpen = true                  // (8 Dec, Pulkit: "only that slider should open") the right column folds on its own
     @State private var waysTimer: DispatchWorkItem?
     @AppStorage("fpsNow") private var fps = 18          // (5 Dec) kept between launches: each camera sets its own
@@ -362,6 +363,7 @@ struct ContentView: View {
         .sheet(isPresented: $showAppSettings) {
             AppSettingsSheet(cam: cam, recording: recording, looksOn: Self.looksOn, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() },
                              onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil)
+                .presentationDragIndicator(.visible)            // (10 Dec) the Gallery's own handle
         }
         .sheet(isPresented: $showCameras) { CameraShelf(current: camID) { c in switchTo(c) } }
         .sheet(isPresented: $showRecipes) { RecipesSheet(look: look, film: film, use: useRecipe) }
@@ -1474,103 +1476,110 @@ struct ContentView: View {
     /// to shot, brought out of the settings card onto the picture's top right: film speed, the colour of the light, and
     /// the exposure lock. Each hops when tapped and its sign changes with a small flourish; the one that is not at
     /// its everyday setting is orange. While filming only the lock stays: the other two cannot change mid-clip.
-    private var quickControls: some View {
-        // (later, Pulkit: "will not be accessible by one hand. maybe stack them vertically above flash") they stand in a
-        // column on the picture's right edge, over the flash, where the thumb already is
-        VStack(alignment: .trailing, spacing: 8) {
-            if !recording {
-                // (Pulkit: "the fps animation was made by you earlier, it was pretty good, i want same animation again") the
-                // film-speed button as it was on 4 Dec: the number rolls to the next speed, and the button stretches into a
-                // pill that says "fps" for two seconds, then draws back to a circle
-                Button {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { fps = fps == 18 ? 24 : 18; fpsWord = true }
-                    cam.setFPS(fps); tick()
-                    let now = fps
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                        if fps == now { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { fpsWord = false } }
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text("\(fps)").font(Self.sideFont)
-                            .contentTransition(.numericText(value: Double(fps)))
-                        if fpsWord { Text("fps").font(.subheadline.weight(.medium)).transition(.opacity) }
-                    }
-                    .foregroundStyle(R8.text)
-                    .padding(.horizontal, fpsWord ? 14 : 0)
-                    .frame(minWidth: R8.round).frame(height: R8.round)
-                    .barGlass(Capsule())
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(GlassPress())
-                .morph("fps", sideNS)
-                .accessibilityLabel("Film speed \(fps) frames a second. Press for the next speed")
-                .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
-                // (8 Dec) the HDR button lived here for the developer sessions; HDR lost to the plain picture on a bright
-                // window (Apple darkens windows area by area), so it went back to Settings as "HDR picture (test)"
-                quick(1, label: "Colour of the light", value: ["Auto", "Sun", "Cloud", "Lamp"][min(max(whiteBalance, 0), 3)]) {
-                    whiteBalance = (whiteBalance + 1) % 4
-                    cam.setWhiteBalance(whiteBalance)
-                    say(["Light: auto", "Light: sun", "Light: cloud", "Light: lamp"][whiteBalance])
-                } content: {
-                    // (5 Dec, Pulkit: "consistent optically correct icons everywhere") Auto is the letter A in the same type as
-                    // the film speed above it; the thermometer it replaced was the busiest drawing on the screen
-                    if whiteBalance == 0 {
-                        Text("A").font(Self.sideFont).foregroundStyle(R8.text).transition(.scale(scale: 0.6).combined(with: .opacity))
-                    } else {
-                        Image(systemName: ["sun.max", "sun.max", "cloud", "lightbulb"][min(max(whiteBalance, 0), 3)]).font(R8.iconFont)
-                            .foregroundStyle(R8.accent)
-                            .contentTransition(.symbolEffect(.replace))
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
-                    }
-                }
-                .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+    // (10 Dec, Pulkit: "can the icons open in a grid?") each side button is its own piece now, so they can stand in a
+    // column (as before) or in the two-column grid
+    private var fpsButton: some View {
+        Button {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { fps = fps == 18 ? 24 : 18; fpsWord = true }
+            cam.setFPS(fps); tick()
+            let now = fps
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                if fps == now { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { fpsWord = false } }
             }
-            quick(2, label: "Exposure lock", value: look.autoExposure ? "Off" : "On") {
-                look.autoExposure.toggle()
-                say(look.autoExposure ? "Exposure: auto" : "Exposure locked")
-            } content: {
-                Image(systemName: look.autoExposure ? "lock.open" : "lock").font(R8.iconFont)
-                    .foregroundStyle(look.autoExposure ? R8.text : R8.accent)
-                    .contentTransition(.symbolEffect(.replace))
+        } label: {
+            HStack(spacing: 5) {
+                Text("\(fps)").font(Self.sideFont)
+                    .contentTransition(.numericText(value: Double(fps)))
+                if fpsWord { Text("fps").font(.subheadline.weight(.medium)).transition(.opacity) }
             }
-            if !recording {                                       // (7 Dec, quality of life) the self-timer: off, 3 s, 10 s
-                quick(3, label: "Self-timer", value: timerSecs == 0 ? "Off" : "\(timerSecs) seconds") {
-                    timerSecs = timerSecs == 0 ? 3 : timerSecs == 3 ? 10 : 0
-                    say(timerSecs == 0 ? "Timer off" : "Timer: \(timerSecs) seconds")
-                } content: {
-                    if timerSecs == 0 { Image(systemName: "timer").font(R8.iconFont).foregroundStyle(R8.text) }
-                    else { Text("\(timerSecs)s").font(Self.sideFont).foregroundStyle(R8.accent) }
-                }
-                .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
-            }
-            if qolOn { qolButtons }
+            .foregroundStyle(R8.text)
+            .padding(.horizontal, fpsWord ? 14 : 0)
+            .frame(minWidth: R8.round).frame(height: R8.round)
+            .barGlass(Capsule())
+            .contentShape(Capsule())
         }
-        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: recording)
+        .buttonStyle(GlassPress())
+        .morph("fps", sideNS)
+        .accessibilityLabel("Film speed \(fps) frames a second. Press for the next speed")
+        .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
     }
-    /// (8 Dec, QoL) Focus (Near ... Far by hand, sharp edges glow orange), Steady (smooths walking shots), and the screen
-    /// lock (touches are ignored; the volume buttons still shoot and stop; hold the screen to open it)
-    @ViewBuilder private var qolButtons: some View {
+    private var lightButton: some View {
+        quick(1, label: "Colour of the light", value: ["Auto", "Sun", "Cloud", "Lamp"][min(max(whiteBalance, 0), 3)]) {
+            whiteBalance = (whiteBalance + 1) % 4
+            cam.setWhiteBalance(whiteBalance)
+            say(["Light: auto", "Light: sun", "Light: cloud", "Light: lamp"][whiteBalance])
+        } content: {
+            // (5 Dec, Pulkit: "consistent optically correct icons everywhere") Auto is the letter A in the same type as
+            // the film speed above it; the thermometer it replaced was the busiest drawing on the screen
+            if whiteBalance == 0 {
+                Text("A").font(Self.sideFont).foregroundStyle(R8.text).transition(.scale(scale: 0.6).combined(with: .opacity))
+            } else {
+                Image(systemName: ["sun.max", "sun.max", "cloud", "lightbulb"][min(max(whiteBalance, 0), 3)]).font(R8.iconFont)
+                    .foregroundStyle(R8.accent)
+                    .contentTransition(.symbolEffect(.replace))
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+    }
+    private var aeLockButton: some View {
+        quick(2, label: "Exposure lock", value: look.autoExposure ? "Off" : "On") {
+            look.autoExposure.toggle()
+            say(look.autoExposure ? "Exposure: auto" : "Exposure locked")
+        } content: {
+            Image(systemName: look.autoExposure ? "lock.open" : "lock").font(R8.iconFont)
+                .foregroundStyle(look.autoExposure ? R8.text : R8.accent)
+                .contentTransition(.symbolEffect(.replace))
+        }
+    }
+    private var timerButton: some View {
+        quick(3, label: "Self-timer", value: timerSecs == 0 ? "Off" : "\(timerSecs) seconds") {
+            timerSecs = timerSecs == 0 ? 3 : timerSecs == 3 ? 10 : 0
+            say(timerSecs == 0 ? "Timer off" : "Timer: \(timerSecs) seconds")
+        } content: {
+            if timerSecs == 0 { Image(systemName: "timer").font(R8.iconFont).foregroundStyle(R8.text) }
+            else { Text("\(timerSecs)s").font(Self.sideFont).foregroundStyle(R8.accent) }
+        }
+        .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+    }
+    private var focusButton: some View {
         quick(4, label: "Focus by hand", value: focusManual ? "On" : "Auto") {
             focusOpen.toggle()
             if focusOpen { say(focusManual ? "Focus by hand" : "Slide to focus. Orange edges are sharp") }
         } content: {
             Image(systemName: "scope").font(R8.iconFont).foregroundStyle(focusOpen || focusManual ? R8.accent : R8.text)
         }
-        if !recording {
-            quick(5, label: "Steady", value: steady ? "On" : "Off") {
-                steady.toggle(); cam.reconfigure()
-                say(steady ? "Steady: walking shots are smoothed" : "Steady off: the camera moves as you do")
-            } content: {
-                Image(systemName: "gyroscope").font(R8.iconFont).foregroundStyle(steady ? R8.accent : R8.text)
-            }
-            .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+    }
+    private var steadyButton: some View {
+        quick(5, label: "Steady", value: steady ? "On" : "Off") {
+            steady.toggle(); cam.reconfigure()
+            say(steady ? "Steady: walking shots are smoothed" : "Steady off: the camera moves as you do")
+        } content: {
+            Image(systemName: "gyroscope").font(R8.iconFont).foregroundStyle(steady ? R8.accent : R8.text)
         }
+        .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+    }
+    private var screenLockButton: some View {
         quick(6, label: "Lock the screen", value: "Off") {
             screenLocked = true; lockHint = true
             say("Screen locked. Hold the screen to open it")
         } content: {
             Image(systemName: "lock.iphone").font(R8.iconFont).foregroundStyle(R8.text)
         }
+    }
+    private var quickControls: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            if !recording { fpsButton; lightButton }
+            aeLockButton
+            if !recording { timerButton }
+            if qolOn { qolButtons }
+        }
+        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: recording)
+    }
+    @ViewBuilder private var qolButtons: some View {
+        focusButton
+        if !recording { steadyButton }
+        screenLockButton
     }
     private func quick<C: View>(_ i: Int, label: String, value: String, action: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
         Button {
@@ -1600,7 +1609,7 @@ struct ContentView: View {
         if flashOpen && !recording && cam.hasLight {
             // (7 Dec, Pulkit: "flash extension card clashes with the zoom slider") the three choices stand upward, in the
             // side buttons' own column, so nothing reaches across to the zoom
-            VStack(spacing: 0) {
+            HStack(spacing: 0) {                     // (10 Dec) along the row: in the grid, upward would cover the buttons above
                 ForEach(0..<3, id: \.self) { m in
                     let on = flashMode == m
                     Button {
@@ -1763,19 +1772,24 @@ struct ContentView: View {
         if !showMore && !developing && !(Self.oneMode && showTweak) {
             R8MorphGroup(spacing: 8) {
             VStack(alignment: Self.sideInner, spacing: 8) {
+                // (10 Dec, Pulkit's drawing: "can the icons open in a grid? Make sure the icons don't overlap with anything")
+                // two columns above the camera-settings button, which stays where it is and closes them again. The buttons
+                // that stretch into a word (shape, film speed) are in the right column, so they grow into free picture.
                 if sideOpen && !recording {
-                    VStack(alignment: Self.sideInner, spacing: 8) {
-                        if Self.lookRing { shapeButton.morph("shape", sideNS) }            // (6 Dec, Pulkit) the shape stands above the film speed
-                        quickControls; torchButton.morph("torch", sideNS)
-                        settingsGear.morph("flash", sideNS)          // (10 Dec) the folded button's own place: it turns into Settings
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) { lightButton; if Self.lookRing { shapeButton.morph("shape", sideNS) } }
+                        HStack(spacing: 8) { aeLockButton; fpsButton }
+                        HStack(spacing: 8) { timerButton; if qolOn { focusButton } }
+                        if qolOn { HStack(spacing: 8) { steadyButton; screenLockButton } }
+                        if flashOpen && cam.hasLight { torchButton.morph("torch", sideNS) }       // its three choices lie along the row
+                        else { HStack(spacing: 8) { torchButton.morph("torch", sideNS); settingsGear } }
                     }
-                    .transition(.opacity)                    // (7 Dec) the glass itself grows out of the folded button
-                } else {
-                    sideFolded.morph("flash", sideNS).transition(.opacity)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottomLeading)))
                 }
+                sideFolded.morph("flash", sideNS)
             }
             }
-            .simultaneousGesture(TapGesture().onEnded { sideWake() })
+            .simultaneousGesture(TapGesture().onEnded { if Date().timeIntervalSince(sideClosedAt) > 0.4 { sideWake() } })
             .onAppear { sideWake() }
             .padding(12).transition(.opacity)
         }
@@ -1801,8 +1815,14 @@ struct ContentView: View {
         .accessibilityHint("Saving, grid, sound, selfies and more")
     }
     private var sideFolded: some View {
-        Button { sideWake() } label: {
-            Image(systemName: "camera.aperture").font(R8.iconFont).foregroundStyle(cam.torch ? R8.accent : R8.text)
+        Button {
+            // (10 Dec) it stays in place: a tap opens the buttons, a tap while they are open puts them away
+            if sideOpen && !recording {
+                sideClosedAt = Date(); sideTimer?.cancel(); tick()
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { sideOpen = false; flashOpen = false }
+            } else { sideWake() }
+        } label: {
+            Image(systemName: "camera.aperture").font(R8.iconFont).foregroundStyle(cam.torch || (sideOpen && !recording) ? R8.accent : R8.text)
                 .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
                 .frame(width: R8.round, height: R8.round)
                 .barGlass(Circle())

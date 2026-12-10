@@ -388,10 +388,8 @@ struct MoreSheet: View {
             ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
             // (10 Dec, Pulkit: "I want setting revamped with separate icon") the app's own switches (saving, grid, sound,
             // selfies, test tools) left the Lab for Settings, behind its own button on the camera screen (AppSettings.swift)
-            // the credit must stay in sight (CC BY-SA): the films' own line sat on the Camera tab, which is gone (5 Dec)
-            Text("Film colours and prints use tables made with spektrafilm by Andrea Volpato (CC BY-SA 4.0). The VHS camera follows ntsc-rs by valadaptive (MIT). Some looks use colour grades from t3mujinpack by João Almeida (MIT).")
-                .font(.caption2).foregroundStyle(R8.text.opacity(0.4)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
-                .padding(.vertical, 12)
+            // (10 Dec, Pulkit: "no need to have credits in the lab section since it's there in setting section") the credit
+            // (CC BY-SA) is in Settings, under About, where it stays in sight
         }
     }
 
@@ -1273,18 +1271,23 @@ struct AppSettingsSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // (10 Dec, Pulkit: "settings should follow similar syntax as the gallery section") the Gallery's own top: back at
+            // the left, the big title under it. A switch takes effect at once, so there is nothing to confirm with a tick.
             HStack {
-                Text("Settings").font(.system(size: 28, weight: .semibold))
-                Spacer()
                 Button { Haptics.tick(); dismiss() } label: {
-                    Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
-                        .modifier(RoundAction(fill: R8.accent, glyph: 13))
+                    Image(systemName: "chevron.left").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
                 }
-                .buttonStyle(GlassPress()).accessibilityLabel("Done")
+                .buttonStyle(GlassPress()).accessibilityLabel("Back to the camera")
+                Spacer()
             }
-            .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 6)
+            .padding(.horizontal, R8.side).padding(.top, 16).padding(.bottom, 2)
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Settings").font(.largeTitle.weight(.bold))
+                        Text("How Reel 8 behaves").font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+                    }
+                    .padding(.leading, 2).padding(.top, 10).padding(.bottom, 0)
                     group("Where your shots go") {
                         row("Save to Photos", "Each shot also goes to your Photos app", $autoPhotos)
                         if qolOn { line; row("Reel 8 album", "Collects your Reel 8 shots in one album", $albumOn) }
