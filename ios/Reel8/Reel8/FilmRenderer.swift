@@ -934,7 +934,7 @@ final class FilmRenderer {
         U["uSide"] = .f(0)
         U["uFmt"] = .f(0)
         U["uVig"] = .f(min(0.98, WebData.s8Vig * s.vigAmt))
-        U["uCa"] = .f(WebData.s8Ca)
+        U["uCa"] = .f(Self.chartClean ? 0 : WebData.s8Ca)      // (10 Dec) the lens's red and blue edges (Super 8's amount on every camera) are held off the chart: they read as a red glow
         U["uCorner"] = .f(WebData.s8Corner)
         U["uT"] = .f(gm.t)
         U["uE"] = .f(gm.e)
