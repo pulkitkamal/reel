@@ -712,6 +712,9 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
             // (step 5, fourth chart) the brights now read a fifth over and the darker tones a fifth under: nothing laid on at
             // the top, 0.30 laid on between 0.10 and 0.20
             float3 Ah = (smoothstep(float3(0.03), float3(0.10), v) * 0.30) * (float3(1.0) - smoothstep(float3(0.20), float3(0.32), v));
+            // (10 Dec, self-test, picture read before any compression) the deepest grey step (0.06) read 0.0087 against
+            // 0.0120, every film alike: a further 0.35 laid on there, gone by 0.14
+            Ah += (smoothstep(float3(0.01), float3(0.05), v) * 0.35) * (float3(1.0) - smoothstep(float3(0.08), float3(0.14), v));
             g += (((nn * float3(1.5, 1.0, 1.5)) * Ah) * v_179.uGrain) * v_179.uGk;
         }
         // (10 Dec, Pulkit: "i want what a real camera would do"; his second blind test) grain inside the film leaves the dark

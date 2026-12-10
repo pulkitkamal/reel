@@ -836,7 +836,10 @@ final class FilmRenderer {
         // at mid grey: red 0.049, green 0.032, blue 0.050, brightness 0.029; red and green 32% alike; neighbouring dots 41%
         // alike. Ours now: 0.048, 0.032, 0.047, 0.029; 32%; 41% (worked out from the grain picture, not yet seen on the phone).
         // (step 4, third chart) 1.36: with the tones right, mid-tone grain read about 8% over
-        let grain16: Float = ["16mm": 1.42][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
+        // (10 Dec) each film's grain on 16mm against the reference's own render of the chart (mid grey: 500T 0.0286, 250D
+        // 0.0288, 200T 0.0250, Verita 0.0235, Ektar 0.0253). The film kept as "50D" is shown as Vision3 250D and carried
+        // 50D's fine grain: 0.0175 on the phone, so it is raised; 200T a touch.
+        let grain16: Float = (["16mm": 1.42][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1) * (ref16On ? (["50D": 1.65, "200T": 1.04][s.stock] ?? 1) : 1)
         U["uGrain"] = .f(stG * s.grainAmt * grain16 * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
