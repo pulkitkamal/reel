@@ -711,10 +711,13 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
             // little is laid on there (0.19 above 0.76)
             // (step 5, fourth chart) the brights now read a fifth over and the darker tones a fifth under: nothing laid on at
             // the top, 0.30 laid on between 0.10 and 0.20
-            float3 Ah = (smoothstep(float3(0.03), float3(0.10), v) * 0.30) * (float3(1.0) - smoothstep(float3(0.20), float3(0.32), v));
+            float3 Ah = (smoothstep(float3(0.03), float3(0.10), v) * 0.30) * (float3(1.0) - smoothstep(float3(0.22), float3(0.35), v));
             // (10 Dec, self-test, picture read before any compression) the deepest grey step (0.06) read 0.0087 against
-            // 0.0120, every film alike: a further 0.35 laid on there, gone by 0.14
-            Ah += (smoothstep(float3(0.01), float3(0.05), v) * 0.35) * (float3(1.0) - smoothstep(float3(0.08), float3(0.14), v));
+            // 0.0120, every film alike: more is laid on there, gone by 0.14
+            Ah += (smoothstep(float3(0.01), float3(0.05), v) * 0.11) * (float3(1.0) - smoothstep(float3(0.08), float3(0.14), v));
+            // second run: 0.35 there gave 0.0195 (too much), so 0.11; the 0.30 grey step was 8% under, so the fade above ends
+            // a little later; and the steps near white were 12 to 20% under: 0.07 laid on from 0.70 up
+            Ah += smoothstep(float3(0.70), float3(0.78), v) * 0.07;
             g += (((nn * float3(1.5, 1.0, 1.5)) * Ah) * v_179.uGrain) * v_179.uGk;
         }
         // (10 Dec, Pulkit: "i want what a real camera would do"; his second blind test) grain inside the film leaves the dark
