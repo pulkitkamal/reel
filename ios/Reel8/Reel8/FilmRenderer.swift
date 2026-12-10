@@ -565,22 +565,23 @@ final class FilmRenderer {
         }
         // (10 Dec, Pulkit: old, dirty, aged glass; "factually correct") web_glass.msl says what each part is and why
         let glassAmt = clamp01(s.lens.glass)
-        if glassAmt > 0.001, let dirt = smudgeTex, gpu.has("glass") {
+        if glassAmt > 0.001, let dirt = smudgeTex, gpu.has("glass"), gpu.has("glin") {
             let GX = gpu.target("GX", pw, ph), gw = max(16, pw >> 2), gh = max(16, ph >> 2), asp = fpw / fph
-            let GA = gpu.target("GA", gw, gh), GN = gpu.target("GN", gw, gh), GF = gpu.target("GF", gw, gh)
-            let GS = gpu.target("GS", gw, gh), GV = gpu.target("GV", gw, gh)
-            // bright light only (a lamp, the sun, a white sky), spread a little (near) and a lot (far)
-            blur(Ps, GA, [0.007, 0], 0.55); blur(GA, GN, [0, 0.007 * asp])
-            blur(GN, GA, [0.018, 0]); blur(GA, GN, [0, 0.018 * asp])
-            blur(GN, GA, [0.045, 0]); blur(GA, GF, [0, 0.045 * asp])
+            // the picture as light (web_glin.msl), small, in pictures that can hold more than white
+            let G0 = gpu.target("G0", gw, gh, true), GA = gpu.target("GA", gw, gh, true), GS = gpu.target("GS", gw, gh, true)
+            let B1 = gpu.target("GB1", gw, gh, true), B2 = gpu.target("GB2", gw, gh, true), B3 = gpu.target("GB3", gw, gh, true), B4 = gpu.target("GB4", gw, gh, true)
+            gpu.bind(0, Ps.tex); _ = gpu.use("glin", ["uTex": .tex(0), "uPx": .v([1 / fpw, 1 / fph])]); gpu.draw(G0)
+            // the skirt: four blurs, each about twice as wide as the one before
+            blur(G0, GA, [0.004, 0]); blur(GA, B1, [0, 0.004 * asp])
+            blur(B1, GA, [0.009, 0]); blur(GA, B2, [0, 0.009 * asp])
+            blur(B2, GA, [0.022, 0]); blur(GA, B3, [0, 0.022 * asp])
+            blur(B3, GA, [0.05, 0]); blur(GA, B4, [0, 0.05 * asp])
             // the wiped smudge: the wipe went up to the right at 28 degrees, so the streak lies across it, at 118
             let th: Float = 118 * .pi / 180, sx = cos(th), sy = sin(th) * asp
-            blur(Ps, GA, [sx * 0.006, sy * 0.006], 0.55); blur(GA, GS, [sx * 0.02, sy * 0.02])
-            blur(GS, GA, [sx * 0.05, sy * 0.05]); blur(GA, GS, [sx * 0.012, sy * 0.012])
-            // the whole scene's light, for the veil
-            blur(Ps, GA, [0.03, 0]); blur(GA, GV, [0, 0.03 * asp]); blur(GV, GA, [0.09, 0]); blur(GA, GV, [0, 0.09 * asp])
-            gpu.bind(0, Ps.tex); gpu.bind(1, GN.tex); gpu.bind(2, GF.tex); gpu.bind(3, GS.tex); gpu.bind(4, GV.tex); gpu.bind(5, dirt)
-            _ = gpu.use("glass", ["uTex": .tex(0), "uNear": .tex(1), "uFar": .tex(2), "uStk": .tex(3), "uVeil": .tex(4), "uDirt": .tex(5),
+            blur(B1, GA, [sx * 0.008, sy * 0.008]); blur(GA, GS, [sx * 0.024, sy * 0.024])
+            blur(GS, GA, [sx * 0.06, sy * 0.06]); blur(GA, GS, [sx * 0.015, sy * 0.015])
+            gpu.bind(0, Ps.tex); gpu.bind(1, B1.tex); gpu.bind(2, B2.tex); gpu.bind(3, B3.tex); gpu.bind(4, B4.tex); gpu.bind(5, GS.tex); gpu.bind(6, dirt)
+            _ = gpu.use("glass", ["uTex": .tex(0), "uB1": .tex(1), "uB2": .tex(2), "uB3": .tex(3), "uB4": .tex(4), "uStk": .tex(5), "uDirt": .tex(6),
                                   "uAmt": .f(glassAmt), "uAsp": .f(asp)])
             gpu.draw(GX)
             Ps = GX
