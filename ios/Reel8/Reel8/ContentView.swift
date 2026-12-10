@@ -306,6 +306,8 @@ struct ContentView: View {
             if cam.denied { deniedCard.frame(maxHeight: .infinity) }
         }
         .preferredColorScheme(.dark)
+        // (11 Dec, test builds only) a picture the self-test made, laid over the screen dot for dot, so it can be looked at from Xcode
+        .overlay { if let shown = testShown { ZStack { Color.black.ignoresSafeArea(); Image(uiImage: shown).interpolation(.none).resizable().frame(width: CGFloat(shown.size.width * shown.scale) / UIScreen.main.scale, height: CGFloat(shown.size.height * shown.scale) / UIScreen.main.scale) } } }
         .onAppear {
             phoneTurn.start()
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { runSelfTest() }      // (10 Dec) only when launched from Xcode
@@ -1152,8 +1154,44 @@ struct ContentView: View {
     /// through 16mm once for each real film, is measured on the phone (ChartMeter) and the numbers are printed in Xcode,
     /// then said again in turn for a few minutes so they can be read. Camera, film and look come back as they were.
     @State private var selfTestRan = false
+    @State private var testShown: UIImage?
+    /// (11 Dec, Pulkit: "you do it") the test chart through Super 8 and then 16mm (film alone, Vision3 500T), each then held
+    /// on the screen for two minutes so it can be captured from Xcode. Only in a build where ChartMeter.showMode is true.
+    private func runShowTest() {
+        guard !recording, !developing, !testing, cam.renderer != nil else { return }
+        selfTestRan = true; testing = true
+        let wasCam = camera, wasRecipe = recipeNow
+        Task { @MainActor in
+            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            recipeNow = ""; FilmRenderer.chartClean = true; FilmRenderer.quietLog = true
+            let chart = TestChart.image()
+            var got: [(String, UIImage)] = []
+            for c in ["super8", "16mm"] {
+                if camID != c { setCamera(Cameras.named(c)); await wait(1.8) }
+                let wasFilm = filmIndex
+                if let i = Films.index(of: "500T") { filmIndex = i }
+                await wait(1.0)
+                if cam.beginDevelop(chart) != nil {
+                    await wait(4)
+                    if let g = await cam.renderer?.grab() { got.append((c, g)) }
+                    cam.endDevelop()
+                }
+                filmIndex = wasFilm
+                await wait(0.4)
+            }
+            FilmRenderer.chartClean = false; recipeNow = wasRecipe
+            if camID != wasCam.id { setCamera(wasCam) }
+            for round in 0..<2 { for (c, g) in got {
+                testShown = g
+                for _ in 0..<12 { print("SHOW \(c) round \(round) size \(g.cgImage?.width ?? 0)x\(g.cgImage?.height ?? 0)"); await wait(5) }
+            } }
+            testShown = nil; testing = false; FilmRenderer.quietLog = false
+            print("SHOW over")
+        }
+    }
     private func runSelfTest() {
         guard ChartMeter.runOnLaunch, !selfTestRan, ChartMeter.debugged, UserDefaults.standard.object(forKey: "selfTest") as? Bool ?? true else { return }
+        if ChartMeter.showMode { runShowTest(); return }
         guard !recording, !developing, !testing, cam.renderer != nil else { return }
         selfTestRan = true; testing = true
         let wasCam = camera, wasRecipe = recipeNow
