@@ -26,7 +26,10 @@ enum PhotoImport {
         // the film reads colour the way video stores it (BT.709), so the picture is written that way
         CVBufferSetAttachment(pb, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
         CVBufferSetAttachment(pb, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
-        CVBufferSetAttachment(pb, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+        // (10 Dec, found with the test chart) the picture was written with video's own brightness curve, and the film then read
+        // it back with a plain 2.2 curve: mid grey came in a third of a stop too dark and the shadows half a stop, on the
+        // chart and on every photo brought in to develop. It is written with the screen's curve (sRGB) now, which 2.2 matches.
+        CVBufferSetAttachment(pb, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB, .shouldPropagate)
         CIContext().render(CIImage(cgImage: cg), to: pb)
         return pb
     }
