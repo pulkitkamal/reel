@@ -184,17 +184,26 @@ enum ChartMeter {
             for x in 1..<120 where row[x] >= half && row[x - 1] < half { return Float(x - 1) + (half - row[x - 1]) / (row[x] - row[x - 1]) }
             return 0
         }
-        return [centre] + corners + mids + [cx, cy, crossing(0), crossing(1), crossing(2)]
+        // dust and specks: dots far from their own 8 by 8 block's average (six times the grain), away from the square and bar
+        var specks: Float = 0
+        for by in stride(from: 152, to: 1376, by: 8) { for bx in stride(from: 152, to: 944, by: 8) {
+            if bx > 460 && bx < 690 && by > 650 && by < 880 { continue }
+            var m: Float = 0
+            for y in 0..<8 { for x in 0..<8 { m += lum(bx + x, by + y) } }
+            m /= 64
+            for y in 0..<8 { for x in 0..<8 { if abs(lum(bx + x, by + y) - m) > 0.18 { specks += 1 } } }
+        } }
+        return [centre] + corners + mids + [cx, cy, crossing(0), crossing(1), crossing(2), specks]
     }
     static func cameraLines(_ frames: [[Float]]) -> [String] {
-        guard let f0 = frames.first, f0.count == 12 else { return ["R8C nothing read"] }
+        guard let f0 = frames.first, f0.count == 13 else { return ["R8C nothing read"] }
         let n = Float(frames.count)
         func mean(_ i: Int) -> Float { var s: Float = 0; for f in frames { s += f[i] }; return s / n }
         func sd(_ i: Int) -> Float { let m = mean(i); var s: Float = 0; for f in frames { s += (f[i] - m) * (f[i] - m) }; return (s / n).squareRoot() }
         func k(_ v: Float, _ by: Float) -> String { String(Int((v * by).rounded())) }
         let tones: String = (0..<7).map { k(mean($0), 1000) }.joined(separator: " ")
         let rb: Float = mean(9) - mean(11), rg: Float = mean(9) - mean(10)
-        return ["R8C n\(frames.count) centre,corners4,top,left \(tones) flicker \(k(sd(0), 10000)) wobble x \(k(sd(7), 100)) y \(k(sd(8), 100)) square \(k(mean(7), 10)) \(k(mean(8), 10)) fringe r-b \(k(rb, 100)) r-g \(k(rg, 100))"]
+        return ["R8C n\(frames.count) centre,corners4,top,left \(tones) flicker \(k(sd(0), 10000)) wobble x \(k(sd(7), 100)) y \(k(sd(8), 100)) square \(k(mean(7), 10)) \(k(mean(8), 10)) fringe r-b \(k(rb, 100)) r-g \(k(rg, 100)) specks \(k(mean(12), 1)) most \(Int(frames.map { $0[12] }.max() ?? 0))"]
     }
     static func lines(_ image: UIImage, stock: String, ref: Bool) -> [String] {
         let W = 1152, H = 1536
