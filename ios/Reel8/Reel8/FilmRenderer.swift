@@ -548,13 +548,14 @@ final class FilmRenderer {
         var ch = measured != nil ? (Self.measuredChar[s.stock] ?? PhoneFilms.plain) : ch0
         // the Lab's print (3 Dec): the same negative printed on another print film or paper, straight from spektrafilm
         ref16On = false; ref8On = false
-        if s.lab.print > 0, s.lab.print < Lab.prints.count, let neg = Lab.negative[s.stock], let t = table("pr_\(neg)_\(Lab.prints[s.lab.print].tag)") {
-            if !st.sf { ch = PhoneFilms.plain }         // a film drawn without a table had its own colour tuning; the print replaces it
-            lt = t
-        } else if s.lab.print == 0, let aFilm = Films.pairB[s.stock], let t = table("r16_\(Self.r16Name(aFilm))") {
-            // (11 Dec) a B film: its A's real-film table on any camera, worked as Super 8 unless the camera is 16mm
+        if let aFilm = Films.pairB[s.stock], let t = table("r16_\(Self.r16Name(aFilm))") {
+            // (11 Dec) a B film: its A's real-film table on any camera and whatever print is chosen in the Lab (a B film is
+            // the real film on its own print, or as scanned for a slide film); worked as Super 8 unless the camera is 16mm
             ref16On = true; ref8On = UserDefaults.standard.string(forKey: "cam") != "16mm"
             ch = PhoneFilms.plain
+            lt = t
+        } else if s.lab.print > 0, s.lab.print < Lab.prints.count, let neg = Lab.negative[s.stock], let t = table("pr_\(neg)_\(Lab.prints[s.lab.print].tag)") {
+            if !st.sf { ch = PhoneFilms.plain }         // a film drawn without a table had its own colour tuning; the print replaces it
             lt = t
         } else if s.lab.print == 0, UserDefaults.standard.string(forKey: "cam") == "16mm",
                   !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? ""), let neg = Lab.negative[s.stock] ?? (Self.slides16.contains(s.stock) ? s.stock : nil),
