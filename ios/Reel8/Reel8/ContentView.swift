@@ -1782,7 +1782,7 @@ struct ContentView: View {
                         HStack(spacing: 8) { timerButton; if qolOn { focusButton } }
                         if qolOn { HStack(spacing: 8) { steadyButton; screenLockButton } }
                         if flashOpen && cam.hasLight { torchButton.morph("torch", sideNS) }       // its three choices lie along the row
-                        else { HStack(spacing: 8) { torchButton.morph("torch", sideNS); settingsGear } }
+                        else { HStack(spacing: 8) { torchButton.morph("torch", sideNS); settingsGear.morph("more", sideNS) } }   // (10 Dec, his recording: the pill was blank) inside the glass group a button must carry its glass on itself, or the glass is drawn over its icon and word
                     }
                     .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottomLeading)))
                 }
