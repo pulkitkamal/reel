@@ -4270,20 +4270,23 @@ struct ContentView: View {
                 // glass ball of slow drifting light in the film's own colours (ShutterFX.swift); it was plain orange
                 ShutterOrb(palette: lutInUse.map { OrbPalette.lut($0.id) } ?? OrbPalette.film(film.id), lively: recording && !paused)
                     .overlay(Color.white.opacity(burstFlash ? 1 : 0))           // a burst flash: the button goes white for a moment
-                    .frame(width: recording ? 30 : 66, height: recording ? 30 : 66)
-                    .clipShape(RoundedRectangle(cornerRadius: recording ? 8 : 33, style: .continuous))
+                    // (10 Dec, Pulkit: "i want the shutter button to be bigger") the face 76 across (it was 66), under glass 90 across (80)
+                    .frame(width: recording ? 34 : 76, height: recording ? 34 : 76)
+                    .clipShape(RoundedRectangle(cornerRadius: recording ? 9 : 38, style: .continuous))
                     .shadow(color: .black.opacity(0.53), radius: 2.6, x: 4, y: 4)
                     .scaleEffect(shutterDip ? 0.84 : 1)
                     .opacity(recording && stepPrint > 0 ? 0 : 1)                // step print draws its own turning square
                     .animation(.spring(response: 0.32, dampingFraction: 0.62), value: recording)
                     .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)
                     .scaleEffect(breathe && !paused ? 0.94 : 1)                 // video: the square breathes; (5 Dec, Pulkit) still while paused, as is the ring round it
-                    .frame(width: 80, height: 80)
+                    .frame(width: 90, height: 90)
+                    // the glass is over the orb now, a little wider than it, so the glass's own edge bends the orb's light
+                    .clearGlassOver(Circle())
                     .overlay {
                         ShutterFX(recording: recording && !paused, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
                                   burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse)
+                            .scaleEffect(1.125)                                 // its rings were drawn for the 80 button
                     }
-                    .containerGlass(Circle())
             }
             .contentShape(Circle())
         }

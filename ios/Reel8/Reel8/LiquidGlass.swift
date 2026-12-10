@@ -351,6 +351,16 @@ struct R8GlassBase<S: InsettableShape>: View {
 
 extension View {
     /// Apple's clear (unfrosted) Liquid Glass, tinted dark; before iOS 26, the drawn dark pill.
+    /// (10 Dec, Pulkit: "liquid glass on top of this... the glass fill on the back can come on foreground") clear glass laid
+    /// over what is drawn under it, so the glass bends and edges it. Before iOS 26: the usual glass behind, as it was.
+    @ViewBuilder func clearGlassOver<S: InsettableShape>(_ shape: S) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { self.overlay { Color.clear.glassEffect(.clear.interactive(), in: shape).allowsHitTesting(false) } }
+        else { self.containerGlass(shape) }
+        #else
+        self.containerGlass(shape)
+        #endif
+    }
     @ViewBuilder func liquidGlass<S: InsettableShape>(_ shape: S, tint: Color) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) { self.glassEffect(.clear.tint(tint).interactive(), in: shape) }

@@ -367,6 +367,19 @@ struct ShutterOrb: View {
             let ring = Gradient(colors: [colour(p.sun, 1), colour(p.ember, 0.9), colour(p.band, 0.9), colour(p.core, 0.9), colour(p.sun, 1)])
             ctx.stroke(Path(ellipseIn: CGRect(x: 0.6, y: 0.6, width: w - 1.2, height: h - 1.2)),
                        with: .conicGradient(ring, center: CGPoint(x: w / 2, y: h / 2), angle: .radians(t * 0.25)), lineWidth: 1.2)
+            // (10 Dec, Pulkit: "i want to see dispersion on the edges") light split into its colours where it leaves the
+            // glass: red outermost, then green, then blue, each a hair further in, lit on two arcs that sway slowly
+            let arcs: [(SIMD3<Double>, Double)] = [(.init(1.0, 0.22, 0.18), 1.6), (.init(0.45, 1.0, 0.40), 3.0), (.init(0.25, 0.50, 1.0), 4.4)]
+            var g = ctx
+            g.blendMode = .plusLighter
+            for (c, inset) in arcs {
+                let lit = Gradient(stops: [.init(color: colour(c, 0), location: 0), .init(color: colour(c, 0.8), location: 0.12),
+                                           .init(color: colour(c, 0), location: 0.30), .init(color: colour(c, 0), location: 0.50),
+                                           .init(color: colour(c, 0.55), location: 0.64), .init(color: colour(c, 0), location: 0.80),
+                                           .init(color: colour(c, 0), location: 1)])
+                g.stroke(Path(ellipseIn: CGRect(x: inset, y: inset, width: w - inset * 2, height: h - inset * 2)),
+                         with: .conicGradient(lit, center: CGPoint(x: w / 2, y: h / 2), angle: .radians(2.2 + 0.35 * sin(t * 0.21))), lineWidth: 1.6)
+            }
         }
     }
 }
