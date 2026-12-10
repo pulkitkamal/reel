@@ -3933,8 +3933,8 @@ struct ContentView: View {
                 FilmScrubber(names: film.map { $0.name },
                              index: Binding(get: { film.firstIndex { $0.id == camID } ?? 0 },
                                             set: { i in if film.indices.contains(i), film[i].id != camID { switchTo(film[i]); noteGearChange() } }),
-                             locked: recording, onLocked: { say("Stop recording to change camera.") }, label: "Film camera")
-                    .padding(.horizontal, 4).frame(width: FilmScrubber.fitWidth(film.map { $0.name }) + 8, height: R8.round)
+                             locked: recording, onLocked: { say("Stop recording to change camera.") }, label: "Film camera", even: true)
+                    .padding(.horizontal, 4).frame(width: FilmScrubber.evenWidth(film.map { $0.name }) + 8, height: R8.round)   // (10 Dec) equal cells, as the zoom selector: no spare room at one end
                     .containerGlass(Capsule())
             } else {
                 Button {

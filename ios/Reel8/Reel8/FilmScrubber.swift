@@ -51,6 +51,12 @@ struct FilmScrubber: View {
     static func fitWidth(_ names: [String]) -> CGFloat {
         names.map(width).reduce(0, +) + gap * CGFloat(max(0, names.count - 1)) + 2 * pillPad + 28
     }
+    /// (10 Dec, Pulkit: "scrubbing between 8mm to 35 mm isn't as per our guidelines. too much space on the right side") a
+    /// short row that always fits, built as the zoom selector under the picture: every name in a cell of the same width,
+    /// the lens exactly one cell, nothing shifting as it moves, and the lens follows the finger
+    var even = false
+    static let cellPad: CGFloat = 14
+    static func evenWidth(_ names: [String]) -> CGFloat { ((names.map(width).max() ?? 0) + 2 * cellPad) * CGFloat(names.count) }
     var groupN = 0
     var groupName = "Film"
     var fold: CGFloat = 0
@@ -95,8 +101,9 @@ struct FilmScrubber: View {
     func share(_ i: Int, _ f: CGFloat) -> CGFloat { max(0, 1 - abs(CGFloat(i) - f)) }
     static let signW: CGFloat = 16
     /// an item's width outside the pill, and what it gains inside it
-    func base(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? Self.signW : t[i] }
+    func base(_ t: [CGFloat], _ i: Int) -> CGFloat { even ? (t.max() ?? 0) + 2 * Self.cellPad : iconsOnly ? Self.signW : t[i] }
     func extra(_ t: [CGFloat], _ i: Int) -> CGFloat {
+        if even { return 0 }
         if none { return 0 }
         if plain { return iconRoom + editW(i) }        // (8 Dec, Pulkit: "keep the spacing similar to super 8 <> plastic cam") no pill: no room for one
         return iconsOnly ? (6 + t[i]) * nameK + 2 * Self.pillPad : 2 * Self.pillPad + iconRoom + editW(i)
@@ -105,7 +112,7 @@ struct FilmScrubber: View {
     /// (6 Dec, Pulkit: "too much blank space on the right") the icons-only strip, when all of it fits, spreads its
     /// signs evenly across the whole capsule instead of bunching them on the left.
     func centres(_ t: [CGFloat], _ f: CGFloat, _ width: CGFloat = 0) -> [CGFloat] {
-        var gap = Self.gap
+        var gap = even ? 0 : Self.gap
         if iconsOnly, width > 0, t.count > 1 {
             let n = t.count
             let used = t.indices.reduce(CGFloat(0)) { $0 + base(t, $1) + extra(t, $1) * share($1, f) } + gap * CGFloat(n - 1)
@@ -140,6 +147,7 @@ struct FilmScrubber: View {
         let centred = width / 2 - centreAt(c, f)
         guard let lastC = c.last, let lastT = t.last else { return (centred, 0) }
         let n = t.count
+        if even { let all = lastC + base(t, n - 1) / 2; return ((width - all) / 2, all) }      // the cells sit still, in the middle
         let total = lastC + (base(t, n - 1) + extra(t, n - 1) * share(n - 1, f)) / 2
         _ = lastT
         let bare = plain || none, padL = bare ? 14 : 14 * (1 - share(0, f)), padR = bare ? 14 : 14 * (1 - share(n - 1, f))     // a bare name keeps a little air; the pill sits at the edge
@@ -188,7 +196,7 @@ struct FilmScrubber: View {
             let spacing = iconsOnly ? Self.signW + Self.gap + 12 : (t.isEmpty ? 60 : t.reduce(0, +) / CGFloat(t.count) + Self.gap + Self.pillPad)
             // (7 Dec, Pulkit: "the scrubbing is inverse") when every way to shoot fits, nothing scrolls, so the pill follows
             // the finger, as a slider does; a strip that scrolls still moves under the finger, as the films do
-            let follow = iconsOnly && !moreLeft && !moreRight
+            let follow = (iconsOnly || even) && !moreLeft && !moreRight
             let dir: CGFloat = follow ? -1 : 1
             let step = follow && n > 1 ? max(20, (c[n - 1] - c[0]) / CGFloat(n - 1)) : spacing
 
