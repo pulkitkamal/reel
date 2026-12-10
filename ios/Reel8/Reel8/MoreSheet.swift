@@ -211,52 +211,64 @@ struct MoreSheet: View {
     static let height: CGFloat = height(.look)
     private static let labH: CGFloat = 5 * settingH + 8          // the Lab scrolls: it has more than fits
 
+    /// (10 Dec, Pulkit: "can the preset live in between both the cards") the presets, Reset, Undo and Redo stand on black
+    /// between the picture and the settings card, in line with the card's labels; they were the card's first row
+    private var presetRow: some View {
+                HStack(spacing: 6) {      // (10 Dec) the presets, Reset, Undo and Redo share this row: kept close so all fit on a 393-wide phone
+                // (10 Dec, Pulkit: "let go of super 8 since it's there on the picture frame, and the letters interchange
+                // the position") the pair's name is on the picture; its presets stand here
+                if presetKey.isEmpty { Text(recipeTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8) } else {
+                    presetPill
+                    // (10 Dec, Pulkit: "when you have made a tweak - should the reset button live on the right side
+                    // of the preset pill?") Reset stands by the presets, and only while the lit one differs from how
+                    // the camera comes. It left the picture, where it sat by the tick.
+                    if presetTweaked { presetReset }
+                }
+                Spacer(minLength: 8)
+                if let onUndo {
+                    // (10 Dec) Undo and Redo share one glass capsule, as the films and the zoom numbers do
+                    HStack(spacing: 0) {
+                        Button { onUndo() } label: {
+                            Image(systemName: "arrow.uturn.backward").font(R8.iconSmall)
+                                .foregroundStyle(canUndo ? R8.accent : R8.text.opacity(0.3))
+                                .frame(width: 40, height: 36).contentShape(Rectangle())
+                        }
+                        .buttonStyle(GlassPress()).disabled(!canUndo)
+                        .accessibilityLabel("Undo the last change")
+                        if let onRedo {
+                            Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 18)
+                            Button { onRedo() } label: {
+                                Image(systemName: "arrow.uturn.forward").font(R8.iconSmall)
+                                    .foregroundStyle(canRedo ? R8.accent : R8.text.opacity(0.3))
+                                    .frame(width: 40, height: 36).contentShape(Rectangle())
+                            }
+                            .buttonStyle(GlassPress()).disabled(!canRedo)
+                            .accessibilityLabel("Redo the change you undid")
+                        }
+                    }
+                    .padding(.horizontal, 2).containerGlass(Capsule())
+                }
+            }
+            .frame(height: Self.titleH).padding(.bottom, 10).padding(.horizontal, 19)
+            .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetTweaked)
+    }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if inline && !recipeTitle.isEmpty { presetRow }
+            card
+        }
+        .preferredColorScheme(.dark)
+        .presentationDetents([.height(Self.height(tab))])
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !inline {
                 header
                 Spacer().frame(height: 28)
             }
             if !inline { tabs; Spacer().frame(height: 8) }
-            if inline && !recipeTitle.isEmpty {
-                HStack(spacing: 6) {      // (10 Dec) the presets, Reset, Undo and Redo share this row: kept close so all fit on a 393-wide phone
-                    // (10 Dec, Pulkit: "let go of super 8 since it's there on the picture frame, and the letters interchange
-                    // the position") the pair's name is on the picture; its presets stand here
-                    if presetKey.isEmpty { Text(recipeTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8) } else {
-                        presetPill
-                        // (10 Dec, Pulkit: "when you have made a tweak - should the reset button live on the right side
-                        // of the preset pill?") Reset stands by the presets, and only while the lit one differs from how
-                        // the camera comes. It left the picture, where it sat by the tick.
-                        if presetTweaked { presetReset }
-                    }
-                    Spacer(minLength: 8)
-                    if let onUndo {
-                        // (10 Dec) Undo and Redo share one glass capsule, as the films and the zoom numbers do
-                        HStack(spacing: 0) {
-                            Button { onUndo() } label: {
-                                Image(systemName: "arrow.uturn.backward").font(R8.iconSmall)
-                                    .foregroundStyle(canUndo ? R8.accent : R8.text.opacity(0.3))
-                                    .frame(width: 40, height: 36).contentShape(Rectangle())
-                            }
-                            .buttonStyle(GlassPress()).disabled(!canUndo)
-                            .accessibilityLabel("Undo the last change")
-                            if let onRedo {
-                                Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 18)
-                                Button { onRedo() } label: {
-                                    Image(systemName: "arrow.uturn.forward").font(R8.iconSmall)
-                                        .foregroundStyle(canRedo ? R8.accent : R8.text.opacity(0.3))
-                                        .frame(width: 40, height: 36).contentShape(Rectangle())
-                                }
-                                .buttonStyle(GlassPress()).disabled(!canRedo)
-                                .accessibilityLabel("Redo the change you undid")
-                            }
-                        }
-                        .padding(.horizontal, 2).containerGlass(Capsule())
-                    }
-                }
-                .frame(height: Self.titleH).padding(.top, 10)
-                .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetTweaked)
-            }
             if inline {
                 ScrollView(.vertical) { tabContent.padding(.horizontal, 11).padding(.bottom, 14) }
                     // (8 Dec, Pulkit's recording of Claude's app; "bad execution" of a frosted band, which showed as a grey box)
@@ -288,8 +300,6 @@ struct MoreSheet: View {
             if inline { Color.clear.containerGlass(RoundedRectangle(cornerRadius: 30, style: .continuous)) } else { Color.black }
         }
         .clipShape(RoundedRectangle(cornerRadius: inline ? 30 : 0, style: .continuous))   // (8 Dec) nothing pokes past the card's rounded edge
-        .preferredColorScheme(.dark)
-        .presentationDetents([.height(Self.height(tab))])
         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: tab)
     }
 
@@ -1340,22 +1350,17 @@ struct GlassChoices: View {
     var body: some View {
         Group {
             if items.count > 4 {
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 2) { ForEach(items.indices, id: \.self) { i in cell(i, wide: false).id(i) } }
-                            .padding(.horizontal, 3)
-                    }
-                    .scrollIndicators(.hidden)
-                    .onAppear { proxy.scrollTo(selected, anchor: .center) }
-                    .onChange(of: selected) { _, n in withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { proxy.scrollTo(n, anchor: .center) } }
-                }
+                // (10 Dec, Pulkit, of a plain sliding row: "not our standard... not how we have made our sliders... not as per
+                // our liquid glass guidelines") a long row is the app's own strip, the one the films, cameras and looks use:
+                // the names slide under one glass lens and settle on the nearest, with a tick as each passes
+                FilmScrubber(names: items, index: Binding(get: { selected }, set: { i in if i != selected { pick(i) } }), label: "Choice")
+                    .padding(.horizontal, 4)
             } else {
                 HStack(spacing: 2) { ForEach(items.indices, id: \.self) { i in cell(i, wide: true) } }
                     .padding(.horizontal, 3)
             }
         }
-        .frame(height: height)
-        .clipShape(Capsule())
+        .frame(height: items.count > 4 ? R8.round : height)
         .containerGlass(Capsule())
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: selected)
     }
