@@ -461,6 +461,9 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         float LsI = ((((0.8 * f1.y) + (0.52 * f2.y)) + (0.3 * f3.y)) + (0.3 * mtl)) * 5.32;
         float3 IcI = float3((0.8 * f1.x) + (0.6 * f2.x), (0.8 * f3.x) + (0.6 * f3.z), (0.74 * f1.z) + (0.67 * f2.z)) * 5.32;
         float3 nI = mix((float3(LsI) * sqrt(v_179.uGrho)) + (IcI * sqrt(1.0 - v_179.uGrho)), float3(LsI), float3(v_179.uBw));
+        // (10 Dec, 16mm step 1) on film the red and blue layers are grainier than the green one (1.5 times, as measured on
+        // spektrafilm's render of Vision3 500T); uLab5.y is set only on the 16mm camera
+        if (v_179.uLab5.y > 0.01) { nI = nI * float3(1.5, 1.0, 1.5); }
         float3 eI = log2(fast::max(c, float3(0.0001)) / float3(0.18));
         float3 pI = float3(1.0) / (float3(1.0) + exp(eI * (-0.9)));
         float3 wI = sqrt(pI * (float3(1.0) - pI)) * 2.0;

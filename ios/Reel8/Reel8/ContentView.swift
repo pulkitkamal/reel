@@ -3932,6 +3932,10 @@ struct ContentView: View {
                          locked: recording, onLocked: { say("Stop recording to change camera.") },
                          onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Other cameras", none: filmCamOn)
                 .padding(.horizontal, 4).frame(maxWidth: .infinity).frame(height: R8.round)
+                // (10 Dec, Pulkit's screenshot: "instant is almost touching the edges, should it be faded?") names fade out at
+                // an end of the pill where more cameras wait, as the film row's do
+                .mask(Self.edgeFade(left: !filmCamOn && (rest.firstIndex { $0.id == camID } ?? 0) > 1,
+                                    right: filmCamOn || (rest.firstIndex { $0.id == camID } ?? 0) < rest.count - 1).padding(.vertical, -16))
                 .containerGlass(Capsule())
         }
         .animation(.spring(response: 0.42, dampingFraction: 0.82), value: filmCamOn)
