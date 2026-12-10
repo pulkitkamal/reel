@@ -1418,6 +1418,7 @@ struct AppSettingsSheet: View {
     @AppStorage("stressTest") private var stressTest = false
     @AppStorage("realismCheck") private var realismCheck = false
     @AppStorage("devSession") private var devSession = false
+    @AppStorage("testChart") private var testChart = false     // (10 Dec) the shutter opens the test chart
     @AppStorage("camPageOn") private var camPageOn = true
     @AppStorage("looksPageOn") private var looksPageOn = true
     @AppStorage("placeOn") private var placeOn = false
@@ -1564,6 +1565,8 @@ struct AppSettingsSheet: View {
                         row("Stress test", "The next shutter press runs the stress test", $stressTest).disabled(recording)
                         line
                         row("Realism check", "The next shutter press runs the realism check", $realismCheck).disabled(recording)
+                        line
+                        row("Test chart", "The next shutter press opens a test chart in place of the camera", $testChart).disabled(recording)
                     }
                     // the credit must stay in sight (CC BY-SA); it is also at the foot of the Lab
                     Color.clear.frame(height: 16)       // (10 Dec) no heading here either; the credits themselves stay

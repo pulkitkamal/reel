@@ -67,6 +67,7 @@ struct ContentView: View {
     @State private var devRunning = false
     @AppStorage("stressTest") private var stressTest = false     // (8 Dec) the shutter starts the stress test
     @AppStorage("realismCheck") private var realismCheck = false // (8 Dec) the shutter runs the realism check
+    @AppStorage("testChart") private var testChart = false       // (10 Dec) the shutter opens the test chart
     @State private var stressRunning = false
     @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
     @State private var shapeWord = false                        // "shape" beside the picture's shape, the same way
@@ -4421,6 +4422,16 @@ struct ContentView: View {
         if stressTest && !timed && !developing { if stressRunning { stressRunning = false; say("Stress test stopping") } else { runStress() }; return }
         // (8 Dec, Pulkit: "a simulation for testing the realism of our camera presets") one press: every camera, the same view
         if realismCheck && !timed && !developing && !recording && !devRunning && !stressRunning { runRealism(); return }
+        // (10 Dec, Pulkit: "yes" to a hidden test chart) one press: a drawn chart takes the camera's place, as a photo brought
+        // in to be developed does. Pick the camera and film, tick to save, and the saved picture is what gets measured.
+        if testChart && !timed && !developing && !recording && !devRunning && !stressRunning {
+            testChart = false
+            guard let r = cam.beginDevelop(TestChart.image()) else { say("Test chart: could not open"); return }
+            developRatio = r; developSaved = false
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { developing = true }
+            say("Test chart: pick camera and film, then tick to save")
+            return
+        }
         // (8 Dec) developer session: one press, and the app shoots its own sequence
         if devSession && !stressRunning && !recording && !bursting && !switching && !developing { runDevSession(); return }
         if !shootHintSeen { withAnimation(.easeOut(duration: 0.3)) { shootHintSeen = true } }
