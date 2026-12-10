@@ -230,11 +230,15 @@ struct MoreSheet: View {
             }
             if !inline { tabs; Spacer().frame(height: 8) }
             if inline && !recipeTitle.isEmpty {
-                HStack(spacing: 10) {
+                HStack(spacing: 6) {      // (10 Dec) the presets, Reset, Undo and Redo share this row: kept close so all fit on a 393-wide phone
                     // (10 Dec, Pulkit: "let go of super 8 since it's there on the picture frame, and the letters interchange
                     // the position") the pair's name is on the picture; its presets stand here
                     if presetKey.isEmpty { Text(recipeTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8) } else {
                         presetPill
+                        // (10 Dec, Pulkit: "when you have made a tweak - should the reset button live on the right side
+                        // of the preset pill?") Reset stands by the presets, and only while the lit one differs from how
+                        // the camera comes. It left the picture, where it sat by the tick.
+                        if presetTweaked { presetReset }
                     }
                     Spacer(minLength: 8)
                     if let onUndo {
@@ -243,7 +247,7 @@ struct MoreSheet: View {
                             Button { onUndo() } label: {
                                 Image(systemName: "arrow.uturn.backward").font(R8.iconSmall)
                                     .foregroundStyle(canUndo ? R8.accent : R8.text.opacity(0.3))
-                                    .frame(width: 44, height: 36).contentShape(Rectangle())
+                                    .frame(width: 40, height: 36).contentShape(Rectangle())
                             }
                             .buttonStyle(GlassPress()).disabled(!canUndo)
                             .accessibilityLabel("Undo the last change")
@@ -252,7 +256,7 @@ struct MoreSheet: View {
                                 Button { onRedo() } label: {
                                     Image(systemName: "arrow.uturn.forward").font(R8.iconSmall)
                                         .foregroundStyle(canRedo ? R8.accent : R8.text.opacity(0.3))
-                                        .frame(width: 44, height: 36).contentShape(Rectangle())
+                                        .frame(width: 40, height: 36).contentShape(Rectangle())
                                 }
                                 .buttonStyle(GlassPress()).disabled(!canRedo)
                                 .accessibilityLabel("Redo the change you undid")
@@ -262,6 +266,7 @@ struct MoreSheet: View {
                     }
                 }
                 .frame(height: Self.titleH).padding(.top, 10)
+                .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetTweaked)
             }
             if inline {
                 ScrollView(.vertical) { tabContent.padding(.horizontal, 11).padding(.bottom, 14) }
@@ -319,16 +324,43 @@ struct MoreSheet: View {
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look = n }
         Haptics.tick()
     }
+    private var presetTweaked: Bool {
+        guard let f = freshLook?() else { return false }
+        return PresetStore.norm(f) != PresetStore.norm(look)
+    }
+    @State private var presetResetAsk = false
+    private var presetReset: some View {
+        let letter = PresetStore.letters[min(presetOn, PresetStore.letters.count - 1)]
+        return Button { presetResetAsk = true } label: {
+            Image(systemName: "arrow.counterclockwise").font(R8.iconSmall).foregroundStyle(R8.text)
+                .frame(width: 36, height: 36).contentShape(Circle())
+        }
+        .buttonStyle(GlassPress())
+        .containerGlass(Circle())
+        .accessibilityLabel("Reset preset \(letter)")
+        .transition(.scale(scale: 0.6).combined(with: .opacity))
+        .alert("Reset preset \(letter)?", isPresented: $presetResetAsk) {
+            Button("Reset", role: .destructive) {
+                guard var f = freshLook?() else { return }
+                f.leak = look.leak; f.autoExposure = look.autoExposure; f.compare = false
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = f }
+                Haptics.reset(); say("Preset \(letter) reset")
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Its sliders go back to how this camera starts.") }
+    }
     private var presetPill: some View {
         HStack(spacing: 2) {
-            Text("Presets").font(.subheadline).foregroundStyle(R8.text.opacity(0.6)).lineLimit(1).fixedSize().padding(.leading, 12).padding(.trailing, 4)
+            Text("Presets").font(.subheadline).foregroundStyle(R8.text.opacity(0.6)).lineLimit(1).fixedSize().padding(.leading, 12).padding(.trailing, 2)
             ForEach(presets.indices, id: \.self) { i in
                 let on = presetOn == i, letter = PresetStore.letters[i]
                 Button { usePreset(i) } label: {
                     Text(letter).font(.subheadline.weight(.semibold))
                         .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
-                        .frame(width: 38, height: 30)
-                        .background { if on { Capsule().fill(R8.selectedPillColour) } }
+                        .frame(width: 34, height: 30)
+                        // (10 Dec, Pulkit: "Liquid glass please, i don't want to repeat this again") the app's own glass lens
+                        // marks the lit letter, as on the films, the zoom and the ways to shoot; it was a flat fill
+                        .background { if on { LensOnly() } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(GlassPress())
@@ -746,6 +778,7 @@ struct FilmHeader: View {
     let film: Film
     /// (10 Dec, Pulkit picked "Super 8 + Pro 160Ns" on the picture) the camera's name goes before the film's
     var camera: String? = nil
+    var roomRight: CGFloat = 110        // the buttons at the picture's foot: reset and done, or done alone (66)
 
     /// "Everyday snaps, fresh greens. In the spirit of Fujicolor C200" -> ("Everyday snaps, fresh greens.", "Fujicolor C200")
     static func split(_ about: String) -> (words: String, stock: String?) {
@@ -770,7 +803,7 @@ struct FilmHeader: View {
         }
         .foregroundStyle(R8.text)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 18).padding(.trailing, 110).padding(.bottom, 16)   // room on the right for reset and done
+        .padding(.leading, 18).padding(.trailing, roomRight).padding(.bottom, 16)   // room on the right for reset and done
         .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -782,10 +815,12 @@ struct FinderActions: View {
     var fresh: (() -> Look)? = nil
     var onReset: () -> Void = {}       // (10 Dec, Pulkit: "pressing reset should have a toast of confirmation")
     var onDone: () -> Void
+    var showReset = true                // (10 Dec) false where Reset stands by the presets instead
     @State private var ask = false      // (10 Dec, Pulkit: "reset should have a pop of yes or no, no accidental damage")
 
     var body: some View {
         HStack(spacing: 10) {
+            if showReset {
             Button { ask = true } label: {
                 Image(systemName: "arrow.counterclockwise").foregroundStyle(R8.text)
                     .modifier(RoundAction(fill: RoundAction.grey, glyph: 16))
@@ -798,6 +833,7 @@ struct FinderActions: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("The sliders go back to how this camera starts.") }
+            }
             Button(action: onDone) {
                 Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
                     .modifier(RoundAction(fill: R8.accent, glyph: 13))

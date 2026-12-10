@@ -621,7 +621,7 @@ struct ContentView: View {
                                         Text(k == 0 ? "A" : "B").font(.subheadline.weight(.semibold))
                                             .foregroundStyle(grainAB == k ? R8.accent : R8.text.opacity(0.7))
                                             .frame(width: 44, height: 36)
-                                            .background { if grainAB == k { Capsule().fill(R8.selectedPillColour).padding(3) } }
+                                            .background { if grainAB == k { LensOnly().padding(3) } }
                                             .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
@@ -725,7 +725,7 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (4 Dec, Pulkit) the film's name sits on the foot of the picture while settings are open
                         if showMore {
-                            FilmHeader(film: film, camera: camera.name)
+                            FilmHeader(film: film, camera: camera.name, roomRight: lookRecipeNow == nil ? 66 : 110)
                                 .shadow(color: .black.opacity(0.35), radius: 6)
                                 .padding(.top, 72)
                                 .background(                                // (4 Dec) one gentle, eased fade: no visible band where it starts
@@ -791,7 +791,8 @@ struct ContentView: View {
                             FinderActions(look: $look,
                                           fresh: { camera.vals == nil ? look.resetEffects() : CameraStore.fresh(camera, base: look, films: favs, film: film.id).look },
                                           onReset: { developSaved = false; say("Settings reset") },
-                                          onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } })
+                                          onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } },
+                                          showReset: lookRecipeNow != nil)
                                 .padding(.trailing, 14).padding(.bottom, 16)
                                 .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
                         }
