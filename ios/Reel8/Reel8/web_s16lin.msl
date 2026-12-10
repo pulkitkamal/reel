@@ -1,0 +1,28 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (10 Dec, 16mm step 6, second round) the picture as light, so the 16mm softness can be spread the way light spreads.
+struct UB
+{
+    float uK;
+};
+
+struct fs_s16lin_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_s16lin_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_s16lin_out fs_s16lin(fs_s16lin_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
+{
+    fs_s16lin_out out = {};
+    float3 c = uTex.sample(uTexSmplr, in.vUv).xyz;
+    out.oColor = float4(pow(fast::max(c, float3(0.0)), float3(2.2)), 1.0);
+    return out;
+}

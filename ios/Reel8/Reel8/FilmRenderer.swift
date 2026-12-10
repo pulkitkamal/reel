@@ -581,14 +581,19 @@ final class FilmRenderer {
         // scan worked out by hand give about the same. The phone's chart read 100%, 91%, 79%, 64%, 56%. The gap is closed
         // with two blurs before the film sees the picture: three quarters of it 0.8 of a dot wide (lens and film), a
         // quarter 2.5 dots wide (light scattered in the film), sizes on the 1152-dot picture.
-        if ref16On, gpu.has("lerp") {
-            let SA = gpu.target("S16a", pw, ph), SB = gpu.target("S16b", pw, ph), SC = gpu.target("S16c", pw, ph), asp = fpw / fph
-            let d1: Float = 0.8 / 1.69 / 1152, d2: Float = 2.37 / 1.69 / 1152
-            blur(Ps, SA, [d1, 0]); blur(SA, SB, [0, d1 * asp])
-            blur(SB, SA, [d2, 0]); blur(SA, SC, [0, d2 * asp])
-            gpu.bind(0, SB.tex); gpu.bind(1, SC.tex)
-            _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(0.25)]); gpu.draw(SA)
-            Ps = SA
+        // Second round, same day: the chart's patch edges showed that blur had gone too far (soft even where the
+        // reference is crisp) while black-and-white bars were still too sharp. The reference spreads light, not screen
+        // values: bright bleeds into dark far more than dark into bright. So the spread is now done on the picture as
+        // light: three quarters left as it is, a quarter spread 2.2 dots wide (on the 1152-dot picture). Worked out on the
+        // chart beforehand: bars 75/48/41/20/9 against the reference's 71/41/34/21/10, edges within a tenth.
+        if ref16On, gpu.has("s16lin"), gpu.has("s16mix") {
+            let SA = gpu.target("S16la", pw, ph, true), SB = gpu.target("S16lb", pw, ph, true), SC = gpu.target("S16o", pw, ph), asp = fpw / fph
+            let d2: Float = 2.2 / 1.69 / 1152
+            gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(0)]); gpu.draw(SA)
+            blur(SA, SB, [d2, 0]); blur(SB, SA, [0, d2 * asp])
+            gpu.bind(0, Ps.tex); gpu.bind(1, SA.tex)
+            _ = gpu.use("s16mix", ["uA": .tex(0), "uB": .tex(1), "uK": .f(0.25)]); gpu.draw(SC)
+            Ps = SC
         }
         // (10 Dec, Pulkit: old, dirty, aged glass; "factually correct") web_glass.msl says what each part is and why
         let glassAmt = clamp01(s.lens.glass)

@@ -1,0 +1,30 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (10 Dec, 16mm step 6, second round) the sharp picture (uA, screen values) and its spread light (uB, light values)
+// are added as light, uK being the share that was spread, then turned back into screen values for the film step.
+struct UB
+{
+    float uK;
+};
+
+struct fs_s16mix_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_s16mix_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_s16mix_out fs_s16mix(fs_s16mix_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uB [[texture(2)]], sampler uASmplr [[sampler(1)]], sampler uBSmplr [[sampler(2)]])
+{
+    fs_s16mix_out out = {};
+    float3 a = pow(fast::max(uA.sample(uASmplr, in.vUv).xyz, float3(0.0)), float3(2.2));
+    float3 b = fast::max(uB.sample(uBSmplr, in.vUv).xyz, float3(0.0));
+    out.oColor = float4(pow(mix(a, b, float3(u.uK)), float3(0.45454545)), 1.0);
+    return out;
+}
