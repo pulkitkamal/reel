@@ -47,11 +47,16 @@ fragment fs_lens_out fs_lens(fs_lens_in in [[stage_in]], constant UB& u [[buffer
     float k = (u.uBend >= 0.0) ? (u.uBend * 0.9) : (u.uBend * 0.3);
     float k2 = -0.18 * k;
     float norm = (u.uBend >= 0.0) ? ((1.0 + k) + k2) : 1.0;
-    float cd = 0.01724;                       // 1 / 58
+    // (10 Dec, Pulkit: "when lens is bent, i'd like the edges to have more colour spill and edge fall off") the colour is
+    // now that of old, uncorrected glass (2.6 times a single crown lens), the edges go soft as they do on a lens pushed
+    // past what it was drawn for, and they darken by the cosine-fourth law: the more the lens bends, the wider it sees,
+    // and light reaching the film at a slant is spread thinner.
+    float cd = 0.045;
     float cm = 0.0015 * u.uBend;              // the whole picture a hair larger in one colour than another
     float cf = (u.uFringe * 0.036) * r2;      // the slider "colour at the rims", on top, in the same way
     bool chroma = (abs(u.uBend) > 0.001) || (u.uFringe > 0.001);
-    float rad = (u.uSoft * 0.035) * smoothstep(0.15, 1.0, sqrt(r2));
+    float ab = abs(u.uBend);
+    float rad = ((u.uSoft * 0.035) * smoothstep(0.15, 1.0, sqrt(r2))) + ((ab * 0.016) * smoothstep(0.35, 1.0, sqrt(r2)));
     int n = (rad > 0.0005) ? 13 : (chroma ? 7 : 1);
     float3 acc = float3(0.0);
     float3 wsum = float3(0.0);
@@ -60,25 +65,48 @@ fragment fs_lens_out fs_lens(fs_lens_in in [[stage_in]], constant UB& u [[buffer
         float fi = float(i);
         float rr = rad * sqrt(fi / 12.0);
         float th = fi * 2.3999631;
-        // this tap's wavelength, 0.43 to 0.66 micrometres, in a shuffled order so colour and blur do not line up
-        float tj = (float((i * 5) % n) + 0.5) / float(n);
-        float l = 0.43 + (0.23 * tj);
-        float dl = ((1.0 / (l * l)) - 3.429) / 2.052;          // 0 at green (0.54), blue minus red = 1
-        float3 w = float3(1.0);
-        if (n > 1)
+        float2 off = float2(cos(th), sin(th)) * rr;
+        if (rad > 0.0005)
         {
-            float3 q = (float3(l) - float3(0.600, 0.540, 0.455)) / float3(0.045, 0.045, 0.035);
-            w = exp(-(q * q));
+            // where the picture is also blurred, each blur tap reads red, green and blue at their own bend (one
+            // wavelength per tap would tie a colour to a direction of the blur and draw false green and pink edges)
+            float3 dl3 = float3(-0.317, 0.0, 0.683);
+            float3 c3 = float3(0.0);
+            for (int j = 0; j < 3; j++)
+            {
+                float dj = dl3[j];
+                float kcj = 1.0 + (cd * dj);
+                float2 sj = d * (((1.0 + ((k * kcj) * r2)) + (((k2 * kcj) * r2) * r2)) / norm);
+                sj = sj * ((1.0 + (cm * dj)) - (cf * dj));
+                c3[j] = uTex.sample(uTexSmplr, float2(0.5) + ((sj + off) / sc))[j];
+            }
+            acc += (c3 * c3);
+            wsum += float3(1.0);
         }
-        float kc = 1.0 + (cd * dl);
-        float2 sl = d * (((1.0 + ((k * kc) * r2)) + (((k2 * kc) * r2) * r2)) / norm);
-        sl = sl * ((1.0 + (cm * dl)) - (cf * dl));
-        float2 p = sl + (float2(cos(th), sin(th)) * rr);
-        float3 c = uTex.sample(uTexSmplr, float2(0.5) + (p / sc)).xyz;
-        acc += ((c * c) * w);
-        wsum += w;
+        else
+        {
+            // this tap's wavelength, 0.43 to 0.66 micrometres, in a shuffled order so colour and blur do not line up
+            float tj = (float((i * 5) % n) + 0.5) / float(n);
+            float l = 0.43 + (0.23 * tj);
+            float dl = ((1.0 / (l * l)) - 3.429) / 2.052;          // 0 at green (0.54), blue minus red = 1
+            float3 w = float3(1.0);
+            if (n > 1)
+            {
+                float3 q = (float3(l) - float3(0.600, 0.540, 0.455)) / float3(0.045, 0.045, 0.035);
+                w = exp(-(q * q));
+            }
+            float kc = 1.0 + (cd * dl);
+            float2 sl = d * (((1.0 + ((k * kc) * r2)) + (((k2 * kc) * r2) * r2)) / norm);
+            sl = sl * ((1.0 + (cm * dl)) - (cf * dl));
+            float2 p = sl + off;
+            float3 c = uTex.sample(uTexSmplr, float2(0.5) + (p / sc)).xyz;
+            acc += ((c * c) * w);
+            wsum += w;
+        }
     }
     float3 res = sqrt(acc / fast::max(wsum, float3(0.000001)));
+    float fall = 1.0 / (1.0 + ((ab * 0.9) * r2));
+    res = res * fall;          // the picture is kept as its square root here, so this is fall squared in light: cos^4
     float2 src = d * (((1.0 + (k * r2)) + ((k2 * r2) * r2)) / norm);
     if (u.uPurple > 0.001)
     {

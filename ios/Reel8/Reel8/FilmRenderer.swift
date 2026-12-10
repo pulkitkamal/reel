@@ -762,7 +762,14 @@ final class FilmRenderer {
         let lb = s.lab, stops = lb.push * 2
         // (10 Dec, Pulkit: "16mm and 35 look alike") the same film enlarged 2.13 times as much shows stronger grain, not only
         // bigger: 1.5 times 35mm's here (the full 2.13 only where every speck is smaller than a dot of the picture)
-        let grain16: Float = UserDefaults.standard.string(forKey: "cam") == "16mm" ? 1.5 : 1
+        // (10 Dec, Pulkit: "read papers online and try and bring our 16mm and 35mm looks as close to real as possible")
+        // Kodak's data sheet for Vision3 500T gives its grain as about 0.005 in density through a 48 micrometre round
+        // window. Selwyn's law: seen through a smaller window, grain grows with one over the window's width. One dot of our
+        // picture is 14 micrometres of a 35mm frame (22 mm across 1536 dots) and 6.7 of a 16mm frame. That makes 0.015 and
+        // 0.032 on screen at mid grey: 0.7 and 1.5 of what this number gave before, and 16mm is 2.13 times 35mm, the
+        // ratio of the two frames. Slower films are finer in the same proportion (each film's own grain number).
+        // (10 Dec, Pulkit on 8mm: "its too intense, actually make the default 25%") 8mm's grain is a quarter of what it was.
+        let grain16: Float = ["16mm": 1.5, "reel": 0.7, "super8": 0.25][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
         U["uGrain"] = .f(stG * s.grainAmt * grain16 * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)

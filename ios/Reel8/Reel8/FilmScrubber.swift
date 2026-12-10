@@ -44,6 +44,13 @@ struct FilmScrubber: View {
     /// (10 Dec, Pulkit: "clubbed under film, once pressed they split into three. if i then press on instant, then they
     /// collapse again") the first groupN names are one family. fold 1: they stand as one name (groupName) in one place;
     /// fold 0: each has its own place. In between the family opens out, so the split is seen happening.
+    /// (10 Dec, Pulkit's sketch: two pills, film cameras and the others) nothing chosen on this strip: no lens, every name
+    /// plain; a tap or a scrub still picks one
+    var none = false
+    /// the width a strip needs to show all its names with one of them in the lens
+    static func fitWidth(_ names: [String]) -> CGFloat {
+        names.map(width).reduce(0, +) + gap * CGFloat(max(0, names.count - 1)) + 2 * pillPad + 28
+    }
     var groupN = 0
     var groupName = "Film"
     var fold: CGFloat = 0
@@ -90,6 +97,7 @@ struct FilmScrubber: View {
     /// an item's width outside the pill, and what it gains inside it
     func base(_ t: [CGFloat], _ i: Int) -> CGFloat { iconsOnly ? Self.signW : t[i] }
     func extra(_ t: [CGFloat], _ i: Int) -> CGFloat {
+        if none { return 0 }
         if plain { return iconRoom + editW(i) }        // (8 Dec, Pulkit: "keep the spacing similar to super 8 <> plastic cam") no pill: no room for one
         return iconsOnly ? (6 + t[i]) * nameK + 2 * Self.pillPad : 2 * Self.pillPad + iconRoom + editW(i)
     }
@@ -165,7 +173,7 @@ struct FilmScrubber: View {
     /// 1 in the pill, 0.6 for the next, 0.3 beyond, then gone: the Figma's five.
     func alpha(_ d: CGFloat) -> Double {
         // (5 Dec) every film that fits in the capsule shows; the ends of the capsule do the fading now, not the distance
-        Double(d <= 1 ? 1 - 0.4 * d : 0.6)
+        none ? 0.85 : Double(d <= 1 ? 1 - 0.4 * d : 0.6)
     }
 
     var body: some View {
@@ -224,9 +232,9 @@ struct FilmScrubber: View {
                 let se = edited(showEdit && editIcon != nil ? 1 : 0)
                 let ce = se.centres(t, fp, g.size.width), sh = se.place(ce, t, fp, g.size.width).shift
                 let x = pt.x - sh
-                if ce.indices.contains(index), abs(x - ce[index]) <= se.pillWidth(t, CGFloat(index)) / 2 + 4 { onTapCurrent(); return }
+                if !none, ce.indices.contains(index), abs(x - ce[index]) <= se.pillWidth(t, CGFloat(index)) / 2 + 4 { onTapCurrent(); return }
                 let i = ce.indices.min { abs(ce[$0] - x) < abs(ce[$1] - x) } ?? index
-                if i == index { onTapCurrent(); return }
+                if !none, i == index { onTapCurrent(); return }
                 guard !locked else { onLocked(); return }
                 Haptics.tick()
                 index = i
@@ -358,7 +366,7 @@ private struct StripDrawing: View, Animatable {
             .frame(width: pw, height: h)
             .position(x: mid, y: size.height / 2)
         ZStack {
-            if scrubber.plain {
+            if scrubber.plain || scrubber.none {
                 Color.clear                      // (8 Dec, Pulkit's "reel 8" screenshot) nothing behind the chosen one: orange words only
             } else {
                 lens                             // the glass pill, behind the names
@@ -386,7 +394,7 @@ private struct StripDrawing: View, Animatable {
                     }
                 }
                 .frame(width: size.width, height: size.height)
-                .mask(Rectangle().overlay(inner.fill(.black).blendMode(.destinationOut)).compositingGroup())
+                .mask(Rectangle().overlay(inner.fill(.black).opacity(scrubber.none ? 0 : 1).blendMode(.destinationOut)).compositingGroup())
                 ZStack {
                     ForEach(near, id: \.self) { i in
                         if s.iconsOnly {
@@ -408,6 +416,7 @@ private struct StripDrawing: View, Animatable {
                 }
                 .frame(width: size.width, height: size.height)
                 .mask(scrubber.plain ? AnyShape(inner) : AnyShape(pill))
+                .opacity(scrubber.none ? 0 : 1)
                 // (8 Dec, Pulkit: "text is warping because of glass") with no pill there is no lens: the chosen name stays flat
                 .layerEffect(ShaderLibrary.r8Lens(.float4(Float(mid), Float(size.height / 2), Float(pw / 2), Float(h / 2)), .float(9), .float(Float(press))),
                              maxSampleOffset: CGSize(width: 24, height: 24), isEnabled: !scrubber.plain)

@@ -2814,7 +2814,7 @@ struct ContentView: View {
     @ViewBuilder private var mainRowBody: some View {
         if mainShows == "gear" {
             VStack(spacing: 8) {
-                cameraRow.padding(.horizontal, 4).frame(height: R8.round).containerGlass(Capsule())   // the same capsule as the films
+                cameraRow.frame(height: R8.round)   // (10 Dec) the row is two glass pills of its own now
                 filmCapsule
             }
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -3229,7 +3229,7 @@ struct ContentView: View {
             .onChange(of: bothPages) { _, b in if !b { cardPage = onlyPage } }     // (7 Dec, "left space on the left") no extra side padding: the card lines up with the picture
     }
     /// (10 Dec) the camera and film rows by themselves, drawn close: cameras 36, 2 between, films 44
-    private static let rowsTight: CGFloat = 36 + 2 + R8.round
+    private static let rowsTight: CGFloat = R8.round + 6 + R8.round     // (10 Dec) the camera row is 44 high now, a little air between the two rows of glass
     private var pagedCard: some View {
         // (7 Dec, Pulkit: "should we just group it till the first two rows, the preview - shutter and flip stays static")
         // only the rows swipe; the shutter row, Edit and the dots stay where your thumb is. The swipe lives in its own small
@@ -3280,9 +3280,8 @@ struct ContentView: View {
     /// one window's rows: camera and film, or the looks
     @ViewBuilder private func cardRows(_ p: Int) -> some View {
         if p == 0 {
-            VStack(spacing: bothPages ? 8 : 2) {
-                cameraRow.padding(.horizontal, 4).frame(height: bothPages ? R8.round : 36)   // (7 Dec, Pulkit: "remove the fill from here") no capsule behind the cameras
-                    .mask(Self.edgeFade(left: camPos.i > 0, right: camPos.i < camPos.n - 1).padding(.vertical, -16).padding(.horizontal, -16))   // (7 Dec) faded edges, only where cut
+            VStack(spacing: bothPages ? 8 : 6) {
+                cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (10 Dec, Pulkit's sketch) two glass pills; they were bare orange names, 36 high, with faded ends
                 StackBreak { filmCapsuleBody(fadeEnds: true) }      // (8 Dec, Pulkit: "bottom pill will be like this") no capsule behind the films either, as the cameras
             }
             .frame(height: bothPages ? 100 : Self.rowsTight)
@@ -3922,14 +3921,41 @@ struct ContentView: View {
         let last = UserDefaults.standard.string(forKey: "filmCamLast") ?? "super8"
         return cams.first { $0.id == last && Self.filmCams.contains($0.id) } ?? cams[0]
     }
+    // (10 Dec, Pulkit's sketch, "a for now") two glass pills. On a film camera: 8mm, 16mm and 35mm in the first, the chosen
+    // one in the lens, and the other cameras in the second with none chosen. On another camera: the first pill is just
+    // "Film" (a tap goes to the film camera used last), and the second holds the others with the chosen one in the lens.
+    // The second pill takes the rest of the row; its names slide sideways inside it when they do not all fit.
     private var cameraRow: some View {
-        let cams = Cameras.usable
-        return FilmScrubber(names: cams.map { $0.name }, icons: cams.map { $0.icon },
-                            index: Binding(get: { cams.firstIndex { $0.id == camID } ?? 0 },
-                                           set: { i in if cams.indices.contains(i) { let c = camPicked(i, cams); if c.id != camID { switchTo(c); noteGearChange() } } }),
-                            locked: recording, onLocked: { say("Stop recording to change camera.") },
-                            onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Camera", plain: true,
-                            groupN: filmCamCount(cams), groupName: "Film", fold: filmCamOn ? 0 : 1)   // (7 Dec, Pulkit picked: rows slide, ends turn) (8 Dec) the chosen camera: orange words, no pill
+        let cams = Cameras.usable, n = filmCamCount(cams)
+        let film = Array(cams.prefix(n)), rest = Array(cams.dropFirst(n))
+        return HStack(spacing: 8) {
+            if filmCamOn {
+                FilmScrubber(names: film.map { $0.name },
+                             index: Binding(get: { film.firstIndex { $0.id == camID } ?? 0 },
+                                            set: { i in if film.indices.contains(i), film[i].id != camID { switchTo(film[i]); noteGearChange() } }),
+                             locked: recording, onLocked: { say("Stop recording to change camera.") }, label: "Film camera")
+                    .padding(.horizontal, 4).frame(width: FilmScrubber.fitWidth(film.map { $0.name }) + 8, height: R8.round)
+                    .containerGlass(Capsule())
+            } else {
+                Button {
+                    guard !recording else { say("Stop recording to change camera."); return }
+                    tick(); switchTo(camPicked(0, cams)); noteGearChange()
+                } label: {
+                    Text("Film").font(.footnote).kerning(R8.bodyKern).foregroundStyle(R8.text)
+                        .padding(.horizontal, 20).frame(height: R8.round).contentShape(Capsule())
+                }
+                .buttonStyle(.plain).containerGlass(Capsule())
+                .accessibilityLabel("Film cameras")
+            }
+            FilmScrubber(names: rest.map { $0.name },
+                         index: Binding(get: { rest.firstIndex { $0.id == camID } ?? 0 },
+                                        set: { i in if rest.indices.contains(i), rest[i].id != camID { _ = camPicked(n + i, cams); switchTo(rest[i]); noteGearChange() } }),
+                         locked: recording, onLocked: { say("Stop recording to change camera.") },
+                         onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Other cameras", none: filmCamOn)
+                .padding(.horizontal, 4).frame(maxWidth: .infinity).frame(height: R8.round)
+                .containerGlass(Capsule())
+        }
+        .animation(.spring(response: 0.42, dampingFraction: 0.82), value: filmCamOn)
     }
 
     /// Depth 2: four sliders that matter, Reset, Save as mine, and the way to every setting.
