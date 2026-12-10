@@ -3941,7 +3941,7 @@ struct ContentView: View {
                                 range: 0...1, left: "None", right: "More", rest: 0.5)
                 }
                 GridRow {
-                    tweakSlider("Glow", value: $look.glow, range: 0...1, left: "None", right: "Strong")
+                    tweakSlider("Halation", value: $look.glow, range: 0...1, left: "None", right: "Strong")
                     tweakSlider("Fade", value: $look.lab.age, range: 0...1, left: "None", right: "Faded")
                 }
             }

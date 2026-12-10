@@ -143,7 +143,7 @@ struct MoreSheet: View {
                 Effect(name: "Tint", key: \.magenta, lo: -1, left: "Green", right: "Magenta", paint: [[0.25, 0.76, 0.35], [0.85, 0.83, 0.80], [0.88, 0.25, 0.78]]),
                 Effect(name: "Grain", key: \.grain, lo: -1, hint: "The speckle of film", half: true, paint: [[0.45, 0.43, 0.40], [1, 0.97, 0.90]]),
                 Effect(name: "Grain size", key: \.lab.grainSize, lo: -1, left: "Fine", right: "Chunky", paint: [[0.45, 0.43, 0.40], [1, 0.97, 0.90]]),
-                Effect(name: "Glow", key: \.glow, lo: 0, hint: "Halation: red glow round lights", paint: [[0.80, 0.74, 0.66], [1, 0.35, 0.16]], glow: true),
+                /* (10 Dec, Pulkit: "halation isn't glow") was "Glow" */ Effect(name: "Halation", key: \.glow, lo: 0, hint: "Red halo round bright lights", paint: [[0.80, 0.74, 0.66], [1, 0.35, 0.16]], glow: true),
                 Effect(name: "Fade", key: \.lab.age, lo: 0, hint: "Like old, faded film", paint: [[1, 0.56, 0.02], [0.72, 0.69, 0.63]]),
                 Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas", half: true, paint: [[0.45, 0.43, 0.40], [1, 0.90, 0.70]]),
                 Effect(name: "Mist", key: \.diffusion, lo: 0, hint: "Diffusion: soft and dreamy", paint: [[0.45, 0.43, 0.40], [0.80, 0.88, 1]]),
