@@ -238,7 +238,7 @@ final class FilmRenderer {
         // (10 Dec, 16mm step 5) while the test chart is open the camera's own doings are held off (dark corners, mist, bloom,
         // wobble, dust), so the chart shows the film alone: on the fourth chart the corners' darkening reached the top grey
         // bands and read as a third of a stop too dark, and the mist as too bright higher up
-        if Self.chartClean { s.vigAmt = 0; s.diffAmt = 0; s.bloomAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.smAmt = 0 }
+        if Self.chartClean { s.vigAmt = 0; s.diffAmt = 0; s.bloomAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.smAmt = 0; s.lens.bend = 0; s.lens.fringe = 0; s.lens.soft = 0; s.lens.purple = 0 }   // (10 Dec) the lens too: its red edge was being read as glow
         return s
     }
     private func clamp01(_ x: Float) -> Float { max(0, min(1, x)) }
