@@ -4271,8 +4271,8 @@ struct ContentView: View {
                 ShutterOrb(palette: lutInUse.map { OrbPalette.lut($0.id) } ?? OrbPalette.film(film.id), lively: recording && !paused)
                     .overlay(Color.white.opacity(burstFlash ? 1 : 0))           // a burst flash: the button goes white for a moment
                     // (10 Dec, Pulkit: "i want the shutter button to be bigger") the face 76 across (it was 66), under glass 90 across (80)
-                    .frame(width: recording ? 34 : 76, height: recording ? 34 : 76)
-                    .clipShape(RoundedRectangle(cornerRadius: recording ? 9 : 38, style: .continuous))
+                    .frame(width: recording ? 36 : 84, height: recording ? 36 : 84)        // with no ring round it, the face takes the room
+                    .clipShape(RoundedRectangle(cornerRadius: recording ? 9 : 42, style: .continuous))
                     .shadow(color: .black.opacity(0.53), radius: 2.6, x: 4, y: 4)
                     .scaleEffect(shutterDip ? 0.84 : 1)
                     .opacity(recording && stepPrint > 0 ? 0 : 1)                // step print draws its own turning square
@@ -4285,10 +4285,9 @@ struct ContentView: View {
                                   burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse)
                             .scaleEffect(1.125)                                 // its rings were drawn for the 80 button
                     }
-                    // (10 Dec, Pulkit's screenshot of glass laid over the orb: "it's all blurred out") Apple's glass frosts
-                    // whatever is under it, so the lights turned to one beige haze. The glass is behind the orb again, as a
-                    // ring round it, and the orb's own glass look (shine, depth, split light at the edge) is drawn on it, sharp.
-                    .containerGlass(Circle())
+                    // (10 Dec, Pulkit: glass laid over the orb, "it's all blurred out"; then "remove the back fill from the
+                    // shutter button") no glass over the orb (it frosted the lights to a haze) and none behind it: the orb
+                    // stands by itself on black, as the ball in his reference clip does
             }
             .contentShape(Circle())
         }

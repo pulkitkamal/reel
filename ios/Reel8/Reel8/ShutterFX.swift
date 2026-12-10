@@ -358,35 +358,17 @@ struct ShutterOrb: View {
         }
         let s1 = sin(t * 0.31), s2 = sin(t * 0.47 + 1.3), s3 = sin(t * 0.73 + 2.1), s4 = cos(t * 0.23 + 0.4), s5 = sin(t * 0.59 + 4.0)
         let cross = sin(t * 0.19 + 0.7) * 0.8 + sin(t * 0.41 + 2.6) * 0.2        // the band's slow passage up and down
-        blob(p.ember, x: 0.5 + 0.10 * s4, y: 0.80 + 0.07 * s2, rx: 0.66, ry: 0.42, a: 0.95)
-        blob(p.sun, x: 0.5 + 0.09 * s3, y: 0.50 + 0.19 * s1, rx: 0.58 + 0.06 * s5, ry: 0.52 + 0.05 * s2, a: 1)
-        blob(p.band, x: 0.5 + 0.06 * s5, y: 0.50 + 0.34 * cross, rx: 0.90, ry: 0.17 + 0.06 * s3, a: 0.78)
-        blob(p.core, x: 0.5 + 0.12 * s2, y: 0.57 + 0.15 * s4, rx: 0.27 + 0.05 * s1, ry: 0.18 + 0.04 * s5, a: 0.95)
+        // (10 Dec, his reference again) the lights keep to the middle of the ball, so its edge stays dark
+        blob(p.ember, x: 0.5 + 0.08 * s4, y: 0.70 + 0.06 * s2, rx: 0.50, ry: 0.32, a: 1)
+        blob(p.sun, x: 0.5 + 0.07 * s3, y: 0.50 + 0.14 * s1, rx: 0.44 + 0.05 * s5, ry: 0.38 + 0.04 * s2, a: 1)
+        blob(p.band, x: 0.5 + 0.05 * s5, y: 0.50 + 0.26 * cross, rx: 0.62, ry: 0.13 + 0.05 * s3, a: 0.7)
+        blob(p.core, x: 0.5 + 0.10 * s2, y: 0.55 + 0.12 * s4, rx: 0.24 + 0.04 * s1, ry: 0.15 + 0.03 * s5, a: 1)
         if rim {
             // the ball's depth: darker toward its edge, as a glass ball is
             let depth = Gradient(stops: [.init(color: .black.opacity(0), location: 0), .init(color: .black.opacity(0), location: 0.62),
                                          .init(color: .black.opacity(0.22), location: 0.86), .init(color: .black.opacity(0.5), location: 1)])
             ctx.fill(Path(ellipseIn: CGRect(x: 0, y: 0, width: w, height: h)),
                      with: .radialGradient(depth, center: CGPoint(x: w / 2, y: h / 2), startRadius: 0, endRadius: r / 2))
-            // the shine: a soft window of light high on the left, a small hard glint in it, and a thin return of light low on the right
-            var shine = ctx
-            shine.blendMode = .plusLighter
-            shine.translateBy(x: w * 0.36, y: h * 0.25)
-            shine.rotate(by: .degrees(-28))
-            let soft = Gradient(stops: [.init(color: .white.opacity(0.34), location: 0), .init(color: .white.opacity(0.12), location: 0.6), .init(color: .white.opacity(0), location: 1)])
-            shine.scaleBy(x: 1, y: 0.5)
-            shine.fill(Path(ellipseIn: CGRect(x: -r * 0.3, y: -r * 0.3, width: r * 0.6, height: r * 0.6)),
-                       with: .radialGradient(soft, center: .zero, startRadius: 0, endRadius: r * 0.3))
-            let hard = Gradient(stops: [.init(color: .white.opacity(0.8), location: 0), .init(color: .white.opacity(0), location: 1)])
-            shine.fill(Path(ellipseIn: CGRect(x: -r * 0.2, y: -r * 0.13, width: r * 0.16, height: r * 0.16)),
-                       with: .radialGradient(hard, center: CGPoint(x: -r * 0.12, y: -r * 0.05), startRadius: 0, endRadius: r * 0.08))
-            var low = ctx
-            low.blendMode = .plusLighter
-            let back = Gradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white.opacity(0), location: 0.04),
-                                        .init(color: .white.opacity(0.45), location: 0.14), .init(color: .white.opacity(0), location: 0.26),
-                                        .init(color: .white.opacity(0), location: 1)])
-            low.stroke(Path(ellipseIn: CGRect(x: 3.2, y: 3.2, width: w - 6.4, height: h - 6.4)),
-                       with: .conicGradient(back, center: CGPoint(x: w / 2, y: h / 2), angle: .radians(0.1)), lineWidth: 2.2)
             // the hairline rim: the lights' own colours, turning slowly
             let ring = Gradient(colors: [colour(p.sun, 1), colour(p.ember, 0.9), colour(p.band, 0.9), colour(p.core, 0.9), colour(p.sun, 1)])
             ctx.stroke(Path(ellipseIn: CGRect(x: 0.6, y: 0.6, width: w - 1.2, height: h - 1.2)),
