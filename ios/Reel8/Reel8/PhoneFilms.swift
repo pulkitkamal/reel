@@ -34,6 +34,8 @@ enum PhoneFilms {
         Film(id: "50D_B", name: "meadow b", about: "Vision3 250D as real film. Compare with A", family: "classic"),
         Film(id: "EKTAR_B", name: "ektar b", about: "Ektar 100 as real film. Compare with A", family: "classic"),
         Film(id: "K64_B", name: "kodachrome b", about: "Kodachrome 64 as real film. Compare with A", family: "classic"),
+        // (11 Dec, Pulkit: "yes") the true Vision3 50D, real film only
+        Film(id: "V50D", name: "noon", about: "Vision3 50D. Finest grain, clean daylight", family: "classic"),
         Film(id: "P400_B", name: "portra b", about: "Portra 400 as real film. Compare with A", family: "classic"),
     ]
 
@@ -51,6 +53,7 @@ enum PhoneFilms {
         return all
     }()
     private static let stocksOwn: [String: WebStock] = [
+        "V50D": like("50D", lut: "50D", sf: true, grain: 0.32, hal: 3.0, bloom: 0.1),
         "PEACH": like("P400", lut: "P400", sf: true, grain: 0.55, hal: 4.4, bloom: 0.13),
         "NEON": like("500T", lut: nil, sf: false, grain: 0.62, hal: 9.5, bloom: 0.2),
         "SAGE": like("400H", lut: "400H", sf: true, grain: 0.58, hal: 4.6, bloom: 0.13),

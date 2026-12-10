@@ -21,7 +21,7 @@ enum Films {
     // ones went (a carrot, a beach umbrella, a party popper, a desk lamp, a person in a circle, a lightning bolt that read as flash).
     static let icons: [String: String] = [
         "GULAL": "sunset",
-        "200T": "water.waves", "50D": "cloud", "100D": "snowflake", "250D": "sunset", "500T": "tree",
+        "200T": "water.waves", "50D": "cloud", "V50D": "sun.max.fill", "100D": "snowflake", "250D": "sunset", "500T": "tree",
         "K64": "sunrise", "VELVIA": "mountain.2", "400H": "drop", "P400": "building.columns", "GOLD": "sun.max",
         "EKTAR": "cup.and.saucer", "MOCHA": "mug", "CHAI": "cup.and.heat.waves", "MATCHA": "leaf", "ESPRESSO": "cloud.fog",
         "CORTADO": "cloud.sun", "BW": "camera.filters", "CINDRA": "sparkle", "SOLANE": "sun.horizon",
@@ -47,9 +47,10 @@ enum Films {
     /// (11 Dec, Pulkit: "add your new filters right next to the existing so that I can a/b test them... it'll be
     /// porta400a/porta400b") each B film is the real-film version of the film it stands beside (its A): the film's own
     /// reference table, grain, softness and glow, matched to the film at Super 8's frame size. Key: the B, value: its A.
-    static let pairB: [String: String] = ["500T_B": "500T", "200T_B": "200T", "50D_B": "50D", "EKTAR_B": "EKTAR", "K64_B": "K64", "P400_B": "P400"]
+    /// (11 Dec) "V50D" stands for itself: a film that exists only as the real film (Vision3 50D), with no older A version
+    static let pairB: [String: String] = ["V50D": "V50D", "500T_B": "500T", "200T_B": "200T", "50D_B": "50D", "EKTAR_B": "EKTAR", "K64_B": "K64", "P400_B": "P400"]
     static let realName: [String: String] = [
-        "200T": "1000island", "500T": "Vision3 500T", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
+        "200T": "1000island", "500T": "Vision3 500T", "V50D": "Vision3 50D", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
         "VELVIA": "Velvia 50", "400H": "Pro 400H", "P400": "Portra 400", "GOLD": "Gold 200", "EKTAR": "Ektar 100",
         "BW": "HP5 Plus", "NOIRA": "Tri-X 400", "P160": "Pro 160NS", "C200": "C200", "VERITA": "Verita 200D",
         "IWIDE": "Instax Wide", "C400D": "CineStill 400D", "ETERNA": "Eterna 500", "LPURPLE": "LomoChrome Purple",
@@ -111,7 +112,7 @@ enum Films {
         Film(id: "RUBRA", name: "rubra", about: "Loud colour. Deep reds and blues", family: "odd"),
         Film(id: "NOIRA", name: "noira", about: "Hard black and white, heavy grain", family: "bw"),
     ]
-    static let grain: [String: Float] = ["50D": 0.32, "100D": 0.37, "200T": 0.48, "250D": 0.52, "500T": 0.56, "K64": 0.4, "VELVIA": 0.38, "400H": 0.58,
+    static let grain: [String: Float] = ["V50D": 0.32, "50D": 0.32, "100D": 0.37, "200T": 0.48, "250D": 0.52, "500T": 0.56, "K64": 0.4, "VELVIA": 0.38, "400H": 0.58,
         "P400": 0.58, "GOLD": 0.5, "EKTAR": 0.4, "MOCHA": 0.4, "CHAI": 0.4, "MATCHA": 0.4, "ESPRESSO": 0.4, "CORTADO": 0.4, "BW": 0.53,
         "CINDRA": 0.6, "SOLANE": 0.5, "LAGRA": 0.46, "ROSEL": 0.55, "NOCTAR": 0.6, "UMBRIN": 0.55, "RUBRA": 0.4, "NOIRA": 1.05,
         "PEACH": 0.55, "NEON": 0.62, "SAGE": 0.58, "ZEST": 0.62,

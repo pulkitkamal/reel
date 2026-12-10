@@ -50,7 +50,7 @@ enum Cameras {
                // (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") six more, each with its own 16mm reference table
                // (11 Dec, Pulkit: "for 16mm only keep stocks that you have worked on") the eleven with a reference table; the
                // black-and-white film is off this strip (the reference has no black-and-white film to measure it against)
-               films: ["50D", "VERITA", "500T", "200T", "EKTAR", "K64", "100D", "P400", "GOLD", "VELVIA", "400H"]),
+               films: ["V50D", "50D", "VERITA", "500T", "200T", "EKTAR", "K64", "100D", "P400", "GOLD", "VELVIA", "400H"]),
         // (10 Dec, Pulkit: Reel 8 was "a line by line clone" of Super 8 without the frame: "no point having it"; and of a clean
         // camera to build on, "i am looking forward to this") Reel 8 is the clean camera now: the sharp picture, 24 frames a
         // second, no wobble, flicker, dust or dark corners, and the film's grain at 40%. Any film. The parts of an old camera

@@ -50,7 +50,7 @@ struct Reel8App: App {
         // (11 Dec, Pulkit: "for 16mm only keep stocks that you have worked on") the kept 16mm strip keeps only the eleven
         // measured films, in the order they were in; done once
         if !ud.bool(forKey: "only16a") {
-            let measured: Set<String> = ["50D", "VERITA", "500T", "200T", "EKTAR", "K64", "100D", "P400", "GOLD", "VELVIA", "400H"]
+            let measured: Set<String> = ["V50D", "50D", "VERITA", "500T", "200T", "EKTAR", "K64", "100D", "P400", "GOLD", "VELVIA", "400H"]
             var keys = ["camFilms.16mm"]
             if ud.string(forKey: "cam") == "16mm" { keys.append("favs") }
             for k in keys {
@@ -61,6 +61,16 @@ struct Reel8App: App {
             ud.set(true, forKey: "only16a")
         }
         // (11 Dec) the B films: each is put right after its A on the kept 8mm strip, once (Portra 400 joins with its B)
+        // (11 Dec, Pulkit: "yes") Vision3 50D joins the kept 16mm strip, first; done once
+        if !ud.bool(forKey: "v50d16a") {
+            if let have = ud.string(forKey: "camFilms.16mm"), !have.isEmpty, !have.split(separator: ",").contains("V50D") {
+                ud.set("V50D," + have, forKey: "camFilms.16mm")
+            }
+            if ud.string(forKey: "cam") == "16mm", let have = ud.string(forKey: "favs"), !have.isEmpty, !have.split(separator: ",").contains("V50D") {
+                ud.set("V50D," + have, forKey: "favs")
+            }
+            ud.set(true, forKey: "v50d16a")
+        }
         if !ud.bool(forKey: "pairB8a") {
             var keys = ["camFilms.super8"]
             if ud.string(forKey: "cam") == "super8" { keys.append("favs") }
