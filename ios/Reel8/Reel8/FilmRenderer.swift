@@ -629,7 +629,7 @@ final class FilmRenderer {
             // true exposure, eased over a second and a half. The exposure correction stays off: it made the glow far too strong.
             real = ["uReal": .f(1), "uRealDay": .f(Float(day)), "uRealExp": .f(Self.realLight ? Float(ex) : 1)]
 #if DEBUG
-            if now - realLogT > 2000 { realLogT = now; print(String(format: "Reel8 light: camera %.3f  film %.3f  day %.2f  exp %.2f", camGain, exp2(filmLog), day, ex)) }
+            if now - realLogT > 2000 { realLogT = now; print(String(format: "Reel8 light: camera %.3f  film %.3f  day %.2f  exp %.2f", camGain, exp2(filmLog), day, ex) + (UserDefaults.standard.bool(forKey: "grainInside") ? "  grain IN" : "  grain TOP")) }
             #endif
         }
         let hv: [String: WebGPU.V] = ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uArea": .f(H0["area"]!), "uBn": .f(H0["night"]!), "uBd": .f(H0["day"]!), "uEmax": .f(1)]
@@ -792,7 +792,7 @@ final class FilmRenderer {
                          Float(min(pw, ph)) / Float(max(1, min(W, H))) / gSize,
                          // (10 Dec, Pulkit's blind test) w: grain inside the film, 0 off; 5.08 gives the strength of the grain
                          // laid on top at mid grey. Which of the screen's A and B it is, is drawn once and kept ("grainABmap").
-                         UserDefaults.standard.integer(forKey: "grainAB") == UserDefaults.standard.integer(forKey: "grainABmap") ? 5.08 : 0])
+                         UserDefaults.standard.bool(forKey: "grainInside") ? 5.08 : 0])
         // (8 Dec, Pulkit's 16mm references) w: 16mm's grade (muted colour, milky blacks, soft creamy whites, web_film.msl)
         U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, is16 && !Vibes.isShipped(previewRecipe ?? UserDefaults.standard.string(forKey: "recipeNow") ?? "") ? 1 : 0])   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)

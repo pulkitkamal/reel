@@ -151,7 +151,6 @@ struct ContentView: View {
     @State private var lutImporting = false
     @State private var luts: [UserLut] = ContentView.lutsOn ? LutStore.all() : []
     @AppStorage("lutNow") private var lutNow = ""
-    @AppStorage("grainAB") private var grainAB = 0          // (10 Dec) the blind grain test's switch
     @AppStorage("lutAmt") private var lutAmt: Double = 1
     @AppStorage("lutFlat") private var lutFlat = false
     @AppStorage("lutRightsSeen") private var lutRightsSeen = false
@@ -614,27 +613,7 @@ struct ContentView: View {
                     .overlay(alignment: .top) { finderControls.padding(12) }         // 18 fps and the torch in the top corners
                     // (10 Dec, Pulkit: "remove the text from top that says reel 8 - filter name") the name is no longer on the picture;
                     // the film and camera rows under it already say both
-                    // (10 Dec, Pulkit: "a toggle on main screen for this? (A/B)... i'll do a blind test") a test switch, to come out
-                    // after the test: two kinds of grain under the letters A and B
-                    .overlay(alignment: .top) {
-                        if !showMore && !recording {
-                            HStack(spacing: 0) {
-                                ForEach(0..<2, id: \.self) { k in
-                                    Button { grainAB = k; tick() } label: {
-                                        Text(k == 0 ? "A" : "B").font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(grainAB == k ? R8.accent : R8.text.opacity(0.7))
-                                            .frame(width: 44, height: 36)
-                                            .background { if grainAB == k { LensOnly().padding(3) } }
-                                            .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(k == 0 ? "Grain A" : "Grain B")
-                                }
-                            }
-                            .barGlass(Capsule())
-                            .padding(.top, 12)
-                        }
-                    }
+                    // (10 Dec) the blind grain test's A/B switch stood here; he picked B and the switch is gone
                     // (7 Dec, Pulkit: "brightness and contrast nos ... on the screen all the time, faded on top left and right. c20, e-1")
                     // contrast on the left (its slide's side), light on the right, quiet white numbers
                     .overlay(alignment: .top) {
@@ -1482,7 +1461,7 @@ struct ContentView: View {
                 }
             }
             .font(.system(size: 10, weight: .semibold, design: .monospaced)).kerning(0.6)
-            .foregroundStyle(R8.accent.opacity(0.6))
+            .foregroundStyle(R8.accent.opacity(0.36))           // (10 Dec, Pulkit: "lower the opacity of the text on screen by 40%") was 0.6
             .lineLimit(1)
             .padding(.horizontal, 28)
             .frame(height: 14)
