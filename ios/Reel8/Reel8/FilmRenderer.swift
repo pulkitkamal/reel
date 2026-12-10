@@ -836,7 +836,7 @@ final class FilmRenderer {
         // at mid grey: red 0.049, green 0.032, blue 0.050, brightness 0.029; red and green 32% alike; neighbouring dots 41%
         // alike. Ours now: 0.048, 0.032, 0.047, 0.029; 32%; 41% (worked out from the grain picture, not yet seen on the phone).
         // (step 4, third chart) 1.36: with the tones right, mid-tone grain read about 8% over
-        let grain16: Float = ["16mm": 1.36][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
+        let grain16: Float = ["16mm": 1.42][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
         U["uGrain"] = .f(stG * s.grainAmt * grain16 * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
@@ -894,7 +894,7 @@ final class FilmRenderer {
         // 2.13 times as much as 35mm (10.3 mm against 21.95 mm wide), so its grain is 2.13 times 35mm's: 0.75 of Super 8's.
         // Super 8 stays as he chose it. 16mm and 35mm grain is mostly grey, as his clip and his 16mm references.
         let camGrain = UserDefaults.standard.string(forKey: "cam") ?? ""
-        let camGs: Float = camGrain == "reel" ? 0.35 : is16 ? 0.64 : 1      // (step 6: 44% at 0.68, the reference 41%) (10 Dec, step 3: at 0.80 it read 56%) (step 2) 16mm: on the phone's chart neighbouring dots were 19% alike at 0.52, against the reference's 40%
+        let camGs: Float = camGrain == "reel" ? 0.35 : is16 ? 0.58 : 1      // (step 6: 44% at 0.68, the reference 41%) (10 Dec, step 3: at 0.80 it read 56%) (step 2) 16mm: on the phone's chart neighbouring dots were 19% alike at 0.52, against the reference's 40%
         U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : is16 ? 0.30 : camGrain == "reel" ? 0.85 : GM.rho)
         U["uGs"] = .f(GM.gs * gpx * camGs * gSize)
         U["uLab8"] = .v([0, 0.14, 0.88, 0.8])      // (8 Dec, Pulkit: "one before") the Super 8 finish is off; set x to isS8 ? 1 : 0 to bring it back
