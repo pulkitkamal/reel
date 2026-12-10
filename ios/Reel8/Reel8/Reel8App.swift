@@ -47,6 +47,19 @@ struct Reel8App: App {
             }
             ud.set(true, forKey: "more16a")
         }
+        // (11 Dec, Pulkit: "for 16mm only keep stocks that you have worked on") the kept 16mm strip keeps only the eleven
+        // measured films, in the order they were in; done once
+        if !ud.bool(forKey: "only16a") {
+            let measured: Set<String> = ["50D", "VERITA", "500T", "200T", "EKTAR", "K64", "100D", "P400", "GOLD", "VELVIA", "400H"]
+            var keys = ["camFilms.16mm"]
+            if ud.string(forKey: "cam") == "16mm" { keys.append("favs") }
+            for k in keys {
+                guard let have = ud.string(forKey: k), !have.isEmpty else { continue }
+                let ids = have.split(separator: ",").map(String.init).filter { measured.contains($0) }
+                if !ids.isEmpty { ud.set(ids.joined(separator: ","), forKey: k) }
+            }
+            ud.set(true, forKey: "only16a")
+        }
         if ud.object(forKey: "grainDarkMap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainDarkMap") }   // the second blind test's letters
         print("Reel8 grain kept: \(ud.bool(forKey: "grainInside") ? "inside the film" : "on top")")
     }
