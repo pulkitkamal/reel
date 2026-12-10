@@ -1177,18 +1177,21 @@ struct ContentView: View {
                 cam.endDevelop()
                 for l in out.last ?? [] { print(l) }
             }
-            // the glow round lights once more as in a dark room, on 500T
+            // the glow round lights on 500T: the white block taken as a light 4 times white (day), then 16 times (dark room)
             if camID == "16mm", let i = Films.index(of: "500T") {
-                filmIndex = i; FilmRenderer.chartDay = 0
+                filmIndex = i
                 await wait(0.9)
                 if cam.beginDevelop(chart) != nil {
-                    await wait(3.5)
-                    if let g = await cam.renderer?.grab(), let h = ChartMeter.lines(g, stock: "500T", ref: true).last {
-                        out.append([h.replacingOccurrences(of: "R8T 500T h", with: "R8T 500T night h")]); print(out.last![0])
+                    for (name, over) in [("glow4", Float(3)), ("glow16", Float(15))] {
+                        FilmRenderer.chartGlow = over
+                        await wait(2.5)
+                        if let g = await cam.renderer?.grab(), let h = ChartMeter.lines(g, stock: "500T", ref: true).last {
+                            out.append([h.replacingOccurrences(of: "R8T 500T h", with: "R8T 500T \(name) h")]); print(out.last![0])
+                        }
                     }
                     cam.endDevelop()
                 }
-                FilmRenderer.chartDay = 1
+                FilmRenderer.chartGlow = 0
             }
             FilmRenderer.chartClean = false
             filmIndex = was16Film; recipeNow = wasRecipe

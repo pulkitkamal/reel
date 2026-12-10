@@ -61,6 +61,7 @@ final class FilmRenderer {
     /// 250D reference table, not the 50D one
     static func r16Name(_ stock: String) -> String { stock == "50D" ? "250D" : stock }
     static var chartDay: Float = 1                    // (10 Dec) the self-test's chart: 1 daylight, 0 a dark room (the glow round lights differs)
+    static var chartGlow: Float = 0                   // (10 Dec) the self-test's chart: how far over white its lights are taken (0: left at white)
     static var quietLog = false                       // (10 Dec) the self-test's lines are not pushed away by the light log
     private var ref16On = false                       // (10 Dec) 16mm is reading a reference table (web_film.msl, uLab5.w = 3)
     private func table(_ k: String) -> MTLTexture? {
@@ -592,13 +593,25 @@ final class FilmRenderer {
         // values: bright bleeds into dark far more than dark into bright. So the spread is now done on the picture as
         // light: three quarters left as it is, a quarter spread 2.2 dots wide (on the 1152-dot picture). Worked out on the
         // chart beforehand: bars 75/48/41/20/9 against the reference's 71/41/34/21/10, edges within a tenth.
+        // (10 Dec, glow round lights) the same pass now carries the glow. A spot at the very top of the camera's range is
+        // taken as a light brighter than white (4 times by day, 16 in a dark room), and the light is spread a little
+        // further in two faint warm tails. On the chart the lights are left at white unless the self-test asks (chartGlow).
         if ref16On, gpu.has("s16lin"), gpu.has("s16mix") {
             let SA = gpu.target("S16la", pw, ph, true), SB = gpu.target("S16lb", pw, ph, true), SC = gpu.target("S16o", pw, ph), asp = fpw / fph
-            let d2: Float = 2.2 / 1.69 / 1152
-            gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(0)]); gpu.draw(SA)
-            blur(SA, SB, [d2, 0]); blur(SB, SA, [0, d2 * asp])
-            gpu.bind(0, Ps.tex); gpu.bind(1, SA.tex)
-            _ = gpu.use("s16mix", ["uA": .tex(0), "uB": .tex(1), "uK": .f(0.25)]); gpu.draw(SC)
+            let hw = max(16, pw / 2), hh = max(16, ph / 2)
+            let TA = gpu.target("S16ta", hw, hh, true), TB = gpu.target("S16tb", hw, hh, true), TC = gpu.target("S16tc", hw, hh, true)
+            let d2: Float = 2.2 / 1.69 / 1152, d3: Float = 3.93 / 1.69 / 1152, d4: Float = 12.2 / 1.69 / 1152
+            let lo16: Float = log2(0.4), hi16: Float = log2(6.0)
+            let tn: Float = max(0, min(1, (Float(filmLog) - lo16) / (hi16 - lo16)))
+            let dayNow: Float = filmLog == 0 ? 1 : 1 - tn * tn * (3 - 2 * tn)
+            let lightTimes: Float = 4 * pow(4, 1 - dayNow)
+            let over: Float = Self.chartClean ? Self.chartGlow : lightTimes - 1
+            gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(over)]); gpu.draw(SA)
+            blur(SA, SB, [d2, 0]); blur(SB, SA, [0, d2 * asp])            // SA: the light spread 2.2 dots
+            blur(SA, TA, [d3, 0]); blur(TA, TB, [0, d3 * asp])            // TB: 4.5 dots, at half size
+            blur(TB, TA, [d4, 0]); blur(TA, TC, [0, d4 * asp])            // TC: 13 dots
+            gpu.bind(0, Ps.tex); gpu.bind(1, SA.tex); gpu.bind(2, TB.tex); gpu.bind(3, TC.tex)
+            _ = gpu.use("s16mix", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uK": .f(0.25)]); gpu.draw(SC)
             Ps = SC
         }
         // (10 Dec, Pulkit: old, dirty, aged glass; "factually correct") web_glass.msl says what each part is and why

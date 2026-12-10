@@ -23,6 +23,9 @@ fragment fs_s16lin_out fs_s16lin(fs_s16lin_in in [[stage_in]], constant UB& u [[
 {
     fs_s16lin_out out = {};
     float3 c = uTex.sample(uTexSmplr, in.vUv).xyz;
-    out.oColor = float4(pow(fast::max(c, float3(0.0)), float3(2.2)), 1.0);
+    // (10 Dec, glow round lights) what the camera could not hold: a spot at the very top of its range is a light, and is
+    // taken as (1 + uK) times white, so the film's own spread of light gives it the rim the reference gives it
+    float mx = fast::max(c.x, fast::max(c.y, c.z));
+    out.oColor = float4(pow(fast::max(c, float3(0.0)), float3(2.2)) * (1.0 + (u.uK * smoothstep(0.94, 1.0, mx))), 1.0);
     return out;
 }
