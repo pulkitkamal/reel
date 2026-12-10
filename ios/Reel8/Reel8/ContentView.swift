@@ -4280,13 +4280,15 @@ struct ContentView: View {
                     .animation(.spring(response: 0.22, dampingFraction: 0.5), value: shutterDip)
                     .scaleEffect(breathe && !paused ? 0.94 : 1)                 // video: the square breathes; (5 Dec, Pulkit) still while paused, as is the ring round it
                     .frame(width: 90, height: 90)
-                    // the glass is over the orb now, a little wider than it, so the glass's own edge bends the orb's light
-                    .clearGlassOver(Circle())
                     .overlay {
                         ShutterFX(recording: recording && !paused, step: stepPrint > 0, bursting: bursting, burstCount: burstCount,
                                   burstSpin: burstSpin, done: burstDone, blink: fxBlink, pulse: fxPulse)
                             .scaleEffect(1.125)                                 // its rings were drawn for the 80 button
                     }
+                    // (10 Dec, Pulkit's screenshot of glass laid over the orb: "it's all blurred out") Apple's glass frosts
+                    // whatever is under it, so the lights turned to one beige haze. The glass is behind the orb again, as a
+                    // ring round it, and the orb's own glass look (shine, depth, split light at the edge) is drawn on it, sharp.
+                    .containerGlass(Circle())
             }
             .contentShape(Circle())
         }
