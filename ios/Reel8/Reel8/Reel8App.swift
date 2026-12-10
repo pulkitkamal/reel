@@ -24,16 +24,16 @@ struct Reel8App: App {
         }
         // (10 Dec) 16mm became a looser, hand-wound camera: its kept look, and the look in use if 16mm is the camera in use,
         // take the new wobble and flicker once; every other slider stays as it was
-        if !ud.bool(forKey: "wind16b") {
+        if !ud.bool(forKey: "wind16c") {
             var keys = ["camLook.16mm"]
             if ud.string(forKey: "cam") == "16mm" { keys.append("look2") }
             for k in keys {
                 if let data = ud.data(forKey: k), var l = try? JSONDecoder().decode(Look.self, from: data) {
-                    l.wobble = 0.6; l.flicker = -0.7
+                    l.wobble = 0.6; l.flicker = 0.6
                     if let out = try? JSONEncoder().encode(l) { ud.set(out, forKey: k) }
                 }
             }
-            ud.set(true, forKey: "wind16b")
+            ud.set(true, forKey: "wind16c")
         }
         if ud.object(forKey: "grainDarkMap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainDarkMap") }   // the second blind test's letters
         print("Reel8 grain kept: \(ud.bool(forKey: "grainInside") ? "inside the film" : "on top")")

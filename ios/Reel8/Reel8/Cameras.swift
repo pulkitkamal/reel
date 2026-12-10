@@ -43,7 +43,9 @@ enum Cameras {
                // (10 Dec, Pulkit: "looser hand-wound one with more wobble and flicker") measured on the self-test's card at -60 and
                // -90: wobble 0.26 dots sideways and 0.38 up and down, flicker 0.035 of a stop, a registration-pin camera. A
                // hand-wound camera is aimed at: about 1.5 dots up and down, flicker near 0.09 of a stop (my figures, no source)
-               vals: ["gr": 0, "du": -44, "wo": 60, "fl": -70, "co": -60, "bd": 1, "df": 20], sharp: true, fps: 24,   // (8 Dec) grain -10 measured only 15% up: +20; (8 Dec, references) -30, then on his clip "grain still wrong", faint once grey: 0
+               // Second reading: wobble 1.2 dots each way at +60. Flicker at -70 read 0.005 of a stop (the 0.035 was the exposure
+               // lag, not flicker); even Super 8's full flicker is 0.012, so 0.09 was out of reach and unsupported: +60, 1.6 times Super 8's
+               vals: ["gr": 0, "du": -44, "wo": 60, "fl": 60, "co": -60, "bd": 1, "df": 20], sharp: true, fps: 24,   // (8 Dec) grain -10 measured only 15% up: +20; (8 Dec, references) -30, then on his clip "grain still wrong", faint once grey: 0
                // (8 Dec, "Further") Vision3 50D first, printed on cinema print; dune, laurel, latte and grafit kept; islands (200T) added for lamp light
                films: ["50D", "VERITA", "500T", "200T", "EKTAR", "BW"]),
         // (10 Dec, Pulkit: Reel 8 was "a line by line clone" of Super 8 without the frame: "no point having it"; and of a clean
