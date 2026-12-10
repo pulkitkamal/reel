@@ -9,7 +9,7 @@ struct Reel8App: App {
         if ud.object(forKey: "grainABmap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainABmap") }
         // (10 Dec, Pulkit, after the blind test: "i have come to like b grain") the test is over: B's kind of grain is kept
         // for good. B was the second letter (1), so the grain is "inside the film" where the drawn letter was 1.
-        if ud.object(forKey: "grainInside") == nil { ud.set(ud.integer(forKey: "grainABmap") == 1, forKey: "grainInside") }
+        if ud.object(forKey: "grainInside") == nil { ud.set(true, forKey: "grainInside") }     // B turned out to be "inside the film" (read from his phone's log), so that is how every phone starts
         print("Reel8 grain kept: \(ud.bool(forKey: "grainInside") ? "inside the film" : "on top")")
     }
     var body: some Scene {

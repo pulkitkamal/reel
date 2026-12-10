@@ -3211,7 +3211,7 @@ struct ContentView: View {
         // (7 Dec, Pulkit: "should we just group it till the first two rows, the preview - shutter and flip stays static")
         // only the rows swipe; the shutter row, Edit and the dots stay where your thumb is. The swipe lives in its own small
         // view, so a moving finger redraws only the rows and not the whole camera screen
-        VStack(spacing: bothPages ? 12 : 8) {
+        VStack(spacing: bothPages ? 12 : 14) {       // (10 Dec, Pulkit: "add some distance... (20px)") 14 here makes 20 from the film pill to the shutter's ring
             // (7 Dec, Pulkit: "i want the card/box to end below the filter row") the dark card holds only the rows; the shutter
             // row and Edit sit on the black below it
             // (7 Dec, Pulkit picked B) Camera | Looks are tabs along the card's top: the card says what it holds
