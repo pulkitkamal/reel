@@ -882,7 +882,7 @@ final class FilmRenderer {
         // (10 Dec, 16mm step 2, from Pulkit's test chart off the phone against the reference) the 16mm grade (w) is switched
         // off: it lifted black to 0.12 where the film on cinema print gives 0.01, tinted the darks blue-green and muted the
         // colours (24 colour patches off by 0.155 on average). 16mm now shows the film and print as they are, as 35mm does.
-        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, ref16On ? 3 : 0])   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
+        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, is16 ? 0.4 : 0, is16 ? 0.6 : 1, ref16On ? (Self.chartClean ? 3.5 : 3) : 0])   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
         // and a third bigger and softer, as in his references
         // (10 Dec, Pulkit: "activate 16mm, but get the grains right. attached a 35mm grain") one grain for the three film
