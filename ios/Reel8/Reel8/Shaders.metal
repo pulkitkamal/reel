@@ -21,6 +21,19 @@ static float hash12(float2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
+// (11 Dec) HDR light (white = 1 after the 0.234 scale) to the plain picture's brightness, from one still view read both
+// ways on Pulkit's phone at 15 places from dark to bright (16mm, half-times lens, daylight balcony: plain ISO 206 1/50,
+// HDR ISO 61 1/76). Straight lines between the points on doubling scales; above the last measured point the real light.
+static float hdrToPlain(float x) {
+    const float xs[9] = { 3.1e-4, 2.1e-3, 0.0134, 0.0318, 0.0556, 0.1096, 0.384, 1.0, 4.27 };
+    const float ys[9] = { 0.0116, 0.0395, 0.1095, 0.1746, 0.2705, 0.3613, 0.497, 0.971, 4.15 };
+    if (x <= xs[0]) return ys[0] * x / xs[0];
+    for (int i = 0; i < 8; i++) {
+        if (x <= xs[i + 1]) { float t = log(x / xs[i]) / log(xs[i + 1] / xs[i]); return ys[i] * pow(ys[i + 1] / ys[i], t); }
+    }
+    return ys[8] * x / xs[8];
+}
+
 static float hlgInv(float e) {                 // HLG signal back to scene light (0..1 is the whole range)
     const float a = 0.17883277, b = 0.28466892, c = 0.55991073;
     e = clamp(e, 0.0, 1.0);
@@ -342,14 +355,13 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
             // colour by itself, plain up to half, then packed evenly into the top half. The film step unpacks it
             // (web_film.msl) and reads its table, which reaches 8 times white. No lift, no squeeze of bright colours.
             // (11 Dec, measured on Pulkit's phone, one still view, 16mm, plain then HDR) the plain picture is not the scene's
-            // light: against the HDR picture it is lifted 5 times in the middle and 20 to 40 times in the shadows (about
-            // plain = 0.765 x light^0.45). The film was always judged on that lifted picture, so on the HDR picture's truer
-            // light the same film went black in the shade. Brightness is put on the plain picture's own curve, a little
-            // darker again at the very bottom as the plain one is; above half the plain picture's range it bends away from
-            // that curve and follows the real light, which is what the plain picture cannot hold: white lands near 1.9,
-            // the brightest the HDR picture carries near 4.4. Colour is carried along with the brightness.
+            // light: against the HDR picture it is lifted 5 times in the middle and 20 to 40 times in the shadows . The
+            // film was always judged on that lifted picture, so on the HDR picture's truer light the same film went black in
+            // the shade. Brightness is put on the plain picture's own curve (hdrToPlain: the seven measured points) up to
+            // half the plain picture's range; above that it follows the real light, which the plain picture cannot hold:
+            // the brightest the HDR picture carries lands near 4 times white. Colour is carried along with the brightness.
             float Y3 = dot(lin, float3(0.2126, 0.7152, 0.0722));
-            float L3 = 0.765 * pow(max(Y3, 1e-7), 0.45) * pow(1.0 + (Y3 / 0.6) * (Y3 / 0.6), 0.275) * Y3 / (Y3 + 2e-4);
+            float L3 = hdrToPlain(max(Y3, 1e-7));
             lin = min(lin * (L3 / max(Y3, 1e-7)), float3(4.3));
             float3 gy3 = pow(lin, float3(1.0 / 2.2));
             float3 gv3 = select(0.5 + 0.48 * log(1.0 + 4.0 * (gy3 - 0.5)) / log(1.0 + 4.0 * 1.44), gy3, gy3 < float3(0.5));
