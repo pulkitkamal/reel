@@ -511,8 +511,13 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         // up to 4 times as bright, which is where real film puts a lamp (warm, with tone), not at the flat white of
         // something merely white. The HDR picture carries the real light, and the chart is read as it is: neither is touched.
         if (v_179.uLab5.w > 2.5) {
-            float up = (fract(v_179.uLab5.w) > 0.2) ? 0.0 : 3.0 * smoothstep(0.9, 1.0, srcL);
-            float3 lt = fast::clamp(cl * (1.41421356 * (1.0 + up)), float3(0.0), float3(8.0));
+            // (11 Dec, Pulkit's balcony photos: the sun and a cloud came out as pale cut-out shapes with a hard, ragged edge)
+            // the lift was switched on over the last tenth of the range, so it drew a line in any smooth sky. It is now one
+            // smooth curve over the whole range, the reverse of how a phone squeezes its bright end: next to nothing up to
+            // the middle (1.06 times at half), 1.5 at 0.8, 2.3 at 0.9, 6.7 at the very top. No line anywhere.
+            float sl = fast::clamp(srcL, 0.0, 1.0);
+            float up = (fract(v_179.uLab5.w) > 0.2) ? 1.0 : 1.0 / (1.0 - 0.85 * sl * sl * sl * sl);
+            float3 lt = fast::clamp(cl * (1.41421356 * up), float3(0.0), float3(8.0));
             param_11 = mix(0.875 * pow(lt * 0.5, float3(0.33333334)), float3(0.875) + 0.0625 * log2(fast::max(lt, float3(2.0)) * 0.5), step(float3(2.0), lt));
         }
         float3 _1131 = lut3(param_11, uLut, uLutSmplr);
