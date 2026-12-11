@@ -1269,6 +1269,14 @@ struct ContentView: View {
                 FilmRenderer.testOff = "s"; await wait(6.5); let off = FilmRenderer.lastSpeed
                 FilmRenderer.testOff = ""
                 out.append(["R8S with \(on) | without \(off)"]); print(out.last![0])
+                // (11 Dec) and as it is while filming: full size, camera pictures mixed
+                FilmRenderer.testFull = true
+                await wait(6.5); let f1 = FilmRenderer.lastSpeed
+                FilmRenderer.testOff = "s"; await wait(6.5); let f2 = FilmRenderer.lastSpeed
+                FilmRenderer.testOff = "e"; await wait(6.5); let f3 = FilmRenderer.lastSpeed
+                FilmRenderer.testOff = "es"; await wait(6.5); let f4 = FilmRenderer.lastSpeed
+                FilmRenderer.testOff = ""; FilmRenderer.testFull = false
+                out.append(["R8F filming \(f1)", "R8F no light pass \(f2)", "R8F one camera picture \(f3)", "R8F both \(f4)"]); for l in out.last! { print(l) }
             }
             filmIndex = was16Film; recipeNow = wasRecipe
             await wait(0.3)

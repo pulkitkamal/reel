@@ -68,6 +68,9 @@ final class FilmRenderer {
     static var chartDay: Float = 1                    // (10 Dec) the self-test's chart: 1 daylight, 0 a dark room (the glow round lights differs)
     static var chartGlow: Float = 0                   // (10 Dec) the self-test's chart: how far over white its lights are taken (0: left at white)
     static var testNoAE = false                       // (10 Dec) the self-test's camera card: the exposure lag held off
+    /// (11 Dec) the self-test draws as it does while filming: the full-size picture, camera pictures mixed for movement.
+    /// Pulkit's clips came out at 13 to 15 pictures a second; the speed had only ever been read on the smaller live picture.
+    static var testFull = false
     static var lastSpeed = ""                         // (10 Dec) the newest speed reading, for the self-test
     static var testOff = ""                           // (10 Dec) self-test: letters of things held off (v corners, d mist, b bloom, m dust, w wobble, s the 16mm light pass)
     /// (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") slide films on 16mm: no negative and no print,
@@ -392,7 +395,7 @@ final class FilmRenderer {
             if let t = device.makeTexture(descriptor: sd) { fullScreen = t; screen = t; gpu.register(t, .clamp); gpu.screen = t; W = ws.0; H = ws.1; fullW = ws.0; fullH = ws.1; smallScreen = nil; MV.curF = -1; MV.done = true }
         }
         lock.lock(); let photoDue = photoWanted != nil; lock.unlock()
-        useSize(small: Self.previewScale < 1 && !(recorder?.isRecording ?? false) && !photoDue)
+        useSize(small: Self.previewScale < 1 && !(recorder?.isRecording ?? false) && !photoDue && !Self.testFull)
         if fw && s.burn { let u = R(); startFilmFlare(u < 0.2 ? 1 : u < 0.65 ? 0.55 : 0.22) }
         guard let cb = queue.makeCommandBuffer() else { return }
         gpu.cb = cb
@@ -467,8 +470,8 @@ final class FilmRenderer {
             // (6 Dec, lag hunt: the speed lines showed the chip 129% busy with the phone cool, and blending the camera
             // pictures was the largest single cost) The picture on the screen is now always made from one camera picture.
             // Clips still blend them, for the movement's smear, unless the phone was warm as the clip began.
-            let rec = recorder?.isRecording ?? false
-            let ez = (!rec || easy) && !s.open     // the open-shutter smear is a look someone chose: it stays
+            let rec = (recorder?.isRecording ?? false) || Self.testFull
+            let ez = (!rec || easy || Self.testOff.contains("e")) && !s.open     // the open-shutter smear is a look someone chose: it stays
             var last = 0; var j = g - 1; while j > 0 && !ez { if shutterWeight(j, g, s.open) > 0 { last = j; break }; j -= 1 }
             let w = ez ? 0 : shutterWeight(k, g, s.open), wk = w > 0 ? w : (MV.parts == 0 ? 1 : 0)
             if wk > 0, upload() {
