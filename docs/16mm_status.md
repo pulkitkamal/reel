@@ -85,3 +85,7 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 - Cause: the 07:42 lift on real-film tables raised everything near the top (1.5x at 0.8, 2.3x at 0.9, 6.7x at the top).
   Try 1 (web_film.msl): nothing up to 0.85, then 1 + 2 t^3 to 3x at the top (1.07 at 0.9, 1.6 at 0.95).
   16mm window, same view: top 5% 203 -> 195, blown 31 -> 23 per 1000, middle 93 -> 85. 8mm B blown 23 per 1000.
+- Try 2 (Pulkit: "still blown out. just fix this"): on the plain picture the light read from a real-film table stops at
+  twice white, where the tables stopped last night; the guessed lights (light pass 4x/16x, the lift) no longer run on to the
+  8x end. HDR and the chart keep the full table. Same window: 16mm blown 23 -> 0 per 1000 (31 before try 1), 8mm B 23 -> 1;
+  middle 85 -> 83. Pulkit also noticed: pointed at a light, the picture blows up, then tones down (exposure catching up).
