@@ -169,6 +169,19 @@ struct Reel8App: App {
             print("Reel8 film light: \(keys.count) lamp-film looks set to no 85 filter")
             ud.set(true, forKey: "filmLightB1")
         }
+        // (11 Dec 19:10, Pulkit: "not fixed" — fall back) the lamp B films go back to the 85 filter On, as this morning
+        if !ud.bool(forKey: "filmLightB2") {
+            let lamp = Films.pairB.filter { FilmRenderer.tungsten.contains($0.value) }.map(\.key)
+            var keys = ud.dictionaryRepresentation().keys.filter { k in k.hasPrefix("filmLook.") && lamp.contains { k.hasSuffix("." + $0) } }
+            if let f = ud.string(forKey: "filmID"), lamp.contains(f) { keys.append("look2") }
+            for k in keys {
+                guard let d = ud.data(forKey: k), var l = try? JSONDecoder().decode(Look.self, from: d) else { continue }
+                l.lab.no85 = false
+                if let e = try? JSONEncoder().encode(l) { ud.set(e, forKey: k) }
+            }
+            print("Reel8 fall back: \(keys.count) lamp-film looks back to the 85 filter on")
+            ud.set(true, forKey: "filmLightB2")
+        }
         if ud.object(forKey: "grainDarkMap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainDarkMap") }   // the second blind test's letters
         print("Reel8 grain kept: \(ud.bool(forKey: "grainInside") ? "inside the film" : "on top")")
     }

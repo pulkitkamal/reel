@@ -4517,7 +4517,7 @@ struct ContentView: View {
         if let data = d.data(forKey: "filmLook.\(camID).\(newID)"), let l = try? JSONDecoder().decode(Look.self, from: data) { next = l }
         else { next = RecipeCode.apply(camera.vals ?? [:], to: Look()); next.ev = 0; next.contrast = 0
             // (11 Dec, Pulkit picked "B") a real-film lamp stock starts as loaded indoors: no 85 filter, so daylight shows blue
-            if let a = Films.pairB[newID], FilmRenderer.tungsten.contains(a) { next.lab.no85 = true } }
+            /* (11 Dec 19:10, fallen back) lamp films started without the 85 filter here */ }
         for f in RecipeCode.floats where Self.bodyKeys.contains(f.key) { next[keyPath: f.path] = mine[keyPath: f.path] }
         next.lab.border = mine.lab.border; next.leak = mine.leak; next.autoExposure = mine.autoExposure; next.compare = false
         if showMore && !undoing {                    // one Undo step: the film you were on, with its sliders as they were

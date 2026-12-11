@@ -436,6 +436,9 @@ final class CameraModel: NSObject, ObservableObject,
     /// the film is made for (daylight film 5500 K; lamp film 3200 K, or 5500 K with the 85 filter on) instead of the phone
     /// correcting every light to white. Only while the light choice is on Auto; a chosen light still wins.
     private var filmMode = 0
+    /// (11 Dec 19:10, Pulkit: "not fixed" — fall back) films no longer hold the camera to their own light: Auto is the phone's
+    /// own again. filmMode stays 0; only a light you choose holds the camera.
+    static let filmHold = false
     private var mode: Int { wbMode != 0 ? wbMode : filmMode }
     private func filmLight() -> Int {
         guard let r = renderer, let a = Films.pairB[r.film.id] else { return 0 }
@@ -446,7 +449,7 @@ final class CameraModel: NSObject, ObservableObject,
     /// (a lamp room on "Sun" turns orange, as on daylight film). Read every twelfth camera picture and eased.
     private func wbFollow() {
         wbN += 1; if wbN % 12 != 1 { return }
-        let fm = filmLight()
+        let fm = Self.filmHold ? filmLight() : 0
         if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
         guard wbSoft, let dev = device else { return }
         let top = dev.maxWhiteBalanceGain
