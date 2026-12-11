@@ -152,3 +152,9 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 - Colour slider -1...1 round the circle: 0 green, left warm (yellow, orange), right cool (blue, violet), ends pink. Multiplies, so black stays black.
 - Phone test (16mm 500T, office, @split = shadow 0/0.8, light -0.6/0.8): shade 39,48,43 -> 32,52,32; top tenth 198,201,185 -> 215,203,157; black 3 -> 2.
 - Button check 19 pass, 0 fail.
+
+## 11 Dec, ~13:35 — anamorphic de-squeeze
+- Lens tab: "Anamorphic" Off / 1.33x / 1.5x (AppStorage "desqueeze", FilmRenderer.desqueeze). The camera picture is taken as
+  that much longer along the phone's long side (prep's uSrcA / desqueeze), so phone upright gives a tall 9:16 picture and
+  phone sideways a 16:9 clip (the existing sideways-shooting turn writes it the right way up). 16:9 shape fits 1.33x exactly.
+- Pulkit has a Moment T-series 1.33x coming; to be tested with the real lens. Button check 19 pass, 0 fail.

@@ -383,6 +383,10 @@ final class FilmRenderer {
     // ---------------------------------------------------------------- one camera picture arrives
     private var frames = 0
     private var srcAspect: Float = 0.75
+    /// (11 Dec, Pulkit: "option for anamorphic de-squeeze 1.33x, 1.5x") an anamorphic adapter on the phone squeezes the
+    /// picture along the phone's long side (it is used with the phone held sideways). 1 is off. The camera picture is
+    /// taken as that much longer, so the frame shows it at its true shape (16:9 fits 1.33x exactly; other shapes crop).
+    static var desqueeze: Float = { let d = UserDefaults.standard.double(forKey: "desqueeze"); return d >= 1 ? Float(d) : 1 }()
     private var FG: (pw: Int, ph: Int, Pt: WebGPU.Target)?
 
     // Halation from the camera's real exposure (this app knows it; the web app has to guess from the picture).
@@ -653,7 +657,7 @@ final class FilmRenderer {
         let cz: Float = 1                                   // the phone's own zoom does all of it (as the web with the camera's zoom)
         let C = (from: Float(1.1), span: Float(0.7), px0: Float(1.45), pxk: Float(0.45), k: Float(140))   // CLEAN
         let sw = Float(src.w), sh = Float(src.h)
-        _ = gpu.use("prep", ["uTex": .tex(0), "uSrcA": .f(srcAspect), "uPicA": .f(geo(s).a), "uZoom": .f(cz), "uMirror": .f(mirror ? 1 : 0),
+        _ = gpu.use("prep", ["uTex": .tex(0), "uSrcA": .f(srcAspect / Self.desqueeze), "uPicA": .f(geo(s).a), "uZoom": .f(cz), "uMirror": .f(mirror ? 1 : 0),
                              "uClean": .f(min(1, max(0, (cz - C.from) / C.span))), "uCk": .f(C.k),
                              "uPx": .v([(C.px0 + C.pxk * (cz - 1)) / sw, (C.px0 + C.pxk * (cz - 1)) / sh])])
         gpu.draw(to)

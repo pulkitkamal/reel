@@ -62,6 +62,7 @@ struct MoreSheet: View {
     @AppStorage("rollUsed") private var rollUsed = 0.0
     @AppStorage("screenFlash") private var screenFlash = true
     @AppStorage("sharpPicture") private var sharpPicture = false
+    @AppStorage("desqueeze") private var desqueeze = 1.0       // (11 Dec) anamorphic adapter: 1, 1.33 or 1.5
     @AppStorage("stepPrint") private var stepPrint = 0
     @AppStorage("stepStrength") private var stepStrength = 2
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
@@ -71,7 +72,7 @@ struct MoreSheet: View {
     static let icons: [String: String] = [
         "Grain": "circle.dotted", "Glow": "sun.max", "Halation": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
         "Warmth": "thermometer.medium", "Shadow colour": "circle.bottomhalf.filled", "Shadow strength": "circle.bottomhalf.filled",
-        "Light colour": "circle.tophalf.filled", "Light strength": "circle.tophalf.filled", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
+        "Light colour": "circle.tophalf.filled", "Anamorphic": "arrow.left.and.right", "Light strength": "circle.tophalf.filled", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
         "Dark corners": "camera.aperture", "Flicker": "lightbulb", "Wobble": "water.waves", "Dust and hairs": "allergens", "Lens smudge": "hand.point.up",
         "Push / pull": "plusminus", "Colour punch": "paintpalette", "Expired film": "hourglass",
         "Bleach bypass": "drop.triangle", "Cross process": "arrow.triangle.swap", "Highlight roll-off": "sun.max.trianglebadge.exclamationmark",
@@ -403,7 +404,7 @@ struct MoreSheet: View {
         switch tab {
         case .lab: labRows
         case .wear: VStack(spacing: 0) { sliders(Self.effects[.wear] ?? []); wearSwitches }
-        case .lens: VStack(spacing: 0) { picturePick; divider; sliders(Self.effects[.lens] ?? []) }
+        case .lens: VStack(spacing: 0) { picturePick; divider; desqueezePick; divider; sliders(Self.effects[.lens] ?? []) }
         case .look: VStack(spacing: 0) { sliders(Self.effects[.look] ?? []); grainPick; stepPick }
         default: sliders(Self.effects[tab] ?? [])
         }
@@ -576,6 +577,14 @@ struct MoreSheet: View {
     /// Lens: (4 Dec, Pulkit) Film: the small, soft frame the app began with. Sharp: about four times the detail
     private var picturePick: some View {
         pillRow("Picture", ["Film", "Sharp"], selected: sharpPicture ? 1 : 0) { i in guard !recording else { return }; sharpPicture = i == 1 }
+    }
+    /// Lens: (11 Dec, Pulkit) an anamorphic adapter's squeezed picture, shown at its true shape
+    private var desqueezePick: some View {
+        let steps: [Double] = [1, 1.33, 1.5]
+        return pillRow("Anamorphic", ["Off", "1.33×", "1.5×"], selected: steps.firstIndex { abs($0 - desqueeze) < 0.01 } ?? 0) { i in
+            guard !recording else { return }
+            desqueeze = steps[i]; FilmRenderer.desqueeze = Float(steps[i])
+        }
     }
     /// Look: (4 Dec, Pulkit's idea) smeared, stuttering movement, as in Chungking Express. This is how strong it is;
     /// it is switched on from the camera screen
