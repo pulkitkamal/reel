@@ -1171,17 +1171,24 @@ struct ContentView: View {
                 if camID != c { setCamera(Cameras.named(c)); await wait(1.8) }
                 let wasFilm = filmIndex
                 // (11 Dec) "500T@live" / "500T@hdr": not the chart but what the camera sees now, plain and with the HDR picture
-                let live = film.hasSuffix("@live") || film.hasSuffix("@hdr"), fid = film.components(separatedBy: "@")[0]
+                let live = film.hasSuffix("@live") || film.contains("@hdr"), fid = film.components(separatedBy: "@")[0]
+                // (11 Dec) "@hdr15": the HDR picture aimed 1.5 stops under instead of 2
+                CameraModel.hdrBias = film.contains("@hdr15") ? -1.5 : -2.0
+                // (11 Dec) "@hdr15H": halation off; "@hdr15B": bloom and diffusion off (to find what reddens the shade)
+                FilmRenderer.testOff = film.hasSuffix("H") ? "H" : (film.hasSuffix("B") ? "bd" : "")
                 if let i = Films.index(of: fid) { filmIndex = i }
                 await wait(1.0)
                 if live {
                     let wasHDR = hdrPicture
                     FilmRenderer.chartClean = false
-                    hdrPicture = film.hasSuffix("@hdr"); cam.reconfigure()
+                    hdrPicture = film.contains("@hdr"); cam.reconfigure()
+                    // (11 Dec) the app's slow old-camera exposure held off, and a longer wait: at 6 s it was still easing after
+                    // the switch, so plain and HDR were not read on equal terms
+                    FilmRenderer.testNoAE = true
                     FilmRenderer.lastRaw = ""; FilmRenderer.rawProbe = true
-                    await wait(6)
+                    await wait(12)
                     let r0 = cam.readout
-                    if !FilmRenderer.lastRaw.isEmpty { liveLines.append("RAW \(film) iso \(r0?.iso ?? 0) 1/\(r0.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) \(FilmRenderer.lastRaw)"); print(liveLines.last!) }
+                    if !FilmRenderer.lastRaw.isEmpty { liveLines.append("RAW \(film) space \(CameraModel.lastSpace) iso \(r0?.iso ?? 0) 1/\(r0.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) \(FilmRenderer.lastRaw)"); print(liveLines.last!) }
                     FilmRenderer.rawProbe = false
                     if let g = await cam.renderer?.grab() {
                         got.append((c + " " + film, g))
@@ -1192,13 +1199,22 @@ struct ContentView: View {
                                 let o = (y * 1152 + x) * 4, l = (Int(px[o]) * 2126 + Int(px[o + 1]) * 7152 + Int(px[o + 2]) * 722) / 10000
                                 ls.append(l); mx = max(mx, max(Int(px[o]), max(Int(px[o + 1]), Int(px[o + 2]))))
                             } }
+                            // (11 Dec) the finished picture's colour in its darkest tenth and in the 10-30% band (R,G,B of 255)
+                            var bands = [[Int]](repeating: [0, 0, 0, 0], count: 2)
+                            let s10 = ls.sorted()[ls.count / 10], s30 = ls.sorted()[ls.count * 3 / 10]
+                            for y in stride(from: 0, to: 1536, by: 4) { for x in stride(from: 0, to: 1152, by: 4) {
+                                let o = (y * 1152 + x) * 4, l = (Int(px[o]) * 2126 + Int(px[o + 1]) * 7152 + Int(px[o + 2]) * 722) / 10000
+                                let b = l <= s10 ? 0 : (l <= s30 ? 1 : -1)
+                                if b >= 0 { bands[b][0] += Int(px[o]); bands[b][1] += Int(px[o + 1]); bands[b][2] += Int(px[o + 2]); bands[b][3] += 1 }
+                            } }
+                            let shade = bands.map { b in b[3] > 0 ? "\(b[0] / b[3]),\(b[1] / b[3]),\(b[2] / b[3])" : "-" }.joined(separator: " ")
                             ls.sort()
                             let r = cam.readout
-                            liveLines.append("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000")
+                            liveLines.append("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000 | shade rgb 0-10% 10-30%: \(shade)")
                             print(liveLines.last!)
                         }
                     }
-                    hdrPicture = wasHDR; cam.reconfigure(); await wait(1.5)
+                    hdrPicture = wasHDR; CameraModel.hdrBias = -2.0; FilmRenderer.testNoAE = false; FilmRenderer.testOff = ""; cam.reconfigure(); await wait(1.5)
                     FilmRenderer.chartClean = true
                 } else if cam.beginDevelop(chart) != nil {
                     await wait(4)

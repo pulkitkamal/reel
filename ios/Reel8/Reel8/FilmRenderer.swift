@@ -271,7 +271,7 @@ final class FilmRenderer {
         if Self.chartClean || Self.testNoAE { s.ae = false; s.ev = 0; s.con = 0 }
         if !Self.testOff.isEmpty {
             if Self.testOff.contains("v") { s.vigAmt = 0 }; if Self.testOff.contains("d") { s.diffAmt = 0 }; if Self.testOff.contains("b") { s.bloomAmt = 0 }
-            if Self.testOff.contains("m") { s.dmgAmt = 0 }; if Self.testOff.contains("w") { s.weaveAmt = 0 }
+            if Self.testOff.contains("m") { s.dmgAmt = 0 }; if Self.testOff.contains("w") { s.weaveAmt = 0 }; if Self.testOff.contains("H") { s.halAmt = 0 }
         }
         if Self.chartClean { s.breathAmt = 0; s.burn = false }
         if Self.chartClean { s.vigAmt = 0; s.diffAmt = 0; s.bloomAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.smAmt = 0; s.lens.bend = 0; s.lens.fringe = 0; s.lens.soft = 0; s.lens.purple = 0; s.lens.glass = 0; s.lens.star = 0 }   // (10 Dec) the lens too: its red edge was being read as glow
@@ -440,7 +440,33 @@ final class FilmRenderer {
                 v.sort()
                 if !v.isEmpty {
                     let at = [5, 20, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950, 980, 995]
-                    Self.lastRaw = "\(ten ? "HDR10" : "PLAIN8") \(w)x\(h): " + at.map { String(v[min(v.count - 1, v.count * $0 / 1000)]) }.joined(separator: " ")
+                    let cuts = at.map { v[min(v.count - 1, v.count * $0 / 1000)] }
+                    Self.lastRaw = "\(ten ? "HDR10" : "PLAIN8") \(w)x\(h): " + cuts.map { String($0) }.joined(separator: " ")
+                    // (11 Dec, pink-purple shade indoors) the colour planes' lean in five brightness bands (darkest 2%, 2-10%,
+                    // 10-30%, 30-60%, 60-100% of the picture): blue-minus and red-minus from neutral, in thousandths of the range
+                    if let cb = CVPixelBufferGetBaseAddressOfPlane(pb, 1) {
+                        let bpr1 = CVPixelBufferGetBytesPerRowOfPlane(pb, 1)
+                        let edges = [cuts[1], v[v.count / 10], cuts[5], v[v.count * 6 / 10], Int.max]
+                        var sb = [Double](repeating: 0, count: 5), sr = sb, n = sb
+                        for y in stride(from: h / 8, to: h * 7 / 8, by: 6) {
+                            let yr = base.advanced(by: y * bpr), cr = cb.advanced(by: (y / 2) * bpr1)
+                            for x in stride(from: w / 8, to: w * 7 / 8, by: 6) {
+                                let l: Int, u: Double, vv: Double
+                                if ten {
+                                    l = Int(yr.assumingMemoryBound(to: UInt16.self)[x]) >> 6
+                                    let c = cr.assumingMemoryBound(to: UInt16.self)
+                                    u = (Double(Int(c[(x / 2) * 2]) >> 6) - 512) / 896; vv = (Double(Int(c[(x / 2) * 2 + 1]) >> 6) - 512) / 896
+                                } else {
+                                    l = Int(yr.assumingMemoryBound(to: UInt8.self)[x])
+                                    let c = cr.assumingMemoryBound(to: UInt8.self)
+                                    u = (Double(c[(x / 2) * 2]) - 128) / 255; vv = (Double(c[(x / 2) * 2 + 1]) - 128) / 255
+                                }
+                                var k = 0; while l > edges[k] { k += 1 }
+                                sb[k] += u; sr[k] += vv; n[k] += 1
+                            }
+                        }
+                        Self.lastRaw += " | cbcr " + (0..<5).map { n[$0] > 0 ? "\(Int(1000 * sb[$0] / n[$0])),\(Int(1000 * sr[$0] / n[$0]))" : "-" }.joined(separator: " ")
+                    }
                 }
             }
             CVPixelBufferUnlockBaseAddress(pb, .readOnly)

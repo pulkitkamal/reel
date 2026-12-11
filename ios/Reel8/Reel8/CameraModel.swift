@@ -7,6 +7,9 @@ import UIKit
 /// so bright lights keep their brightness and halation can find them.
 final class CameraModel: NSObject, ObservableObject,
                          AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
+    /// (11 Dec) how many stops under the HDR picture aims; the self-test tries -1.5 against -2
+    static var hdrBias: Float = -2.0
+    static var lastSpace = ""
     let session = AVCaptureSession()
     let renderer = FilmRenderer()
     let recorder = Recorder()
@@ -180,7 +183,7 @@ final class CameraModel: NSObject, ObservableObject,
         // (8 Dec) the HDR picture: the camera aims darker, so bright windows keep more; the conversion lifts the rest.
         // (developer sessions) at half a stop under, a bright screen's top greys hit the top of the HDR picture: now 2 under
         if (try? dev.lockForConfiguration()) != nil {
-            let bias: Float = hlg ? -2.0 : 0
+            let bias: Float = hlg ? CameraModel.hdrBias : 0
             dev.setExposureTargetBias(min(max(bias, dev.minExposureTargetBias), dev.maxExposureTargetBias), completionHandler: nil)
             dev.unlockForConfiguration()
         }
@@ -225,6 +228,8 @@ final class CameraModel: NSObject, ObservableObject,
             dev.unlockForConfiguration()
         }
         session.commitConfiguration()
+        // (11 Dec) which colour space the camera really ended up in (the session may set its own): for the self-test
+        CameraModel.lastSpace = "\(dev.activeColorSpace.rawValue)"; print("Reel8 colour space \(dev.activeColorSpace.rawValue) hlg \(hlg)")
         renderer?.scaleTo = scaleTo
         setFPS(fps)
         let isHdr = hlg

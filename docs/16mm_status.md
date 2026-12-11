@@ -49,3 +49,21 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   above; darkest steps fade to grey and get the plain picture's small floor. Film output, same view: plain half 68/255,
   HDR half 58 (was 2 before the lift); blown share 74 per 1000 plain, 16 HDR. Left: the very darkest corner is still
   harder black than the plain picture's. One scene, one lens (0.5x), one film (Verita): not yet checked elsewhere.
+
+## 11 Dec (morning): HDR indoors, measured (Pulkit's room, phone still, 16mm Verita)
+- The live probe now also reads the camera's colour lean in five brightness bands, and the finished picture's colour in its
+  darkest tenth and the 10-30% band ("shade rgb"); it waits 12 s and holds off the app's own slow exposure before reading
+  (at 6 s it was still easing after the switch, which made HDR look twice as bright as it was). Extra test names:
+  @hdr15 (1.5 stops under), a final H (halation off), B (bloom and mist off). The camera's colour space is printed: HLG (2)
+  on every HDR switch.
+- Cause of the pink-purple shade: not halation (off: 54,24,36 -> 49,17,28), not bloom or mist (41,21,39), not colour noise
+  (smoothing the colour planes changed nothing). The camera's own shade was neutral or barely warm; the lift kept each
+  colour's share of the light while brightening the shade up to 20 times, so a faint tint stayed whole and the film
+  deepened it. Now each colour goes through hdrToPlain by itself, as the plain picture's own curve does.
+- Also fixed on the way: below-zero values near black are kept (mirrored HLG curve) and taken toward grey instead of being
+  cut to zero (cutting raised red and blue); the colour planes are smoothed in deep shade (no harm, kept).
+- Result, same view, HDR 2 under against plain: middle 86 vs 91 (was 95-97 vs 47-87), shade 7,3,3 vs 6,5,6 (was 27,6,5 and
+  12,5,7), blown share 0 vs 50 per 1000.
+- 1.5 stops under: middle 133 vs plain 91 and the shade still pinkish (27,8,13): too bright. HDR stays at 2 stops under.
+- Left: the HDR shade still leans a little warmer than plain's. The daylight scene has not been run again with the
+  per-colour curve (expect the middle as before; colours in the shade a little softer).

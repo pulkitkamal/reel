@@ -337,18 +337,41 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         // (8 Dec, HDR test) the 10-bit HLG picture: back to scene light, BT.2020 to 709, then the light above white is
         // folded softly into the top of the range (film's shoulder) instead of being cut off, and the result is handed on
         // in the same form as the plain picture, so every look reads it the same way.
-        float2 c2 = cTex.sample(s, q).rg - 512.0 / 1023.0;
         float yy = (y - 64.0 / 1023.0) / (876.0 / 1023.0);
+        float2 c2 = cTex.sample(s, q).rg;
+        // (11 Dec, measured indoors at 1.5 stops under: the camera's shade neutral, ours pink-purple, red 41 / green 21 /
+        // blue 39, with halation, bloom and mist each switched off in turn and the pink staying) in the dark the colour
+        // planes are mostly noise, strongest in red and blue, and the film's curve turns noise into a lean: red and blue
+        // both rise, which reads pink-purple. In the shade the colour (not the detail) is now taken from a small patch
+        // around the dot, nine samples each blending four, so the noise mostly cancels before the film sees it.
+        if (yy < 0.2) {
+            float2 ct = 1.5 / float2(cTex.get_width(), cTex.get_height());
+            float2 acc = float2(0.0);
+            for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { acc += cTex.sample(s, q + float2(i, j) * ct).rg; } }
+            c2 = mix(c2, acc / 9.0, smoothstep(0.2, 0.06, yy));
+        }
+        c2 -= 512.0 / 1023.0;
         c2 = c2 / (896.0 / 1023.0);
-        float3 e = clamp(float3(yy + 1.4746 * c2.y, yy - 0.16455 * c2.x - 0.57135 * c2.y, yy + 1.8814 * c2.x), 0.0, 1.0);
+        // (11 Dec, Pulkit: HDR + real film gave a pink-purple cast in a dim room) near black the HDR picture's colour is
+        // mostly noise, and every value below zero used to be cut to zero: half the noise was thrown away, always on the low
+        // side, so red and blue (which carry the most of it) came out raised, and the shade turned pink. Measured indoors:
+        // the camera's own shadows were neutral, ours read red 14 / green 6 / blue 4 (and 44/12/9 at 1.5 stops under).
+        // Below zero is now kept (the curve mirrored), so the noise averages out to the true colour.
+        float3 e = min(float3(yy + 1.4746 * c2.y, yy - 0.16455 * c2.x - 0.57135 * c2.y, yy + 1.8814 * c2.x), 1.0);
         const float a = 0.17883277, b = 0.28466892, cc = 0.55991073;
-        float3 lin = select((exp((e - cc) / a) + b) / 12.0, e * e / 3.0, e <= 0.5);
+        float3 lin = select((exp((e - cc) / a) + b) / 12.0, sign(e) * e * e / 3.0, e <= 0.5);
         // (8 Dec, developer sessions at E0 and E-1.5) the old fold squashed white to mid-grey into one level, and the top
         // patches were already at the very top of the HDR picture: the camera now aims 2 stops under (CameraModel), and
         // this scale brings the middle back to where the plain picture puts it (fitted to his HDR-off sheets)
         lin = lin / 0.234;
         const float3x3 m = float3x3(float3(1.6605, -0.1246, -0.0182), float3(-0.5876, 1.1329, -0.1006), float3(-0.0728, -0.0083, 1.1187));
-        lin = max(m * lin, 0.0);
+        lin = m * lin;
+        // a colour still below zero is not cut (that tints): it is taken toward grey just enough, its brightness kept
+        {
+            float Yn = max(dot(lin, float3(0.2126, 0.7152, 0.0722)), 0.0), lo = min(lin.r, min(lin.g, lin.b));
+            if (lo < 0.0) lin = Yn + (lin - Yn) * (Yn / max(Yn - lo, 1e-9));
+            lin = max(lin, 0.0);
+        }
         if (full > 2.5) {
             // (11 Dec, Pulkit's lamp: real film fed the lamp's full light keeps its tone and glow; fed a cut-off picture it
             // is a flat shape) for a real-film stock the light above white is handed on whole, up to 4.3 times white: each
@@ -359,15 +382,21 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
             // film was always judged on that lifted picture, so on the HDR picture's truer light the same film went black in
             // the shade. Brightness is put on the plain picture's own curve (hdrToPlain: the seven measured points) up to
             // half the plain picture's range; above that it follows the real light, which the plain picture cannot hold:
-            // the brightest the HDR picture carries lands near 4 times white. Colour is carried along with the brightness.
+            // the brightest the HDR picture carries lands near 4 times white. (11 Dec, indoors) each colour by itself, see below.
             float Y3 = dot(lin, float3(0.2126, 0.7152, 0.0722));
-            float L3 = hdrToPlain(max(Y3, 1e-7));
             // (11 Dec, first look at it on the phone: the window held its detail, the middle matched the plain picture, but the
             // darkest corners were black with purple blotches) down there the HDR picture has only a handful of steps and
             // its colour is mostly noise, and its black is a hard zero where the plain picture's darkest is about 0.003. So
             // the colour fades to grey over the bottom steps, and the same small floor is put under everything.
             lin = mix(float3(Y3), lin, smoothstep(1.5e-4, 3e-3, Y3));
-            lin = min(lin * (L3 / max(Y3, 1e-7)) + float3(0.0025), float3(4.3));
+            // (11 Dec, measured indoors: a barely warm shade, camera red 4 thousandths over neutral, came out red 27 / green 6
+            // / blue 5; the plain picture gives the same spot 10/8/8) the lift used to keep each colour's share of the light,
+            // so a lift of 20 times in the shade kept a faint tint whole and the film then deepened it: pink, red, purple. The
+            // plain picture lifts each colour by its own curve, which softens colour in the dark, and every film was tuned on
+            // that. Each colour now goes through the same measured curve by itself. Above half (where the curve is all but
+            // straight) nothing changes, so bright colours and lamps keep their colour.
+            float3 Lc = float3(hdrToPlain(max(lin.r, 1e-7)), hdrToPlain(max(lin.g, 1e-7)), hdrToPlain(max(lin.b, 1e-7)));
+            lin = min(Lc + float3(0.0025), float3(4.3));
             float3 gy3 = pow(lin, float3(1.0 / 2.2));
             float3 gv3 = select(0.5 + 0.48 * log(1.0 + 4.0 * (gy3 - 0.5)) / log(1.0 + 4.0 * 1.44), gy3, gy3 < float3(0.5));
             return float4(clamp(gv3, 0.0, 1.0), 1.0);
