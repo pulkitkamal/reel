@@ -208,3 +208,10 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   (as a print's brightest parts run to paper white). Shaders.metal web_ingest, plain picture.
 - Phone, plain picture, desk view (gains 0.54/1/1.85): 500T B Lamp top tenth 213,211,199 (white), nothing over 215.
   500T (A) Lamp 164,214,223 against Auto 157,201,221: same as Auto (that cyan top is the A look's own).
+
+## 11 Dec, 18:40 — to do, in order (Pulkit, by voice)
+1. Photo editor: your photo in every film, quick sliders, crop and straighten, switch 8/16/35mm while editing,
+   next/previous photo, full-size saves (the hold "Original" button is done).
+2. Main screen: three alarm-style wheels under the picture — camera | film | paper (print out of the Lab). Mockup approved.
+3. New Chai-like films (needs 2-3 plain iPhone photos from Pulkit).
+4. 2K scan: moved down (Instagram is the main audience).
