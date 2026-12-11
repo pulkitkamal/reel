@@ -136,6 +136,19 @@ struct Reel8App: App {
             }
             ud.set(true, forKey: "pairB8a")
         }
+        // (11 Dec, Pulkit picked "B") the real-film lamp stocks start without the 85 filter (their own light, as loaded indoors)
+        if !ud.bool(forKey: "filmLightB1") {
+            let lamp = Films.pairB.filter { FilmRenderer.tungsten.contains($0.value) }.map(\.key)
+            var keys = ud.dictionaryRepresentation().keys.filter { k in k.hasPrefix("filmLook.") && lamp.contains { k.hasSuffix("." + $0) } }
+            if let f = ud.string(forKey: "filmID"), lamp.contains(f) { keys.append("look2") }
+            for k in keys {
+                guard let d = ud.data(forKey: k), var l = try? JSONDecoder().decode(Look.self, from: d) else { continue }
+                l.lab.no85 = true
+                if let e = try? JSONEncoder().encode(l) { ud.set(e, forKey: k) }
+            }
+            print("Reel8 film light: \(keys.count) lamp-film looks set to no 85 filter")
+            ud.set(true, forKey: "filmLightB1")
+        }
         if ud.object(forKey: "grainDarkMap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainDarkMap") }   // the second blind test's letters
         print("Reel8 grain kept: \(ud.bool(forKey: "grainInside") ? "inside the film" : "on top")")
     }

@@ -1187,6 +1187,7 @@ struct ContentView: View {
                     // (11 Dec) "@split": the same view with green in the dark parts and cream in the bright parts
                     let wasLook = look
                     if film.hasSuffix("@split") { look.lab.shHue = 0; look.lab.shAmt = 0.8; look.lab.liHue = -0.6; look.lab.liAmt = 0.8 }
+                    if film.contains("@no85") { look.lab.no85 = true } else if film.contains("@w85") { look.lab.no85 = false }   // (11 Dec) a lamp film without / with the 85 filter
                     defer { look = wasLook }
                     // (11 Dec) "@blur0" / "@blur1": while Pulkit pans the phone, how much fine detail is left, blur off and on
                     if film.contains("@blur") {
@@ -4475,7 +4476,9 @@ struct ContentView: View {
         if let data = try? JSONEncoder().encode(mine) { d.set(data, forKey: "filmLook.\(camID).\(film.id)") }
         var next: Look
         if let data = d.data(forKey: "filmLook.\(camID).\(newID)"), let l = try? JSONDecoder().decode(Look.self, from: data) { next = l }
-        else { next = RecipeCode.apply(camera.vals ?? [:], to: Look()); next.ev = 0; next.contrast = 0 }
+        else { next = RecipeCode.apply(camera.vals ?? [:], to: Look()); next.ev = 0; next.contrast = 0
+            // (11 Dec, Pulkit picked "B") a real-film lamp stock starts as loaded indoors: no 85 filter, so daylight shows blue
+            if let a = Films.pairB[newID], FilmRenderer.tungsten.contains(a) { next.lab.no85 = true } }
         for f in RecipeCode.floats where Self.bodyKeys.contains(f.key) { next[keyPath: f.path] = mine[keyPath: f.path] }
         next.lab.border = mine.lab.border; next.leak = mine.leak; next.autoExposure = mine.autoExposure; next.compare = false
         if showMore && !undoing {                    // one Undo step: the film you were on, with its sliders as they were

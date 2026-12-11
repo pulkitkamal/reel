@@ -180,3 +180,11 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 ## 11 Dec, 15:20 — motion blur pan test (Pulkit panning indoors, 16mm 500T, phone shutter 1/100)
 - Fine detail while panning, blur off / on: 5.65 / 5.16, then 5.55 / 5.03 (9% less detail with the smear on). Smear 0.25
   of each move indoors (the phone's 1/100 already blurs some); outdoors at 1/1000+ it is near the full 0.5.
+
+## 11 Dec, 15:40 — B films see the light as the film would (Pulkit picked "B")
+- A B (real-film) stock on Auto light holds the camera to the film's own light: daylight films 5500 K, lamp films 3200 K
+  (5500 K with the 85 filter). Lamp B films start with the 85 filter Off (one-time migration filmLightB1).
+- Measured on the phone, office tube lights, Super 8: 500T (A) mid 36,29,32 top 198,200,195; 500T B no 85 mid 22,29,50
+  top 145,196,212 (blue); 500T B with 85 37,29,32 / 199,201,196; 250D B 36,28,31 / 198,200,195 (these tubes are near daylight).
+- Tried and dropped: one shared lab setting for all films (Vision3 films still alike; Ektar went pink).
+- Grain not raised: spektrafilm/Kodak data give 500T and 250D about the same grain; Pulkit: no heavy grain on phone screens.

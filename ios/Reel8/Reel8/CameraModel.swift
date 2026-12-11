@@ -432,17 +432,28 @@ final class CameraModel: NSObject, ObservableObject,
         return o
     }
     private var wbSoft = false, wbN = 0
+    /// (11 Dec, Pulkit picked "B") a real-film (B) stock sees the light as that film would: the camera is held to the light
+    /// the film is made for (daylight film 5500 K; lamp film 3200 K, or 5500 K with the 85 filter on) instead of the phone
+    /// correcting every light to white. Only while the light choice is on Auto; a chosen light still wins.
+    private var filmMode = 0
+    private var mode: Int { wbMode != 0 ? wbMode : filmMode }
+    private func filmLight() -> Int {
+        guard let r = renderer, let a = Films.pairB[r.film.id] else { return 0 }
+        return FilmRenderer.tungsten.contains(a) && r.look.lab.no85 ? 3 : 1
+    }
     /// (11 Dec) the light chosen, done by the app: the camera balanced the picture for the light it found (its auto
     /// gains); the gains it would use for the chosen light, over the ones it used, put back the colour that light gives
     /// (a lamp room on "Sun" turns orange, as on daylight film). Read every twelfth camera picture and eased.
     private func wbFollow() {
-        guard wbSoft, let dev = device else { return }
         wbN += 1; if wbN % 12 != 1 { return }
+        let fm = filmLight()
+        if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = wbMode == 0 && fm != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
+        guard wbSoft, let dev = device else { return }
         let top = dev.maxWhiteBalanceGain
         var now = dev.deviceWhiteBalanceGains
         guard top >= 1, now.redGain.isFinite, now.greenGain > 0, now.blueGain.isFinite else { return }
         now.redGain = min(max(1, now.redGain), top); now.greenGain = min(max(1, now.greenGain), top); now.blueGain = min(max(1, now.blueGain), top)
-        let kelvin: Float = wbMode == 1 ? 5500 : wbMode == 2 ? 6500 : 3200
+        let kelvin: Float = mode == 1 ? 5500 : mode == 2 ? 6500 : 3200
         var want = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: kelvin, tint: 0))
         guard want.redGain.isFinite, want.greenGain > 0, want.blueGain.isFinite else { return }
         want.redGain = min(max(1, want.redGain), top); want.greenGain = min(max(1, want.greenGain), top); want.blueGain = min(max(1, want.blueGain), top)
@@ -459,14 +470,15 @@ final class CameraModel: NSObject, ObservableObject,
         // (11 Dec, Pulkit: "is wb working?" - measured: Auto, Sun and Lamp gave the very same camera colour) the joined
         // 0.5x/1x camera cannot be locked to a light, so the choice did nothing. Where it cannot, the camera stays on auto
         // and the app shifts the colour itself (wbFollow below), as a film loaded for that light would.
-        wbSoft = wbMode != 0 && !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported
-        if wbMode == 0 || wbSoft {
+        FilmRenderer.filmLightOn = wbMode == 0 && filmMode != 0
+        wbSoft = mode != 0 && !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported
+        if mode == 0 || wbSoft {
             if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
-            if wbMode == 0 { renderer?.wbMul = SIMD3<Float>(1, 1, 1) }
+            if mode == 0 { renderer?.wbMul = SIMD3<Float>(1, 1, 1) }
             return
         }
         renderer?.wbMul = SIMD3<Float>(1, 1, 1)
-        let kelvin: Float = wbMode == 1 ? 5500 : wbMode == 2 ? 6500 : 3200
+        let kelvin: Float = mode == 1 ? 5500 : mode == 2 ? 6500 : 3200
         var g = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: kelvin, tint: 0))
         let top = dev.maxWhiteBalanceGain
         g.redGain = min(max(1, g.redGain), top); g.greenGain = min(max(1, g.greenGain), top); g.blueGain = min(max(1, g.blueGain), top)
