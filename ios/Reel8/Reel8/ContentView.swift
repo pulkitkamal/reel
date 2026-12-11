@@ -266,7 +266,8 @@ struct ContentView: View {
                 // (10 Dec, Pulkit: "the text on screen and both the camera and filter rows can be closer... bring the camera and
                 // filter rows closer to the shutter") the numbers, the cameras, the films and the shutter sit closer together;
                 // the room saved (about 37 points) goes to the picture
-                if readoutOn && !showMore && !developing { readoutNumbers.padding(.top, -3).padding(.bottom, -7).transition(.opacity) }
+                // (12 Dec, Pulkit: "move the text on screen ... on the right side of the viewfinder vertically", "turned sideways but on
+                // the viewfinder") the live numbers now run down the picture's right edge (sideReadout); this row is gone
                 Group {
                     if showMore {
                         // settings take the place of the buttons; the picture moves up and stays whole (3 Dec, Pulkit's idea)
@@ -734,6 +735,9 @@ struct ContentView: View {
                             .transition(.opacity)
                             .accessibilityElement(children: .combine)
                         }
+                    }
+                    .overlay(alignment: .trailing) {                     // (12 Dec, Pulkit) the live numbers, turned sideways on the right edge
+                        if readoutOn && !showMore && !developing { sideReadout.transition(.opacity) }
                     }
                     .overlay { pictureHelpers }                          // (7 Dec, quality of life) grid, level, the timer's count
                     .overlay {                                           // (7 Dec, creative director) a new look says its name, like a title card
@@ -1961,7 +1965,21 @@ struct ContentView: View {
             .accessibilityLabel("\(film.name), \(camera.name)")
     }
     /// frames a second, ISO, shutter, colour of the light, exposure: read once a second, spread across the picture's width
-    private var readoutNumbers: some View {
+    /// (12 Dec, Pulkit's white block: a thin strip down the right of the picture) the same numbers as the row that sat under
+    /// the picture, as one line turned to read top to bottom, over the middle seven tenths of the picture's height
+    private var sideReadout: some View {
+        GeometryReader { g in
+            let len = g.size.height * 0.7
+            readoutNumbers(pad: 0)
+                .frame(width: len, height: 14)
+                .rotationEffect(.degrees(90))
+                .frame(width: 14, height: len)
+                .shadow(color: .black.opacity(0.6), radius: 2)
+                .position(x: g.size.width - 14, y: g.size.height / 2)
+        }
+        .allowsHitTesting(false)
+    }
+    private func readoutNumbers(pad: CGFloat) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let r = cam.readout
             let ev = look.ev
@@ -1975,9 +1993,9 @@ struct ContentView: View {
                 }
             }
             .font(.system(size: 10, weight: .semibold, design: .monospaced)).kerning(0.6)
-            .foregroundStyle(R8.accent.opacity(0.36))           // (10 Dec, Pulkit: "lower the opacity of the text on screen by 40%") was 0.6
+            .foregroundStyle(R8.accent.opacity(0.5))            // (10 Dec, Pulkit: "lower the opacity of the text on screen by 40%") was 0.6, then 0.36 on black; (12 Dec) 0.5 on the picture, with a dark edge
             .lineLimit(1)
-            .padding(.horizontal, 28)
+            .padding(.horizontal, pad)
             .frame(height: 14)
         }
         .accessibilityElement(children: .combine)
@@ -2529,7 +2547,7 @@ struct ContentView: View {
             let fadeOver = 6 / max(slot, 1)
             let zPress: CGFloat = zoomDrag?.moved == true ? 1 : 0
             ZStack(alignment: .topLeading) {
-                LensBody(press: zPress).frame(width: pw, height: 36)
+                LensBody(press: zPress, real: true).frame(width: pw, height: 36)
                     .position(x: px, y: g.size.height / 2).allowsHitTesting(false)
                 ZStack(alignment: .topLeading) {
                 ForEach(Array(stops.enumerated()), id: \.offset) { i, n in
@@ -2579,7 +2597,9 @@ struct ContentView: View {
                 })
         }
         .frame(height: 44)
-        .containerGlass(Capsule())
+        // (12 Dec, Pulkit: "remove back fill from the zoom slider as well") no glass behind the stops: the numbers sit on the
+        // picture with a soft dark edge so they read on a bright sky; the selected one keeps its lens
+        .shadow(color: .black.opacity(0.55), radius: 3)
     }
     private func zoomHaptic(_ a: CGFloat, _ b: CGFloat) {
         for x in cam.zoomStops {

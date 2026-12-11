@@ -233,9 +233,12 @@ extension View {
 
 struct LensOnly: View {
     var drawn = false                      // true over the live picture: the same look, drawn, so it costs nothing each frame
+    /// (12 Dec, Pulkit: "the selected pill in the zoom slider should have glass") a lens with no glass pill under it (the zoom,
+    /// now bare) is Apple's own Liquid Glass; one sitting on a glass pill stays drawn, as Apple asks not to lay glass on glass
+    var real = false
     var body: some View {
         // (4 Dec) always drawn: Apple asks not to lay glass on glass, and the lens always sits on a glass pill
-        DrawnGlass(shape: Capsule(), fill: R8.selectedPillColour, bright: true)
+        if real { live } else { DrawnGlass(shape: Capsule(), fill: R8.selectedPillColour, bright: true) }
     }
     @ViewBuilder private var live: some View {
         #if compiler(>=6.2)
@@ -263,8 +266,9 @@ extension View {
 /// The lens's glass body, swelling with the press as the bend does.
 struct LensBody: View {
     var press: CGFloat
+    var real = false
     var body: some View {
-        LensOnly().scaleEffect(x: 1 + 0.12 * press, y: 1 + 0.32 * press)
+        LensOnly(real: real).scaleEffect(x: 1 + 0.12 * press, y: 1 + 0.32 * press)
     }
 }
 
