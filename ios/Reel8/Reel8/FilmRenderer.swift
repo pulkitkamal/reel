@@ -83,6 +83,10 @@ final class FilmRenderer {
     static var rawProbe = false, lastRaw = ""
     /// (11 Dec, Pulkit: "auto-match") the HDR picture's exposure match: share of it above white, and the eased gain
     private var hdrShareN = 0
+    /// (11 Dec, Pulkit: "calm the flash in the picture") the camera picture's average light, slow, and the darkening laid on
+    /// the film while the phone's own exposure catches up after a light comes into view
+    private var calmSlow: Double = 0, calmNow: Float = 0, calmT: Double = 0, calmLogT: Double = 0
+    static var lastCalm = ""
     private var hdrGainStops: Float = 0
     static var lastHdrMatch = ""
     private var probeN = 0
@@ -452,6 +456,40 @@ final class FilmRenderer {
             }
         }
         var hdrGain: Float = (hdrIn && !Self.chartClean) ? exp2(hdrGainStops) : 1
+        // (11 Dec, Pulkit: "calm the flash in the picture") swinging onto a light, the phone's own exposure takes about a
+        // third of a second to come down, and in that time the picture is several stops too bright: a white flash. Each
+        // camera picture's average light is read here (a sparse grid of its brightness plane) against a slow average of
+        // the last second; when it jumps up by more than half a stop, the film is darkened by the jump at once, on this
+        // very picture, and lets go over about a third of a second as the phone comes down. Detail the camera lost to
+        // white cannot come back, but the burst of white becomes a short, soft brightening.
+        if !Self.chartClean, CVPixelBufferLockBaseAddress(pb, .readOnly) == kCVReturnSuccess {
+            if let base = CVPixelBufferGetBaseAddressOfPlane(pb, 0) {
+                let w = CVPixelBufferGetWidthOfPlane(pb, 0), h = CVPixelBufferGetHeightOfPlane(pb, 0), bpr = CVPixelBufferGetBytesPerRowOfPlane(pb, 0)
+                var sum = 0.0, n = 0.0
+                for y in stride(from: 8, to: h, by: 32) {
+                    let row = base.advanced(by: y * bpr)
+                    for x in stride(from: 8, to: w, by: 32) {
+                        let v = ten ? Double(Int(row.assumingMemoryBound(to: UInt16.self)[x]) >> 8) : Double(row.assumingMemoryBound(to: UInt8.self)[x])
+                        let g = v / 255; sum += g * g * (0.6 + 0.4 * g); n += 1        // about the light (a 2.2 curve, cheaply)
+                    }
+                }
+                let L = max(1e-4, sum / max(1, n)), t = CACurrentMediaTime(), dt = calmT > 0 ? min(0.25, t - calmT) : 0
+                calmT = t
+                if calmSlow <= 0 { calmSlow = L }
+                let jump = Float(log2(L / calmSlow))
+                // (11 Dec, first swings on the phone: jumps of +0.51 and +0.60 stop were darkened only 0.31 and 0.51; the film's
+                // own contrast makes a camera jump look bigger) from a third of a stop, the whole jump and a third more
+                let aim: Float = jump > 0.33 ? -min(2.5, jump * 1.3) : 0
+                calmNow = aim < calmNow ? aim : calmNow + (aim - calmNow) * Float(1 - exp(-dt / 0.3))
+                if abs(calmNow) < 0.02 { calmNow = 0 }
+                calmSlow *= pow(L / calmSlow, 1 - exp(-dt / 1.0))
+                if calmNow < -0.05 { Self.lastCalm = String(format: "calm: jump %+.2f stop, darkened %.2f", jump, calmNow) }
+#if DEBUG
+                if aim < -0.3, t - calmLogT > 0.5 { calmLogT = t; print("Reel8 " + Self.lastCalm) }
+#endif
+            }
+            CVPixelBufferUnlockBaseAddress(pb, .readOnly)
+        }
         // (11 Dec, Pulkit's HDR photos: shadows crushed to black with red patches) what the 10-bit picture really holds at
         // its dark end, read once every 48 pictures for the self-test: the brightness plane's lowest, 1%, middle and top values
         if Self.rawProbe, CVPixelBufferGetPlaneCount(pb) >= 2 { probeN += 1; if probeN % 24 == 1 {
@@ -984,7 +1022,7 @@ final class FilmRenderer {
         U["uBlack"] = .v(st.black)
         U["uWhite"] = .v(st.white)
         U["uSeed"] = .f(seed)
-        U["uEv"] = .f(s.ev + dyn.ae + Self.evBase)
+        U["uEv"] = .f(s.ev + (calmNow < 0 ? min(dyn.ae, calmNow) : dyn.ae) + Self.evBase)   // (11 Dec) the calm darkening and the slow exposure: the stronger, not both
         U["uSat"] = .f(st.sat)
         U["uK"] = .f(st.k)
         U["uGain"] = .f(st.gain)

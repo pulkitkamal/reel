@@ -118,3 +118,7 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   (phone 100); 138 -> 111 (phone 92, still easing); left at 126. Shutter 1/127 at ISO 18 in daylight, 1/50 when dimmer.
   Settings > Film meter (test), off by default. Pulkit to try on lights (the white flash) and moving shots.
 - (11:17) Pulkit: single-lens Film meter "isn't fun to use" - removed (switch gone, filmMeter always false; code kept).
+- (11:30) Calm the flash (Pulkit's pick): FilmRenderer reads each camera picture's average light against a 1 s average;
+  a jump over 1/3 stop darkens the film by 1.3x the jump at once (uEv, the stronger of this and the slow exposure, not
+  both), letting go over ~0.3 s. First swings on the phone: +0.51 / +0.60 stop caught (darkened 0.31 / 0.51 with the
+  first setting); strengthened. Pulkit to judge by eye.
