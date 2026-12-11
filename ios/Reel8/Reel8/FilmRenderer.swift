@@ -102,7 +102,7 @@ final class FilmRenderer {
     static var testOff = ""                           // (10 Dec) self-test: letters of things held off (v corners, d mist, b bloom, m dust, w wobble, s the 16mm light pass)
     /// (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") slide films on 16mm: no negative and no print,
     /// their reference table is the film itself as scanned
-    static let slides16: Set<String> = ["K64", "100D", "VELVIA"]
+    static let slides16: Set<String> = ["K64", "100D", "VELVIA", "PROVIA"]     // (11 Dec) Provia 100F added, its own 16mm table
     static var quietLog = false                       // (10 Dec) the self-test's lines are not pushed away by the light log
     private var ref16On = false                       // (10 Dec) 16mm is reading a reference table (web_film.msl, uLab5.w = 3)
     private func table(_ k: String) -> MTLTexture? {
@@ -1096,7 +1096,10 @@ final class FilmRenderer {
         // (10 Dec) each film's grain on 16mm against the reference's own render of the chart (mid grey: 500T 0.0286, 250D
         // 0.0288, 200T 0.0250, Verita 0.0235, Ektar 0.0253). The film kept as "50D" is shown as Vision3 250D and carried
         // 50D's fine grain: 0.0175 on the phone, so it is raised; 200T a touch.
-        let grain16: Float = (ref8On ? 1.42 * 0.90 : ref35On ? 1.42 * 0.467 : (["16mm": 1.42][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1)) * (ref16On ? (["V50D": 1.44, "50D": 1.65, "200T": 1.04, "P400": 0.76, "GOLD": 0.755, "400H": 0.755, "K64": 0.80, "100D": 0.82, "VELVIA": 0.63][Films.pairB[s.stock] ?? s.stock] ?? 1) : 1)   // the six added films: mid-grey grain against their own reference (400H not yet read)
+        let grain16: Float = (ref8On ? 1.42 * 0.90 : ref35On ? 1.42 * 0.467 : (["16mm": 1.42][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1)) * (ref16On ? (["V50D": 1.44, "50D": 1.65, "200T": 1.04, "P400": 0.76, "GOLD": 0.755, "400H": 0.755, "K64": 0.80, "100D": 0.82, "VELVIA": 0.63,
+            // (11 Dec, four more films with their own 16mm tables) not yet read against their reference: set from Portra 400's
+            // 0.76 by each film's own grain against Portra 400's (Films.grain), and Velvia's 0.63 for the slide film
+            "C200": 0.72, "P160": 0.55, "P800": 0.86, "PROVIA": 0.60][Films.pairB[s.stock] ?? s.stock] ?? 1) : 1)   // the six added films: mid-grey grain against their own reference (400H not yet read)
         U["uGrain"] = .f(stG * s.grainAmt * grain16 * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
@@ -1161,11 +1164,18 @@ final class FilmRenderer {
         U["uLab8"] = .v([0, 0.14, 0.88, 0.8])      // (8 Dec, Pulkit: "one before") the Super 8 finish is off; set x to isS8 ? 1 : 0 to bring it back
         // (10 Dec) on a 16mm reference table the glow round lights is made as light before the film (the S16 pass above),
         // fitted to the reference; the older glow laid on top of it made it about four times too strong, so it rests there
-        U["uHal"] = .f(ref16On ? 0 : st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
+        // (11 Dec, Pulkit: "on 16mm vision3 250d halation isn't turning on") on the real-film tables the Halation slider was
+        // cut off here, so it did nothing. The tables' own soft glow stays as it is; the slider now adds the red edge (the
+        // one Pulkit picked, "E") on top, from nothing at 0. By day it is the halation's own daylight strength, as on any film.
+        U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
         U["uLift"] = .f(ref16On ? 0 : st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
         U["uBw"] = .f(st.bw)
-        U["uFlicker"] = .f(1 + ((R() - 0.5) * 0.03 + dyn.breath) * s.breathAmt)
+        // (11 Dec, Pulkit: "8mm - okay to all": frame flicker) a Super 8 camera's motor is not crystal-held, so each frame's
+        // exposure differs a little: on 8mm each frame now varies by up to about 4% (was 1.5%, measured at 0.012 of a stop,
+        // too steady to see). The Flicker slider still scales it; other cameras are as they were.
+        let perFrame: Float = (UserDefaults.standard.string(forKey: "cam") ?? "") == "super8" ? 0.08 : 0.03
+        U["uFlicker"] = .f(1 + ((R() - 0.5) * perFrame + dyn.breath) * s.breathAmt)
         // the film frame sits a hair differently on each frame, as film does in its gate; still while the wobble is right down
         let shake: Float = lb.border && s.weaveAmt > 0 ? 0.0012 : 0
         // x: the time, for the frame's hair and fluff to stir slowly; y: which way round the frame's picture sits

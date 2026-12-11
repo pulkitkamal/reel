@@ -158,3 +158,13 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   that much longer along the phone's long side (prep's uSrcA / desqueeze), so phone upright gives a tall 9:16 picture and
   phone sideways a 16:9 clip (the existing sideways-shooting turn writes it the right way up). 16:9 shape fits 1.33x exactly.
 - Pulkit has a Moment T-series 1.33x coming; to be tested with the real lens. Button check 19 pass, 0 fail.
+
+## 11 Dec, afternoon (Pulkit out shooting; NOTHING below checked on the phone yet)
+- Halation slider on 16mm real-film stocks: was cut off (uHal = 0 when ref16On). Now the slider adds the red edge ("E")
+  on top of the tables' own glow, from nothing at 0; by day at the halation's daylight strength.
+- 8mm flicker: per-frame exposure wobble up to about 4% on super8 (was 1.5%). Film frame (bd) was already on for 8mm.
+- Table maker rebuilt (tools/sf/mk_r16.py), checked against six existing tables (within 0.6 of 255).
+- New 16mm tables: Portra 160, Portra 800, C200, Provia 100F (slide). Added to the 16mm strip (migration more16b),
+  grain set from Portra 400 by Films.grain, not yet read against references.
+- Print looks: spektrafilm has no older cinema prints; only 2383/2393 (both in) and papers.
+- Found: on 16mm, choosing a print in Lab sends a real-film stock to the older pr_ tables (the 16mm table path needs print 0).

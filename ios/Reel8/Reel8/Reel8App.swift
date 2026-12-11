@@ -62,10 +62,23 @@ struct Reel8App: App {
             print("Reel8 colour reset on 16mm: \(keys.count) kept looks")
             ud.set(true, forKey: "colour16a")
         }
+        // (11 Dec, Pulkit: "more stocks") Portra 160, Portra 800, C200 and Provia 100F now have their own 16mm tables (made by
+        // the same spektrafilm steps, checked by remaking four existing tables: within 0.6 of 255): added once to the kept strip
+        if !ud.bool(forKey: "more16b") {
+            var keys = ["camFilms.16mm"]
+            if ud.string(forKey: "cam") == "16mm" { keys.append("favs") }
+            for k in keys {
+                guard let have = ud.string(forKey: k), !have.isEmpty else { continue }
+                var ids = have.split(separator: ",").map(String.init)
+                for id in ["P160", "P800", "C200", "PROVIA"] where !ids.contains(id) { ids.append(id) }
+                ud.set(ids.joined(separator: ","), forKey: k)
+            }
+            ud.set(true, forKey: "more16b")
+        }
         // (11 Dec, Pulkit: "for 16mm only keep stocks that you have worked on") the kept 16mm strip keeps only the eleven
         // measured films, in the order they were in; done once
         if !ud.bool(forKey: "only16a") {
-            let measured: Set<String> = ["V50D", "50D", "VERITA", "500T", "200T", "EKTAR", "K64", "100D", "P400", "GOLD", "VELVIA", "400H"]
+            let measured: Set<String> = ["V50D", "50D", "VERITA", "500T", "200T", "EKTAR", "K64", "100D", "P400", "GOLD", "VELVIA", "400H", "P160", "P800", "C200", "PROVIA"]
             var keys = ["camFilms.16mm"]
             if ud.string(forKey: "cam") == "16mm" { keys.append("favs") }
             for k in keys {
