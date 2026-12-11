@@ -329,7 +329,7 @@ vertex WebV web_vs(uint vid [[vertex_id]], constant float &flip [[buffer(0)]]) {
     WebV o; o.vUv = a * 0.5 + 0.5; o.pos = float4(a.x, a.y * flip, 0.0, 1.0); return o;
 }
 // The camera picture as a browser hands it to WebGL: plain 8-bit RGB (BT.709, video range), top of the picture at vUv.y = 1.
-fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]], constant float &fullIn [[buffer(0)]], constant float &hdrGain [[buffer(1)]], constant float3 &wbMul [[buffer(2)]]) {
+fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]], constant float &fullIn [[buffer(0)]], constant float &hdrGain [[buffer(1)]], constant float3x3 &wbMat [[buffer(2)]]) {
     bool darkSmooth = fullIn < 9.0;                       // (11 Dec) 10 added: test only, the dark smoothing off
     float full = darkSmooth ? fullIn : fullIn - 10.0;
     constexpr sampler s(address::clamp_to_edge, filter::linear);
@@ -383,7 +383,7 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         lin = lin / 0.234;
         const float3x3 m = float3x3(float3(1.6605, -0.1246, -0.0182), float3(-0.5876, 1.1329, -0.1006), float3(-0.0728, -0.0083, 1.1187));
         lin = m * lin;
-        lin *= wbMul;                     // (11 Dec) the light chosen, where the camera could not be locked to it
+        lin = wbMat * lin;                // (11 Dec) the light chosen, where the camera could not be locked to it (23:35: a 3x3, see below)
         // a colour still below zero is not cut (that tints): it is taken toward grey just enough, its brightness kept
         {
             float Yn = max(dot(lin, float3(0.2126, 0.7152, 0.0722)), 0.0), lo = min(lin.r, min(lin.g, lin.b));
@@ -458,10 +458,15 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
     // light's colour is done here on a picture that is already cut off at white, so a boosted colour had no room: a white
     // desk went flat cyan. Now the brightness stays the camera's own (the colour shift moves no light up or down), and the
     // brightest part fades back to the camera's white, as a print's brightest parts run to clean paper white.
-    if (any(wbMul != float3(1.0))) {
+    // (11 Dec 23:35, Pulkit's TV on 500T: teal-green, faces with no red, room deep orange) the shift was three separate
+    // channel gains taken from the camera's sensor and put on the finished picture, where they no longer mean the same:
+    // daylight on lamp film went teal instead of blue. It is now a proper change of light (the eye's three cone colours,
+    // Bradford), worked out in CameraModel from the light the camera balanced to and the film's light: a TV turns blue,
+    // a 2700 K bulb on 3200 K film turns a little warm, as on real film.
+    if (any(wbMat[0] != float3(1, 0, 0)) || any(wbMat[1] != float3(0, 1, 0)) || any(wbMat[2] != float3(0, 0, 1))) {
         const float3 L = float3(0.2126, 0.7152, 0.0722);
         float3 l = pow(clamp(rgb, 0.0, 1.0), float3(2.2));
-        float3 v = l * wbMul;
+        float3 v = max(wbMat * l, float3(0.0));
         v *= dot(l, L) / max(dot(v, L), 1e-6);
         // (11 Dec 19:05, Pulkit: "highlights are washing off") the fade to white began at 0.55, so every bright part lost
         // the film's light colour and looked washed out. Now only what the camera itself cut off at white (the top tenth)
