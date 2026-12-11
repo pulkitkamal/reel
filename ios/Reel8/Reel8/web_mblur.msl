@@ -1,0 +1,45 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (11 Dec, Pulkit: "movement is too crisp") the film's own shutter smear: each dot is spread along the way it moved,
+// over the share of the frame the shutter stood open (half at 180 degrees), less what the phone's shutter already
+// smeared. The moves are read softly (five looks at the small move picture) so edges of moving things do not step.
+struct UB
+{
+    float2 uFpx;     // one dot of the move picture, as a part of the picture
+    float2 uPx;      // one film dot, as a part of the picture
+    float uK;        // how much of each move to smear: 0 none
+};
+
+struct fs_mblur_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_mblur_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_mblur_out fs_mblur(fs_mblur_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uTex [[texture(1)]], texture2d<float> uFlow [[texture(2)]], sampler uTexSmplr [[sampler(1)]], sampler uFlowSmplr [[sampler(2)]])
+{
+    fs_mblur_out out = {};
+    float4 f = uFlow.sample(uFlowSmplr, in.vUv) * 2.0
+             + uFlow.sample(uFlowSmplr, in.vUv + float2(v.uFpx.x, 0.0)) + uFlow.sample(uFlowSmplr, in.vUv - float2(v.uFpx.x, 0.0))
+             + uFlow.sample(uFlowSmplr, in.vUv + float2(0.0, v.uFpx.y)) + uFlow.sample(uFlowSmplr, in.vUv - float2(0.0, v.uFpx.y));
+    f /= 6.0;
+    float2 m = f.xy * f.z * v.uK;
+    float3 c0 = uTex.sample(uTexSmplr, in.vUv).xyz;
+    if (length(m / v.uPx) < 0.75) { out.oColor = float4(c0, 1.0); return out; }
+    float3 acc = float3(0.0);
+    for (int i = 0; i < 12; i++)
+    {
+        float t = (float(i) + 0.5) / 12.0 - 0.5;
+        float3 c = uTex.sample(uTexSmplr, in.vUv + m * t).xyz;
+        acc += c * c;
+    }
+    out.oColor = float4(sqrt(acc / 12.0), 1.0);
+    return out;
+}

@@ -79,6 +79,12 @@ final class FilmRenderer {
     static var recSmall = true
     /// (11 Dec) clips: one camera picture per film frame (blending two or three gave ghost doubles on moving bright parts)
     static var oneCamPicture = true
+    /// (11 Dec, Pulkit: "movement is too crisp") the film shutter's smear on moving things (Lab: Motion blur)
+    static var motionBlur = UserDefaults.standard.bool(forKey: "motionBlur")
+    /// the phone's own shutter time for the newest camera picture, in seconds (set by the camera)
+    static var camShutter: Double = 0
+    private var mbPrevT = 0.0, mbFlip = false, mbHave = false
+    static var lastBlur = ""
     private var recSmallNow = false, recWas = false
     static var rawProbe = false, lastRaw = ""
     /// (11 Dec, Pulkit: "auto-match") the HDR picture's exposure match: share of it above white, and the eased gain
@@ -661,11 +667,42 @@ final class FilmRenderer {
                              "uClean": .f(min(1, max(0, (cz - C.from) / C.span))), "uCk": .f(C.k),
                              "uPx": .v([(C.px0 + C.pxk * (cz - 1)) / sw, (C.px0 + C.pxk * (cz - 1)) / sh])])
         gpu.draw(to)
+        if !mixIn, Self.motionBlur, !s.open { motionSmear(&fg, s: s) }
         if mixIn, let out {
             gpu.bind(0, fg.Pt.tex); gpu.bind(1, to.tex)
             _ = gpu.use("mix", ["uA": .tex(0), "uB": .tex(1), "uShare": .f(share)]); gpu.draw(out)
             fg.Pt = out; FG = fg
         }
+    }
+
+    /// (11 Dec) The film shutter's smear. The film frame is made small and grey; where each patch was in the last film
+    /// frame is found; each dot is then spread along its move by the share of the frame time the shutter was open
+    /// (180 degrees: half) beyond what the phone's own shutter already smeared. Things standing still stay sharp.
+    private func motionSmear(_ fg: inout (pw: Int, ph: Int, Pt: WebGPU.Target), s: S) {
+        guard gpu.has("mlum"), gpu.has("mflow"), gpu.has("mblur") else { return }
+        let now = CACurrentMediaTime()
+        let short = 128, fw = fg.pw >= fg.ph ? Int(Float(short) * Float(fg.pw) / Float(fg.ph)) : short
+        let fh = fg.pw >= fg.ph ? short : Int(Float(short) * Float(fg.ph) / Float(fg.pw))
+        mbFlip.toggle()
+        let cur = gpu.target(mbFlip ? "MLA" : "MLB", fw, fh), prev = gpu.target(mbFlip ? "MLB" : "MLA", fw, fh)
+        let fpx: [Float] = [1 / Float(fw), 1 / Float(fh)]
+        gpu.bind(0, fg.Pt.tex); _ = gpu.use("mlum", ["uTex": .tex(0), "uPx": .v(fpx)]); gpu.draw(cur)
+        let dt = now - mbPrevT; mbPrevT = now
+        let had = mbHave; mbHave = true
+        guard had, dt > 0.01, dt < 0.2 else { return }                       // the first frame, or after a pause: nothing to compare
+        let flow = gpu.target("MFLOW", fw, fh, true)
+        gpu.bind(0, cur.tex); gpu.bind(1, prev.tex)
+        _ = gpu.use("mflow", ["uA": .tex(0), "uB": .tex(1), "uPx": .v(fpx), "uR": .f(6)]); gpu.draw(flow)
+        // the shutter is open for half of each film frame (1/48 at 24, 1/36 at 18); the phone's shutter already smeared some
+        let open = 0.5 / Double(max(1, s.fps))
+        let k = Float(max(0, min(1.5, (open - Self.camShutter) / dt)))
+        Self.lastBlur = String(format: "blur: frame %.0f ms, shutter 1/%.0f, phone 1/%.0f, smear %.2f of each move", dt * 1000, 1 / open, Self.camShutter > 0 ? 1 / Self.camShutter : 0, k)
+        guard k > 0.02 else { return }
+        let out = gpu.target(fg.Pt === gpu.existing("P") ? "P2" : "P", fg.pw, fg.ph)
+        gpu.bind(0, fg.Pt.tex); gpu.bind(1, flow.tex)
+        _ = gpu.use("mblur", ["uTex": .tex(0), "uFlow": .tex(1), "uFpx": .v(fpx), "uPx": .v([1 / Float(fg.pw), 1 / Float(fg.ph)]), "uK": .f(k)])
+        gpu.draw(out)
+        fg.Pt = out; FG = fg
     }
 
     // ---------------------------------------------------------------- develop: the web's develop() for film

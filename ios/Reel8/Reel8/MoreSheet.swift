@@ -62,7 +62,8 @@ struct MoreSheet: View {
     @AppStorage("rollUsed") private var rollUsed = 0.0
     @AppStorage("screenFlash") private var screenFlash = true
     @AppStorage("sharpPicture") private var sharpPicture = false
-    @AppStorage("desqueeze") private var desqueeze = 1.0       // (11 Dec) anamorphic adapter: 1, 1.33 or 1.5
+    @AppStorage("desqueeze") private var desqueeze = 1.0
+    @AppStorage("motionBlur") private var motionBlur = false     // (11 Dec) the film shutter's smear on moving things (test)       // (11 Dec) anamorphic adapter: 1, 1.33 or 1.5
     @AppStorage("stepPrint") private var stepPrint = 0
     @AppStorage("stepStrength") private var stepStrength = 2
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
@@ -72,7 +73,7 @@ struct MoreSheet: View {
     static let icons: [String: String] = [
         "Grain": "circle.dotted", "Glow": "sun.max", "Halation": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
         "Warmth": "thermometer.medium", "Shadow colour": "circle.bottomhalf.filled", "Shadow strength": "circle.bottomhalf.filled",
-        "Light colour": "circle.tophalf.filled", "Anamorphic": "arrow.left.and.right", "Light strength": "circle.tophalf.filled", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
+        "Light colour": "circle.tophalf.filled", "Anamorphic": "arrow.left.and.right", "Motion blur": "wind", "Light strength": "circle.tophalf.filled", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
         "Dark corners": "camera.aperture", "Flicker": "lightbulb", "Wobble": "water.waves", "Dust and hairs": "allergens", "Lens smudge": "hand.point.up",
         "Push / pull": "plusminus", "Colour punch": "paintpalette", "Expired film": "hourglass",
         "Bleach bypass": "drop.triangle", "Cross process": "arrow.triangle.swap", "Highlight roll-off": "sun.max.trianglebadge.exclamationmark",
@@ -505,6 +506,7 @@ struct MoreSheet: View {
     private var labRows: some View {
         let can = Lab.negative[film.id] != nil || (Films.pairB[film.id] != nil && !FilmRenderer.slides16.contains(Films.pairB[film.id] ?? "")), pr = look.lab.print   // (11 Dec) real-film stocks too
         return VStack(alignment: .leading, spacing: 0) {
+            motionPick; divider
             if can {                                        // a film with no print choice shows no Print row
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
@@ -577,6 +579,13 @@ struct MoreSheet: View {
     /// Lens: (4 Dec, Pulkit) Film: the small, soft frame the app began with. Sharp: about four times the detail
     private var picturePick: some View {
         pillRow("Picture", ["Film", "Sharp"], selected: sharpPicture ? 1 : 0) { i in guard !recording else { return }; sharpPicture = i == 1 }
+    }
+    /// Lab: (11 Dec, Pulkit: "movement is too crisp") moving things smear as with a film shutter at 1/48 (24) or 1/36 (18)
+    private var motionPick: some View {
+        pillRow("Motion blur", ["Off", "On"], selected: motionBlur ? 1 : 0) { i in
+            guard !recording else { return }
+            motionBlur = i == 1; FilmRenderer.motionBlur = i == 1
+        }
     }
     /// Lens: (11 Dec, Pulkit) an anamorphic adapter's squeezed picture, shown at its true shape
     private var desqueezePick: some View {

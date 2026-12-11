@@ -12,6 +12,7 @@ final class CameraModel: NSObject, ObservableObject,
     static var lastSpace = ""
     // (11 Dec) The Film meter (app-set exposure) was tried and removed: the joined 0.5x/1x camera takes no hand-set exposure,
     // and on a single lens 0.5x became a jump ("this isn't fun to use"). Its code is on branch good/2026-12-11-1200.
+    private var mbN = 0
     let session = AVCaptureSession()
     let renderer = FilmRenderer()
     let recorder = Recorder()
@@ -648,6 +649,9 @@ final class CameraModel: NSObject, ObservableObject,
                let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue { gain = t * iso }
             else if FilmRenderer.realDay, let d = device { gain = d.exposureDuration.seconds * Double(d.iso) }   // only read when used
             wbFollow()
+            if FilmRenderer.motionBlur, let d = device {                   // (11 Dec) for the film shutter's smear
+                mbN += 1; if mbN % 6 == 1 { FilmRenderer.camShutter = d.exposureDuration.seconds }
+            }
             renderer?.process(pb, time: CMSampleBufferGetPresentationTimeStamp(sb), hlg: hlg, gain: gain)
         } else {
             recorder.appendAudio(sb)

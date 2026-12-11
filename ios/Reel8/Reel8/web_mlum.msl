@@ -1,0 +1,32 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (11 Dec, motion blur) the film frame made small and grey, for finding how things moved: four looks a quarter of a
+// small dot apart, averaged, so it is not grainy
+struct UB
+{
+    float2 uPx;      // one small dot, as a part of the picture
+};
+
+struct fs_mlum_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_mlum_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_mlum_out fs_mlum(fs_mlum_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
+{
+    fs_mlum_out out = {};
+    float2 o = v.uPx * 0.25;
+    float3 c = uTex.sample(uTexSmplr, in.vUv + float2(-o.x, -o.y)).xyz + uTex.sample(uTexSmplr, in.vUv + float2(o.x, -o.y)).xyz
+             + uTex.sample(uTexSmplr, in.vUv + float2(-o.x, o.y)).xyz + uTex.sample(uTexSmplr, in.vUv + float2(o.x, o.y)).xyz;
+    float l = dot(c * 0.25, float3(0.2126, 0.7152, 0.0722));
+    out.oColor = float4(l, l, l, 1.0);
+    return out;
+}

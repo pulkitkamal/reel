@@ -108,13 +108,14 @@ enum ChartMeter {
     static let stocks = ["500T", "50D", "V50D", "200T", "VERITA", "EKTAR", "P400", "GOLD", "400H", "K64", "100D", "VELVIA"]
     /// (11 Dec, Pulkit: the same measuring for Super 8) which camera a test build reads, and that camera's films
     static let testCam = "16mm"
-    static let showList: [(String, String)] = [("16mm", "500T@live"), ("16mm", "500T@split")]     // camera, film (film@live / film@hdr: the camera's own view; film@wb0..3: with that light chosen)
+    static let showList: [(String, String)] = [("16mm", "500T@blur0"), ("16mm", "500T@blur1"), ("16mm", "500T@blur0"), ("16mm", "500T@blur1")]     // camera, film (film@live / film@hdr: the camera's own view; film@wb0..3: with that light chosen)
     static let liveAfter = false        // (11 Dec) after the quick lines, hold the camera's own view (plain, then HDR) on the screen
     static let quick = true             // (11 Dec) only the films' chart lines: no camera card, speed or test clips (keeps the phone cool)
     /// (11 Dec, Pulkit: clips choppy since last night) a test build that only films short clips on 8mm, 8mm B and 16mm
     /// and prints how many pictures a second each really got
     static let speedMode = false
-    static let speedList: [(String, String)] = [("super8", "500T"), ("super8", "500T_B"), ("16mm", "500T")]
+    static let speedBlur = true         // (11 Dec) the speed test runs with motion blur on
+    static let speedList: [(String, String)] = [("super8", "500T"), ("16mm", "500T")]
     /// (11 Dec, Pulkit agreed: "a quick button check") a test build that switches every camera control and measures it
     static let buttonMode = false
     static let showMode = false         // (11 Dec) a test build that only holds the charts on the screen to be looked at

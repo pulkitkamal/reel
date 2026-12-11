@@ -66,7 +66,12 @@ final class WebGPU {
             guard let fnName = L["fn"] as? String, let size = L["size"] as? Int,
                   let su = Bundle.main.url(forResource: "web_" + name, withExtension: "msl"), let src = try? String(contentsOf: su, encoding: .utf8),
                   let lib = try? device.makeLibrary(source: src, options: opts), let fn = lib.makeFunction(name: fnName) else {
-                print("Reel8: web shader \(name) did not load"); continue
+                // (11 Dec) say why, so a shader that fails on the phone can be fixed without guessing
+                var why = ""
+                if let su = Bundle.main.url(forResource: "web_" + name, withExtension: "msl"), let src = try? String(contentsOf: su, encoding: .utf8) {
+                    do { _ = try device.makeLibrary(source: src, options: opts) } catch { why = String(describing: error).replacingOccurrences(of: "\n", with: " ").prefix(400).description }
+                }
+                print("Reel8: web shader \(name) did not load \(why)"); continue
             }
             let p = Prog(name: name, fn: fn, size: size)
             if let sl = try? device.makeLibrary(source: src, options: safeOpts) { p.safeFn = sl.makeFunction(name: fnName) }

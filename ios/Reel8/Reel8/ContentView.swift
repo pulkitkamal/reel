@@ -1171,7 +1171,7 @@ struct ContentView: View {
                 if camID != c { setCamera(Cameras.named(c)); await wait(1.8) }
                 let wasFilm = filmIndex
                 // (11 Dec) "500T@live" / "500T@hdr": not the chart but what the camera sees now, plain and with the HDR picture
-                let live = film.hasSuffix("@live") || film.contains("@hdr") || film.contains("@wb") || film.hasSuffix("@split"), fid = film.components(separatedBy: "@")[0]
+                let live = film.hasSuffix("@live") || film.contains("@hdr") || film.contains("@wb") || film.hasSuffix("@split") || film.contains("@blur"), fid = film.components(separatedBy: "@")[0]
                 if let i = Films.index(of: fid) { filmIndex = i }
                 await wait(1.0)
                 if live {
@@ -1187,6 +1187,32 @@ struct ContentView: View {
                     let wasLook = look
                     if film.hasSuffix("@split") { look.lab.shHue = 0; look.lab.shAmt = 0.8; look.lab.liHue = -0.6; look.lab.liAmt = 0.8 }
                     defer { look = wasLook }
+                    // (11 Dec) "@blur0" / "@blur1": while Pulkit pans the phone, how much fine detail is left, blur off and on
+                    if film.contains("@blur") {
+                        let wasBlur = FilmRenderer.motionBlur
+                        FilmRenderer.motionBlur = film.hasSuffix("@blur1"); FilmRenderer.testNoAE = true
+                        await wait(3)
+                        var hfs: [Double] = []
+                        for _ in 0..<16 {
+                            if let g = await cam.renderer?.grab(), let p = ChartMeter.pixels(g) {
+                                var hf = 0.0, n = 0.0
+                                for y in stride(from: 0, to: 1536, by: 8) { for x in stride(from: 0, to: 1148, by: 4) {
+                                    let o = (y * 1152 + x) * 4
+                                    hf += abs(Double(p[o + 1]) - Double(p[o + 5])); n += 1
+                                } }
+                                hfs.append(hf / n)
+                            }
+                            await wait(0.4)
+                        }
+                        hfs.sort()
+                        liveLines.append(String(format: "PAN %@ fine detail: least %.2f middle %.2f most %.2f | %@", film, hfs.first ?? 0, hfs.isEmpty ? 0 : hfs[hfs.count / 2], hfs.last ?? 0, FilmRenderer.lastBlur))
+                        print(liveLines.last!)
+                        FilmRenderer.motionBlur = wasBlur; FilmRenderer.testNoAE = false
+                        if hdrPicture != wasHDR { hdrPicture = wasHDR; cam.reconfigure() }
+                        FilmRenderer.chartClean = true
+                        filmIndex = wasFilm; await wait(0.4)
+                        continue
+                    }
                     FilmRenderer.lastRaw = ""; FilmRenderer.rawProbe = true
                     await wait(12)
                     let r0 = cam.readout
@@ -1247,7 +1273,9 @@ struct ContentView: View {
             func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
             var lines: [String] = []
             var runs = ChartMeter.speedList.map { ($0.0, $0.1, true) }
-            runs.append(("super8", "500T_B", false))
+            if !ChartMeter.speedBlur { runs.append(("super8", "500T_B", false)) }
+            let wasBlur = FilmRenderer.motionBlur
+            if ChartMeter.speedBlur { FilmRenderer.motionBlur = true }        // (11 Dec) the film shutter's smear on, to see its cost
             for (c, film, frag) in runs {
                 if camID != c { setCamera(Cameras.named(c)); await wait(2) }
                 if let i = Films.index(of: film) { filmIndex = i }
@@ -1259,11 +1287,11 @@ struct ContentView: View {
                 var gone = false
                 cam.stopRecording { url in if let url { try? FileManager.default.removeItem(at: url) }; DispatchQueue.main.async { gone = true } }
                 for _ in 0..<50 where !gone { await wait(0.1) }
-                lines.append("SPEED \(c) \(film) wants \(fps)/s | \(sp) | clip: \(Recorder.lastStats)")
+                lines.append("SPEED \(c) \(film) wants \(fps)/s | \(sp) | clip: \(Recorder.lastStats)" + (FilmRenderer.motionBlur ? " | " + FilmRenderer.lastBlur : ""))
                 print(lines.last!)
                 await wait(1.5)
             }
-            Recorder.fragments = true
+            Recorder.fragments = true; FilmRenderer.motionBlur = wasBlur
             if camID != wasCam.id { setCamera(wasCam) }
             filmIndex = wasFilm
             testing = false

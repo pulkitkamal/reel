@@ -1,0 +1,51 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (11 Dec, motion blur) where each small patch of this frame was in the last one: every shift up to uR small dots
+// each way is tried, and the closest match wins. Out: the shift in parts of the picture (x, y), and 1 if it is
+// trusted (a match clearly better than standing still), else 0 (flat or noisy parts are left sharp).
+struct UB
+{
+    float2 uPx;      // one small dot, as a part of the picture
+    float uR;        // how far to look, in small dots
+};
+
+struct fs_mflow_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_mflow_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_mflow_out fs_mflow(fs_mflow_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uB [[texture(2)]], sampler uASmplr [[sampler(1)]], sampler uBSmplr [[sampler(2)]])
+{
+    fs_mflow_out out = {};
+    float a[9];
+    int k = 0;
+    for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { a[k] = uA.sample(uASmplr, in.vUv + float2(float(i), float(j)) * v.uPx).x; k++; } }
+    float am = 0.0; for (int n = 0; n < 9; n++) { am += a[n]; } am /= 9.0;
+    float tex = 0.0; for (int n = 0; n < 9; n++) { tex += abs(a[n] - am); }
+    int R = int(v.uR + 0.5);
+    float best = 1e9; float2 bd = float2(0.0); float c0 = 0.0;
+    for (int dy = -R; dy <= R; dy++)
+    {
+        for (int dx = -R; dx <= R; dx++)
+        {
+            float2 q = in.vUv + float2(float(dx), float(dy)) * v.uPx;
+            float c = 0.0; k = 0;
+            for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { c += abs(a[k] - uB.sample(uBSmplr, q + float2(float(i), float(j)) * v.uPx).x); k++; } }
+            c += 0.0015 * float(dx * dx + dy * dy);          // a small pull toward short moves, so ties go to the nearest
+            if (dx == 0 && dy == 0) { c0 = c; }
+            if (c < best) { best = c; bd = float2(float(dx), float(dy)); }
+        }
+    }
+    // trusted only where there is detail to follow and the match is clearly better than standing still
+    float ok = smoothstep(0.06, 0.15, tex) * smoothstep(0.04, 0.12, c0 - best);
+    out.oColor = float4(bd * v.uPx, ok, 1.0);
+    return out;
+}
