@@ -425,25 +425,23 @@ final class FilmRenderer {
         hdrIn = full > 2.5
         // (11 Dec, Pulkit's HDR photos: shadows crushed to black with red patches) what the 10-bit picture really holds at
         // its dark end, read once every 48 pictures for the self-test: the brightness plane's lowest, 1%, middle and top values
-        if ten, Self.rawProbe { probeN += 1; if probeN % 48 == 1 {
+        if Self.rawProbe, CVPixelBufferGetPlaneCount(pb) >= 2 { probeN += 1; if probeN % 24 == 1 {
+            // the brightness plane's values at 15 places from darkest to brightest (per thousand of the picture), in the
+            // picture's own steps: 10-bit for the HDR picture (black 64, top 940), 8-bit for the plain one
             CVPixelBufferLockBaseAddress(pb, .readOnly)
             if let base = CVPixelBufferGetBaseAddressOfPlane(pb, 0) {
                 let w = CVPixelBufferGetWidthOfPlane(pb, 0), h = CVPixelBufferGetHeightOfPlane(pb, 0), bpr = CVPixelBufferGetBytesPerRowOfPlane(pb, 0)
-                var v: [Int] = []; v.reserveCapacity(w * h / 64)
-                for y in stride(from: 0, to: h, by: 8) {
-                    let row = base.advanced(by: y * bpr).assumingMemoryBound(to: UInt16.self)
-                    for x in stride(from: 0, to: w, by: 8) { v.append(Int(row[x]) >> 6) }
+                var v: [Int] = []; v.reserveCapacity(w * h / 36)
+                // the middle of the picture only (both kinds of picture show the same view there)
+                for y in stride(from: h / 8, to: h * 7 / 8, by: 6) {
+                    if ten { let row = base.advanced(by: y * bpr).assumingMemoryBound(to: UInt16.self); for x in stride(from: w / 8, to: w * 7 / 8, by: 6) { v.append(Int(row[x]) >> 6) } }
+                    else { let row = base.advanced(by: y * bpr).assumingMemoryBound(to: UInt8.self); for x in stride(from: w / 8, to: w * 7 / 8, by: 6) { v.append(Int(row[x])) } }
                 }
                 v.sort()
-                var cmin = 1023, cmax = 0
-                if CVPixelBufferGetPlaneCount(pb) > 1, let cb2 = CVPixelBufferGetBaseAddressOfPlane(pb, 1) {
-                    let w2 = CVPixelBufferGetWidthOfPlane(pb, 1), h2 = CVPixelBufferGetHeightOfPlane(pb, 1), bpr2 = CVPixelBufferGetBytesPerRowOfPlane(pb, 1)
-                    for y in stride(from: 0, to: h2, by: 8) {
-                        let row = cb2.advanced(by: y * bpr2).assumingMemoryBound(to: UInt16.self)
-                        for x in stride(from: 0, to: w2 * 2, by: 16) { let c = Int(row[x]) >> 6; cmin = min(cmin, c); cmax = max(cmax, c) }
-                    }
+                if !v.isEmpty {
+                    let at = [5, 20, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950, 980, 995]
+                    Self.lastRaw = "\(ten ? "HDR10" : "PLAIN8") range \(Int(full)) \(w)x\(h) at \(at.map(String.init).joined(separator: ",")) per 1000: " + at.map { String(v[min(v.count - 1, v.count * $0 / 1000)]) }.joined(separator: " ")
                 }
-                if !v.isEmpty { Self.lastRaw = "raw 10-bit brightness: lowest \(v[0]) 1% \(v[v.count / 100]) 10% \(v[v.count / 10]) half \(v[v.count / 2]) 99% \(v[v.count * 99 / 100]) top \(v[v.count - 1]) | colour plane \(cmin)...\(cmax) | \(w)x\(h)" }
             }
             CVPixelBufferUnlockBaseAddress(pb, .readOnly)
         } }
