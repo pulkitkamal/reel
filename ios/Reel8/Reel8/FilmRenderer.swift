@@ -298,7 +298,7 @@ final class FilmRenderer {
         // and the brightness and contrast sliders are read as at rest, so a run does not depend on where they were left
         if Self.chartClean || Self.testNoAE { s.ae = false; s.ev = 0; s.con = 0 }
         if !Self.testOff.isEmpty {
-            if Self.testOff.contains("v") { s.vigAmt = 0 }; if Self.testOff.contains("d") { s.diffAmt = 0 }; if Self.testOff.contains("b") { s.bloomAmt = 0 }
+            if Self.testOff.contains("v") { s.vigAmt = 0 }; if Self.testOff.contains("d") { s.diffAmt = 0 }; if Self.testOff.contains("b") { s.bloomAmt = 0 }; if Self.testOff.contains("g") { s.halAmt = 0 }   // (11 Dec) g: the halation slider's glow
             if Self.testOff.contains("m") { s.dmgAmt = 0 }; if Self.testOff.contains("w") { s.weaveAmt = 0 }
         }
         if Self.chartClean { s.breathAmt = 0; s.burn = false }
@@ -861,7 +861,7 @@ final class FilmRenderer {
             // his iPhone's own video shows a plain tube light) a lamp was taken as 16 times white and spread: far more than
             // the film shows. Now the picture is never brightened; a lamp's light above white (lampMax, dark rooms only) only
             // feeds the warm halation round it (web_s16lin / web_s16mix). Worked out on a frame of his own iPhone video.
-            let lightTimes: Float = pow(Self.lampMax, 1 - dayNow)
+            let lightTimes: Float = Self.testOff.contains("o") ? 1 : pow(Self.lampMax, 1 - dayNow)   // o: the warm halo off (test)
             let over: Float = Self.chartClean ? Self.chartGlow : lightTimes - 1
             gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(hdrIn && !Self.chartClean ? -1 : over)]); gpu.draw(SA)
             blur(SA, SB, [d2, 0]); blur(SB, SA, [0, d2 * asp])            // SA: the light spread 2.2 dots

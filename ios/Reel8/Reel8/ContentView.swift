@@ -320,7 +320,7 @@ struct ContentView: View {
         .overlay { if let shown = testShown { ZStack { Color.black.ignoresSafeArea(); Image(uiImage: shown).interpolation(.none).resizable().frame(width: CGFloat(shown.size.width * shown.scale) / UIScreen.main.scale, height: CGFloat(shown.size.height * shown.scale) / UIScreen.main.scale) } } }
         .onAppear {
             phoneTurn.start()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { runSelfTest() }      // (10 Dec) only when launched from Xcode
+            for k in 0..<30 { DispatchQueue.main.asyncAfter(deadline: .now() + 5 + Double(k) * 4) { runSelfTest() } }      // (10 Dec) only when launched from Xcode; (11 Dec) tried again for two minutes if the phone was locked or a photo open
             // (7 Dec, quality of life) the zoom as it was left
             let z = UserDefaults.standard.double(forKey: "zoomLast")
             if z > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { let c = min(zoomMax, max(zoomMin, CGFloat(z))); zoom = c; cam.setZoom(c) } }
@@ -1220,6 +1220,7 @@ struct ContentView: View {
                     developRatio = r
                     FilmRenderer.testNight = true; FilmRenderer.testNoAE = true
                     if film.contains("@lamp16") { FilmRenderer.lampMax = 16 }
+                    if let r = film.range(of: "@off") { FilmRenderer.testOff = String(film[r.upperBound...].prefix { $0.isLetter }) }   // "@offgbo": those held off
                     await wait(2.5)
                     var line = "PHOTO \(c) \(film): no picture"
                     if let g = await cam.renderer?.grab(), let cg = g.cgImage {
@@ -1233,12 +1234,27 @@ struct ContentView: View {
                                 if l > 235 { b235 += 1 }; if l > 200 { b200 += 1 }
                                 if y < H / 3 { top += Double(l); nTop += 1 }      // CGContext rows start at the bottom: this is the lower part
                             } }
-                            line = String(format: "PHOTO %@ %@: blown (over 235) %.1f%%  bright (over 200) %.1f%%  lower third mean %.0f   [photo itself: 10.0%% / 23.4%%]",
-                                          c, film, Double(b235) / Double(W * H) * 100, Double(b200) / Double(W * H) * 100, top / Double(max(1, nTop)))
+                            line = String(format: "PHOTO %@ %@: blown %.1f%%  bright %.1f%%", c, film, Double(b235) / Double(W * H) * 100, Double(b200) / Double(W * H) * 100)
+                            _ = top; _ = nTop
+                            // (11 Dec) round the lamp: the near ring (up to 6 dots out at this size) and the far ring (6-25), with
+                            // test_ring.png marking them; the photo itself reads near 132, far 99, lamp 248
+                            if let ru = Bundle.main.url(forResource: "test_ring", withExtension: "png"), let ri = UIImage(contentsOfFile: ru.path)?.cgImage {
+                                let RW = 360, RH = 640
+                                var o = [UInt8](repeating: 0, count: RW * RH * 4), m = [UInt8](repeating: 0, count: RW * RH * 4)
+                                let cs = CGColorSpaceCreateDeviceRGB(), bi = CGImageAlphaInfo.premultipliedLast.rawValue
+                                CGContext(data: &o, width: RW, height: RH, bitsPerComponent: 8, bytesPerRow: RW * 4, space: cs, bitmapInfo: bi)?.draw(cg, in: CGRect(x: 0, y: 0, width: RW, height: RH))
+                                CGContext(data: &m, width: RW, height: RH, bitsPerComponent: 8, bytesPerRow: RW * 4, space: cs, bitmapInfo: bi)?.draw(ri, in: CGRect(x: 0, y: 0, width: RW, height: RH))
+                                var sn = 0.0, nn = 0.0, sf = 0.0, nf = 0.0, sc = 0.0, nc = 0.0
+                                for k in 0..<(RW * RH) {
+                                    let q = k * 4, l = (Double(o[q]) * 0.2126 + Double(o[q + 1]) * 0.7152 + Double(o[q + 2]) * 0.0722)
+                                    if m[q] > 128 { sn += l; nn += 1 }; if m[q + 1] > 128 { sf += l; nf += 1 }; if m[q + 2] > 128 { sc += l; nc += 1 }
+                                }
+                                line += String(format: " | lamp %.0f  near ring %.0f  far ring %.0f   (photo: 248 / 132 / 99)", sc / max(1, nc), sn / max(1, nn), sf / max(1, nf))
+                            }
                         }
                     }
                     liveLines.append(line); print(line)
-                    FilmRenderer.testNight = false; FilmRenderer.testNoAE = false; FilmRenderer.lampMax = 4
+                    FilmRenderer.testNight = false; FilmRenderer.testNoAE = false; FilmRenderer.lampMax = 4; FilmRenderer.testOff = ""
                     cam.endDevelop()
                     continue
                 }
@@ -1507,6 +1523,7 @@ struct ContentView: View {
     }
     private func runSelfTest() {
         guard ChartMeter.runOnLaunch, !selfTestRan, ChartMeter.debugged, UserDefaults.standard.object(forKey: "selfTest") as? Bool ?? true else { return }
+        print("Reel8 self-test: try (recording \(recording) developing \(developing) testing \(testing) renderer \(cam.renderer != nil))")
         if ChartMeter.showMode { runShowTest(); return }
         if ChartMeter.speedMode { runSpeedTest(); return }
         if ChartMeter.buttonMode { runButtonCheck(); return }
