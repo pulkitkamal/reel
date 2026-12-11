@@ -4487,41 +4487,30 @@ struct ContentView: View {
     // one in the lens, and the other cameras in the second with none chosen. On another camera: the first pill is just
     // "Film" (a tap goes to the film camera used last), and the second holds the others with the chosen one in the lens.
     // The second pill takes the rest of the row; its names slide sideways inside it when they do not all fit.
+    // (12 Dec, Pulkit: "keep the 8mm, 16mm etc row fill less - like the way it was earlier ... instead of pills, lets
+    // separate them by xx, yy, zz | aa, bb, cc") no glass behind the cameras: the film cameras, a thin line, then the others,
+    // all plain names; the one in use in orange with its sign, as on 8 Dec. Kept from the pills: a tap or a scrub picks,
+    // locked while recording, the others slide and fade at their ends, swiping past the end turns the card.
     private var cameraRow: some View {
         let cams = Cameras.usable, n = filmCamCount(cams)
         let film = Array(cams.prefix(n)), rest = Array(cams.dropFirst(n))
-        return HStack(spacing: 8) {
-            if filmCamOn {
-                FilmScrubber(names: film.map { $0.name },
-                             index: Binding(get: { film.firstIndex { $0.id == camID } ?? 0 },
-                                            set: { i in if film.indices.contains(i), film[i].id != camID { switchTo(film[i]); noteGearChange() } }),
-                             locked: recording, onLocked: { say("Stop recording to change camera.") }, label: "Film camera", even: true)
-                    .padding(.horizontal, 4).frame(width: FilmScrubber.evenWidth(film.map { $0.name }) + 8, height: R8.round)   // (10 Dec) equal cells, as the zoom selector: no spare room at one end
-                    .containerGlass(Capsule())
-            } else {
-                Button {
-                    guard !recording else { say("Stop recording to change camera."); return }
-                    tick(); switchTo(camPicked(0, cams)); noteGearChange()
-                } label: {
-                    Text("Film").font(.footnote).kerning(R8.bodyKern).foregroundStyle(R8.text)
-                        .padding(.horizontal, 20).frame(height: R8.round).contentShape(Capsule())
-                }
-                .buttonStyle(.plain).containerGlass(Capsule())
-                .accessibilityLabel("Film cameras")
-            }
-            FilmScrubber(names: rest.map { $0.name },
+        return HStack(spacing: 0) {
+            FilmScrubber(names: film.map { $0.name }, icons: film.map { $0.icon },
+                         index: Binding(get: { film.firstIndex { $0.id == camID } ?? 0 },
+                                        set: { i in if film.indices.contains(i), film[i].id != camID { _ = camPicked(i, cams); switchTo(film[i]); noteGearChange() } }),
+                         locked: recording, onLocked: { say("Stop recording to change camera.") }, label: "Film camera",
+                         plain: true, none: !filmCamOn)
+                .frame(width: FilmScrubber.plainWidth(film.map { $0.name }), height: R8.round)
+            Rectangle().fill(R8.text.opacity(0.28)).frame(width: 1, height: 16).padding(.horizontal, 4)
+                .accessibilityHidden(true)
+            FilmScrubber(names: rest.map { $0.name }, icons: rest.map { $0.icon },
                          index: Binding(get: { rest.firstIndex { $0.id == camID } ?? 0 },
                                         set: { i in if rest.indices.contains(i), rest[i].id != camID { _ = camPicked(n + i, cams); switchTo(rest[i]); noteGearChange() } }),
                          locked: recording, onLocked: { say("Stop recording to change camera.") },
-                         onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Other cameras", none: filmCamOn)
-                .padding(.horizontal, 4).frame(maxWidth: .infinity).frame(height: R8.round)
-                // (10 Dec, Pulkit's screenshot: "instant is almost touching the edges, should it be faded?") names fade out at
-                // an end of the pill where more cameras wait, as the film row's do
-                .mask(Self.edgeFade(left: !filmCamOn && (rest.firstIndex { $0.id == camID } ?? 0) > 1,
-                                    right: filmCamOn || (rest.firstIndex { $0.id == camID } ?? 0) < rest.count - 1).padding(.vertical, -16))
-                .containerGlass(Capsule())
+                         onPastEnd: showTweak ? nil : { d in cardPastEnd(d) }, label: "Other cameras", plain: true, none: filmCamOn)
+                .frame(maxWidth: .infinity).frame(height: R8.round)
+                .mask(Self.edgeFade(left: !filmCamOn && (rest.firstIndex { $0.id == camID } ?? 0) > 1, right: true).padding(.vertical, -16))
         }
-        .animation(.spring(response: 0.42, dampingFraction: 0.82), value: filmCamOn)
     }
 
     /// Depth 2: four sliders that matter, Reset, Save as mine, and the way to every setting.

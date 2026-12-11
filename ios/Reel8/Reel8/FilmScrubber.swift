@@ -56,6 +56,10 @@ struct FilmScrubber: View {
     /// the lens exactly one cell, nothing shifting as it moves, and the lens follows the finger
     var even = false
     static let cellPad: CGFloat = 14
+    /// (12 Dec) a short plain strip (no pill) that always fits: every name, the gaps, the chosen one's sign and its air
+    static func plainWidth(_ names: [String]) -> CGFloat {
+        names.map(width).reduce(0, +) + gap * CGFloat(max(0, names.count - 1)) + iconW + 28 + 12
+    }
     static func evenWidth(_ names: [String]) -> CGFloat { ((names.map(width).max() ?? 0) + 2 * cellPad) * CGFloat(names.count) }
     var groupN = 0
     var groupName = "Film"
