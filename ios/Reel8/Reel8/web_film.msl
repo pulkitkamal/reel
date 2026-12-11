@@ -616,7 +616,21 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         // (11 Dec) on a real-film table there is no burn at all: the table itself now holds what the film does with a light
         // (see where the table is read)
         if (v_179.uLab5.w > 2.5) { hot = 0.0; }
-        g = mix(g, fast::max(g, burn), float3(hot));
+        if (v_179.uLab5.x < -0.5) {
+            // (11 Dec 23:55, Pulkit's bathroom lamp on mocha and chai: flat white patches with hard edges) these looks
+            // squeeze the top third of the camera's range into a few levels, and the burn then stepped it to white. Here
+            // the brightness instead climbs evenly from 0.74 (camera 0.6) to 0.95 (camera white), colour kept, no step.
+            float ys = pow(fast::max(srcL, 0.0), 1.0 / 2.2);
+            float u = fast::clamp((ys - 0.6) / 0.4, 0.0, 1.0);
+            float T = 0.74 + 0.21 * (1.0 - pow(1.0 - u, 1.15));
+            float gy = fast::max(dot(g, float3(0.299, 0.587, 0.114)), 1e-4);
+            float3 g2 = g * (T / gy);
+            float top = fast::max(g2.x, fast::max(g2.y, g2.z));
+            if (top > 1.0) { g2 /= top; }
+            g = mix(g, g2, float3(smoothstep(0.58, 0.66, ys)));
+        } else {
+            g = mix(g, fast::max(g, burn), float3(hot));
+        }
         le = dot(g, float3(0.299, 0.587, 0.114));
     }
     // (8 Dec, Pulkit picked "Further", made with the colourist and DOP on his plain iPhone video through Vision3 on cinema

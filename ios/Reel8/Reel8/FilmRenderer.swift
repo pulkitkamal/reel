@@ -95,6 +95,11 @@ final class FilmRenderer {
     /// daylight-on-lamp-film colour is then already in the picture and is not laid on again
     static var filmLightOn = false
     static var testNoDarkSmooth = false
+    /// (11 Dec 23:55, Pulkit's bathroom: the lamp's glow on the wall became flat white patches with hard edges, on mocha and
+    /// chai) these four looks squeeze the top third of the camera's range into a few levels of white, then the burn steps
+    /// the last of it to white. They now climb evenly to white instead (web_film.msl, uLab5.x = -1). Measured on a cream
+    /// ramp: chai 0.7-0.95 of the camera went 216-227 then a jump to 241; now 200-234, even, to 239. Mids below 0.6 unchanged.
+    static let softTop: Set<String> = ["MOCHA", "CHAI", "MATCHA", "ESPRESSO"]
     static var testNight = false
     static var lampMax: Float = 4             // (11 Dec) how much brighter than white a lamp in a dark room is taken to be: now only for its warm halation, the picture itself is not brightened (16 made the white blob)
     /// (11 Dec) lamp-balanced (tungsten) films: 3200 K. Daylight (5500 K) on them without the 85 filter, as camera colour:
@@ -1174,7 +1179,7 @@ final class FilmRenderer {
         // (10 Dec, 16mm step 2, from Pulkit's test chart off the phone against the reference) the 16mm grade (w) is switched
         // off: it lifted black to 0.12 where the film on cinema print gives 0.01, tinted the darks blue-green and muted the
         // colours (24 colour patches off by 0.155 on average). 16mm now shows the film and print as they are, as 35mm does.
-        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, (is16 || ref8On || ref35On) ? 0.4 : 0, is16 ? 0.6 : 1, ref16On ? ((Self.slides16.contains(Films.pairB[s.stock] ?? s.stock) ? 4 : 3) + (Self.chartClean ? 0.5 : hdrIn ? 0.25 : 0)) : 0])   // 3 negative, 4 slide film; +0.5 on the self-test's chart   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
+        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : (Self.softTop.contains(s.stock) ? -1 : 0), (is16 || ref8On || ref35On) ? 0.4 : 0, is16 ? 0.6 : 1, ref16On ? ((Self.slides16.contains(Films.pairB[s.stock] ?? s.stock) ? 4 : 3) + (Self.chartClean ? 0.5 : hdrIn ? 0.25 : 0)) : 0])   // 3 negative, 4 slide film; +0.5 on the self-test's chart   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
         // and a third bigger and softer, as in his references
         // (10 Dec, Pulkit: "activate 16mm, but get the grains right. attached a 35mm grain") one grain for the three film
