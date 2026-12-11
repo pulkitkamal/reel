@@ -262,7 +262,7 @@ final class FilmRenderer {
             if Self.testOff.contains("m") { s.dmgAmt = 0 }; if Self.testOff.contains("w") { s.weaveAmt = 0 }
         }
         if Self.chartClean { s.breathAmt = 0; s.burn = false }
-        if Self.chartClean { s.vigAmt = 0; s.diffAmt = 0; s.bloomAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.smAmt = 0; s.lens.bend = 0; s.lens.fringe = 0; s.lens.soft = 0; s.lens.purple = 0 }   // (10 Dec) the lens too: its red edge was being read as glow
+        if Self.chartClean { s.vigAmt = 0; s.diffAmt = 0; s.bloomAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.smAmt = 0; s.lens.bend = 0; s.lens.fringe = 0; s.lens.soft = 0; s.lens.purple = 0; s.lens.glass = 0; s.lens.star = 0 }   // (10 Dec) the lens too: its red edge was being read as glow
         return s
     }
     private func clamp01(_ x: Float) -> Float { max(0, min(1, x)) }

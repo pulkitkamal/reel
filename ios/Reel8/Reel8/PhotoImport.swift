@@ -109,7 +109,7 @@ enum ChartMeter {
     /// (11 Dec, Pulkit: the same measuring for Super 8) which camera a test build reads, and that camera's films
     static let testCam = "reel"
     static let showList: [(String, String)] = [("reel", "500T_B")]     // camera, film
-    static let showMode = true          // (11 Dec) a test build that only holds the charts on the screen to be looked at
+    static let showMode = false         // (11 Dec) a test build that only holds the charts on the screen to be looked at
     static func stocksFor(_ cam: String) -> [String] { cam == "16mm" ? stocks : ["500T_B", "200T_B", "50D_B", "V50D", "EKTAR_B", "K64_B", "P400_B", "500T_B"] }      // "50D" is the film shown as Vision3 250D
     /// what each of the 24 colours should come out as (red, green, blue in thousandths): 500T from the reference's own
     /// render of the chart, the rest from that film's reference table
