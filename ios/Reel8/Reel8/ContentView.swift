@@ -1969,13 +1969,16 @@ struct ContentView: View {
     /// the picture, as one line turned to read top to bottom, over the middle seven tenths of the picture's height
     private var sideReadout: some View {
         GeometryReader { g in
-            let len = g.size.height * 0.7
+            // (12 Dec, Pulkit: "live numbers should be better aligned") lined up under the E number: its outer edge on the
+            // E's right edge (18 in from the picture's side), from just below the E to just above the zoom
+            let top: CGFloat = 50, bottom: CGFloat = 68
+            let len = max(80, g.size.height - top - bottom)
             readoutNumbers(pad: 0)
                 .frame(width: len, height: 14)
                 .rotationEffect(.degrees(90))
                 .frame(width: 14, height: len)
                 .shadow(color: .black.opacity(0.6), radius: 2)
-                .position(x: g.size.width - 14, y: g.size.height / 2)
+                .position(x: g.size.width - 18 - 7, y: top + len / 2)
         }
         .allowsHitTesting(false)
     }
@@ -4514,13 +4517,29 @@ struct ContentView: View {
     private var cameraRow: some View {
         let cams = Cameras.usable, n = filmCamCount(cams)
         let film = Array(cams.prefix(n)), rest = Array(cams.dropFirst(n))
+        // (12 Dec, Pulkit: "8mm, 16mm, 35mm can collapse into 'film' if they are not selected. the spacing should be
+        // dynamic") on another camera the three fold into one word, "Film" (a tap goes back to the film camera used last);
+        // the line and the other cameras move left into the room it gives back
         return HStack(spacing: 0) {
-            FilmScrubber(names: film.map { $0.name }, icons: film.map { $0.icon },
-                         index: Binding(get: { film.firstIndex { $0.id == camID } ?? 0 },
-                                        set: { i in if film.indices.contains(i), film[i].id != camID { _ = camPicked(i, cams); switchTo(film[i]); noteGearChange() } }),
-                         locked: recording, onLocked: { say("Stop recording to change camera.") }, label: "Film camera",
-                         plain: true, none: !filmCamOn)
-                .frame(width: FilmScrubber.plainWidth(film.map { $0.name }), height: R8.round)
+            if filmCamOn {
+                FilmScrubber(names: film.map { $0.name }, icons: film.map { $0.icon },
+                             index: Binding(get: { film.firstIndex { $0.id == camID } ?? 0 },
+                                            set: { i in if film.indices.contains(i), film[i].id != camID { _ = camPicked(i, cams); switchTo(film[i]); noteGearChange() } }),
+                             locked: recording, onLocked: { say("Stop recording to change camera.") }, label: "Film camera",
+                             plain: true)
+                    .frame(width: FilmScrubber.plainWidth(film.map { $0.name }), height: R8.round)
+                    .transition(.opacity)
+            } else {
+                Button {
+                    guard !recording else { say("Stop recording to change camera."); return }
+                    tick(); switchTo(camPicked(0, cams)); noteGearChange()
+                } label: {
+                    Text("Film").font(R8.body).kerning(R8.bodyKern).foregroundStyle(R8.text)
+                        .padding(.horizontal, 14).frame(height: R8.round).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel("Film cameras")
+                .transition(.opacity)
+            }
             Rectangle().fill(R8.text.opacity(0.28)).frame(width: 1, height: 16).padding(.horizontal, 4)
                 .accessibilityHidden(true)
             FilmScrubber(names: rest.map { $0.name }, icons: rest.map { $0.icon },
@@ -4531,6 +4550,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity).frame(height: R8.round)
                 .mask(Self.edgeFade(left: !filmCamOn && (rest.firstIndex { $0.id == camID } ?? 0) > 1, right: true).padding(.vertical, -16))
         }
+        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: filmCamOn)
     }
 
     /// Depth 2: four sliders that matter, Reset, Save as mine, and the way to every setting.
