@@ -341,6 +341,16 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
             // is a flat shape) for a real-film stock the light above white is handed on whole, up to 4.3 times white: each
             // colour by itself, plain up to half, then packed evenly into the top half. The film step unpacks it
             // (web_film.msl) and reads its table, which reaches 8 times white. No lift, no squeeze of bright colours.
+            // (11 Dec, measured on Pulkit's phone, one still view, 16mm, plain then HDR) the plain picture is not the scene's
+            // light: against the HDR picture it is lifted 5 times in the middle and 20 to 40 times in the shadows (about
+            // plain = 0.765 x light^0.45). The film was always judged on that lifted picture, so on the HDR picture's truer
+            // light the same film went black in the shade. Brightness is put on the plain picture's own curve, a little
+            // darker again at the very bottom as the plain one is; above half the plain picture's range it bends away from
+            // that curve and follows the real light, which is what the plain picture cannot hold: white lands near 1.9,
+            // the brightest the HDR picture carries near 4.4. Colour is carried along with the brightness.
+            float Y3 = dot(lin, float3(0.2126, 0.7152, 0.0722));
+            float L3 = 0.765 * pow(max(Y3, 1e-7), 0.45) * pow(1.0 + (Y3 / 0.6) * (Y3 / 0.6), 0.275) * Y3 / (Y3 + 2e-4);
+            lin = min(lin * (L3 / max(Y3, 1e-7)), float3(4.3));
             float3 gy3 = pow(lin, float3(1.0 / 2.2));
             float3 gv3 = select(0.5 + 0.48 * log(1.0 + 4.0 * (gy3 - 0.5)) / log(1.0 + 4.0 * 1.44), gy3, gy3 < float3(0.5));
             return float4(clamp(gv3, 0.0, 1.0), 1.0);
