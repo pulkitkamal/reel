@@ -75,3 +75,13 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 - (later, 11 Dec) Auto-match: FilmRenderer reads the share of the HDR picture above white (code 699) every 8th picture and
   eases a gain toward +0.2 stop at 4% or less, -0.9 stop at 10% or more (Shaders.metal hdrGain). Window: HDR 90 vs plain 93
   (was 121 vs 91), blown 0 vs 31 per 1000. Lamp (second view, 5.9% above white): 106 vs 106. Dim room not re-run.
+
+## 11 Dec (late morning): highlights, try 1 of 3 (Pulkit: "overly bright highlights are a turn off, in both 8mm and 16mm";
+## loves the new colours; choppiness gone; if 3 tries fail, switch back to backup/last-night-0207)
+- Safety net: branches backup/today-0919 (before this work) and backup/last-night-0207 (before the 04:40 changes);
+  a copy of the Mac's code in Downloads/reel-main/backups/Reel8-code-11dec-0919.
+- Speed test (ChartMeter.speedMode): 8mm 18/18, 8mm B 18/18, 16mm 24/24 pictures a second while filming, none dropped;
+  crash-safe pieces cost nothing.
+- Cause: the 07:42 lift on real-film tables raised everything near the top (1.5x at 0.8, 2.3x at 0.9, 6.7x at the top).
+  Try 1 (web_film.msl): nothing up to 0.85, then 1 + 2 t^3 to 3x at the top (1.07 at 0.9, 1.6 at 0.95).
+  16mm window, same view: top 5% 203 -> 195, blown 31 -> 23 per 1000, middle 93 -> 85. 8mm B blown 23 per 1000.

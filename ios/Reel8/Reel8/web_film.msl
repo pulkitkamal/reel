@@ -516,7 +516,12 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
             // smooth curve over the whole range, the reverse of how a phone squeezes its bright end: next to nothing up to
             // the middle (1.06 times at half), 1.5 at 0.8, 2.3 at 0.9, 6.7 at the very top. No line anywhere.
             float sl = fast::clamp(srcL, 0.0, 1.0);
-            float up = (fract(v_179.uLab5.w) > 0.2) ? 1.0 : 1.0 / (1.0 - 0.85 * sl * sl * sl * sl);
+            // (11 Dec, Pulkit: "the overly bright highlights are a turn off, in both 8mm and 16mm"; it felt native the night
+            // before, when there was no lift) the lift above made skin, skies and white walls 1.5 to 2.3 times brighter. Now
+            // nothing changes up to 0.85; above that it rises smoothly (no line in a sky) to 3 times at the very top, so
+            // only real lights (a lamp, the sun) are taken brighter than white: 1.07 at 0.9, 1.6 at 0.95.
+            float hiT = fast::max(sl - 0.85, 0.0) / 0.15;
+            float up = (fract(v_179.uLab5.w) > 0.2) ? 1.0 : 1.0 + 2.0 * hiT * hiT * hiT;
             float3 lt = fast::clamp(cl * (1.41421356 * up), float3(0.0), float3(8.0));
             param_11 = mix(0.875 * pow(lt * 0.5, float3(0.33333334)), float3(0.875) + 0.0625 * log2(fast::max(lt, float3(2.0)) * 0.5), step(float3(2.0), lt));
         }
