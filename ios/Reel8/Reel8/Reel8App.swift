@@ -136,6 +136,26 @@ struct Reel8App: App {
             }
             ud.set(true, forKey: "pairB8a")
         }
+        // (11 Dec, Pulkit: "keep chai in the main board of all the three camera"; "for 8 mm ... let's just keep b ones", Mocha
+        // kept) 8mm drops the six A films that have a B twin; Chai goes first on 8mm, 16mm and 35mm. Done once.
+        if !ud.bool(forKey: "chaiB8a") {
+            let twinOf = Dictionary(uniqueKeysWithValues: Films.pairB.filter { $0.key != $0.value }.map { ($0.value, $0.key) })
+            let cur = ud.string(forKey: "cam")
+            func fix(_ k: String, dropA: Bool) {
+                guard let have = ud.string(forKey: k), !have.isEmpty else { return }
+                var ids = have.split(separator: ",").map(String.init)
+                if dropA { ids = ids.compactMap { twinOf[$0].map { b in ids.contains(b) ? nil : b } ?? $0 } }
+                ids.removeAll { $0 == "CHAI" }; ids.insert("CHAI", at: 0)
+                var seen = Set<String>(); ids = ids.filter { seen.insert($0).inserted }
+                ud.set(ids.joined(separator: ","), forKey: k)
+            }
+            fix("camFilms.super8", dropA: true); fix("camFilms.16mm", dropA: false); fix("camFilms.reel", dropA: false)
+            if let c = cur, ["super8", "16mm", "reel"].contains(c) { fix("favs", dropA: c == "super8") }
+            if let f = ud.string(forKey: "camFilm.super8"), let b = twinOf[f] { ud.set(b, forKey: "camFilm.super8") }
+            if cur == "super8", let f = ud.string(forKey: "filmID"), let b = twinOf[f] { ud.set(b, forKey: "filmID") }
+            print("Reel8 board: 8mm \(ud.string(forKey: "camFilms.super8") ?? "-") | 16mm first \(ud.string(forKey: "camFilms.16mm")?.split(separator: ",").first ?? "-")")
+            ud.set(true, forKey: "chaiB8a")
+        }
         // (11 Dec, Pulkit picked "B") the real-film lamp stocks start without the 85 filter (their own light, as loaded indoors)
         if !ud.bool(forKey: "filmLightB1") {
             let lamp = Films.pairB.filter { FilmRenderer.tungsten.contains($0.value) }.map(\.key)

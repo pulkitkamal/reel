@@ -25,7 +25,7 @@ enum Cameras {
         //   Super 8 frame 5.79 x 4.01 mm (Kodak), 16mm 10.3 x 7.5 mm (Arri 16SR3 manual), plastic camera 56 x 56 mm (Holga 120N).
         ReelCamera(id: "super8", name: "8mm", about: "Soft, grainy and wobbly. Home movies on Super 8.", icon: "film",
                vals: ["bd": 1], sharp: false, fps: 18,
-               films: ["K64", "K64_B", "200T", "200T_B", "50D", "50D_B", "500T", "500T_B", "EKTAR", "EKTAR_B", "P400", "P400_B", "MOCHA"]),   // (11 Dec) each real film beside its B, to compare   // (9 Dec, Pulkit: "add latte and mocha as well")
+               films: ["CHAI", "K64_B", "200T_B", "50D_B", "500T_B", "EKTAR_B", "P400_B", "MOCHA"]),   // (11 Dec, Pulkit: "let's just keep b ones"; Chai first on every film camera)   // (11 Dec) each real film beside its B, to compare   // (9 Dec, Pulkit: "add latte and mocha as well")
         // 16mm. The frame is 1.78 times wider, so the same film is enlarged 0.56 times as much:
         //   grain 0.56 of Super 8 (grain seen goes with enlargement) -> -44; dust specks 0.56 the size -> -44.
         //   wobble: a registration pin holds the film; the professional limit is 0.1% of the picture's height (Anton Wilson,
@@ -54,7 +54,7 @@ enum Cameras {
                // (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") six more, each with its own 16mm reference table
                // (11 Dec, Pulkit: "for 16mm only keep stocks that you have worked on") the eleven with a reference table; the
                // black-and-white film is off this strip (the reference has no black-and-white film to measure it against)
-               films: ["V50D", "50D", "VERITA", "500T", "200T", "EKTAR", "K64", "100D", "P400", "GOLD", "VELVIA", "400H", "P160", "P800", "C200", "PROVIA", "ZEST", "SAGE"]),   // (11 Dec, Pulkit: "more stocks") six more with their own 16mm tables
+               films: ["CHAI", "V50D", "50D", "VERITA", "500T", "200T", "EKTAR", "K64", "100D", "P400", "GOLD", "VELVIA", "400H", "P160", "P800", "C200", "PROVIA", "ZEST", "SAGE"]),   // (11 Dec, Pulkit: "more stocks") six more with their own 16mm tables
         // (10 Dec, Pulkit: Reel 8 was "a line by line clone" of Super 8 without the frame: "no point having it"; and of a clean
         // camera to build on, "i am looking forward to this") Reel 8 is the clean camera now: the sharp picture, 24 frames a
         // second, no wobble, flicker, dust or dark corners, and the film's grain at 40%. Any film. The parts of an old camera

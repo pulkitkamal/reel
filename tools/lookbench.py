@@ -10,7 +10,7 @@ from PIL import Image
 APP = os.path.join(os.path.dirname(__file__), '..', 'ios', 'Reel8', 'Reel8')
 
 def swift_dict(src, name):
-    i = src.index(f'static let {name}:'); j = src.index('[', src.index('=', i)); depth = 0
+    i = src.index(f' {name}: ['); j = src.index('[', src.index('=', i)); depth = 0
     for k in range(j, len(src)):
         if src[k] == '[': depth += 1
         elif src[k] == ']':
@@ -36,7 +36,7 @@ def load():
     env["_mk"] = _mk; env["plain"] = dict(m0=[1,0,0], m1=[0,1,0], m2=[0,0,1], shT=[0,0,0], hiT=[0,0,0], ch=[1,1,0.5])
     stocks = eval(to_py(swift_dict(wd, 'stocks')), env); env['stocks'] = stocks
     char = eval(to_py(swift_dict(wd, 'char')), env)
-    stocks.update(eval(to_py(swift_dict(pf, 'stocks')), env)); char.update(eval(to_py(swift_dict(pf, 'char')), env))
+    stocks.update(eval(to_py(swift_dict(pf, 'stocksOwn')), env)); char.update(eval(to_py(swift_dict(pf, 'charOwn')), env))
     return stocks, char
 
 def lut_tex(key):

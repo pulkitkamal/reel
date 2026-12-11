@@ -55,7 +55,7 @@ enum Films {
         "BW": "HP5 Plus", "NOIRA": "Tri-X 400", "P160": "Pro 160NS", "C200": "C200", "VERITA": "Verita 200D",
         "IWIDE": "Instax Wide", "C400D": "CineStill 400D", "ETERNA": "Eterna 500", "LPURPLE": "LomoChrome Purple",
         "PROVIA": "Provia 100F", "ZEST": "UltraMax 400", "SAGE": "Superia 400", "NEON": "CineStill 800T", "P800": "Portra 800",
-        "500T_B": "Vision3 500T B", "200T_B": "1000island B", "50D_B": "Vision3 250D B", "EKTAR_B": "Ektar 100 B", "K64_B": "Kodachrome 64 B", "P400_B": "Portra 400 B",
+        "500T_B": "Vision3 500T", "200T_B": "1000island", "50D_B": "Vision3 250D", "EKTAR_B": "Ektar 100", "K64_B": "Kodachrome 64", "P400_B": "Portra 400",   // (11 Dec) the A films left 8mm: no "B" needed
     ]
     static let all: [Film] = everything.filter { replacedBy[$0.id] == nil }.map { f in
         var g = f
