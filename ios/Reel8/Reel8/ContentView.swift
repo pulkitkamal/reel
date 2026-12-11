@@ -2640,6 +2640,7 @@ struct ContentView: View {
                                  startPoint: .leading, endPoint: .trailing))
         }
         .frame(height: Self.lookTiles ? 100 : Self.circles ? 96 : 84)                                          // (7 Dec, Pulkit: "the ring is getting clipped")
+        .accessibilityLabel(recording ? "Stop" : photoMode ? "Take photo" : "Record")          // (11 Dec, audit) this shutter had no name
         .tipAnchor("burst")
         .tipAnchor("wlooks")
         .task { await fillLookPics(); refreshLookPic(lookToken) }
@@ -3259,6 +3260,7 @@ struct ContentView: View {
                         pickStyle(w); waysWake()
                     }
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    .accessibilityElement().accessibilityLabel(w.name).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)   // (11 Dec, audit) VoiceOver had no name for these
                     // (7 Dec, the next round) the first time, each sign says its name beside it for a few seconds
                     .overlay(alignment: .trailing) {
                         if (wayNamesShown || wayScrub == i) && open {
@@ -4390,6 +4392,7 @@ struct ContentView: View {
             .frame(width: 44, height: 44).clipShape(Circle()).containerGlass(Circle())
         }
         .buttonStyle(GlassPress())
+        .accessibilityLabel(recording ? (paused ? "Go on filming" : "Pause") : "Gallery")      // (11 Dec, audit) it had no name
         // (6 Dec, Pulkit's screenshot: an empty ring) the newest shot's small picture is asked for here too, not only
         // when Gallery closes, so the button always shows it
         .task(id: shots.list.first?.id) { if let f = shots.list.first, f.thumb == nil { shots.wantThumb(f) } }
@@ -4460,6 +4463,7 @@ struct ContentView: View {
             .contentShape(Circle())
         }
         .buttonStyle(GlassPress())
+        .accessibilityLabel(recording ? "Stop" : photoMode ? "Take photo" : "Record")          // (11 Dec, audit) this shutter had no name
         .tipAnchor("burst")
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
             if photoMode && !bursting { burstFired = true; startBurst() }
