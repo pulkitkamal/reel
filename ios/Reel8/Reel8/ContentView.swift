@@ -1283,6 +1283,8 @@ struct ContentView: View {
         Task { @MainActor in
             func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
             if camID != tc { setCamera(Cameras.named(tc)); await wait(1.5) }
+            // (11 Dec, Pulkit: magenta skin; every chart read cool) the sliders this camera's look carries into the chart
+            if let lk = cam.renderer?.look { for _ in 0..<3 { print(String(format: "LOOK warmth %.2f cyan %.2f magenta %.2f yellow %.2f ev %.2f contrast %.2f punch %.2f", lk.filter, lk.cyan, lk.magenta, lk.yellow, lk.ev, lk.contrast, lk.lab.punch)) } }
             let was16Film = filmIndex
             recipeNow = ""
             FilmRenderer.chartClean = true; FilmRenderer.quietLog = true

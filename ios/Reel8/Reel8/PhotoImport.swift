@@ -259,6 +259,7 @@ enum ChartMeter {
         // the 24 colours against what they should be
         var miss: Float = 0, worst: Float = 0, worstAt = 0
         var greyRow: [Int] = []
+        var skinGrey: [String] = []
         let want = colours[FilmRenderer.r16Name(stock)] ?? []
         for i in 0..<24 {
             let x0 = (i % 6) * 192 + 40, y0 = 770 + (i / 6) * 96 + 20
@@ -271,6 +272,12 @@ enum ChartMeter {
                 miss += d / 24; if d > worst { worst = d; worstAt = i }
             }
             if i == 21 { greyRow = [Int((r * 1000).rounded()), Int((g * 1000).rounded()), Int((b * 1000).rounded())] }
+            // (11 Dec, Pulkit: "skin colours lean towards magenta", pink in shadows) the two skin patches and the three
+            // darkest greys, as they came out and as the reference has them
+            if [0, 1, 21, 22, 23].contains(i) {
+                let w3 = want.count == 72 ? "\(want[i * 3]),\(want[i * 3 + 1]),\(want[i * 3 + 2])" : "-"
+                skinGrey.append("\(Int((r * 1000).rounded())),\(Int((g * 1000).rounded())),\(Int((b * 1000).rounded()))/\(w3)")
+            }
         }
         // bars 16, 8, 6, 4, 3 dots wide: how far they swing between dark and bright
         var bars: [Int] = []
@@ -329,6 +336,7 @@ enum ChartMeter {
                 "R8T \(stock) g \(j(grain)) a \(j(Array(alike[3...8]))) b \(j(bars)) e \(j(mtf.map { Int(($0 * 100).rounded()) })) w \(Int((wid * 10).rounded())) n\(edges)",
                 "R8T \(stock) h \(j(halo))",
                 // one short line with what is compared most, so four films fit on the console at once
+                "S \(stock) skin \(skinGrey[0]) \(skinGrey[1]) | greys \(skinGrey[2]) \(skinGrey[3]) \(skinGrey[4])",
                 "S \(stock) r\(ref ? 1 : 0) t \(j(Array(tone[3...10]))) c \(Int((miss * 1000).rounded())) g \(j(Array(grain[3...10]))) a \(alike[6]) b \(j(Array(bars[0...3]))) e \(j(Array(mtf[0...3].map { Int(($0 * 100).rounded()) }))) h \(j(Array(halo[3...8])))"]
     }
 }

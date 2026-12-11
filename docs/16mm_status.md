@@ -122,3 +122,7 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   a jump over 1/3 stop darkens the film by 1.3x the jump at once (uEv, the stronger of this and the slow exposure, not
   both), letting go over ~0.3 s. First swings on the phone: +0.51 / +0.60 stop caught (darkened 0.31 / 0.51 with the
   first setting); strengthened. Pulkit to judge by eye.
+- (11:40) Magenta skin / pink shade (Pulkit, "in a lot of stocks"): the chart through all twelve 16mm films read greys
+  bluish (e.g. Verita 255-331,479,537 against 479,482,477) and skin with extra blue, the same on every film. Cause: the
+  16mm look's Warmth slider at -0.95 (the chart keeps 8mm/16mm sliders). Not the films. Self-test now prints the look's
+  sliders (LOOK line) and skin + dark greys against the reference (S <film> skin ... | greys ...).
