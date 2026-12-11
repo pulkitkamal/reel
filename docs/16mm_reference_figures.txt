@@ -26,3 +26,11 @@ PHONE8 card: centre 437 corners 302 (vignette off 486), flicker 31, wobble x 0.7
 
 Vision3 50D (added 11 Dec), 16mm reference: t 59 152 299 446 600 716 784 811 | g 108 184 228 242 224 169 102 71 | a 39 | b 71 43 37 22 | e 107 84 65 38
   phone, grain factor 1.44: t 62 161 307 455 607 722 789 815 | c 6 | g 101 187 215 248 232 168 106 76 | a 40 | b 66 46 39 36 | e 90 68 60 42
+
+35mm (21.95 mm frame) reference, real-film stocks on any camera but 8mm and 16mm (11 Dec):
+ 500T t 59 147 296 446 595 706 775 803 g 59 101 132 133 121 95 63 47 a 39 b 82 82 70 33 e 102 101 93 75
+ 200T g 56 92 115 117 109 85 55 40 | 250D g 58 100 134 134 120 97 64 48 | 50D g 53 86 107 114 105 79 48 35
+ Ektar g 42 79 118 117 103 75 45 32 | P400 g 47 90 115 115 107 79 47 32 | K64 g 34 52 64 68 70 66 53 46 b 76 62 50 22
+ phone (35mm camera, grain 1.42 x 0.467, share 0.12): 200T_B t 62 163 311 457 603 714 783 809 c 3 g 51 91 96 121 112 83 55 40 a 37 b 79 65 54 42 e 96 83 74 53
+   50D_B g 48 96 115 138 120 85 58 45 | V50D g 46 85 93 120 110 77 50 35 | 500T_B g 52 104 113 133 123 91 60 47
+ the 35mm camera itself ran at 112% busy with or without a real-film stock (its old glass); not from this change
