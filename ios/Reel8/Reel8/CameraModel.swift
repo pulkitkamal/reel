@@ -438,7 +438,7 @@ final class CameraModel: NSObject, ObservableObject,
     private var filmMode = 0
     /// (11 Dec 19:10, Pulkit: "not fixed" — fall back) films no longer hold the camera to their own light: Auto is the phone's
     /// own again. filmMode stays 0; only a light you choose holds the camera.
-    static let filmHold = false
+    static let filmHold = true        // (11 Dec 19:40, Pulkit: "build this fix in today's colour") back on
     private var mode: Int { wbMode != 0 ? wbMode : filmMode }
     private func filmLight() -> Int {
         guard let r = renderer, let a = Films.pairB[r.film.id] else { return 0 }

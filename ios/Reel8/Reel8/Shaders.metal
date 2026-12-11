@@ -453,9 +453,24 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
     if (full < 0.5) { y = (y - 16.0 / 255.0) / (219.0 / 255.0); c = c / (224.0 / 255.0); }     // video range; Safari on iPhone gets full range
     float3 rgb = float3(y + 1.5748 * c.y, y - 0.1873 * c.x - 0.4681 * c.y, y + 1.8556 * c.x);
     // (11 Dec) the light chosen, done here where the camera could not be locked to it: in light, then back to screen values
-    // (11 Dec 19:10, Pulkit: "not fixed" — fall back) the light's colour as it was this morning: each colour boosted, then
-    // cut at white. Today's two attempts (keep brightness, fade to white) washed the highlights out.
-    if (any(wbMul != float3(1.0))) { rgb = pow(clamp(pow(clamp(rgb, 0.0, 1.0), float3(2.2)) * wbMul, 0.0, 1.0), float3(1.0 / 2.2)); }
+    // (11 Dec 19:40, Pulkit: "build this fix in today's colour") the washed-out look was the lamp blob, so today's colour is back
+    // (11 Dec, Pulkit: "look at the blown out highlights" on Lamp, then "it's only happening on lamp white balance") the
+    // light's colour is done here on a picture that is already cut off at white, so a boosted colour had no room: a white
+    // desk went flat cyan. Now the brightness stays the camera's own (the colour shift moves no light up or down), and the
+    // brightest part fades back to the camera's white, as a print's brightest parts run to clean paper white.
+    if (any(wbMul != float3(1.0))) {
+        const float3 L = float3(0.2126, 0.7152, 0.0722);
+        float3 l = pow(clamp(rgb, 0.0, 1.0), float3(2.2));
+        float3 v = l * wbMul;
+        v *= dot(l, L) / max(dot(v, L), 1e-6);
+        // (11 Dec 19:05, Pulkit: "highlights are washing off") the fade to white began at 0.55, so every bright part lost
+        // the film's light colour and looked washed out. Now only what the camera itself cut off at white (the top tenth)
+        // fades to white; everything below keeps its colour.
+        v = mix(v, l, smoothstep(0.88, 1.0, max(l.r, max(l.g, l.b))));
+        float top = max(v.r, max(v.g, v.b));
+        if (top > 1.0) v /= top;
+        rgb = pow(clamp(v, 0.0, 1.0), float3(1.0 / 2.2));
+    }
     return float4(clamp(rgb, 0.0, 1.0), 1.0);
 }
 // The finished picture on the screen, fitted inside it.
