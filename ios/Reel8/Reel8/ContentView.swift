@@ -662,7 +662,7 @@ struct ContentView: View {
                     .overlay(alignment: .top) {
                         if !showMore && !developing {
                             // (8 Dec, Pulkit: "all" the QoL list) tap a number and it goes back to 0
-                            HStack {
+                            HStack(alignment: .firstTextBaseline) {      // (12 Dec, Pulkit: "is the c0 live text and e0 aligned well?") one text line
                                 cornerNumber(Self.contrastWord(look.contrast), on: look.contrast != 0, what: "Contrast") {
                                     look.contrast = 0
                                 }
@@ -911,7 +911,7 @@ struct ContentView: View {
     /// (8 Dec) one corner number: quiet white, a generous tap area; a tap sends it back to 0 with a notch
     private func cornerNumber(_ word: String, on: Bool, what: String, reset: @escaping () -> Void) -> some View {
         Text(word)
-            .font(R8.body.weight(.medium).monospacedDigit()).kerning(R8.bodyKern)
+            .font(.system(size: 10, weight: .semibold, design: .monospaced)).kerning(0.6)   // (12 Dec) the same type as the live numbers beside it, so the top row reads as one strip
             .foregroundStyle(.white.opacity(0.45))
             .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
             .contentTransition(.numericText())
