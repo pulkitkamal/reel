@@ -196,6 +196,11 @@ struct ContentView: View {
     /// that button is held
     @State private var developPhoto: UIImage? = nil
     @State private var showOriginal = false
+    /// (11 Dec, Pulkit: "all" the editing ideas; idea 2) the photo being developed, small, in each film of the row: made once
+    /// when the photo comes in, while a still of the picture covers the screen so the films flicking past are not seen
+    @State private var devThumbs: [String: UIImage] = [:]
+    @State private var devThumbsBusy = false
+    @State private var devFreeze: UIImage? = nil
     @State private var developSaving = false
     @State private var developRatio: CGFloat = 4.0 / 3.0
     @State private var showRecipes = false        // saved looks (4 Dec)
@@ -279,8 +284,8 @@ struct ContentView: View {
                                 // being developed gets the same card: any camera, its films, or a look
                                 // (8 Dec, "yes, let's do that too") Edit works on a photo being developed: the same panel
                                 if developing && easy && Self.oneMode && Self.pagedCard && showTweak { tweakPanel }
-                                else if developing && easy && Self.oneMode && Self.pagedCard { StackBreak { cardPager }; developRow }
-                                else if developing { filmRow; developHint; developRow }
+                                else if developing && easy && Self.oneMode && Self.pagedCard { StackBreak { cardPager }; devThumbRow; developRow }
+                                else if developing { filmRow; devThumbRow; developRow }   // (11 Dec) the hint line gave its place to your photo in each film
                                 else if easy && showTweak { tweakPanel }
                                 // (6 Dec, Pulkit: "easy mode and pro mode have crazy layout diff") one layout for both: the styles,
                                 // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
@@ -334,8 +339,8 @@ struct ContentView: View {
             if !on { focusOpen = false; focusManual = false; cam.setManualFocus(nil); screenLocked = false }
             if !recording { cam.reconfigure() }               // Steady follows the switch
         }
-        .onChange(of: camID) { _, _ in focusManual = false; developSaved = false }        // a new camera focuses by itself again
-        .onChange(of: developing) { _, d in developSaved = false; developSaving = false; showOriginal = false; if !d { FilmRenderer.chartClean = false; developPhoto = nil } }
+        .onChange(of: camID) { _, _ in focusManual = false; developSaved = false; if developing { makeDevThumbs() } }        // a new camera focuses by itself again
+        .onChange(of: developing) { _, d in developSaved = false; developSaving = false; showOriginal = false; if !d { FilmRenderer.chartClean = false; developPhoto = nil; devThumbs = [:]; devFreeze = nil } else { makeDevThumbs() } }
         .onChange(of: cam.front) { _, _ in focusManual = false }
         // (5 Dec, Pulkit: "go back by swiping... or the shots can open as a card") Shots is a card now: pull it down to close
         .sheet(isPresented: $showShots) {
@@ -343,8 +348,10 @@ struct ContentView: View {
                 // (4 Dec) bring in your own photo: it takes the camera's place, to be developed with any film and every slider
                 guard !recording, let r = cam.beginDevelop(photo) else { done(false); return }
                 developRatio = r
+                let again = developing
                 developPhoto = photo
                 developSaved = false
+                if again { makeDevThumbs() }       // another photo while one is open: its own small pictures
                 done(true)
                 showShots = false
                 withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { developing = true }
@@ -630,6 +637,11 @@ struct ContentView: View {
                     }
                     .overlay {
                         // (11 Dec) "Your photo" held: the photo as it came in, at the same place and shape
+                        if developing, !showOriginal, let f = devFreeze {
+                            // (11 Dec) while the small pictures are made, the picture holds still
+                            ZStack { Color.black; Image(uiImage: f).resizable().scaledToFit() }
+                                .frame(width: w, height: h).clipped().allowsHitTesting(false)
+                        }
                         if developing && showOriginal, let p = developPhoto {
                             ZStack { Color.black; Image(uiImage: p).resizable().scaledToFit() }
                                 .frame(width: w, height: h).clipped().allowsHitTesting(false)
@@ -2560,6 +2572,74 @@ struct ContentView: View {
 
     // MARK: - shots, shutter, flip
     // MARK: - developing a photo from the library (4 Dec)
+    /// (11 Dec, idea 2) your photo in each film of the row: tap one to put that film on. A grey shimmer stands in until it
+    /// is made (Pulkit: skeleton loading where it applies); the film in use has the orange rim and name, as the film row.
+    private var devThumbRow: some View {
+        let ids = visibleFilms
+        return ScrollViewReader { pr in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(ids, id: \.self) { i in
+                        let f = Films.all[i], on = i == filmIndex
+                        Button { pickDevFilm(i) } label: {
+                            VStack(spacing: 4) {
+                                ZStack {
+                                    if let t = devThumbs[f.id] { Image(uiImage: t).resizable().scaledToFill() } else { Skeleton() }
+                                }
+                                .frame(width: 52, height: 52)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? R8.accent : Color.white.opacity(0.08), lineWidth: on ? 2 : 1))
+                                Text(f.name).font(R8.small).foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
+                                    .lineLimit(1).frame(width: 64)
+                            }
+                        }
+                        .buttonStyle(.plain).id(i)
+                        .accessibilityLabel("\(f.name) on your photo")
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .onAppear { pr.scrollTo(filmIndex, anchor: .center) }
+            .onChange(of: filmIndex) { _, i in withAnimation(.easeOut(duration: 0.25)) { pr.scrollTo(i, anchor: .center) } }
+        }
+        .frame(height: 72)
+    }
+    /// the same as picking a film on the film row
+    private func pickDevFilm(_ i: Int) {
+        guard i != filmIndex else { return }
+        if let r = lookRecipeNow, Films.all.first(where: { $0.id == r.film })?.family == "bw", Films.all[i].family != "bw" {
+            say("\(lookNowName) stays black and white"); return
+        }
+        tick()
+        swapFilmLook(to: Films.all[i].id)
+        filmIndex = i; lutNow = ""; if lookRecipeNow == nil { recipeNow = "" }; noteGearChange()
+    }
+    /// each film of the row put on the photo for a moment and a small picture taken; the film in use goes back on after
+    private func makeDevThumbs() {
+        guard developing, !devThumbsBusy, let r = cam.renderer else { return }
+        devThumbsBusy = true; devThumbs = [:]
+        let ids = visibleFilms
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 500_000_000)          // the photo has come in and settled
+            devFreeze = await r.grab()
+            let keep = r.film
+            for i in ids {
+                guard developing else { break }
+                r.film = Films.all[i]
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                if let g = await r.grab() { devThumbs[Films.all[i].id] = Self.smallPicture(g) }
+            }
+            r.film = keep; push()
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            devFreeze = nil; devThumbsBusy = false
+        }
+    }
+    static func smallPicture(_ im: UIImage) -> UIImage {
+        let k = 120 / max(1, min(im.size.width, im.size.height))
+        let sz = CGSize(width: (im.size.width * k).rounded(), height: (im.size.height * k).rounded())
+        return UIGraphicsImageRenderer(size: sz).image { _ in im.draw(in: CGRect(origin: .zero, size: sz)) }
+    }
     private var developHint: some View {
         Text("Swipe for another film. Sliders to edit. Tick to save.")
             .font(.footnote).foregroundStyle(R8.text.opacity(0.55))
