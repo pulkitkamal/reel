@@ -267,7 +267,7 @@ struct ContentView: View {
                 // filter rows closer to the shutter") the numbers, the cameras, the films and the shutter sit closer together;
                 // the room saved (about 37 points) goes to the picture
                 // (12 Dec, Pulkit: "move the text on screen ... on the right side of the viewfinder vertically", "turned sideways but on
-                // the viewfinder") the live numbers now run down the picture's right edge (sideReadout); this row is gone
+                // the viewfinder") the live numbers now sit on the picture's top row between C and E; this row is gone
                 Group {
                     if showMore {
                         // settings take the place of the buttons; the picture moves up and stays whole (3 Dec, Pulkit's idea)
@@ -666,7 +666,14 @@ struct ContentView: View {
                                 cornerNumber(Self.contrastWord(look.contrast), on: look.contrast != 0, what: "Contrast") {
                                     look.contrast = 0
                                 }
-                                Spacer()
+                                // (12 Dec, Pulkit: "put the live numbers in between c0 and e0") the live numbers on the top row of
+                                // the picture, between the two corner numbers
+                                if readoutOn && !showMore && !developing && !devSession {
+                                    readoutNumbers(pad: 4).shadow(color: .black.opacity(0.5), radius: 3, y: 1)
+                                        .frame(maxWidth: .infinity).allowsHitTesting(false).transition(.opacity)
+                                } else {
+                                    Spacer()
+                                }
                                 if devSession {                               // (8 Dec) so it is never left on by accident
                                     Text(devRunning ? "Dev session running" : "Dev session").font(R8.small.weight(.semibold))
                                         .foregroundStyle(R8.accent).padding(.top, 12).allowsHitTesting(false)
@@ -735,9 +742,6 @@ struct ContentView: View {
                             .transition(.opacity)
                             .accessibilityElement(children: .combine)
                         }
-                    }
-                    .overlay(alignment: .trailing) {                     // (12 Dec, Pulkit) the live numbers, turned sideways on the right edge
-                        if readoutOn && !showMore && !developing { sideReadout.transition(.opacity) }
                     }
                     .overlay { pictureHelpers }                          // (7 Dec, quality of life) grid, level, the timer's count
                     .overlay {                                           // (7 Dec, creative director) a new look says its name, like a title card
@@ -1965,23 +1969,6 @@ struct ContentView: View {
             .accessibilityLabel("\(film.name), \(camera.name)")
     }
     /// frames a second, ISO, shutter, colour of the light, exposure: read once a second, spread across the picture's width
-    /// (12 Dec, Pulkit's white block: a thin strip down the right of the picture) the same numbers as the row that sat under
-    /// the picture, as one line turned to read top to bottom, over the middle seven tenths of the picture's height
-    private var sideReadout: some View {
-        GeometryReader { g in
-            // (12 Dec, Pulkit: "live numbers should be better aligned") lined up under the E number: its outer edge on the
-            // E's right edge (18 in from the picture's side), from just below the E to just above the zoom
-            let top: CGFloat = 50, bottom: CGFloat = 68
-            let len = max(80, g.size.height - top - bottom)
-            readoutNumbers(pad: 0)
-                .frame(width: len, height: 14)
-                .rotationEffect(.degrees(90))
-                .frame(width: 14, height: len)
-                .shadow(color: .black.opacity(0.6), radius: 2)
-                .position(x: g.size.width - 18 - 7, y: top + len / 2)
-        }
-        .allowsHitTesting(false)
-    }
     private func readoutNumbers(pad: CGFloat) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let r = cam.readout
