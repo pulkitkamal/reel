@@ -202,3 +202,9 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   brightness is taken from a ~12-dot patch before the shadow lift (Shaders.metal web_ingest, darkSmooth).
 - Phone check (HDR, 500T B, view's darkest tenth at 2,2,3): patch-to-patch "dark blotch" 1.87 off / 1.88 and 2.12 on:
   no measurable change in that view (carpet probably not in it). Not proven; needs Pulkit's eye on the carpet.
+
+## 11 Dec, 16:20 — Lamp highlights, second fix (Pulkit: "it's only happening on lamp white balance"; HDR on/off is not a workaround)
+- The app-made light colour now keeps the camera's brightness and fades back to the camera's white in the brightest part
+  (as a print's brightest parts run to paper white). Shaders.metal web_ingest, plain picture.
+- Phone, plain picture, desk view (gains 0.54/1/1.85): 500T B Lamp top tenth 213,211,199 (white), nothing over 215.
+  500T (A) Lamp 164,214,223 against Auto 157,201,221: same as Auto (that cyan top is the A look's own).

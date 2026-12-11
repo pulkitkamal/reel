@@ -453,13 +453,18 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
     if (full < 0.5) { y = (y - 16.0 / 255.0) / (219.0 / 255.0); c = c / (224.0 / 255.0); }     // video range; Safari on iPhone gets full range
     float3 rgb = float3(y + 1.5748 * c.y, y - 0.1873 * c.x - 0.4681 * c.y, y + 1.8556 * c.x);
     // (11 Dec) the light chosen, done here where the camera could not be locked to it: in light, then back to screen values
-    // (11 Dec, Pulkit: "look at the blown out highlights" on Lamp) each colour used to be cut at white after its boost, so a
-    // white ceiling with blue doubled went flat cyan. Now the colour is kept whole and only the brightest part eases into
-    // white (as a film's shoulder does): the boosted colour's top bends from 0.8 toward 1.
+    // (11 Dec, Pulkit: "look at the blown out highlights" on Lamp, then "it's only happening on lamp white balance") the
+    // light's colour is done here on a picture that is already cut off at white, so a boosted colour had no room: a white
+    // desk went flat cyan. Now the brightness stays the camera's own (the colour shift moves no light up or down), and the
+    // brightest part fades back to the camera's white, as a print's brightest parts run to clean paper white.
     if (any(wbMul != float3(1.0))) {
-        float3 v = pow(clamp(rgb, 0.0, 1.0), float3(2.2)) * wbMul;
+        const float3 L = float3(0.2126, 0.7152, 0.0722);
+        float3 l = pow(clamp(rgb, 0.0, 1.0), float3(2.2));
+        float3 v = l * wbMul;
+        v *= dot(l, L) / max(dot(v, L), 1e-6);
+        v = mix(v, l, smoothstep(0.55, 1.0, max(l.r, max(l.g, l.b))));
         float top = max(v.r, max(v.g, v.b));
-        if (top > 0.8) v *= (0.8 + 0.2 * (1.0 - exp(-(top - 0.8) / 0.2))) / top;
+        if (top > 1.0) v /= top;
         rgb = pow(clamp(v, 0.0, 1.0), float3(1.0 / 2.2));
     }
     return float4(clamp(rgb, 0.0, 1.0), 1.0);
