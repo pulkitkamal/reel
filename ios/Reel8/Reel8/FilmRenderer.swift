@@ -95,6 +95,8 @@ final class FilmRenderer {
     /// daylight-on-lamp-film colour is then already in the picture and is not laid on again
     static var filmLightOn = false
     static var testNoDarkSmooth = false
+    static var testNight = false
+    static var lampMax: Float = 1             // (11 Dec) how much brighter than white a lamp in a dark room is taken to be (was 16; 2.5 still left a flat white band on his tube-light frame, 1 matched his iPhone)
     /// (11 Dec) lamp-balanced (tungsten) films: 3200 K. Daylight (5500 K) on them without the 85 filter, as camera colour:
     /// worked out from the two lights' colours (CIE daylight and a 3200 K lamp) in the camera's colours, green held
     static let tungsten: Set<String> = ["500T", "200T", "NEON"]
@@ -850,12 +852,16 @@ final class FilmRenderer {
             let d2: Float = 2.2 * wide / 1.69 / 1152, d3: Float = 3.93 * wide / 1.69 / 1152, d4: Float = 12.2 * wide / 1.69 / 1152
             let lo16: Float = log2(0.4), hi16: Float = log2(6.0)
             let tn: Float = max(0, min(1, (Float(filmLog) - lo16) / (hi16 - lo16)))
-            let dayNow: Float = filmLog == 0 ? 1 : 1 - tn * tn * (3 - 2 * tn)
+            let dayNow: Float = Self.testNight ? 0 : filmLog == 0 ? 1 : 1 - tn * tn * (3 - 2 * tn)   // (11 Dec) testNight: the self-test's dark room
             // (11 Dec, Pulkit's daytime clips: hazy skies came out as a flat pale sheet, "highlights wash off", which they did
             // not the night before) by day the whole near-white sky was taken as a light 4 times white and spread, and then
             // burned to the film's top. By day nothing is guessed now (1 times: a sky keeps its tone); in a dark room a spot
             // at the top is still a lamp, up to 16 times. Try 3 of 3.
-            let lightTimes: Float = pow(16, 1 - dayNow)
+            // (11 Dec 19:25, Pulkit's floor lamp in a dark room: a huge flat white blob with a wide glow, on 8mm, 16mm and 35mm;
+            // his iPhone's own video shows a plain tube light) a lamp was taken as 16 times white and spread: far more than
+            // the film shows. Now nothing is guessed (lampMax 1) on every camera: worked on a frame of his own iPhone video, 1 time
+            // matched his iPhone's tube light, 2.5 still left a flat white band on the wall.
+            let lightTimes: Float = pow(Self.lampMax, 1 - dayNow)
             let over: Float = Self.chartClean ? Self.chartGlow : lightTimes - 1
             gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(hdrIn && !Self.chartClean ? -1 : over)]); gpu.draw(SA)
             blur(SA, SB, [d2, 0]); blur(SB, SA, [0, d2 * asp])            // SA: the light spread 2.2 dots

@@ -1199,6 +1199,37 @@ struct ContentView: View {
                 let live = film.hasSuffix("@live") || film.contains("@hdr") || film.contains("@wb") || film.hasSuffix("@split") || film.contains("@blur"), fid = film.components(separatedBy: "@")[0]
                 if let i = Films.index(of: fid) { filmIndex = i }
                 await wait(1.0)
+                // (11 Dec, Pulkit away from home: "you render it there in the footage and check") "@photo": a frame of his own
+                // iPhone video (a tube light on a wall, test_lamp.jpg) is developed as if in a dark room, and the share of
+                // the picture blown to white is counted; "@lamp16" for the old lamp strength
+                if film.contains("@photo") {
+                    guard let url = Bundle.main.url(forResource: "test_lamp", withExtension: "jpg"), let im = UIImage(contentsOfFile: url.path),
+                          let r = cam.beginDevelop(im) else { print("PHOTO \(film): could not open"); continue }
+                    developRatio = r
+                    FilmRenderer.testNight = true; FilmRenderer.testNoAE = true
+                    if film.contains("@lamp16") { FilmRenderer.lampMax = 16 }
+                    await wait(2.5)
+                    var line = "PHOTO \(c) \(film): no picture"
+                    if let g = await cam.renderer?.grab(), let cg = g.cgImage {
+                        let W = 180, H = 320
+                        var buf = [UInt8](repeating: 0, count: W * H * 4)
+                        if let ctx = CGContext(data: &buf, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+                            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: W, height: H))
+                            var b235 = 0, b200 = 0, top = 0.0, nTop = 0
+                            for y in 0..<H { for x in 0..<W {
+                                let o = (y * W + x) * 4, l = (Int(buf[o]) * 2126 + Int(buf[o + 1]) * 7152 + Int(buf[o + 2]) * 722) / 10000
+                                if l > 235 { b235 += 1 }; if l > 200 { b200 += 1 }
+                                if y < H / 3 { top += Double(l); nTop += 1 }      // CGContext rows start at the bottom: this is the lower part
+                            } }
+                            line = String(format: "PHOTO %@ %@: blown (over 235) %.1f%%  bright (over 200) %.1f%%  lower third mean %.0f   [photo itself: 10.0%% / 23.4%%]",
+                                          c, film, Double(b235) / Double(W * H) * 100, Double(b200) / Double(W * H) * 100, top / Double(max(1, nTop)))
+                        }
+                    }
+                    liveLines.append(line); print(line)
+                    FilmRenderer.testNight = false; FilmRenderer.testNoAE = false; FilmRenderer.lampMax = 1
+                    cam.endDevelop()
+                    continue
+                }
                 if live {
                     let wasHDR = hdrPicture
                     FilmRenderer.chartClean = false
@@ -1213,6 +1244,8 @@ struct ContentView: View {
                     if film.hasSuffix("@split") { look.lab.shHue = 0; look.lab.shAmt = 0.8; look.lab.liHue = -0.6; look.lab.liAmt = 0.8 }
                     if film.contains("@no85") { look.lab.no85 = true } else if film.contains("@w85") { look.lab.no85 = false }   // (11 Dec) a lamp film without / with the 85 filter
                     FilmRenderer.testNoDarkSmooth = film.contains("@nosm")    // (11 Dec) HDR dark smoothing off, to compare
+                    if film.contains("@lamp16") { FilmRenderer.lampMax = 16 }        // (11 Dec) the old lamp, to compare
+                    defer { FilmRenderer.lampMax = 1 }
                     defer { FilmRenderer.testNoDarkSmooth = false }
                     defer { look = wasLook }
                     // (11 Dec) "@blur0" / "@blur1": while Pulkit pans the phone, how much fine detail is left, blur off and on
