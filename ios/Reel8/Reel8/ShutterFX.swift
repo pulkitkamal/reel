@@ -258,8 +258,12 @@ struct OrbPalette: Equatable {
         }
         return ok ? buf : nil
     }
-    private static func through(_ px: [UInt8], _ c: SIMD3<Double>, dim: Double) -> SIMD3<Double> {
-        let u = (c * dim).clamped(lowerBound: zero, upperBound: one)
+    private static func through(_ px: [UInt8], _ c: SIMD3<Double>, dim: Double, real: Bool = false) -> SIMD3<Double> {
+        var u = (c * dim).clamped(lowerBound: zero, upperBound: one)
+        if real {       // (11 Dec) a real-film table is laid out by light, not by screen value: place u stands for light 2 x u^2.2
+            func place(_ v: Double) -> Double { let l = v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4); return pow(min(1, l / 2), 1 / 2.2) }
+            u = SIMD3<Double>(place(c.x), place(c.y), place(c.z))
+        }
         let r = Int((u.x * 32).rounded()), g = Int((u.y * 32).rounded()), b = Int((u.z * 32).rounded())
         let o = (g * 1089 + r + 33 * b) * 4
         guard o + 2 < px.count else { return c }
@@ -267,11 +271,11 @@ struct OrbPalette: Equatable {
     }
     /// what the table makes of a colour, brought back to the colour's own brightness and with the film's lean made
     /// stronger, so two films that differ a little on a photo differ plainly on a button this small
-    private static func lean(_ px: [UInt8], _ c: SIMD3<Double>, dim: Double) -> SIMD3<Double> {
-        var m = through(px, c, dim: dim)
+    private static func lean(_ px: [UInt8], _ c: SIMD3<Double>, dim: Double, real: Bool = false) -> SIMD3<Double> {
+        var m = through(px, c, dim: dim, real: real)
         let lm = max(0.02, luma(m)), lc = luma(c)
         m = m * (lc / lm)
-        let neutral = through(px, SIMD3<Double>(repeating: lc), dim: dim)
+        let neutral = through(px, SIMD3<Double>(repeating: lc), dim: dim, real: real)
         let tint = neutral * (lc / max(0.02, luma(neutral))) - SIMD3<Double>(repeating: lc)      // what the film does to grey
         return (c + (m - c) * 2.0 + tint * 1.5).clamped(lowerBound: zero, upperBound: one)
     }
@@ -286,9 +290,11 @@ struct OrbPalette: Equatable {
             p = plain.each { tone * luma($0) }
             p.base = SIMD3<Double>(repeating: 0.05)
         } else {
-            let key: String? = FilmRenderer.measured[stockID] ?? ((st?.sf ?? false) ? (st?.lut ?? stockID) : nil)
+            // (11 Dec, Pulkit: "thumbnail fix") a real-film stock (a B film, noon) shows its own real-film colour, not its A's
+            let real = Films.pairB[stockID] != nil
+            let key: String? = real ? "r16_" + FilmRenderer.r16Name(stockID) : FilmRenderer.measured[stockID] ?? ((st?.sf ?? false) ? (st?.lut ?? stockID) : nil)
             if let key, let url = Bundle.main.url(forResource: "sf_" + key, withExtension: "png"), let px = dots(url) {
-                p = plain.each { lean(px, $0, dim: 0.854) }
+                p = plain.each { lean(px, $0, dim: 0.854, real: real) }
             }
         }
         cache[id] = p

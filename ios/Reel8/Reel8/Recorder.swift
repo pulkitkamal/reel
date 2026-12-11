@@ -84,6 +84,9 @@ final class Recorder {
             AVSampleRateKey: 44_100, AVEncoderBitRateKey: 128_000,
         ])
         a.expectsMediaDataInRealTime = true
+        // (11 Dec, audit; Pulkit: "turn on crash safe recording") the movie is written in pieces of a second each, so a clip cut
+        // off by a crash or a dead battery still plays up to its last second. Before, such a clip could not be opened at all.
+        w.movieFragmentInterval = CMTime(value: 1, timescale: 1)
         guard w.canAdd(v) else { return false }
         w.add(v); if w.canAdd(a) { w.add(a) }
         guard w.startWriting() else { return false }
