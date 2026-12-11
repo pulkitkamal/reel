@@ -220,6 +220,9 @@ final class FilmRenderer {
     }
     private func settings() -> S {
         var lk = look; let fm = film
+        // (11 Dec) the self-test's chart on a camera that keeps the user's own settings (35mm and the rest) reads the film
+        // with every slider at rest; 8mm and 16mm are left as they were measured
+        if Self.chartClean, !["super8", "16mm"].contains(UserDefaults.standard.string(forKey: "cam") ?? "") { lk = Look() }
         let warm = lk.filter                 // the Warmth slider by itself, before the film's own warmth is added
         // (8 Dec) the film's own colour sits under the sliders (PhoneFilms.ownColour), so it stays when you hold for "before"
         let oc: [String: Int] = Self.chartClean ? [:] : (PhoneFilms.ownColour[fm.id] ?? [:])   // (10 Dec) the self-test's chart reads the film without the colour laid on it by hand (mina)
