@@ -79,6 +79,10 @@ final class FilmRenderer {
     static var recSmall = true
     private var recSmallNow = false, recWas = false
     static var rawProbe = false, lastRaw = ""
+    /// (11 Dec, Pulkit: "auto-match") the HDR picture's exposure match: share of it above white, and the eased gain
+    private var hdrShareN = 0
+    private var hdrGainStops: Float = 0
+    static var lastHdrMatch = ""
     private var probeN = 0
     static var lastSpeed = ""                         // (10 Dec) the newest speed reading, for the self-test
     static var testOff = ""                           // (10 Dec) self-test: letters of things held off (v corners, d mist, b bloom, m dust, w wobble, s the 16mm light pass)
@@ -423,6 +427,29 @@ final class FilmRenderer {
         // (11 Dec) 3: the HDR picture for a real-film stock, its light above white kept whole (Shaders.metal)
         var full: Float = ten ? (ref16On ? 3 : 2) : (pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ? 1 : 0)
         hdrIn = full > 2.5
+        // (11 Dec) how much of the HDR picture is above white, read every 8th picture from a sparse grid of the brightness
+        // plane (white is code 699 of the 10-bit HLG picture after the 0.234 scale). The plain picture darkens the frame the
+        // more of it is bright; measured: 4% above white needs +0.2 stop, 9% -0.74, 22% -0.9 (dim room, lamp, window). The
+        // gain eases toward its aim over about a second, so it never jumps.
+        if hdrIn, !Self.chartClean {
+            hdrShareN += 1
+            if hdrShareN % 8 == 1, CVPixelBufferLockBaseAddress(pb, .readOnly) == kCVReturnSuccess {
+                if let base = CVPixelBufferGetBaseAddressOfPlane(pb, 0) {
+                    let w = CVPixelBufferGetWidthOfPlane(pb, 0), h = CVPixelBufferGetHeightOfPlane(pb, 0), bpr = CVPixelBufferGetBytesPerRowOfPlane(pb, 0)
+                    var n = 0, over = 0
+                    for y in stride(from: 4, to: h, by: 16) {
+                        let row = base.advanced(by: y * bpr).assumingMemoryBound(to: UInt16.self)
+                        for x in stride(from: 4, to: w, by: 16) { n += 1; if Int(row[x]) >> 6 > 699 { over += 1 } }
+                    }
+                    let share = n > 0 ? Float(over) / Float(n) : 0
+                    let t = max(0, min(1, (share - 0.04) / 0.06)), aim = 0.2 - 1.1 * t * t * (3 - 2 * t)
+                    hdrGainStops += (aim - hdrGainStops) * 0.25
+                    Self.lastHdrMatch = String(format: "above white %.1f%%  aim %+.2f  now %+.2f stop", share * 100, aim, hdrGainStops)
+                }
+                CVPixelBufferUnlockBaseAddress(pb, .readOnly)
+            }
+        }
+        var hdrGain: Float = (hdrIn && !Self.chartClean) ? exp2(hdrGainStops) : 1
         // (11 Dec, Pulkit's HDR photos: shadows crushed to black with red patches) what the 10-bit picture really holds at
         // its dark end, read once every 48 pictures for the self-test: the brightness plane's lowest, 1%, middle and top values
         if Self.rawProbe, CVPixelBufferGetPlaneCount(pb) >= 2 { probeN += 1; if probeN % 24 == 1 {
@@ -495,7 +522,7 @@ final class FilmRenderer {
             guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return false }
             enc.setRenderPipelineState(ingestPSO)
             var flip: Float = -1; enc.setVertexBytes(&flip, length: 4, index: 0)
-            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0)
+            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); enc.endEncoding()
             srcAspect = Float(srcW) / Float(srcH)
             return true

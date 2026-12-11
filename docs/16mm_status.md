@@ -72,3 +72,6 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 - Brightness, HDR 2 under against plain (middle of 255): dim room 86 vs 91, lamp in view 106 vs 84, daylight window 121 vs
   91 (old balcony 58 vs 68). With a bright light or window in view the plain picture darkens the whole frame; the fixed
   hdrToPlain curve does not, so HDR runs up to 3/4 stop brighter there. Blown share: lamp 20 vs 56, window 24 vs 30 per 1000.
+- (later, 11 Dec) Auto-match: FilmRenderer reads the share of the HDR picture above white (code 699) every 8th picture and
+  eases a gain toward +0.2 stop at 4% or less, -0.9 stop at 10% or more (Shaders.metal hdrGain). Window: HDR 90 vs plain 93
+  (was 121 vs 91), blown 0 vs 31 per 1000. Lamp (second view, 5.9% above white): 106 vs 106. Dim room not re-run.

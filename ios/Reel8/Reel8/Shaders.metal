@@ -329,7 +329,7 @@ vertex WebV web_vs(uint vid [[vertex_id]], constant float &flip [[buffer(0)]]) {
     WebV o; o.vUv = a * 0.5 + 0.5; o.pos = float4(a.x, a.y * flip, 0.0, 1.0); return o;
 }
 // The camera picture as a browser hands it to WebGL: plain 8-bit RGB (BT.709, video range), top of the picture at vUv.y = 1.
-fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]], constant float &full [[buffer(0)]]) {
+fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]], constant float &full [[buffer(0)]], constant float &hdrGain [[buffer(1)]]) {
     constexpr sampler s(address::clamp_to_edge, filter::linear);
     float2 q = float2(in.vUv.x, 1.0 - in.vUv.y);
     float y = yTex.sample(s, q).r;
@@ -401,6 +401,10 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
             // the HDR picture keeps it all. So does this now: in the shade a third of the colour goes, none from mid-grey up.
             float Yc = dot(Lc, float3(0.2126, 0.7152, 0.0722));
             Lc = max(float3(Yc) + (Lc - float3(Yc)) * mix(0.65, 1.0, smoothstep(0.01, 0.15, Yc)), float3(0.0));
+            // (11 Dec, Pulkit: "auto-match") with a bright window or lamp in view the plain picture darkens the whole frame,
+            // the fixed curve did not: HDR ran up to 3/4 stop brighter (window 121 vs 91, lamp 106 vs 84; dim room 86 vs 91).
+            // The app reads how much of the HDR picture is above white and eases this exposure to match (FilmRenderer).
+            Lc *= hdrGain;
             lin = min(Lc + float3(0.0025), float3(4.3));
             float3 gy3 = pow(lin, float3(1.0 / 2.2));
             float3 gv3 = select(0.5 + 0.48 * log(1.0 + 4.0 * (gy3 - 0.5)) / log(1.0 + 4.0 * 1.44), gy3, gy3 < float3(0.5));

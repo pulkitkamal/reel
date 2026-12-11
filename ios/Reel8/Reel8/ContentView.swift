@@ -1188,7 +1188,7 @@ struct ContentView: View {
                     FilmRenderer.lastRaw = ""; FilmRenderer.rawProbe = true
                     await wait(12)
                     let r0 = cam.readout
-                    if !FilmRenderer.lastRaw.isEmpty { liveLines.append("RAW \(film) space \(CameraModel.lastSpace) iso \(r0?.iso ?? 0) 1/\(r0.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) \(FilmRenderer.lastRaw)"); print(liveLines.last!) }
+                    if !FilmRenderer.lastRaw.isEmpty { liveLines.append("RAW \(film) match \(FilmRenderer.lastHdrMatch) space \(CameraModel.lastSpace) iso \(r0?.iso ?? 0) 1/\(r0.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) \(FilmRenderer.lastRaw)"); print(liveLines.last!) }
                     FilmRenderer.rawProbe = false
                     if let g = await cam.renderer?.grab() {
                         got.append((c + " " + film, g))
