@@ -1189,14 +1189,14 @@ final class FilmRenderer {
         // (11 Dec, Pulkit: "on 16mm vision3 250d halation isn't turning on") on the real-film tables the Halation slider was
         // cut off here, so it did nothing. The tables' own soft glow stays as it is; the slider now adds the red edge (the
         // one Pulkit picked, "E") on top, from nothing at 0. By day it is the halation's own daylight strength, as on any film.
-        U["uHal"] = .f(st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))
+        U["uHal"] = .f(ref16On && (ref8On || ref35On) ? 0 : st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))   // (11 Dec 19:15, Pulkit: 8mm highlights "blow to flat white", "colour drains") the slider glow is for 16mm; real films on 8mm and 35mm have none, as before
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
         U["uLift"] = .f(ref16On ? 0 : st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
         U["uBw"] = .f(st.bw)
         // (11 Dec, Pulkit: "8mm - okay to all": frame flicker) a Super 8 camera's motor is not crystal-held, so each frame's
         // exposure differs a little: on 8mm each frame now varies by up to about 4% (was 1.5%, measured at 0.012 of a stop,
         // too steady to see). The Flicker slider still scales it; other cameras are as they were.
-        let perFrame: Float = (UserDefaults.standard.string(forKey: "cam") ?? "") == "super8" ? 0.08 : 0.03
+        let perFrame: Float = 0.03   // (11 Dec 19:15, Pulkit: 8mm bright parts "pulse or flicker") back to 0.03 on 8mm too
         U["uFlicker"] = .f(1 + ((R() - 0.5) * perFrame + dyn.breath) * s.breathAmt)
         // the film frame sits a hair differently on each frame, as film does in its gate; still while the wobble is right down
         let shake: Float = lb.border && s.weaveAmt > 0 ? 0.0012 : 0
