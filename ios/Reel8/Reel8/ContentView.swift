@@ -1169,9 +1169,32 @@ struct ContentView: View {
             for (c, film) in ChartMeter.showList {
                 if camID != c { setCamera(Cameras.named(c)); await wait(1.8) }
                 let wasFilm = filmIndex
-                if let i = Films.index(of: film) { filmIndex = i }
+                // (11 Dec) "500T@live" / "500T@hdr": not the chart but what the camera sees now, plain and with the HDR picture
+                let live = film.hasSuffix("@live") || film.hasSuffix("@hdr"), fid = film.components(separatedBy: "@")[0]
+                if let i = Films.index(of: fid) { filmIndex = i }
                 await wait(1.0)
-                if cam.beginDevelop(chart) != nil {
+                if live {
+                    let wasHDR = hdrPicture
+                    FilmRenderer.chartClean = false
+                    hdrPicture = film.hasSuffix("@hdr"); cam.reconfigure()
+                    await wait(5)
+                    if let g = await cam.renderer?.grab() {
+                        got.append((c + " " + film, g))
+                        if let px = ChartMeter.pixels(g) {
+                            var ls: [Int] = []; ls.reserveCapacity(1152 * 1536 / 16)
+                            var mx = 0
+                            for y in stride(from: 0, to: 1536, by: 4) { for x in stride(from: 0, to: 1152, by: 4) {
+                                let o = (y * 1152 + x) * 4, l = (Int(px[o]) * 2126 + Int(px[o + 1]) * 7152 + Int(px[o + 2]) * 722) / 10000
+                                ls.append(l); mx = max(mx, max(Int(px[o]), max(Int(px[o + 1]), Int(px[o + 2]))))
+                            } }
+                            ls.sort()
+                            let r = cam.readout
+                            print("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000")
+                        }
+                    }
+                    hdrPicture = wasHDR; cam.reconfigure(); await wait(1.5)
+                    FilmRenderer.chartClean = true
+                } else if cam.beginDevelop(chart) != nil {
                     await wait(4)
                     if let g = await cam.renderer?.grab() { got.append((c + " " + film, g)) }
                     cam.endDevelop()
@@ -1183,7 +1206,7 @@ struct ContentView: View {
             if camID != wasCam.id { setCamera(wasCam) }
             for round in 0..<2 { for (c, g) in got {
                 testShown = g
-                for _ in 0..<12 { print("SHOW \(c) round \(round) size \(g.cgImage?.width ?? 0)x\(g.cgImage?.height ?? 0)"); await wait(5) }
+                for _ in 0..<9 { print("SHOW \(c) round \(round) size \(g.cgImage?.width ?? 0)x\(g.cgImage?.height ?? 0)"); await wait(5) }
             } }
             testShown = nil; testing = false; FilmRenderer.quietLog = false
             print("SHOW over")

@@ -404,7 +404,11 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     // (10 Dec, 16mm step 7: deepest shadows) screen values turn into light by the screen standard's own curve, which is
     // straight near black, not by a plain 2.2 power, which gives a 0.18 grey a sixth less light and near-black a third
     // of it. The chart read 0.041 where the reference has 0.059. Only where a reference table is in use (uLab5.w = 3).
-    if (v_179.uLab5.w > 2.5) { c = mix(c / 12.92, pow((c + float3(0.055)) / 1.055, float3(2.4)), step(float3(0.04045), c)); }
+    // (11 Dec) uLab5.w's part after the point: .5 the self-test chart, .25 the HDR picture packed for real film (unpacked here:
+    // plain up to half, the top half holds the light up to 4.3 times white)
+    float hdrF = (v_179.uLab5.w > 2.5 && fract(v_179.uLab5.w) > 0.2 && fract(v_179.uLab5.w) < 0.3) ? 1.0 : 0.0;
+    if (hdrF > 0.5) { float3 gyU = mix(c, float3(0.5) + (exp((c - float3(0.5)) * 3.98125) - float3(1.0)) * 0.25, step(float3(0.5), c)); c = pow(fast::max(gyU, float3(0.0)), float3(2.2)); }
+    else if (v_179.uLab5.w > 2.5) { c = mix(c / 12.92, pow((c + float3(0.055)) / 1.055, float3(2.4)), step(float3(0.04045), c)); }
     else { c = pow(c, float3(2.2000000476837158203125)); }
     // (7 Dec, Pulkit's night clip: street lights came out grey and sandy) how bright the camera saw this spot, before any
     // look: near the camera's own ceiling it is a light source, which on film burns through to clean white
@@ -501,7 +505,16 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         float3 param_11 = pow(fast::clamp(cl, float3(0.0), float3(1.0)), float3(0.4545454680919647216796875));
         // (10 Dec, 16mm step 4) uLab5.w = 3: a reference table. Its scale runs to twice white, and it holds the finished
         // picture, so it is read at the picture's own exposure and nothing is added to it.
-        if (v_179.uLab5.w > 2.5) { param_11 = pow(fast::clamp(cl * 0.70710678, float3(0.0), float3(1.0)), float3(0.4545454680919647216796875)); }
+        // (11 Dec) the tables now reach 8 times white; they stopped at twice white. Place u: up to 0.875 it stands for light
+        // 2 x (u / 0.875)^2.2, as before but in seven eighths of the table; the last eighth doubles the light twice more.
+        // The plain camera picture stops at white, so a spot at its very top is a light of unknown strength: it is read as
+        // up to 4 times as bright, which is where real film puts a lamp (warm, with tone), not at the flat white of
+        // something merely white. The HDR picture carries the real light, and the chart is read as it is: neither is touched.
+        if (v_179.uLab5.w > 2.5) {
+            float up = (fract(v_179.uLab5.w) > 0.2) ? 0.0 : 3.0 * smoothstep(0.9, 1.0, srcL);
+            float3 lt = fast::clamp(cl * (1.41421356 * (1.0 + up)), float3(0.0), float3(8.0));
+            param_11 = mix(0.875 * pow(lt * 0.5, float3(0.45454547)), float3(0.875) + 0.0625 * log2(fast::max(lt, float3(2.0)) * 0.5), step(float3(2.0), lt));
+        }
         float3 _1131 = lut3(param_11, uLut, uLutSmplr);
         // (3 Dec) the tables stop near 80% grey: let the brightest parts reach close to white. (7 Dec) on brightness, all colours
         // together: done colour by colour it pushed red past white first and turned bright skies and lamps orange
@@ -597,14 +610,9 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         // off, so the chart reads the film alone.
         if (v_179.uLab5.w > 2.5) { hot = (fract(v_179.uLab5.w) > 0.25) ? 0.0 : (smoothstep(0.5, 1.0, srcL) * 0.85); }
         float3 burn = mix(float3(1.0, 0.995, 0.985), float3(1.0), float3(v_179.uBw));   // (7 Dec) clean white
-        // (11 Dec, Pulkit's lamp clip: "look at the highlights" - "yes") on a real-film table a blown light no longer goes to
-        // pure white, which film never reaches: it goes to that film's own brightest (the top of its table, about 0.9, with
-        // the colour the film and its print give it), and the rise starts a little later so more of the lamp keeps its tone
-        if (v_179.uLab5.w > 2.5 && v_179.uLutOn > 0.5) {
-            float3 topIn = float3(1.0);
-            burn = lut3(topIn, uLut, uLutSmplr);
-            hot = (fract(v_179.uLab5.w) > 0.25) ? 0.0 : smoothstep(0.6, 1.0, srcL);
-        }
+        // (11 Dec) on a real-film table there is no burn at all: the table itself now holds what the film does with a light
+        // (see where the table is read)
+        if (v_179.uLab5.w > 2.5) { hot = 0.0; }
         g = mix(g, fast::max(g, burn), float3(hot));
         le = dot(g, float3(0.299, 0.587, 0.114));
     }

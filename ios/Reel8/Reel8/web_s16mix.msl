@@ -30,7 +30,16 @@ fragment fs_s16mix_out fs_s16mix(fs_s16mix_in in [[stage_in]], constant UB& u [[
     float3 t1 = fast::max(uC.sample(uCSmplr, in.vUv).xyz, float3(0.0)) * float3(0.049, 0.038, 0.025);
     float3 t2 = fast::max(uD.sample(uDSmplr, in.vUv).xyz, float3(0.0)) * float3(0.006, 0.0036, 0.0007);
     // the tails are light moved, not light added: the whole is scaled back so a flat grey stays as bright as it was
-    float3 all = (mix(a, b, float3(u.uK)) + t1 + t2) / (float3(1.0) + float3(0.049, 0.038, 0.025) + float3(0.006, 0.0036, 0.0007));
+    // (11 Dec) uK of 2 or more: the HDR picture packed for real film (the share is what is left after the 2)
+    float hdrM = u.uK >= 2.0 ? 1.0 : 0.0, shareM = u.uK - 2.0 * hdrM;
+    if (hdrM > 0.5) { float3 ga = uA.sample(uASmplr, in.vUv).xyz; float3 gyA = mix(ga, float3(0.5) + (exp((ga - float3(0.5)) * 3.98125) - float3(1.0)) * 0.25, step(float3(0.5), ga)); a = pow(fast::max(gyA, float3(0.0)), float3(2.2)); }
+    float3 all = (mix(a, b, float3(shareM)) + t1 + t2) / (float3(1.0) + float3(0.049, 0.038, 0.025) + float3(0.006, 0.0036, 0.0007));
+    if (hdrM > 0.5) {       // packed again the same way, so the light above white goes on to the film step
+        float3 gyO = pow(fast::clamp(all, float3(0.0), float3(4.3)), float3(0.45454545));
+        float3 gvO = mix(gyO, float3(0.5) + 0.48 * log(float3(1.0) + 4.0 * (gyO - float3(0.5))) / 1.9110229, step(float3(0.5), gyO));
+        out.oColor = float4(fast::clamp(gvO, float3(0.0), float3(1.0)), 1.0);
+        return out;
+    }
     out.oColor = float4(pow(fast::min(all, float3(4.0)), float3(0.45454545)), 1.0);
     return out;
 }

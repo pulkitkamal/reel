@@ -336,6 +336,15 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         lin = lin / 0.234;
         const float3x3 m = float3x3(float3(1.6605, -0.1246, -0.0182), float3(-0.5876, 1.1329, -0.1006), float3(-0.0728, -0.0083, 1.1187));
         lin = max(m * lin, 0.0);
+        if (full > 2.5) {
+            // (11 Dec, Pulkit's lamp: real film fed the lamp's full light keeps its tone and glow; fed a cut-off picture it
+            // is a flat shape) for a real-film stock the light above white is handed on whole, up to 4.3 times white: each
+            // colour by itself, plain up to half, then packed evenly into the top half. The film step unpacks it
+            // (web_film.msl) and reads its table, which reaches 8 times white. No lift, no squeeze of bright colours.
+            float3 gy3 = pow(lin, float3(1.0 / 2.2));
+            float3 gv3 = select(0.5 + 0.48 * log(1.0 + 4.0 * (gy3 - 0.5)) / log(1.0 + 4.0 * 1.44), gy3, gy3 < float3(0.5));
+            return float4(clamp(gv3, 0.0, 1.0), 1.0);
+        }
         // shoulder on brightness only (colour carried along, so skin keeps its red): straight up to half, then the rest
         // eases toward white the way the plain picture's own top does; the brightest the HDR picture holds lands near 0.97
         float Y = dot(lin, float3(0.2126, 0.7152, 0.0722));

@@ -260,8 +260,8 @@ struct OrbPalette: Equatable {
     }
     private static func through(_ px: [UInt8], _ c: SIMD3<Double>, dim: Double, real: Bool = false) -> SIMD3<Double> {
         var u = (c * dim).clamped(lowerBound: zero, upperBound: one)
-        if real {       // (11 Dec) a real-film table is laid out by light, not by screen value: place u stands for light 2 x u^2.2
-            func place(_ v: Double) -> Double { let l = v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4); return pow(min(1, l / 2), 1 / 2.2) }
+        if real {       // (11 Dec) a real-film table is laid out by light, not by screen value: place u stands for light 2 x (u / 0.875)^2.2 up to twice white, then doubling twice more by u = 1
+            func place(_ v: Double) -> Double { let l = v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4); return l <= 2 ? 0.875 * pow(l / 2, 1 / 2.2) : 0.875 + 0.0625 * log2(min(8, l) / 2) }
             u = SIMD3<Double>(place(c.x), place(c.y), place(c.z))
         }
         let r = Int((u.x * 32).rounded()), g = Int((u.y * 32).rounded()), b = Int((u.z * 32).rounded())

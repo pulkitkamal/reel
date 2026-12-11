@@ -65,6 +65,7 @@ final class FilmRenderer {
     /// (11 Dec, Pulkit: "agree fix this") a real-film stock on any camera but 8mm and 16mm is worked as 35mm film (a 21.95 mm
     /// frame): the same film, grain 0.47 times as strong as on 16mm and its spread 0.47 times as wide
     private var ref35On = false
+    private var hdrIn = false                         // (11 Dec) this camera picture came in as HDR packed for real film
     static var chartDay: Float = 1                    // (10 Dec) the self-test's chart: 1 daylight, 0 a dark room (the glow round lights differs)
     static var chartGlow: Float = 0                   // (10 Dec) the self-test's chart: how far over white its lights are taken (0: left at white)
     static var testNoAE = false                       // (10 Dec) the self-test's camera card: the exposure lag held off
@@ -417,7 +418,9 @@ final class FilmRenderer {
         let srcW = scaleTo?.0 ?? CVPixelBufferGetWidth(pb), srcH = scaleTo?.1 ?? CVPixelBufferGetHeight(pb)
         // (8 Dec, HDR test) full: 1 full range, 0 video range, 2 the 10-bit HDR (HLG) picture
         let pf = CVPixelBufferGetPixelFormatType(pb), ten = pf == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
-        var full: Float = ten ? 2 : (pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ? 1 : 0)
+        // (11 Dec) 3: the HDR picture for a real-film stock, its light above white kept whole (Shaders.metal)
+        var full: Float = ten ? (ref16On ? 3 : 2) : (pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ? 1 : 0)
+        hdrIn = full > 2.5
         func upload() -> Bool {
             guard yRef == nil else { return true }
             guard let cache else { return false }
@@ -666,12 +669,12 @@ final class FilmRenderer {
             let dayNow: Float = filmLog == 0 ? 1 : 1 - tn * tn * (3 - 2 * tn)
             let lightTimes: Float = 4 * pow(4, 1 - dayNow)
             let over: Float = Self.chartClean ? Self.chartGlow : lightTimes - 1
-            gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(over)]); gpu.draw(SA)
+            gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(hdrIn && !Self.chartClean ? -1 : over)]); gpu.draw(SA)
             blur(SA, SB, [d2, 0]); blur(SB, SA, [0, d2 * asp])            // SA: the light spread 2.2 dots
             blur(SA, TA, [d3, 0]); blur(TA, TB, [0, d3 * asp])            // TB: 4.5 dots, at half size
             blur(TB, TA, [d4, 0]); blur(TA, TC, [0, d4 * asp])            // TC: 13 dots
             gpu.bind(0, Ps.tex); gpu.bind(1, SA.tex); gpu.bind(2, TB.tex); gpu.bind(3, TC.tex)
-            _ = gpu.use("s16mix", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uK": .f(ref8On ? 0.40 : ref35On ? 0.12 : 0.25)]); gpu.draw(SC)   // (11 Dec) Super 8: at a quarter its bars read 57/48/42 against the reference's 43/28/25
+            _ = gpu.use("s16mix", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uK": .f((ref8On ? 0.40 : ref35On ? 0.12 : 0.25) + (hdrIn && !Self.chartClean ? 2 : 0))]); gpu.draw(SC)   // (11 Dec) Super 8: at a quarter its bars read 57/48/42 against the reference's 43/28/25
             Ps = SC
         }
         // (10 Dec, Pulkit: old, dirty, aged glass; "factually correct") web_glass.msl says what each part is and why
@@ -965,7 +968,7 @@ final class FilmRenderer {
         // (10 Dec, 16mm step 2, from Pulkit's test chart off the phone against the reference) the 16mm grade (w) is switched
         // off: it lifted black to 0.12 where the film on cinema print gives 0.01, tinted the darks blue-green and muted the
         // colours (24 colour patches off by 0.155 on average). 16mm now shows the film and print as they are, as 35mm does.
-        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, (is16 || ref8On || ref35On) ? 0.4 : 0, is16 ? 0.6 : 1, ref16On ? ((Self.slides16.contains(Films.pairB[s.stock] ?? s.stock) ? 4 : 3) + (Self.chartClean ? 0.5 : 0)) : 0])   // 3 negative, 4 slide film; +0.5 on the self-test's chart   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
+        U["uLab5"] = .v([["200T", "NOCTAR"].contains(s.stock) ? 1 : 0, (is16 || ref8On || ref35On) ? 0.4 : 0, is16 ? 0.6 : 1, ref16On ? ((Self.slides16.contains(Films.pairB[s.stock] ?? s.stock) ? 4 : 3) + (Self.chartClean ? 0.5 : hdrIn ? 0.25 : 0)) : 0])   // 3 negative, 4 slide film; +0.5 on the self-test's chart   // (10 Dec, step 3) 2: the reference's own tones (web_film.msl); 1 was the old grade   // (8 Dec) the shipped looks keep their own colour
         // (8 Dec, Pulkit: "16mm has coloured grain?") 16mm's grain mostly grey (85% in brightness, against 15% for the rest)
         // and a third bigger and softer, as in his references
         // (10 Dec, Pulkit: "activate 16mm, but get the grains right. attached a 35mm grain") one grain for the three film
