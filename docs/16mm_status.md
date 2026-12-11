@@ -168,3 +168,11 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   grain set from Portra 400 by Films.grain, not yet read against references.
 - Print looks: spektrafilm has no older cinema prints; only 2383/2393 (both in) and papers.
 - Found: on 16mm, choosing a print in Lab sends a real-film stock to the older pr_ tables (the 16mm table path needs print 0).
+
+## 11 Dec, ~14:45 — against the official specs (not yet checked on the phone)
+- 16mm is an Arri (16SR3 / 416: registration pin, crystal motor, 180 degrees): wobble -60, flicker -90 again (migration arri16a).
+- Shape 1.66 (Super 16, 12.52 x 7.41 mm) between 4:3 and 16:9; cut from the 1920 x 1080 camera picture.
+- VISION3 films (50D, 250D, 200T, 500T): the deepest-step extra grain is left off (Kodak: DLT "noticeably reduced grain
+  in shadows"; uLab10.x). Kodak gives the direction, not numbers.
+- Lab "85 filter" On/Off for tungsten films (500T, 200T, CineStill): Off multiplies camera colour by 0.576 / 1 / 2.215
+  (CIE D55 against a 3200 K blackbody, in camera colours, green held).

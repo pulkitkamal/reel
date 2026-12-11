@@ -45,7 +45,10 @@ enum Cameras {
                // hand-wound camera is aimed at: about 1.5 dots up and down, flicker near 0.09 of a stop (my figures, no source)
                // Second reading: wobble 1.2 dots each way at +60. Flicker at -70 read 0.005 of a stop (the 0.035 was the exposure
                // lag, not flicker); even Super 8's full flicker is 0.012, so 0.09 was out of reach and unsupported: +60, 1.6 times Super 8's
-               vals: ["gr": 0, "du": -44, "wo": 60, "fl": 60, "co": -60, "bd": 1, "df": 20], sharp: true, fps: 24,   // (8 Dec) grain -10 measured only 15% up: +20; (8 Dec, references) -30, then on his clip "grain still wrong", faint once grey: 0
+               // (11 Dec, Pulkit: "let's go with Arri") the official specs (Arri 16SR3 / 416: one pull-down claw and a registration
+               // pin, a crystal motor, a 180-degree shutter) make 16mm an Arri, not a hand-wound Bolex: steady and even again,
+               // wobble -60 and flicker -90 as measured for a registration-pin camera on 8 Dec
+               vals: ["gr": 0, "du": -44, "wo": -60, "fl": -90, "co": -60, "bd": 1, "df": 20], sharp: true, fps: 24,   // (8 Dec) grain -10 measured only 15% up: +20; (8 Dec, references) -30, then on his clip "grain still wrong", faint once grey: 0
                // (8 Dec, "Further") Vision3 50D first, printed on cinema print; dune, laurel, latte and grafit kept; islands (200T) added for lamp light
                // (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") six more, each with its own 16mm reference table
                // (11 Dec, Pulkit: "for 16mm only keep stocks that you have worked on") the eleven with a reference table; the

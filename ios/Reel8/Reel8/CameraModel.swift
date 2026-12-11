@@ -362,7 +362,7 @@ final class CameraModel: NSObject, ObservableObject,
         lastShape = shape
         if developWas != nil { return }          // a photo is being developed: it keeps its own shape; this one is used after
         renderer?.setShape(shape)
-        let h = shape == "16:9" ? 1080 : 1440
+        let h = shape == "16:9" || shape == "1.66" ? 1080 : 1440      // (11 Dec) Super 16's 1.66 is cut from the wide camera picture
         videoQueue.async {
             guard h != self.wantH else { return }
             self.wantH = h

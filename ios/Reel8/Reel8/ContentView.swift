@@ -235,7 +235,8 @@ struct ContentView: View {
     struct Readout: Equatable { let label: String; let value: String; var level: Double? = nil }     // level: -1...1, drawn as a bar that fills from its middle
     private var film: Film { Films.all[min(max(filmIndex, 0), Films.all.count - 1)] }
     private static let orange = R8.accent
-    private static let shapes: [(String, CGFloat)] = [("1:1", 1), ("4:3", 4.0 / 3.0), ("16:9", 16.0 / 9.0)]   // height over width, upright
+    // (11 Dec, Pulkit: "do it") Super 16's own shape, 1.66 (its frame: 12.52 x 7.41 mm)
+    private static let shapes: [(String, CGFloat)] = [("1:1", 1), ("4:3", 4.0 / 3.0), ("1.66", 1.66), ("16:9", 16.0 / 9.0)]   // height over width, upright
     /// Where a picture of shape r (height over width) sits inside the camera screen, as parts of it, when all of it must show.
     private func fitRect(_ r: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect? {
         guard w > 0, h > 0, abs(r - h / w) > 0.01 else { return nil }

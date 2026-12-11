@@ -205,6 +205,9 @@ struct Lab: Equatable, Codable {
     var shAmt: Float = 0
     var liHue: Float = 0
     var liAmt: Float = 0
+    // (11 Dec, Pulkit: "would love to see this") Kodak: 500T is rated "Daylight 320 (with KODAK WRATTEN Gelatin Filter No. 85)".
+    // true: the 85 filter is left off, so daylight on lamp-balanced (tungsten) film comes out blue
+    var no85 = false
     var isOff: Bool { self == Lab() }
     init() {}
     /// reads older saved looks too: anything missing keeps its starting value
@@ -226,6 +229,7 @@ struct Lab: Equatable, Codable {
         shAmt = try c.decodeIfPresent(Float.self, forKey: .shAmt) ?? 0
         liHue = try c.decodeIfPresent(Float.self, forKey: .liHue) ?? 0
         liAmt = try c.decodeIfPresent(Float.self, forKey: .liAmt) ?? 0
+        no85 = try c.decodeIfPresent(Bool.self, forKey: .no85) ?? false
     }
     /// (10 Dec) the kinds of grain
     static let grains: [(short: String, about: String)] = [

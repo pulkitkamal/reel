@@ -17,7 +17,7 @@ final class FilmRenderer {
     /// any size, for a photo brought in from the library (its own shape, not one of the camera's three)
     func setShape(width: Int, height: Int) { lock.lock(); wantShape = (width, height); lock.unlock() }
     func setShape(_ shape: String) {
-        let h = shape == "1:1" ? 1152 : shape == "16:9" ? 2048 : 1536
+        let h = shape == "1:1" ? 1152 : shape == "16:9" ? 2048 : shape == "1.66" ? 1912 : 1536      // (11 Dec) 1.66: Super 16
         lock.lock(); wantShape = (1152, h); lock.unlock()
     }
 
@@ -91,6 +91,10 @@ final class FilmRenderer {
     private var hdrShareN = 0
     /// (11 Dec) the chosen light's colour when the camera itself cannot be locked to it (CameraModel.wbFollow)
     var wbMul = SIMD3<Float>(1, 1, 1)
+    /// (11 Dec) lamp-balanced (tungsten) films: 3200 K. Daylight (5500 K) on them without the 85 filter, as camera colour:
+    /// worked out from the two lights' colours (CIE daylight and a 3200 K lamp) in the camera's colours, green held
+    static let tungsten: Set<String> = ["500T", "200T", "NEON"]
+    static let daylightOnTungsten = SIMD3<Float>(0.576, 1, 2.215)
     /// (11 Dec, Pulkit: "calm the flash in the picture") the camera picture's average light, slow, and the darkening laid on
     /// the film while the phone's own exposure catches up after a light comes into view
     private var calmSlow: Double = 0, calmNow: Float = 0, calmT: Double = 0, calmLogT: Double = 0
@@ -574,7 +578,9 @@ final class FilmRenderer {
             guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return false }
             enc.setRenderPipelineState(ingestPSO)
             var flip: Float = -1; enc.setVertexBytes(&flip, length: 4, index: 0)
-            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1); var wbm = wbMul; enc.setFragmentBytes(&wbm, length: MemoryLayout<SIMD3<Float>>.stride, index: 2)
+            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1); var wbm = wbMul
+            if look.lab.no85, Self.tungsten.contains(Films.pairB[film.id] ?? film.id) { wbm *= Self.daylightOnTungsten }   // (11 Dec) no 85 filter
+            enc.setFragmentBytes(&wbm, length: MemoryLayout<SIMD3<Float>>.stride, index: 2)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); enc.endEncoding()
             srcAspect = Float(srcW) / Float(srcH)
             return true
@@ -1170,6 +1176,8 @@ final class FilmRenderer {
         U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : (is16 || ref8On || ref35On) ? 0.30 : camGrain == "reel" ? 0.85 : GM.rho)
         U["uGs"] = .f(GM.gs * gpx * camGs * gSize)
         U["uLab9"] = .v([s.lab.shHue, s.lab.shAmt, s.lab.liHue, s.lab.liAmt])     // (11 Dec) shadow colour, light colour
+        // (11 Dec) Kodak VISION3 (50D, 250D, 200T, 500T): less grain in the shadows, as Kodak's data sheets say
+        U["uLab10"] = .v([["V50D", "50D", "200T", "500T"].contains(Films.pairB[s.stock] ?? s.stock) ? 1 : 0, 0, 0, 0])
         U["uLab8"] = .v([0, 0.14, 0.88, 0.8])      // (8 Dec, Pulkit: "one before") the Super 8 finish is off; set x to isS8 ? 1 : 0 to bring it back
         // (10 Dec) on a 16mm reference table the glow round lights is made as light before the film (the S16 pass above),
         // fitted to the reference; the older glow laid on top of it made it about four times too strong, so it rests there

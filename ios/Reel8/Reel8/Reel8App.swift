@@ -62,6 +62,19 @@ struct Reel8App: App {
             print("Reel8 colour reset on 16mm: \(keys.count) kept looks")
             ud.set(true, forKey: "colour16a")
         }
+        // (11 Dec, Pulkit: "let's go with Arri") 16mm is an Arri again: its kept look, and the look in use if 16mm is the
+        // camera in use, take the steady camera's wobble and flicker once; every other slider stays
+        if !ud.bool(forKey: "arri16a") {
+            var keys = ud.dictionaryRepresentation().keys.filter { $0 == "camLook.16mm" || $0.hasPrefix("filmLook.16mm.") }
+            if ud.string(forKey: "cam") == "16mm" { keys.append("look2") }
+            for k in keys {
+                if let data = ud.data(forKey: k), var l = try? JSONDecoder().decode(Look.self, from: data) {
+                    l.wobble = -0.6; l.flicker = -0.9
+                    if let out = try? JSONEncoder().encode(l) { ud.set(out, forKey: k) }
+                }
+            }
+            ud.set(true, forKey: "arri16a")
+        }
         // (11 Dec, Pulkit: "more stocks") Portra 160, Portra 800, C200 and Provia 100F now have their own 16mm tables (made by
         // the same spektrafilm steps, checked by remaking four existing tables: within 0.6 of 255): added once to the kept strip
         if !ud.bool(forKey: "more16b") {

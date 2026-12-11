@@ -35,6 +35,7 @@ enum RecipeCode {
         }
         if l.lab.print != 0 { out["pr"] = l.lab.print }
         if l.lab.border { out["bd"] = 1 }
+        if l.lab.no85 { out["n8"] = 1 }
         if l.lab.grainKind != 0 { out["gk"] = l.lab.grainKind }
         return out
     }
@@ -51,6 +52,7 @@ enum RecipeCode {
         l.wear = min(1, max(0, l.wear))
         if let p = k["pr"] { l.lab.print = min(max(p, 0), Lab.prints.count - 1) }
         if k["bd"] == 1 { l.lab.border = true }
+        if k["n8"] == 1 { l.lab.no85 = true }
         if let g = k["gk"], Lab.grains.indices.contains(g) { l.lab.grainKind = g }
         return l
     }

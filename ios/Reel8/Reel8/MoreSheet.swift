@@ -73,7 +73,7 @@ struct MoreSheet: View {
     static let icons: [String: String] = [
         "Grain": "circle.dotted", "Glow": "sun.max", "Halation": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
         "Warmth": "thermometer.medium", "Shadow colour": "circle.bottomhalf.filled", "Shadow strength": "circle.bottomhalf.filled",
-        "Light colour": "circle.tophalf.filled", "Anamorphic": "arrow.left.and.right", "Motion blur": "wind", "Light strength": "circle.tophalf.filled", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
+        "Light colour": "circle.tophalf.filled", "Anamorphic": "arrow.left.and.right", "Motion blur": "wind", "85 filter": "camera.filters", "Light strength": "circle.tophalf.filled", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
         "Dark corners": "camera.aperture", "Flicker": "lightbulb", "Wobble": "water.waves", "Dust and hairs": "allergens", "Lens smudge": "hand.point.up",
         "Push / pull": "plusminus", "Colour punch": "paintpalette", "Expired film": "hourglass",
         "Bleach bypass": "drop.triangle", "Cross process": "arrow.triangle.swap", "Highlight roll-off": "sun.max.trianglebadge.exclamationmark",
@@ -510,6 +510,7 @@ struct MoreSheet: View {
         let can = own16 || Lab.negative[film.id] != nil || (Films.pairB[film.id] != nil && !FilmRenderer.slides16.contains(Films.pairB[film.id] ?? "")), pr = look.lab.print   // (11 Dec) real-film stocks too
         return VStack(alignment: .leading, spacing: 0) {
             motionPick; divider
+            if FilmRenderer.tungsten.contains(Films.pairB[film.id] ?? film.id) { filter85Pick; divider }
             if can {                                        // a film with no print choice shows no Print row
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
@@ -589,6 +590,11 @@ struct MoreSheet: View {
             guard !recording else { return }
             motionBlur = i == 1; FilmRenderer.motionBlur = i == 1
         }
+    }
+    /// Lab: (11 Dec, Pulkit) Kodak's 85 filter, which lamp-balanced film needs in daylight. Off: daylight comes out blue.
+    /// Shown only for lamp-balanced (tungsten) films.
+    private var filter85Pick: some View {
+        pillRow("85 filter", ["On", "Off"], selected: look.lab.no85 ? 1 : 0) { i in look.lab.no85 = i == 1 }
     }
     /// Lens: (11 Dec, Pulkit) an anamorphic adapter's squeezed picture, shown at its true shape
     private var desqueezePick: some View {

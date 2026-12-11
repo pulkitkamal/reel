@@ -89,6 +89,7 @@ struct UB
     float4 uLab7;    // (8 Dec) 16mm grain from real scans: x on, y strength, z texels per output dot
     float4 uLab8;    // (8 Dec) Super 8 finish, as a graded transfer: x on, y black point, z white point, w colour kept
     float4 uLab9;    // (11 Dec) shadow colour (-1...1 round the circle), its strength; light colour, its strength
+    float4 uLab10;   // (11 Dec) x: 1 a Kodak VISION3 film (less grain in the shadows, Kodak's Dye Layering Technology); unused x3
 };
 
 struct fs_film_out
@@ -734,7 +735,10 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
             // 0.0120, every film alike: more is laid on there, gone by 0.14
             // third run, eleven films: a film whose deepest grey step sits lower (0.03 to 0.045: Ektar, Portra, Gold) was a third
             // under there, so the extra is taller and sits lower, and is gone by 0.065
-            Ah += (smoothstep(float3(0.015), float3(0.035), v) * 0.24) * (float3(1.0) - smoothstep(float3(0.042), float3(0.065), v));
+            // (11 Dec, Pulkit: "grain in shadows, let's go as per the official docs") Kodak: VISION3's Dye Layering Technology
+            // "gives noticeably reduced grain in shadows". The extra laid on the deepest step was fitted to the reference,
+            // which does not model that layering, so a VISION3 film goes without it; other films keep it
+            Ah += (smoothstep(float3(0.015), float3(0.035), v) * 0.24) * (float3(1.0) - smoothstep(float3(0.042), float3(0.065), v)) * (1.0 - v_179.uLab10.x);
             // second run: 0.35 there gave 0.0195 (too much), so 0.11; the 0.30 grey step was 8% under, so the fade above ends
             // a little later; and the steps near white were 12 to 20% under: 0.07 laid on from 0.70 up
             Ah += smoothstep(float3(0.70), float3(0.78), v) * 0.07;
