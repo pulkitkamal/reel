@@ -67,3 +67,8 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 - 1.5 stops under: middle 133 vs plain 91 and the shade still pinkish (27,8,13): too bright. HDR stays at 2 stops under.
 - Left: the HDR shade still leans a little warmer than plain's. The daylight scene has not been run again with the
   per-colour curve (expect the middle as before; colours in the shade a little softer).
+- (later, 11 Dec) shade colour: the plain picture also takes colour out of the dark; HDR now takes a third out in the shade
+  (none from mid-grey up). Lamp: shade HDR 28,18,18 vs plain 17,10,11 (was 36,14,12).
+- Brightness, HDR 2 under against plain (middle of 255): dim room 86 vs 91, lamp in view 106 vs 84, daylight window 121 vs
+  91 (old balcony 58 vs 68). With a bright light or window in view the plain picture darkens the whole frame; the fixed
+  hdrToPlain curve does not, so HDR runs up to 3/4 stop brighter there. Blown share: lamp 20 vs 56, window 24 vs 30 per 1000.

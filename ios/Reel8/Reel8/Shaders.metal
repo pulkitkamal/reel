@@ -396,6 +396,11 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
             // that. Each colour now goes through the same measured curve by itself. Above half (where the curve is all but
             // straight) nothing changes, so bright colours and lamps keep their colour.
             float3 Lc = float3(hdrToPlain(max(lin.r, 1e-7)), hdrToPlain(max(lin.g, 1e-7)), hdrToPlain(max(lin.b, 1e-7)));
+            // (11 Dec, Pulkit's lamp: the shade still read red 36 / green 14 / blue 12 where the plain picture gives 19/10/9)
+            // the plain picture also takes some colour out of the dark (a camera does, as its colour there is mostly noise);
+            // the HDR picture keeps it all. So does this now: in the shade a third of the colour goes, none from mid-grey up.
+            float Yc = dot(Lc, float3(0.2126, 0.7152, 0.0722));
+            Lc = max(float3(Yc) + (Lc - float3(Yc)) * mix(0.65, 1.0, smoothstep(0.01, 0.15, Yc)), float3(0.0));
             lin = min(Lc + float3(0.0025), float3(4.3));
             float3 gy3 = pow(lin, float3(1.0 / 2.2));
             float3 gv3 = select(0.5 + 0.48 * log(1.0 + 4.0 * (gy3 - 0.5)) / log(1.0 + 4.0 * 1.44), gy3, gy3 < float3(0.5));
