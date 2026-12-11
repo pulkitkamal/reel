@@ -27,3 +27,19 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 - Ektar's reference is crisper than the app can make it without a sharpening step.
 - The built-in colour fringe is Super 8's amount on every camera.
 - Pro 400H carries a hand-set colour (mina) on top of its reference table.
+
+## 11 Dec: highlights (Pulkit's lamp)
+- Finding (his own room photo run through spektrafilm, 500T): real film given the lamp's full light keeps tone and a soft
+  warm edge; real film given a picture cut off at white is a flat grey-white shape, which is what the app gave. The
+  film step was right for its input; the input lacked the light above white.
+- Tables sf_r16*.png now reach 8 times white. Place u: light = 2 * (u / 0.875)^3 up to u = 0.875 (twice white), then the
+  light doubles twice more by u = 1. Made by /home/claude/sf/mk9.py; as accurate as the old ones (Ektar greys 0.0096,
+  colours 0.012; K64 0.016, 0.012). On the phone's chart: 500T, V50D, K64, Ektar read as before.
+- HDR picture + real-film stock: the camera picture comes in with its light above white kept (ingest mode 3, up to 4.3
+  times white, packed into the top half of the 8-bit range) and is unpacked in web_film.msl, web_s16lin.msl,
+  web_s16mix.msl. uLab5.w carries .25 for it (.5 is still the self-test chart).
+- Plain (not HDR) picture: a spot within the top tenth of the camera's range is read as up to 4 times as bright.
+- No burn step on real-film tables.
+- NOT yet seen on a real lamp by anyone: the HDR path and the plain path's new top.
+- Filming: a real-film stock is drawn at the screen's size (0.75) and enlarged into the clip (recSmall); crash-safe
+  movie pieces of one second.

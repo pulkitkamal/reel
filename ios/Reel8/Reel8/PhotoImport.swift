@@ -104,8 +104,8 @@ enum TestChart {
 enum ChartMeter {
     /// (10 Dec) the self-test runs by itself only in a build where this is true. It is false in every build left on the
     /// phone for use: a test that starts while Pulkit is filming would change films under him.
-    static let runOnLaunch = true
-    static let stocks = ["500T", "V50D", "K64", "EKTAR"]   // QUICK (full list: "500T", "50D", "V50D", "200T", "VERITA", "EKTAR", "P400", "GOLD", "400H", "K64", "100D", "VELVIA")
+    static let runOnLaunch = false
+    static let stocks = ["500T", "50D", "V50D", "200T", "VERITA", "EKTAR", "P400", "GOLD", "400H", "K64", "100D", "VELVIA"]
     /// (11 Dec, Pulkit: the same measuring for Super 8) which camera a test build reads, and that camera's films
     static let testCam = "16mm"
     static let showList: [(String, String)] = [("16mm", "500T@live"), ("16mm", "500T@hdr")]     // camera, film (film@live / film@hdr: the camera's own view)
