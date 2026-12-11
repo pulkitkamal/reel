@@ -12,7 +12,9 @@ final class CameraModel: NSObject, ObservableObject,
     static var lastSpace = ""
     /// (11 Dec, Pulkit: "your reco - ... we have to think long term") the Film meter: the app sets the exposure itself
     /// (Settings > Film meter, off by default). Step one: smooth, no white flash when a light comes into view.
-    static var filmMeter: Bool { UserDefaults.standard.bool(forKey: "filmMeter") }
+    /// (11 Dec, Pulkit: "this isn't fun to use" - "remove it") off for good: the single lens made 0.5x a jump. The code stays
+    /// for a day Apple allows hand-set exposure on the joined camera.
+    static var filmMeter: Bool { false }
     /// the meter aims the picture's centre-weighted average at this (8-bit screen value, about a middle grey)
     static var meterTarget: Double = 126     // (11 Dec, same window view) 112 read 69 and 138 read 111 against the phone's 92-100
     static var lastMeter = ""

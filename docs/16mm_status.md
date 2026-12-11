@@ -117,3 +117,4 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   main lens from 1x; crossing 1x is a short cut, never during a clip). Same window view: meter target 112 -> middle 69
   (phone 100); 138 -> 111 (phone 92, still easing); left at 126. Shutter 1/127 at ISO 18 in daylight, 1/50 when dimmer.
   Settings > Film meter (test), off by default. Pulkit to try on lights (the white flash) and moving shots.
+- (11:17) Pulkit: single-lens Film meter "isn't fun to use" - removed (switch gone, filmMeter always false; code kept).
