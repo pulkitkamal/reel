@@ -506,14 +506,14 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         // (10 Dec, 16mm step 4) uLab5.w = 3: a reference table. Its scale runs to twice white, and it holds the finished
         // picture, so it is read at the picture's own exposure and nothing is added to it.
         // (11 Dec) the tables now reach 8 times white; they stopped at twice white. Place u: up to 0.875 it stands for light
-        // 2 x (u / 0.875)^2.2, as before but in seven eighths of the table; the last eighth doubles the light twice more.
+        // 2 x (u / 0.875)^3 (the shadows get more of the table than a 2.2 power gave them); the last eighth doubles the light twice more.
         // The plain camera picture stops at white, so a spot at its very top is a light of unknown strength: it is read as
         // up to 4 times as bright, which is where real film puts a lamp (warm, with tone), not at the flat white of
         // something merely white. The HDR picture carries the real light, and the chart is read as it is: neither is touched.
         if (v_179.uLab5.w > 2.5) {
             float up = (fract(v_179.uLab5.w) > 0.2) ? 0.0 : 3.0 * smoothstep(0.9, 1.0, srcL);
             float3 lt = fast::clamp(cl * (1.41421356 * (1.0 + up)), float3(0.0), float3(8.0));
-            param_11 = mix(0.875 * pow(lt * 0.5, float3(0.45454547)), float3(0.875) + 0.0625 * log2(fast::max(lt, float3(2.0)) * 0.5), step(float3(2.0), lt));
+            param_11 = mix(0.875 * pow(lt * 0.5, float3(0.33333334)), float3(0.875) + 0.0625 * log2(fast::max(lt, float3(2.0)) * 0.5), step(float3(2.0), lt));
         }
         float3 _1131 = lut3(param_11, uLut, uLutSmplr);
         // (3 Dec) the tables stop near 80% grey: let the brightest parts reach close to white. (7 Dec) on brightness, all colours

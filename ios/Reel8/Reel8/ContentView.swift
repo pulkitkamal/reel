@@ -1166,6 +1166,7 @@ struct ContentView: View {
             recipeNow = ""; FilmRenderer.chartClean = true; FilmRenderer.quietLog = true
             let chart = TestChart.image()
             var got: [(String, UIImage)] = []
+            var liveLines: [String] = []
             for (c, film) in ChartMeter.showList {
                 if camID != c { setCamera(Cameras.named(c)); await wait(1.8) }
                 let wasFilm = filmIndex
@@ -1189,7 +1190,8 @@ struct ContentView: View {
                             } }
                             ls.sort()
                             let r = cam.readout
-                            print("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000")
+                            liveLines.append("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000")
+                            print(liveLines.last!)
                         }
                     }
                     hdrPicture = wasHDR; cam.reconfigure(); await wait(1.5)
@@ -1206,7 +1208,7 @@ struct ContentView: View {
             if camID != wasCam.id { setCamera(wasCam) }
             for round in 0..<2 { for (c, g) in got {
                 testShown = g
-                for _ in 0..<9 { print("SHOW \(c) round \(round) size \(g.cgImage?.width ?? 0)x\(g.cgImage?.height ?? 0)"); await wait(5) }
+                for _ in 0..<9 { for l in liveLines { print(l) }; print("SHOW \(c) round \(round) size \(g.cgImage?.width ?? 0)x\(g.cgImage?.height ?? 0)"); await wait(5) }
             } }
             testShown = nil; testing = false; FilmRenderer.quietLog = false
             print("SHOW over")
@@ -1328,10 +1330,11 @@ struct ContentView: View {
             } }
             var pages: [[String]] = []
             for list in [short, rest] { var i = 0; while i < list.count { pages.append(Array(list[i..<min(i + 4, list.count)])); i += 4 } }
-            for turn in 0..<120 where !pages.isEmpty {
+            for turn in 0..<(ChartMeter.liveAfter ? 5 : 120) where !pages.isEmpty {
                 await wait(5)
                 for l in pages[turn % pages.count] { print(l) }
             }
+            if ChartMeter.liveAfter { runShowTest() }       // (11 Dec) then the camera's own view, plain and HDR
             FilmRenderer.quietLog = false
         }
     }
