@@ -89,3 +89,6 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   twice white, where the tables stopped last night; the guessed lights (light pass 4x/16x, the lift) no longer run on to the
   8x end. HDR and the chart keep the full table. Same window: 16mm blown 23 -> 0 per 1000 (31 before try 1), 8mm B 23 -> 1;
   middle 85 -> 83. Pulkit also noticed: pointed at a light, the picture blows up, then tones down (exposure catching up).
+- (10:05) Exposure on lights (Pulkit: "point the camera to light > highlight rolls off", wants it from the start): the app's
+  slow exposure (FilmRenderer aeStep) now holds the old brightness at once when the picture gets brighter and eases up as the
+  meter catches up (~4 s); getting darker keeps the old slow settle. Not measured on the phone yet; Pulkit to try.

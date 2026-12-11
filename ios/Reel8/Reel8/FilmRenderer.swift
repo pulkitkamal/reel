@@ -902,9 +902,18 @@ final class FilmRenderer {
             dyn.aeN += 1
             let dt = Float(min(0.25, max(0.005, (now - dyn.aeF) / 1000))); dyn.aeF = now
             let x = dyn.aeX, y = dyn.aeY
-            dyn.aeY = (x * y >= 0 && abs(x) > abs(y)) ? y + (x - y) * 0.6 : y * exp(-dt / 1.1)
-            if abs(dyn.aeY) < 0.01 { dyn.aeY = 0 }
-            dyn.ae = max(-1.5, min(1.5, dyn.aeY - x))
+            if x > 0 {
+                // (11 Dec, Pulkit: "point the camera to light > highlight rolls off" - it blew up first, then toned down)
+                // the picture got brighter than it has been lately (a light came into view): it is held at the old
+                // brightness at once, and eases up to the new one as the meter catches up (about four seconds), so a light
+                // rolls off from the start instead of flashing white. Getting darker keeps the old slow settle.
+                dyn.aeY = 0
+                dyn.ae = max(-1.5, -x)
+            } else {
+                dyn.aeY = (x * y >= 0 && abs(x) > abs(y)) ? y + (x - y) * 0.6 : y * exp(-dt / 1.1)
+                if abs(dyn.aeY) < 0.01 { dyn.aeY = 0 }
+                dyn.ae = max(-1.5, min(1.5, dyn.aeY - x))
+            }
         }
         // (timing, 3 Dec: everything before the film pass in its own batch, so the two can be measured apart)
         cb.addCompletedHandler { [weak self] c in self?.perfPre += (c.gpuEndTime - c.gpuStartTime) * 1000 }
