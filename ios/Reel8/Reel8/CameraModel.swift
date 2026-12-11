@@ -458,13 +458,41 @@ final class CameraModel: NSObject, ObservableObject,
     /// like loading daylight or tungsten film, so warm lamplight stays warm instead of being "fixed".
     private var wbMode = 0
     func setWhiteBalance(_ m: Int) { wbMode = m; applyWhiteBalance() }
+    private var wbSoft = false, wbN = 0
+    /// (11 Dec) the light chosen, done by the app: the camera balanced the picture for the light it found (its auto
+    /// gains); the gains it would use for the chosen light, over the ones it used, put back the colour that light gives
+    /// (a lamp room on "Sun" turns orange, as on daylight film). Read every twelfth camera picture and eased.
+    private func wbFollow() {
+        guard wbSoft, let dev = device else { return }
+        wbN += 1; if wbN % 12 != 1 { return }
+        let top = dev.maxWhiteBalanceGain
+        var now = dev.deviceWhiteBalanceGains
+        guard top >= 1, now.redGain.isFinite, now.greenGain > 0, now.blueGain.isFinite else { return }
+        now.redGain = min(max(1, now.redGain), top); now.greenGain = min(max(1, now.greenGain), top); now.blueGain = min(max(1, now.blueGain), top)
+        let kelvin: Float = wbMode == 1 ? 5500 : wbMode == 2 ? 6500 : 3200
+        var want = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: kelvin, tint: 0))
+        guard want.redGain.isFinite, want.greenGain > 0, want.blueGain.isFinite else { return }
+        want.redGain = min(max(1, want.redGain), top); want.greenGain = min(max(1, want.greenGain), top); want.blueGain = min(max(1, want.blueGain), top)
+        var m = SIMD3<Float>((want.redGain / want.greenGain) / (now.redGain / now.greenGain), 1, (want.blueGain / want.greenGain) / (now.blueGain / now.greenGain))
+        m = m.clamped(lowerBound: SIMD3<Float>(repeating: 0.25), upperBound: SIMD3<Float>(repeating: 4))
+        let was = renderer?.wbMul ?? SIMD3<Float>(1, 1, 1)
+        renderer?.wbMul = was + (m - was) * 0.5
+        Self.lastWB = String(format: "wb soft: x %.2f %.2f %.2f", m.x, m.y, m.z)
+    }
+    static var lastWB = ""
     private func applyWhiteBalance() {
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         defer { dev.unlockForConfiguration() }
-        if wbMode == 0 || !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported {
+        // (11 Dec, Pulkit: "is wb working?" - measured: Auto, Sun and Lamp gave the very same camera colour) the joined
+        // 0.5x/1x camera cannot be locked to a light, so the choice did nothing. Where it cannot, the camera stays on auto
+        // and the app shifts the colour itself (wbFollow below), as a film loaded for that light would.
+        wbSoft = wbMode != 0 && !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported
+        if wbMode == 0 || wbSoft {
             if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
+            if wbMode == 0 { renderer?.wbMul = SIMD3<Float>(1, 1, 1) }
             return
         }
+        renderer?.wbMul = SIMD3<Float>(1, 1, 1)
         let kelvin: Float = wbMode == 1 ? 5500 : wbMode == 2 ? 6500 : 3200
         var g = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: kelvin, tint: 0))
         let top = dev.maxWhiteBalanceGain
@@ -705,6 +733,7 @@ final class CameraModel: NSObject, ObservableObject,
                let t = exif[kCGImagePropertyExifExposureTime as String] as? Double,
                let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue { gain = t * iso }
             else if FilmRenderer.realDay, let d = device { gain = d.exposureDuration.seconds * Double(d.iso) }   // only read when used
+            wbFollow()
             renderer?.process(pb, time: CMSampleBufferGetPresentationTimeStamp(sb), hlg: hlg, gain: gain)
             // (11 Dec) the Film meter, every third camera picture; the HDR picture keeps the
             // phone's own exposure for now

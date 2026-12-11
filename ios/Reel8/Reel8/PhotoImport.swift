@@ -108,7 +108,7 @@ enum ChartMeter {
     static let stocks = ["500T", "50D", "V50D", "200T", "VERITA", "EKTAR", "P400", "GOLD", "400H", "K64", "100D", "VELVIA"]
     /// (11 Dec, Pulkit: the same measuring for Super 8) which camera a test build reads, and that camera's films
     static let testCam = "16mm"
-    static let showList: [(String, String)] = [("16mm", "VERITA@live"), ("16mm", "VERITA@meter")]     // camera, film (film@live / film@hdr: the camera's own view; @hdr15 aims 1.5 stops under; a final H: halation off, B: bloom and mist off)
+    static let showList: [(String, String)] = [("16mm", "VERITA@wb0"), ("16mm", "VERITA@wb1"), ("16mm", "VERITA@wb3")]     // camera, film (film@live / film@hdr: the camera's own view; @hdr15 aims 1.5 stops under; a final H: halation off, B: bloom and mist off)
     static let liveAfter = false        // (11 Dec) after the quick lines, hold the camera's own view (plain, then HDR) on the screen
     static let quick = true             // (11 Dec) only the films' chart lines: no camera card, speed or test clips (keeps the phone cool)
     /// (11 Dec, Pulkit: clips choppy since last night) a test build that only films short clips on 8mm, 8mm B and 16mm

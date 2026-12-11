@@ -126,3 +126,8 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   bluish (e.g. Verita 255-331,479,537 against 479,482,477) and skin with extra blue, the same on every film. Cause: the
   16mm look's Warmth slider at -0.95 (the chart keeps 8mm/16mm sliders). Not the films. Self-test now prints the look's
   sliders (LOOK line) and skin + dark greys against the reference (S <film> skin ... | greys ...).
+- (11:50) White balance (Pulkit: "is wb working?"): measured, it was not: Auto, Sun and Lamp gave the same camera colour
+  (the joined 0.5x/1x camera cannot be locked to custom gains; the code fell back to auto). Now (CameraModel.wbFollow +
+  web_ingest wbMul) the app shifts the colour itself: gains for the chosen light over the camera's own auto gains, in light.
+  Same room (daylit office): shade Auto 24,15,14; Sun 15,15,17 (x .80/1/1.09); Lamp 13,19,31 (x .56/1/1.68), as tungsten
+  film in daylight.

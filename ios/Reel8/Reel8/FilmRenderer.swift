@@ -83,6 +83,8 @@ final class FilmRenderer {
     static var rawProbe = false, lastRaw = ""
     /// (11 Dec, Pulkit: "auto-match") the HDR picture's exposure match: share of it above white, and the eased gain
     private var hdrShareN = 0
+    /// (11 Dec) the chosen light's colour when the camera itself cannot be locked to it (CameraModel.wbFollow)
+    var wbMul = SIMD3<Float>(1, 1, 1)
     /// (11 Dec, Pulkit: "calm the flash in the picture") the camera picture's average light, slow, and the darkening laid on
     /// the film while the phone's own exposure catches up after a light comes into view
     private var calmSlow: Double = 0, calmNow: Float = 0, calmT: Double = 0, calmLogT: Double = 0
@@ -562,7 +564,7 @@ final class FilmRenderer {
             guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return false }
             enc.setRenderPipelineState(ingestPSO)
             var flip: Float = -1; enc.setVertexBytes(&flip, length: 4, index: 0)
-            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1)
+            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1); var wbm = wbMul; enc.setFragmentBytes(&wbm, length: MemoryLayout<SIMD3<Float>>.stride, index: 2)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); enc.endEncoding()
             srcAspect = Float(srcW) / Float(srcH)
             return true

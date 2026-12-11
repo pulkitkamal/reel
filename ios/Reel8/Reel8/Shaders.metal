@@ -329,7 +329,7 @@ vertex WebV web_vs(uint vid [[vertex_id]], constant float &flip [[buffer(0)]]) {
     WebV o; o.vUv = a * 0.5 + 0.5; o.pos = float4(a.x, a.y * flip, 0.0, 1.0); return o;
 }
 // The camera picture as a browser hands it to WebGL: plain 8-bit RGB (BT.709, video range), top of the picture at vUv.y = 1.
-fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]], constant float &full [[buffer(0)]], constant float &hdrGain [[buffer(1)]]) {
+fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]], constant float &full [[buffer(0)]], constant float &hdrGain [[buffer(1)]], constant float3 &wbMul [[buffer(2)]]) {
     constexpr sampler s(address::clamp_to_edge, filter::linear);
     float2 q = float2(in.vUv.x, 1.0 - in.vUv.y);
     float y = yTex.sample(s, q).r;
@@ -366,6 +366,7 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         lin = lin / 0.234;
         const float3x3 m = float3x3(float3(1.6605, -0.1246, -0.0182), float3(-0.5876, 1.1329, -0.1006), float3(-0.0728, -0.0083, 1.1187));
         lin = m * lin;
+        lin *= wbMul;                     // (11 Dec) the light chosen, where the camera could not be locked to it
         // a colour still below zero is not cut (that tints): it is taken toward grey just enough, its brightness kept
         {
             float Yn = max(dot(lin, float3(0.2126, 0.7152, 0.0722)), 0.0), lo = min(lin.r, min(lin.g, lin.b));
@@ -434,6 +435,8 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
     float2 c = cTex.sample(s, q).rg - 128.0 / 255.0;
     if (full < 0.5) { y = (y - 16.0 / 255.0) / (219.0 / 255.0); c = c / (224.0 / 255.0); }     // video range; Safari on iPhone gets full range
     float3 rgb = float3(y + 1.5748 * c.y, y - 0.1873 * c.x - 0.4681 * c.y, y + 1.8556 * c.x);
+    // (11 Dec) the light chosen, done here where the camera could not be locked to it: in light, then back to screen values
+    if (any(wbMul != float3(1.0))) { rgb = pow(clamp(pow(clamp(rgb, 0.0, 1.0), float3(2.2)) * wbMul, 0.0, 1.0), float3(1.0 / 2.2)); }
     return float4(clamp(rgb, 0.0, 1.0), 1.0);
 }
 // The finished picture on the screen, fitted inside it.
