@@ -261,7 +261,7 @@ final class FilmRenderer {
             if Self.testOff.contains("v") { s.vigAmt = 0 }; if Self.testOff.contains("d") { s.diffAmt = 0 }; if Self.testOff.contains("b") { s.bloomAmt = 0 }
             if Self.testOff.contains("m") { s.dmgAmt = 0 }; if Self.testOff.contains("w") { s.weaveAmt = 0 }
         }
-        if Self.chartClean { s.breathAmt = 0 }
+        if Self.chartClean { s.breathAmt = 0; s.burn = false }
         if Self.chartClean { s.vigAmt = 0; s.diffAmt = 0; s.bloomAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.smAmt = 0; s.lens.bend = 0; s.lens.fringe = 0; s.lens.soft = 0; s.lens.purple = 0 }   // (10 Dec) the lens too: its red edge was being read as glow
         return s
     }
@@ -996,7 +996,7 @@ final class FilmRenderer {
         let inst = camNow == "instant", tape = camNow == "vhs", dv = camNow == "minidv", stp = stamp(for: camNow)
         // (7 Dec) the user's own LUT, when one is chosen, takes the place of a look's grade: its strength, and "Flat" for LUTs
         // made for log footage
-        let ud = UserDefaults.standard, lutID = ContentView.lutsOn ? (ud.string(forKey: "lutNow") ?? "") : ""
+        let ud = UserDefaults.standard, lutID = (ContentView.lutsOn && !Self.chartClean) ? (ud.string(forKey: "lutNow") ?? "") : ""   // (11 Dec) the self-test's chart is read without the user's own LUT
         let lutTex = lutID.isEmpty ? nil : userLut(lutID)
         let gradeTex = (previewRecipe != nil ? nil : lutTex) ?? Vibes.grade(forRecipe: previewRecipe ?? ud.string(forKey: "recipeNow") ?? "").flatMap(grade)
         let gr: [Float] = (previewRecipe == nil && lutTex != nil) ? [1, Float(ud.object(forKey: "lutAmt") as? Double ?? 1), ud.bool(forKey: "lutFlat") ? 1 : 0, 0]
