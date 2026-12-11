@@ -1238,7 +1238,7 @@ struct ContentView: View {
                         }
                     }
                     liveLines.append(line); print(line)
-                    FilmRenderer.testNight = false; FilmRenderer.testNoAE = false; FilmRenderer.lampMax = 1
+                    FilmRenderer.testNight = false; FilmRenderer.testNoAE = false; FilmRenderer.lampMax = 4
                     cam.endDevelop()
                     continue
                 }
@@ -1257,7 +1257,7 @@ struct ContentView: View {
                     if film.contains("@no85") { look.lab.no85 = true } else if film.contains("@w85") { look.lab.no85 = false }   // (11 Dec) a lamp film without / with the 85 filter
                     FilmRenderer.testNoDarkSmooth = film.contains("@nosm")    // (11 Dec) HDR dark smoothing off, to compare
                     if film.contains("@lamp16") { FilmRenderer.lampMax = 16 }        // (11 Dec) the old lamp, to compare
-                    defer { FilmRenderer.lampMax = 1 }
+                    defer { FilmRenderer.lampMax = 4 }
                     defer { FilmRenderer.testNoDarkSmooth = false }
                     defer { look = wasLook }
                     // (11 Dec) "@blur0" / "@blur1": while Pulkit pans the phone, how much fine detail is left, blur off and on

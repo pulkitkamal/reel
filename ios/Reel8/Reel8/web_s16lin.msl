@@ -28,9 +28,12 @@ fragment fs_s16lin_out fs_s16lin(fs_s16lin_in in [[stage_in]], constant UB& u [[
     float mx = fast::max(c.x, fast::max(c.y, c.z));
     if (u.uK < 0.0) {       // (11 Dec) the HDR picture packed for real film: unpacked to its real light, nothing guessed
         float3 gyU = mix(c, float3(0.5) + (exp((c - float3(0.5)) * 3.98125) - float3(1.0)) * 0.25, step(float3(0.5), c));
-        out.oColor = float4(pow(fast::max(gyU, float3(0.0)), float3(2.2)), 1.0);
+        out.oColor = float4(pow(fast::max(gyU, float3(0.0)), float3(2.2)), 0.0);
         return out;
     }
-    out.oColor = float4(pow(fast::max(c, float3(0.0)), float3(2.2)) * (1.0 + (u.uK * smoothstep(0.94, 1.0, mx))), 1.0);
+    // (11 Dec, Pulkit: "keep improving the glow") the light stays as the camera gave it (pumping it up made the big white
+    // blob); a lamp's light above white goes in the fourth channel instead, and only the film's warm halation is made from it
+    float3 lin = pow(fast::max(c, float3(0.0)), float3(2.2));
+    out.oColor = float4(lin, u.uK * smoothstep(0.94, 1.0, mx) * dot(lin, float3(0.2126, 0.7152, 0.0722)));
     return out;
 }

@@ -51,7 +51,13 @@ fragment fs_blur_out fs_blur(fs_blur_in in [[stage_in]], constant UB& v_27 [[buf
     float2 param_7 = in.vUv + (v_27.uDir * 4.0);
     float2 param_8 = in.vUv - (v_27.uDir * 4.0);
     c += ((s(param_7, uTex, uTexSmplr, v_27) + s(param_8, uTex, uTexSmplr, v_27)) * 0.01600000075995922088623046875);
-    out.oColor = float4(c, 1.0);
+    // (11 Dec) the fourth channel is blurred too (the 16mm light pass keeps a lamp's light above white there)
+    float w = uTex.sample(uTexSmplr, in.vUv).w * 0.227;
+    for (int k = 1; k <= 4; k++) {
+        float wk = k == 1 ? 0.194 : k == 2 ? 0.122 : k == 3 ? 0.054 : 0.016;
+        w += (uTex.sample(uTexSmplr, in.vUv + v_27.uDir * float(k)).w + uTex.sample(uTexSmplr, in.vUv - v_27.uDir * float(k)).w) * wk;
+    }
+    out.oColor = float4(c, w);
     return out;
 }
 

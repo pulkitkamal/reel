@@ -96,7 +96,7 @@ final class FilmRenderer {
     static var filmLightOn = false
     static var testNoDarkSmooth = false
     static var testNight = false
-    static var lampMax: Float = 1             // (11 Dec) how much brighter than white a lamp in a dark room is taken to be (was 16; 2.5 still left a flat white band on his tube-light frame, 1 matched his iPhone)
+    static var lampMax: Float = 4             // (11 Dec) how much brighter than white a lamp in a dark room is taken to be: now only for its warm halation, the picture itself is not brightened (16 made the white blob)
     /// (11 Dec) lamp-balanced (tungsten) films: 3200 K. Daylight (5500 K) on them without the 85 filter, as camera colour:
     /// worked out from the two lights' colours (CIE daylight and a 3200 K lamp) in the camera's colours, green held
     static let tungsten: Set<String> = ["500T", "200T", "NEON"]
@@ -859,8 +859,8 @@ final class FilmRenderer {
             // at the top is still a lamp, up to 16 times. Try 3 of 3.
             // (11 Dec 19:25, Pulkit's floor lamp in a dark room: a huge flat white blob with a wide glow, on 8mm, 16mm and 35mm;
             // his iPhone's own video shows a plain tube light) a lamp was taken as 16 times white and spread: far more than
-            // the film shows. Now nothing is guessed (lampMax 1) on every camera: worked on a frame of his own iPhone video, 1 time
-            // matched his iPhone's tube light, 2.5 still left a flat white band on the wall.
+            // the film shows. Now the picture is never brightened; a lamp's light above white (lampMax, dark rooms only) only
+            // feeds the warm halation round it (web_s16lin / web_s16mix). Worked out on a frame of his own iPhone video.
             let lightTimes: Float = pow(Self.lampMax, 1 - dayNow)
             let over: Float = Self.chartClean ? Self.chartGlow : lightTimes - 1
             gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(hdrIn && !Self.chartClean ? -1 : over)]); gpu.draw(SA)
