@@ -215,3 +215,9 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 2. Main screen: three alarm-style wheels under the picture — camera | film | paper (print out of the Lab). Mockup approved.
 3. New Chai-like films (needs 2-3 plain iPhone photos from Pulkit).
 4. 2K scan: moved down (Instagram is the main audience).
+
+## 11 Dec 23:20 — HDR red blotches in a dark room (16mm, 500T)
+- Glow parts switched off one by one (halation slider, light pass, bloom, all three): no change. Not the cause.
+- Cause: HDR aims 2 stops under. Measured in his dark room: HDR iso 192 1/50 vs plain iso 644 1/33 (2.3 stops less light). The shade sat at HLG codes 65-85 (a few steps above black) and was lifted 20-40x: blotches.
+- Tried: easing the HDR aim to -0.5 in dim light, darkening by the same in ingest. The picture came out about twice too bright (half 120 vs 60): the phone's HDR signal is not linear with exposure (its own tone mapping moved the mids 2.5 stops for 1.5 stops of exposure). Reverted; patch kept at /tmp/hdr_dynamic_bias.patch (not in repo).
+- Next (to agree with Pulkit): dim light = plain picture (what he approved at 22:23), HDR only in bright scenes, switching only when not recording.

@@ -1272,6 +1272,8 @@ struct ContentView: View {
                     if film.hasSuffix("@split") { look.lab.shHue = 0; look.lab.shAmt = 0.8; look.lab.liHue = -0.6; look.lab.liAmt = 0.8 }
                     if film.contains("@no85") { look.lab.no85 = true } else if film.contains("@w85") { look.lab.no85 = false }   // (11 Dec) a lamp film without / with the 85 filter
                     FilmRenderer.testNoDarkSmooth = film.contains("@nosm")    // (11 Dec) HDR dark smoothing off, to compare
+                    if let r = film.range(of: "@off") { FilmRenderer.testOff = String(film[r.upperBound...].prefix { $0.isLetter }) }   // (11 Dec) "@offgbo..": held off
+                    defer { FilmRenderer.testOff = "" }
                     if film.contains("@lamp16") { FilmRenderer.lampMax = 16 }        // (11 Dec) the old lamp, to compare
                     defer { FilmRenderer.lampMax = 4 }
                     defer { FilmRenderer.testNoDarkSmooth = false }
@@ -1338,9 +1340,16 @@ struct ContentView: View {
                             for by in 0..<191 { for bx in 0..<143 where bm[by * 144 + bx] <= s20 {
                                 bd += abs(bm[by * 144 + bx] - bm[by * 144 + bx + 1]) + abs(bm[by * 144 + bx] - bm[(by + 1) * 144 + bx]); bn += 2 } }
                             let blotch = bn > 0 ? String(format: "%.2f", Double(bd) / Double(bn)) : "-"
+                            // (11 Dec, red blotches in the dark with HDR) dark dots that are strongly red, per 1000
+                            var redN = 0
+                            for k in stride(from: 0, to: 1152 * 1536, by: 4) {
+                                let o = k * 4, r = Int(px[o]), g = Int(px[o + 1]), b = Int(px[o + 2])
+                                if r > 35 && r > g * 2 && r > b * 2 && r < 160 { redN += 1 }
+                            }
+                            let redDark = String(format: "%.1f", Double(redN) / Double(1152 * 1536 / 4) * 1000)
                             ls.sort()
                             let r = cam.readout
-                            liveLines.append("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000 | rgb 0-10% 10-30% top10%: \(shade) | dark blotch \(blotch)")
+                            liveLines.append("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000 | rgb 0-10% 10-30% top10%: \(shade) | dark blotch \(blotch) | red dots \(redDark) per 1000")
                             print(liveLines.last!)
                         }
                     }
