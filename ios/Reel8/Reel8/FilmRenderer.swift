@@ -77,6 +77,8 @@ final class FilmRenderer {
     /// film itself, at full size) was over half of that. While such a stock is filming, the picture is made at the size
     /// the screen already shows (three quarters) and enlarged into the clip. Set as a clip begins, never in the middle.
     static var recSmall = true
+    /// (11 Dec) clips: one camera picture per film frame (blending two or three gave ghost doubles on moving bright parts)
+    static var oneCamPicture = true
     private var recSmallNow = false, recWas = false
     static var rawProbe = false, lastRaw = ""
     /// (11 Dec, Pulkit: "auto-match") the HDR picture's exposure match: share of it above white, and the eased gain
@@ -559,7 +561,11 @@ final class FilmRenderer {
             // pictures was the largest single cost) The picture on the screen is now always made from one camera picture.
             // Clips still blend them, for the movement's smear, unless the phone was warm as the clip began.
             let rec = (recorder?.isRecording ?? false) || Self.testFull
-            let ez = (!rec || easy || Self.testOff.contains("e")) && !s.open     // the open-shutter smear is a look someone chose: it stays
+            // (11 Dec, Pulkit's 16mm 500T clips from a moving car: "see how the highlight trails") two or three camera pictures
+            // laid on each other are not a smooth smear but a double picture, and the bright parts (pillar, sky, a lamp) show
+            // it most: a ghost a step behind. Clips now take one camera picture per film frame, as the screen already does.
+            // (The phone being warm last night turned the blending off, which is likely why clips looked right then.)
+            let ez = (!rec || easy || Self.testOff.contains("e") || Self.oneCamPicture) && !s.open     // the open-shutter smear is a look someone chose: it stays
             var last = 0; var j = g - 1; while j > 0 && !ez { if shutterWeight(j, g, s.open) > 0 { last = j; break }; j -= 1 }
             let w = ez ? 0 : shutterWeight(k, g, s.open), wk = w > 0 ? w : (MV.parts == 0 ? 1 : 0)
             if wk > 0, upload() {

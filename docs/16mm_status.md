@@ -97,3 +97,7 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   the plain picture's lift above 0.85 is gone (up = 1), so its bright end is read as the night before. NOT built or seen on
   the phone yet: the Mac was not reachable from this session. Build from looks3 and check a daytime sky on 8mm B and 16mm.
   If still washed: switch back to backup/last-night-0207 (agreed: 3 tries).
+- (10:30) Pulkit's 16mm 500T car clips: "see how the highlight trails". Frame by frame: moving bright parts show a ghost a
+  step behind (two camera pictures blended per film frame while filming; the screen never blends). The blend is skipped
+  when the phone is warm, which it was last night. Now clips take one camera picture per film frame (FilmRenderer
+  oneCamPicture); the chosen open-shutter smear stays. NOT built yet (Mac not reachable from this session).
