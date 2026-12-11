@@ -517,7 +517,7 @@ struct ContentView: View {
                     // (11 Dec) it was only a label: now held, it shows the photo as it came in
                     HStack(spacing: 6) {
                         Image(systemName: showOriginal ? "eye.fill" : "eye").font(.subheadline.weight(.medium))
-                        Text(showOriginal ? "Original" : "Your photo").font(.subheadline.weight(.medium))
+                        Text("Original").font(.subheadline.weight(.medium))   // (11 Dec, Pulkit picked "Original")
                     }
                     .foregroundStyle(showOriginal ? R8.accent : R8.text)
                     .padding(.horizontal, 14).frame(height: R8.round).barGlass(Capsule())
@@ -526,7 +526,7 @@ struct ContentView: View {
                         guard developPhoto != nil, on != showOriginal else { return }
                         showOriginal = on; Haptics.compare()
                     }, perform: {})
-                    .accessibilityLabel("Your photo. Hold to see the original")
+                    .accessibilityLabel("Original. Hold to see your photo without the film")
                     .accessibilityAddTraits(.isButton)
                 // (5 Dec) the settings button moved down to the film row, beside the films it changes
                 } else { Color.clear.frame(width: 44, height: 44) }      // keeps the timer centred
