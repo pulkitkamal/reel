@@ -109,7 +109,7 @@ enum ChartMeter {
     /// (11 Dec, Pulkit: the same measuring for Super 8) which camera a test build reads, and that camera's films
     static let testCam = "16mm"
     static let showList: [(String, String)] = [("16mm", "500T@live"), ("16mm", "500T@hdr")]     // camera, film (film@live / film@hdr: the camera's own view)
-    static let liveAfter = true         // (11 Dec) after the quick lines, hold the camera's own view (plain, then HDR) on the screen
+    static let liveAfter = false        // (11 Dec) after the quick lines, hold the camera's own view (plain, then HDR) on the screen
     static let quick = true             // (11 Dec) only the films' chart lines: no camera card, speed or test clips (keeps the phone cool)
     static let showMode = false         // (11 Dec) a test build that only holds the charts on the screen to be looked at
     static func stocksFor(_ cam: String) -> [String] { cam == "16mm" ? stocks : ["500T_B", "200T_B", "50D_B", "V50D", "EKTAR_B", "K64_B", "P400_B", "500T_B"] }      // "50D" is the film shown as Vision3 250D
