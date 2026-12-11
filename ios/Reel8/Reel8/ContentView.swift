@@ -1334,7 +1334,7 @@ struct ContentView: View {
             } }
             var pages: [[String]] = []
             for list in [short, rest] { var i = 0; while i < list.count { pages.append(Array(list[i..<min(i + 4, list.count)])); i += 4 } }
-            for turn in 0..<(ChartMeter.liveAfter ? 1 : 120) where !pages.isEmpty {
+            for turn in 0..<(ChartMeter.liveAfter ? 2 : 120) where !pages.isEmpty {
                 await wait(5)
                 for l in pages[turn % pages.count] { print(l) }
             }

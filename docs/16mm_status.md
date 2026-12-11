@@ -43,3 +43,9 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 - NOT yet seen on a real lamp by anyone: the HDR path and the plain path's new top.
 - Filming: a real-film stock is drawn at the screen's size (0.75) and enlarged into the clip (recSmall); crash-safe
   movie pieces of one second.
+- HDR, measured (11 Dec, one still view read plain then HDR, 15 brightness points): the plain picture is lifted against
+  the HDR picture's light by about 5 times in the middle and 20 to 40 times in deep shade. The HDR picture for real film is
+  put on the plain picture's curve up to half its range (Shaders.metal hdrToPlain, seven measured points), real light
+  above; darkest steps fade to grey and get the plain picture's small floor. Film output, same view: plain half 68/255,
+  HDR half 58 (was 2 before the lift); blown share 74 per 1000 plain, 16 HDR. Left: the very darkest corner is still
+  harder black than the plain picture's. One scene, one lens (0.5x), one film (Verita): not yet checked elsewhere.
