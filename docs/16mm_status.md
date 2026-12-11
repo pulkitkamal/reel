@@ -101,3 +101,6 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   step behind (two camera pictures blended per film frame while filming; the screen never blends). The blend is skipped
   when the phone is warm, which it was last night. Now clips take one camera picture per film frame (FilmRenderer
   oneCamPicture); the chosen open-shutter smear stays. NOT built yet (Mac not reachable from this session).
+- (10:52) Built try 3 + one-camera-picture clips on the phone. Pulkit: "i think it's much better now." Kept.
+  Still open: the phone's own ~1/3 s exposure flash when swinging onto a bright light (would need the app to set the
+  exposure itself); HDR dim room not re-run after auto-match.
