@@ -192,6 +192,10 @@ struct ContentView: View {
     /// (10 Dec, Pulkit: "clicking tick saves, but it keeps saving if I keep pressing it") this version of the photo is
     /// already in Gallery; any change (film, camera, a slider, another photo) makes it saveable again
     @State private var developSaved = false
+    /// (11 Dec, Pulkit: "there's a button called (your photo) that is a dead button") the photo as it came in, shown while
+    /// that button is held
+    @State private var developPhoto: UIImage? = nil
+    @State private var showOriginal = false
     @State private var developSaving = false
     @State private var developRatio: CGFloat = 4.0 / 3.0
     @State private var showRecipes = false        // saved looks (4 Dec)
@@ -331,7 +335,7 @@ struct ContentView: View {
             if !recording { cam.reconfigure() }               // Steady follows the switch
         }
         .onChange(of: camID) { _, _ in focusManual = false; developSaved = false }        // a new camera focuses by itself again
-        .onChange(of: developing) { _, d in developSaved = false; developSaving = false; if !d { FilmRenderer.chartClean = false } }
+        .onChange(of: developing) { _, d in developSaved = false; developSaving = false; showOriginal = false; if !d { FilmRenderer.chartClean = false; developPhoto = nil } }
         .onChange(of: cam.front) { _, _ in focusManual = false }
         // (5 Dec, Pulkit: "go back by swiping... or the shots can open as a card") Shots is a card now: pull it down to close
         .sheet(isPresented: $showShots) {
@@ -339,6 +343,7 @@ struct ContentView: View {
                 // (4 Dec) bring in your own photo: it takes the camera's place, to be developed with any film and every slider
                 guard !recording, let r = cam.beginDevelop(photo) else { done(false); return }
                 developRatio = r
+                developPhoto = photo
                 developSaved = false
                 done(true)
                 showShots = false
@@ -509,8 +514,20 @@ struct ContentView: View {
         Group {
             HStack(alignment: .top) {
                 if developing && !showMore {
-                    Text("Your photo").font(.subheadline.weight(.medium)).foregroundStyle(R8.text)
-                        .padding(.horizontal, 14).frame(height: R8.round).barGlass(Capsule())
+                    // (11 Dec) it was only a label: now held, it shows the photo as it came in
+                    HStack(spacing: 6) {
+                        Image(systemName: showOriginal ? "eye.fill" : "eye").font(.subheadline.weight(.medium))
+                        Text(showOriginal ? "Original" : "Your photo").font(.subheadline.weight(.medium))
+                    }
+                    .foregroundStyle(showOriginal ? R8.accent : R8.text)
+                    .padding(.horizontal, 14).frame(height: R8.round).barGlass(Capsule())
+                    .contentShape(Capsule())
+                    .onLongPressGesture(minimumDuration: 0.05, maximumDistance: 60, pressing: { on in
+                        guard developPhoto != nil, on != showOriginal else { return }
+                        showOriginal = on; Haptics.compare()
+                    }, perform: {})
+                    .accessibilityLabel("Your photo. Hold to see the original")
+                    .accessibilityAddTraits(.isButton)
                 // (5 Dec) the settings button moved down to the film row, beside the films it changes
                 } else { Color.clear.frame(width: 44, height: 44) }      // keeps the timer centred
                 Spacer()
@@ -610,6 +627,13 @@ struct ContentView: View {
                     // developing a photo: all of it shows, at its own shape, black around it
                     .onChange(of: "\(developing) \(Int(w)) \(Int(h)) \(developRatio)") { _, _ in
                         cam.renderer?.shotRect = developing ? fitRect(developRatio, w, h) : nil
+                    }
+                    .overlay {
+                        // (11 Dec) "Your photo" held: the photo as it came in, at the same place and shape
+                        if developing && showOriginal, let p = developPhoto {
+                            ZStack { Color.black; Image(uiImage: p).resizable().scaledToFit() }
+                                .frame(width: w, height: h).clipped().allowsHitTesting(false)
+                        }
                     }
                     .overlay(alignment: .bottom) {
                         // the half-circle zoom dial is gone (3 Dec); the pill shows the zoom
