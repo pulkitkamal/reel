@@ -826,6 +826,9 @@ struct FilmHeader: View {
     /// (10 Dec, Pulkit picked "Super 8 + Pro 160Ns" on the picture) the camera's name goes before the film's
     var camera: String? = nil
     var roomRight: CGFloat = 110        // the buttons at the picture's foot: reset and done, or done alone (66)
+    /// (11 Dec, Pulkit: "imported lut shows different stock on screen") with his own LUT on, the film under it is a plain
+    /// one, so the LUT's own name is shown, not the film picked before
+    var lut: String? = nil
 
     /// "Everyday snaps, fresh greens. In the spirit of Fujicolor C200" -> ("Everyday snaps, fresh greens.", "Fujicolor C200")
     static func split(_ about: String) -> (words: String, stock: String?) {
@@ -834,10 +837,12 @@ struct FilmHeader: View {
     }
 
     var body: some View {
-        let (words, stock) = Self.split(film.about)
+        let (words0, stock0) = Self.split(film.about)
+        let words = lut == nil ? words0 : "Your LUT", stock = lut == nil ? stock0 : nil
+        let name = lut ?? (film.name.prefix(1).uppercased() + film.name.dropFirst())
         VStack(alignment: .leading, spacing: 3) {
             // (10 Dec) the name was written "Pro 160Ns" here and "Pro 160NS" on the sheet: the film's own capitals stay now
-            Text((camera.map { $0 + " + " } ?? "") + film.name.prefix(1).uppercased() + film.name.dropFirst())
+            Text((camera.map { $0 + " + " } ?? "") + name)
                 .font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
             Text(words).font(.subheadline).foregroundStyle(R8.text.opacity(0.8))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
