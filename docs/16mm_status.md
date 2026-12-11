@@ -176,3 +176,7 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   in shadows"; uLab10.x). Kodak gives the direction, not numbers.
 - Lab "85 filter" On/Off for tungsten films (500T, 200T, CineStill): Off multiplies camera colour by 0.576 / 1 / 2.215
   (CIE D55 against a 3200 K blackbody, in camera colours, green held).
+
+## 11 Dec, 15:20 — motion blur pan test (Pulkit panning indoors, 16mm 500T, phone shutter 1/100)
+- Fine detail while panning, blur off / on: 5.65 / 5.16, then 5.55 / 5.03 (9% less detail with the smear on). Smear 0.25
+  of each move indoors (the phone's 1/100 already blurs some); outdoors at 1/1000+ it is near the full 0.5.
