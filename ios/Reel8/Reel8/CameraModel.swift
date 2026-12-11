@@ -458,6 +458,15 @@ final class CameraModel: NSObject, ObservableObject,
     /// like loading daylight or tungsten film, so warm lamplight stays warm instead of being "fixed".
     private var wbMode = 0
     func setWhiteBalance(_ m: Int) { wbMode = m; applyWhiteBalance() }
+    /// (11 Dec, button check) what the camera itself reports, so a control that does nothing cannot pass unseen
+    var testState: [String: Double] {
+        guard let d = device else { return [:] }
+        var o: [String: Double] = ["locked": d.exposureMode == .locked ? 1 : 0, "iso": Double(d.iso), "zoom": Double(d.videoZoomFactor),
+                                   "zoomBase": Double(zoomBase), "torch": d.torchMode == .on ? 1 : 0, "front": d.position == .front ? 1 : 0,
+                                   "fx": Double(d.focusPointOfInterest.x), "fy": Double(d.focusPointOfInterest.y)]
+        if let c = videoOut.connection(with: .video) { o["steady"] = c.activeVideoStabilizationMode == .off ? 0 : 1 }
+        return o
+    }
     private var wbSoft = false, wbN = 0
     /// (11 Dec) the light chosen, done by the app: the camera balanced the picture for the light it found (its auto
     /// gains); the gains it would use for the chosen light, over the ones it used, put back the colour that light gives

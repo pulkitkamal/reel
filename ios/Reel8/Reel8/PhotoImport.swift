@@ -115,6 +115,8 @@ enum ChartMeter {
     /// and prints how many pictures a second each really got
     static let speedMode = false
     static let speedList: [(String, String)] = [("super8", "500T"), ("super8", "500T_B"), ("16mm", "500T")]
+    /// (11 Dec, Pulkit agreed: "a quick button check") a test build that switches every camera control and measures it
+    static let buttonMode = true
     static let showMode = false         // (11 Dec) a test build that only holds the charts on the screen to be looked at
     static func stocksFor(_ cam: String) -> [String] { cam == "16mm" ? stocks : ["500T_B", "200T_B", "50D_B", "V50D", "EKTAR_B", "K64_B", "P400_B", "500T_B"] }      // "50D" is the film shown as Vision3 250D
     /// what each of the 24 colours should come out as (red, green, blue in thousandths): 500T from the reference's own

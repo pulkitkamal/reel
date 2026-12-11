@@ -1274,10 +1274,131 @@ struct ContentView: View {
             for turn in 0..<60 { await wait(5); print("\(turn % lines.count + 1)/\(lines.count) " + lines[turn % lines.count]) }
         }
     }
+    /// (11 Dec, Pulkit: "random things breaking or not functioning as they are supposed to"; white balance had never worked
+    /// and no audit saw it) Every camera control is switched on the phone and what it should change is measured: the
+    /// finished picture (brightness, spread, colour, fine detail, a small thumbnail to compare) and what the camera itself
+    /// reports. Each prints PASS or FAIL with its numbers; everything is put back as it was.
+    private func runButtonCheck() {
+        guard !recording, !developing, !testing, cam.renderer != nil else { return }
+        selfTestRan = true; testing = true
+        let wasLook = look, wasFilm = filmIndex, wasFps = fps, wasWB = whiteBalance, wasSteady = steady, wasHDR = hdrPicture, wasZoom = zoom
+        Task { @MainActor in
+            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            struct St { var l = 0.0, r = 0.0, g = 0.0, b = 0.0, sd = 0.0, hf = 0.0; var px: [UInt8] = [] }
+            func stats() async -> St? {
+                guard let im = await cam.renderer?.grab(), let p = ChartMeter.pixels(im) else { return nil }
+                var s = St(); var n = 0.0, sq = 0.0
+                for y in stride(from: 0, to: 1536, by: 6) { for x in stride(from: 0, to: 1150, by: 6) {
+                    let o = (y * 1152 + x) * 4
+                    let r = Double(p[o]), g = Double(p[o + 1]), b = Double(p[o + 2]), l = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    let o2 = o + 4, l2 = 0.2126 * Double(p[o2]) + 0.7152 * Double(p[o2 + 1]) + 0.0722 * Double(p[o2 + 2])
+                    s.r += r; s.g += g; s.b += b; s.l += l; sq += l * l; s.hf += abs(l - l2); n += 1
+                } }
+                s.r /= n; s.g /= n; s.b /= n; s.l /= n; s.hf /= n; s.sd = (max(0, sq / n - s.l * s.l)).squareRoot()
+                for y in stride(from: 24, to: 1536, by: 48) { for x in stride(from: 24, to: 1152, by: 48) { s.px.append(p[(y * 1152 + x) * 4 + 1]) } }
+                return s
+            }
+            func diff(_ a: St, _ b: St) -> Double { zip(a.px, b.px).reduce(0.0) { $0 + abs(Double($1.0) - Double($1.1)) } / Double(max(1, a.px.count)) }
+            var out: [String] = []
+            func rep(_ name: String, _ ok: Bool, _ detail: String) { let l = "BTN \(ok ? "PASS" : "FAIL") \(name): \(detail)"; out.append(l); print(l) }
+            func f(_ v: Double) -> String { String(format: "%.1f", v) }
+            await wait(2)
+            guard let base = await stats() else { testing = false; print("BTN could not read the picture"); return }
+            // the sliders
+            look.ev = 1; await wait(1.8)
+            if let s = await stats() { rep("Brightness slider", s.l > base.l * 1.08, "middle \(f(base.l)) -> \(f(s.l))") }
+            look = wasLook; await wait(1.5)
+            look.contrast = 1; await wait(1.5)
+            if let s = await stats() { rep("Contrast slider", s.sd > base.sd * 1.06, "spread \(f(base.sd)) -> \(f(s.sd))") }
+            look = wasLook; await wait(1.2)
+            look.filter = 1; await wait(1.5)
+            if let s = await stats() { rep("Warmth slider", (s.r - s.b) > (base.r - base.b) + 4, "red-blue \(f(base.r - base.b)) -> \(f(s.r - s.b))") }
+            look = wasLook; await wait(1.2)
+            look.grain = 1; await wait(1.5)
+            if let s = await stats() { rep("Grain slider", s.hf > base.hf * 1.08, "fine detail \(f(base.hf)) -> \(f(s.hf))") }
+            look = wasLook; await wait(1.2)
+            // white balance (Lamp against Auto)
+            cam.setWhiteBalance(3); await wait(2.5)
+            if let s = await stats() { rep("Colour of the light (Lamp)", (s.b - s.r) > (base.b - base.r) + 4, "blue-red \(f(base.b - base.r)) -> \(f(s.b - s.r))") }
+            cam.setWhiteBalance(1); await wait(2.5)
+            if let s = await stats() { let l = "BTN INFO Colour of the light (Sun): blue-red \(f(base.b - base.r)) -> \(f(s.b - s.r)) (moves only where the light is not daylight)"; out.append(l); print(l) }
+            cam.setWhiteBalance(wasWB); await wait(1.5)
+            // exposure lock
+            look.autoExposure = false; await wait(1.5)
+            let iso0 = cam.testState["iso"] ?? 0; await wait(2)
+            let st = cam.testState
+            rep("Exposure lock", st["locked"] == 1 && abs((st["iso"] ?? 0) - iso0) < 1, "camera locked \(Int(st["locked"] ?? -1)), ISO \(Int(iso0)) -> \(Int(st["iso"] ?? 0))")
+            look = wasLook; await wait(1.5)
+            // tap to focus (the camera's own point; the back camera's grid lies on its side)
+            cam.focus(at: CGPoint(x: 0.2, y: 0.3)); await wait(1)
+            let fs = cam.testState
+            rep("Tap to focus", abs((fs["fx"] ?? 0) - 0.3) < 0.05 && abs((fs["fy"] ?? 0) - 0.8) < 0.05, "focus point \(f((fs["fx"] ?? 0) * 100))%, \(f((fs["fy"] ?? 0) * 100))%")
+            cam.centreMetering(); await wait(1)
+            // zoom steps
+            let base1 = await stats()
+            for z in cam.zoomStops where z != 1 {
+                cam.setZoom(z); await wait(2.2)
+                let zs = cam.testState
+                if let s = await stats(), let b1 = base1 {
+                    let want = Double(z) * (zs["zoomBase"] ?? 1)
+                    rep("Zoom \(z)x", abs((zs["zoom"] ?? 0) - want) < 0.15 && diff(s, b1) > 6, "camera zoom \(f(zs["zoom"] ?? 0)) (want \(f(want))), picture changed \(f(diff(s, b1)))")
+                }
+            }
+            cam.setZoom(wasZoom); await wait(1.5)
+            // film change
+            if let other = Films.index(of: film.id == "EKTAR" ? "500T" : "EKTAR") {
+                filmIndex = other; await wait(2)
+                if let s = await stats() { let d = abs(s.r - base.r) + abs(s.g - base.g) + abs(s.b - base.b); rep("Film change", d > 4 || diff(s, base) > 4, "colour moved \(f(d))") }
+                filmIndex = wasFilm; await wait(1.5)
+            }
+            // frame speed
+            let otherFps = fps == 24 ? 18 : 24
+            fps = otherFps; cam.setFPS(otherFps); await wait(6.5)
+            let sp = FilmRenderer.lastSpeed
+            let got = Double(sp.split(separator: " ").dropFirst().first?.split(separator: "/").first ?? "") ?? 0
+            rep("Frame speed \(otherFps)", abs(got - Double(otherFps)) < 1.5, "film \(f(got)) a second")
+            fps = wasFps; cam.setFPS(wasFps); await wait(2)
+            // light (torch)
+            if cam.hasLight {
+                cam.setTorch(true); await wait(1.5)
+                rep("Light", cam.testState["torch"] == 1, "torch on \(Int(cam.testState["torch"] ?? -1))")
+                cam.setTorch(false); await wait(1)
+            }
+            // steady
+            steady = true; cam.reconfigure(); await wait(3)
+            rep("Steady", cam.testState["steady"] == 1, "stabilising \(Int(cam.testState["steady"] ?? -1))")
+            steady = wasSteady; cam.reconfigure(); await wait(3)
+            // HDR (test switch)
+            hdrPicture = true; cam.reconfigure(); await wait(3.5)
+            rep("HDR switch", cam.hdr, "HDR picture \(cam.hdr ? 1 : 0)")
+            hdrPicture = wasHDR; cam.reconfigure(); await wait(3)
+            // front camera
+            let b2 = await stats()
+            cam.flip(); await wait(3.5)
+            if let s = await stats(), let b = b2 { rep("Front camera", cam.testState["front"] == 1 && diff(s, b) > 8, "front \(Int(cam.testState["front"] ?? -1)), picture changed \(f(diff(s, b)))") }
+            cam.flip(); await wait(3.5)
+            rep("Back camera again", cam.testState["front"] == 0, "front \(Int(cam.testState["front"] ?? -1))")
+            // a short clip
+            var began = false
+            cam.startRecording(fps: fps) { ok in began = ok }
+            await wait(3.5)
+            var gone = false
+            cam.stopRecording { url in if let url { try? FileManager.default.removeItem(at: url) }; DispatchQueue.main.async { gone = true } }
+            for _ in 0..<40 where !gone { await wait(0.1) }
+            rep("Record a clip", began && Recorder.lastStats.contains("written") && !Recorder.lastStats.contains("written 0 "), Recorder.lastStats)
+            look = wasLook; filmIndex = wasFilm
+            testing = false
+            let fails = out.filter { $0.contains(" FAIL ") }
+            let sum = "BTN SUMMARY \(out.count - fails.count) pass, \(fails.count) fail" + (fails.isEmpty ? "" : ": " + fails.map { $0.components(separatedBy: ":")[0].replacingOccurrences(of: "BTN FAIL ", with: "") }.joined(separator: ", "))
+            print(sum)
+            for turn in 0..<80 { await wait(4); let all = [sum] + out; print("\(turn % all.count + 1)/\(all.count) " + all[turn % all.count]) }
+        }
+    }
     private func runSelfTest() {
         guard ChartMeter.runOnLaunch, !selfTestRan, ChartMeter.debugged, UserDefaults.standard.object(forKey: "selfTest") as? Bool ?? true else { return }
         if ChartMeter.showMode { runShowTest(); return }
         if ChartMeter.speedMode { runSpeedTest(); return }
+        if ChartMeter.buttonMode { runButtonCheck(); return }
         guard !recording, !developing, !testing, cam.renderer != nil else { return }
         selfTestRan = true; testing = true
         let wasCam = camera, wasRecipe = recipeNow

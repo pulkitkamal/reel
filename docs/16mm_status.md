@@ -131,3 +131,11 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   web_ingest wbMul) the app shifts the colour itself: gains for the chosen light over the camera's own auto gains, in light.
   Same room (daylit office): shade Auto 24,15,14; Sun 15,15,17 (x .80/1/1.09); Lamp 13,19,31 (x .56/1/1.68), as tungsten
   film in daylight.
+
+## 11 Dec (12:15): foundation work agreed (Pulkit): button check, one change at a time, saved good versions, clean-up
+- Good version saved: branch good/2026-12-11-1200 (and Downloads/reel-main/backups/Reel8-good-11dec-1200 on the Mac).
+- Button check (ChartMeter.buttonMode, ContentView.runButtonCheck, ~3.5 min, phone on a stand): every control switched and
+  measured on the picture and on what the camera reports. First run: 19 pass, 0 fail. Brightness 107 -> 132; grain fine
+  detail 3.0 -> 5.2; exposure lock locked, ISO held; tap focus at the tapped point; zoom 0.5x/2x/4x the camera's own
+  factor and the picture changed; film change; 18/s; torch; Steady; HDR; front and back; a 3.5 s clip written. Sun
+  (daylit office) bluer, as expected. Not covered yet: halation/bloom/mist/lens sliders, step print, burst, photos, gallery.
