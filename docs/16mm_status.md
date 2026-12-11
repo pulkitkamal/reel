@@ -92,3 +92,8 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 - (10:05) Exposure on lights (Pulkit: "point the camera to light > highlight rolls off", wants it from the start): the app's
   slow exposure (FilmRenderer aeStep) now holds the old brightness at once when the picture gets brighter and eases up as the
   meter catches up (~4 s); getting darker keeps the old slow settle. Not measured on the phone yet; Pulkit to try.
+- Try 3 (10:20, after Pulkit's four daytime 8mm clips: smooth, 18/s, no gaps; skies a flat pale sheet, sun a flat blob):
+  the 16mm/8mm-B light pass no longer guesses lights by day (lightTimes = 16^(1 - day): 1x by day, 16x in a dark room);
+  the plain picture's lift above 0.85 is gone (up = 1), so its bright end is read as the night before. NOT built or seen on
+  the phone yet: the Mac was not reachable from this session. Build from looks3 and check a daytime sky on 8mm B and 16mm.
+  If still washed: switch back to backup/last-night-0207 (agreed: 3 tries).

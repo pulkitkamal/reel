@@ -521,7 +521,9 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
             // nothing changes up to 0.85; above that it rises smoothly (no line in a sky) to 3 times at the very top, so
             // only real lights (a lamp, the sun) are taken brighter than white: 1.07 at 0.9, 1.6 at 0.95.
             float hiT = fast::max(sl - 0.85, 0.0) / 0.15;
-            float up = (fract(v_179.uLab5.w) > 0.2) ? 1.0 : 1.0 + 2.0 * hiT * hiT * hiT;
+            // (11 Dec, try 3: Pulkit's daytime clips, skies flat and pale) even the lift above 0.85 took a hazy sky (0.9-0.95)
+            // to the table's top and flattened it. No lift on the plain picture: its bright end is read as last night.
+            float up = 1.0 + 0.0 * hiT;
             // (11 Dec, Pulkit after try 1: "highlights are still blown out. just fix this") try 2: on the plain picture the
             // light read from the table stops at twice white, where the tables stopped last night (when it "felt native");
             // the guessed lights (the 16mm light pass's 4x / 16x, the lift above) no longer run on to the table's 8x end and

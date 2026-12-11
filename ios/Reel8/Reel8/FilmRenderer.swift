@@ -744,7 +744,11 @@ final class FilmRenderer {
             let lo16: Float = log2(0.4), hi16: Float = log2(6.0)
             let tn: Float = max(0, min(1, (Float(filmLog) - lo16) / (hi16 - lo16)))
             let dayNow: Float = filmLog == 0 ? 1 : 1 - tn * tn * (3 - 2 * tn)
-            let lightTimes: Float = 4 * pow(4, 1 - dayNow)
+            // (11 Dec, Pulkit's daytime clips: hazy skies came out as a flat pale sheet, "highlights wash off", which they did
+            // not the night before) by day the whole near-white sky was taken as a light 4 times white and spread, and then
+            // burned to the film's top. By day nothing is guessed now (1 times: a sky keeps its tone); in a dark room a spot
+            // at the top is still a lamp, up to 16 times. Try 3 of 3.
+            let lightTimes: Float = pow(16, 1 - dayNow)
             let over: Float = Self.chartClean ? Self.chartGlow : lightTimes - 1
             gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(hdrIn && !Self.chartClean ? -1 : over)]); gpu.draw(SA)
             blur(SA, SB, [d2, 0]); blur(SB, SA, [0, d2 * asp])            // SA: the light spread 2.2 dots
