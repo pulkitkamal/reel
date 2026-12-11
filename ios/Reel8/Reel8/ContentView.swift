@@ -2640,7 +2640,6 @@ struct ContentView: View {
                                  startPoint: .leading, endPoint: .trailing))
         }
         .frame(height: Self.lookTiles ? 100 : Self.circles ? 96 : 84)                                          // (7 Dec, Pulkit: "the ring is getting clipped")
-        .accessibilityLabel(recording ? "Stop" : photoMode ? "Take photo" : "Record")          // (11 Dec, audit) this shutter had no name
         .tipAnchor("burst")
         .tipAnchor("wlooks")
         .task { await fillLookPics(); refreshLookPic(lookToken) }
