@@ -111,6 +111,10 @@ enum ChartMeter {
     static let showList: [(String, String)] = [("16mm", "VERITA@live"), ("16mm", "VERITA@hdr")]     // camera, film (film@live / film@hdr: the camera's own view; @hdr15 aims 1.5 stops under; a final H: halation off, B: bloom and mist off)
     static let liveAfter = false        // (11 Dec) after the quick lines, hold the camera's own view (plain, then HDR) on the screen
     static let quick = true             // (11 Dec) only the films' chart lines: no camera card, speed or test clips (keeps the phone cool)
+    /// (11 Dec, Pulkit: clips choppy since last night) a test build that only films short clips on 8mm, 8mm B and 16mm
+    /// and prints how many pictures a second each really got
+    static let speedMode = false
+    static let speedList: [(String, String)] = [("super8", "500T"), ("super8", "500T_B"), ("16mm", "500T")]
     static let showMode = false         // (11 Dec) a test build that only holds the charts on the screen to be looked at
     static func stocksFor(_ cam: String) -> [String] { cam == "16mm" ? stocks : ["500T_B", "200T_B", "50D_B", "V50D", "EKTAR_B", "K64_B", "P400_B", "500T_B"] }      // "50D" is the film shown as Vision3 250D
     /// what each of the 24 colours should come out as (red, green, blue in thousandths): 500T from the reference's own

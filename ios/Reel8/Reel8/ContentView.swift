@@ -1234,9 +1234,43 @@ struct ContentView: View {
             print("SHOW over")
         }
     }
+    /// (11 Dec) films a short clip on each camera and film in ChartMeter.speedList (thrown away afterwards) and prints the
+    /// speed it really got against the speed it should have; then 8mm B once more without the crash-safe pieces
+    private func runSpeedTest() {
+        guard !recording, !developing, !testing, cam.renderer != nil else { return }
+        selfTestRan = true; testing = true
+        let wasCam = camera, wasFilm = filmIndex
+        Task { @MainActor in
+            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            var lines: [String] = []
+            var runs = ChartMeter.speedList.map { ($0.0, $0.1, true) }
+            runs.append(("super8", "500T_B", false))
+            for (c, film, frag) in runs {
+                if camID != c { setCamera(Cameras.named(c)); await wait(2) }
+                if let i = Films.index(of: film) { filmIndex = i }
+                await wait(2.5)
+                Recorder.fragments = frag
+                var began = false
+                cam.startRecording(fps: fps) { ok in began = ok }
+                await wait(9); let sp = FilmRenderer.lastSpeed
+                var gone = false
+                cam.stopRecording { url in if let url { try? FileManager.default.removeItem(at: url) }; DispatchQueue.main.async { gone = true } }
+                for _ in 0..<50 where !gone { await wait(0.1) }
+                lines.append("SPEED \(c) \(film) wants \(fps)/s | \(sp) | clip: \(Recorder.lastStats)")
+                print(lines.last!)
+                await wait(1.5)
+            }
+            Recorder.fragments = true
+            if camID != wasCam.id { setCamera(wasCam) }
+            filmIndex = wasFilm
+            testing = false
+            for turn in 0..<60 { await wait(5); print("\(turn % lines.count + 1)/\(lines.count) " + lines[turn % lines.count]) }
+        }
+    }
     private func runSelfTest() {
         guard ChartMeter.runOnLaunch, !selfTestRan, ChartMeter.debugged, UserDefaults.standard.object(forKey: "selfTest") as? Bool ?? true else { return }
         if ChartMeter.showMode { runShowTest(); return }
+        if ChartMeter.speedMode { runSpeedTest(); return }
         guard !recording, !developing, !testing, cam.renderer != nil else { return }
         selfTestRan = true; testing = true
         let wasCam = camera, wasRecipe = recipeNow

@@ -6,6 +6,13 @@ import UIKit
 
 /// Writes the film frames and the sound into a movie, then puts it in Photos.
 final class Recorder {
+    /// (11 Dec) crash-safe pieces on (the self-test turns them off once to see if they cost speed)
+    static var fragments = true
+    /// (11 Dec, Pulkit: clips choppy) what the last clip really got: pictures handed in, written, dropped because the writer
+    /// was busy, dropped as out of order, and the longest gap between two written pictures
+    static var lastStats = ""
+    private var nIn = 0, nOK = 0, nBusy = 0, nOrder = 0
+    private var maxGap: Double = 0
     private let lock = NSLock()
     private var writer: AVAssetWriter?
     private var vIn: AVAssetWriterInput?
@@ -86,7 +93,7 @@ final class Recorder {
         a.expectsMediaDataInRealTime = true
         // (11 Dec, audit; Pulkit: "turn on crash safe recording") the movie is written in pieces of a second each, so a clip cut
         // off by a crash or a dead battery still plays up to its last second. Before, such a clip could not be opened at all.
-        w.movieFragmentInterval = CMTime(value: 1, timescale: 1)
+        if Recorder.fragments { w.movieFragmentInterval = CMTime(value: 1, timescale: 1) }
         guard w.canAdd(v) else { return false }
         w.add(v); if w.canAdd(a) { w.add(a) }
         guard w.startWriting() else { return false }
@@ -94,7 +101,7 @@ final class Recorder {
         let cfg = (whirr: d.bool(forKey: "whirr"), fps: fps)
         lock.lock()
         writer = w; vIn = v; aIn = a; adaptor = ad; url = u; started = false; _rec = true
-        firstT = .invalid; lastT = .invalid; frames = 0; told = false
+        firstT = .invalid; lastT = .invalid; frames = 0; told = false; nIn = 0; nOK = 0; nBusy = 0; nOrder = 0; maxGap = 0
         userPaused = false; held = false; waitVideo = false; offset = .zero; lastRaw = .invalid; audioEnd = .invalid
         soundCfg = cfg; stripe = nil
         lock.unlock()
@@ -133,8 +140,12 @@ final class Recorder {
         lastRaw = time
         let t = time - offset
         if !started { w.startSession(atSourceTime: t); started = true; firstT = t }
-        if lastT.isValid, t <= lastT { return }         // never a picture at or before the one already written
-        if v.isReadyForMoreMediaData, ad.append(pb, withPresentationTime: t) { lastT = t }
+        nIn += 1
+        if lastT.isValid, t <= lastT { nOrder += 1; return }         // never a picture at or before the one already written
+        if v.isReadyForMoreMediaData, ad.append(pb, withPresentationTime: t) {
+            if lastT.isValid { maxGap = max(maxGap, CMTimeGetSeconds(t - lastT)) }
+            lastT = t; nOK += 1
+        } else { nBusy += 1 }
     }
 
     func appendAudio(_ sb: CMSampleBuffer) {
@@ -180,6 +191,7 @@ final class Recorder {
         _rec = false
         let long = firstT.isValid && lastT.isValid ? CMTimeGetSeconds(lastT - firstT) : 0
         let hadFrames = started && long >= 0.3
+        Self.lastStats = String(format: "in %d written %d busy-dropped %d order-dropped %d over %.1f s = %.1f/s, longest gap %.0f ms", nIn, nOK, nBusy, nOrder, long, long > 0 ? Double(max(0, nOK - 1)) / long : 0, maxGap * 1000)
         tooShort = !hadFrames
         vIn?.markAsFinished(); aIn?.markAsFinished()
         writer = nil; vIn = nil; aIn = nil; adaptor = nil
