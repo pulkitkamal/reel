@@ -70,7 +70,8 @@ struct MoreSheet: View {
                                           .wear: "scribble.variable", .lab: "flask"]
     static let icons: [String: String] = [
         "Grain": "circle.dotted", "Glow": "sun.max", "Halation": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
-        "Warmth": "thermometer.medium", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
+        "Warmth": "thermometer.medium", "Shadow colour": "circle.bottomhalf.filled", "Shadow strength": "circle.bottomhalf.filled",
+        "Light colour": "circle.tophalf.filled", "Light strength": "circle.tophalf.filled", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
         "Dark corners": "camera.aperture", "Flicker": "lightbulb", "Wobble": "water.waves", "Dust and hairs": "allergens", "Lens smudge": "hand.point.up",
         "Push / pull": "plusminus", "Colour punch": "paintpalette", "Expired film": "hourglass",
         "Bleach bypass": "drop.triangle", "Cross process": "arrow.triangle.swap", "Highlight roll-off": "sun.max.trianglebadge.exclamationmark",
@@ -146,6 +147,11 @@ struct MoreSheet: View {
                 Effect(name: "Soft highlights", key: \.lab.rolloff, lo: 0, hint: "Bright areas fade out gently", paint: [[0.45, 0.43, 0.40], [1, 0.97, 0.90]])],
         .colour: [Effect(name: "Red or cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan", paint: [[1, 0.30, 0.24], [0.85, 0.83, 0.80], [0.13, 0.78, 0.84]]),
                   Effect(name: "Blue or yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow", paint: [[0.24, 0.42, 1], [0.85, 0.83, 0.80], [1, 0.82, 0.12]]),
+                  // (11 Dec) colour for the dark parts and the bright parts on their own (Lightroom's split toning)
+                  Effect(name: "Shadow colour", key: \.lab.shHue, lo: -1, left: "Warm", right: "Cool", hint: "Which colour the dark parts take", paint: [[1, 0.30, 0.55], [1, 0.55, 0.15], [0.80, 0.85, 0.15], [0.20, 0.80, 0.40], [0.25, 0.60, 1], [0.60, 0.35, 1], [1, 0.30, 0.55]]),
+                  Effect(name: "Shadow strength", key: \.lab.shAmt, lo: 0, hint: "How much of it", paint: [[0.45, 0.43, 0.40], [0.20, 0.80, 0.40]]),
+                  Effect(name: "Light colour", key: \.lab.liHue, lo: -1, left: "Warm", right: "Cool", hint: "Which colour the bright parts take", paint: [[1, 0.30, 0.55], [1, 0.55, 0.15], [0.80, 0.85, 0.15], [0.20, 0.80, 0.40], [0.25, 0.60, 1], [0.60, 0.35, 1], [1, 0.30, 0.55]]),
+                  Effect(name: "Light strength", key: \.lab.liAmt, lo: 0, hint: "How much of it", paint: [[0.45, 0.43, 0.40], [1, 0.86, 0.62]]),
                   Effect(name: "Colour punch", key: \.lab.punch, lo: -1, left: "Calmer", right: "Deeper", paint: [[0.54, 0.52, 0.50], [0.80, 0.60, 0.45], [1, 0.42, 0.16]])],
         .lens: [Effect(name: "Lens bend", key: \.lens.bend, lo: -1, left: "Pinch", right: "Bulge", hint: "Lines curve in or out"),
                 Effect(name: "Colour fringing", key: \.lens.fringe, lo: 0, hint: "Red and blue edges", paint: [[0.45, 0.43, 0.40], [1, 0.30, 0.24], [0.24, 0.42, 1]]),

@@ -198,6 +198,13 @@ struct Lab: Equatable, Codable {
     var smear: Float = 0        // 0...1 VHS colour smear (3 Dec)
     var grainSize: Float = 0    // -1...1 fine ... chunky (10 Dec)
     var grainKind = 0           // 0 the film's own, 1 fine, 2 chunky, 3 16mm scan (10 Dec, Lab.grains)
+    // (11 Dec, Pulkit: "none of the tubelights give off green colour, what am I missing?") colour for the dark parts and
+    // for the bright parts separately, as film and a colourist do: green shade, cream lights. Colour: -1...1 round the
+    // colour circle (0 green, left warm, right cool); strength 0...1, 0 is off.
+    var shHue: Float = 0
+    var shAmt: Float = 0
+    var liHue: Float = 0
+    var liAmt: Float = 0
     var isOff: Bool { self == Lab() }
     init() {}
     /// reads older saved looks too: anything missing keeps its starting value
@@ -215,6 +222,10 @@ struct Lab: Equatable, Codable {
         smear = try c.decodeIfPresent(Float.self, forKey: .smear) ?? 0
         grainSize = try c.decodeIfPresent(Float.self, forKey: .grainSize) ?? 0
         grainKind = try c.decodeIfPresent(Int.self, forKey: .grainKind) ?? 0
+        shHue = try c.decodeIfPresent(Float.self, forKey: .shHue) ?? 0
+        shAmt = try c.decodeIfPresent(Float.self, forKey: .shAmt) ?? 0
+        liHue = try c.decodeIfPresent(Float.self, forKey: .liHue) ?? 0
+        liAmt = try c.decodeIfPresent(Float.self, forKey: .liAmt) ?? 0
     }
     /// (10 Dec) the kinds of grain
     static let grains: [(short: String, about: String)] = [

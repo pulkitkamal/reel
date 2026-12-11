@@ -1171,7 +1171,7 @@ struct ContentView: View {
                 if camID != c { setCamera(Cameras.named(c)); await wait(1.8) }
                 let wasFilm = filmIndex
                 // (11 Dec) "500T@live" / "500T@hdr": not the chart but what the camera sees now, plain and with the HDR picture
-                let live = film.hasSuffix("@live") || film.contains("@hdr") || film.contains("@wb"), fid = film.components(separatedBy: "@")[0]
+                let live = film.hasSuffix("@live") || film.contains("@hdr") || film.contains("@wb") || film.hasSuffix("@split"), fid = film.components(separatedBy: "@")[0]
                 if let i = Films.index(of: fid) { filmIndex = i }
                 await wait(1.0)
                 if live {
@@ -1183,6 +1183,10 @@ struct ContentView: View {
                     // (11 Dec) the app's slow old-camera exposure held off, and a longer wait: at 6 s it was still easing after
                     // the switch, so plain and HDR were not read on equal terms
                     FilmRenderer.testNoAE = true
+                    // (11 Dec) "@split": the same view with green in the dark parts and cream in the bright parts
+                    let wasLook = look
+                    if film.hasSuffix("@split") { look.lab.shHue = 0; look.lab.shAmt = 0.8; look.lab.liHue = -0.6; look.lab.liAmt = 0.8 }
+                    defer { look = wasLook }
                     FilmRenderer.lastRaw = ""; FilmRenderer.rawProbe = true
                     await wait(12)
                     let r0 = cam.readout
@@ -1198,17 +1202,17 @@ struct ContentView: View {
                                 ls.append(l); mx = max(mx, max(Int(px[o]), max(Int(px[o + 1]), Int(px[o + 2]))))
                             } }
                             // (11 Dec) the finished picture's colour in its darkest tenth and in the 10-30% band (R,G,B of 255)
-                            var bands = [[Int]](repeating: [0, 0, 0, 0], count: 2)
-                            let s10 = ls.sorted()[ls.count / 10], s30 = ls.sorted()[ls.count * 3 / 10]
+                            var bands = [[Int]](repeating: [0, 0, 0, 0], count: 3)
+                            let s10 = ls.sorted()[ls.count / 10], s30 = ls.sorted()[ls.count * 3 / 10], s90 = ls.sorted()[ls.count * 9 / 10]
                             for y in stride(from: 0, to: 1536, by: 4) { for x in stride(from: 0, to: 1152, by: 4) {
                                 let o = (y * 1152 + x) * 4, l = (Int(px[o]) * 2126 + Int(px[o + 1]) * 7152 + Int(px[o + 2]) * 722) / 10000
-                                let b = l <= s10 ? 0 : (l <= s30 ? 1 : -1)
+                                let b = l <= s10 ? 0 : (l <= s30 ? 1 : (l > s90 ? 2 : -1))
                                 if b >= 0 { bands[b][0] += Int(px[o]); bands[b][1] += Int(px[o + 1]); bands[b][2] += Int(px[o + 2]); bands[b][3] += 1 }
                             } }
                             let shade = bands.map { b in b[3] > 0 ? "\(b[0] / b[3]),\(b[1] / b[3]),\(b[2] / b[3])" : "-" }.joined(separator: " ")
                             ls.sort()
                             let r = cam.readout
-                            liveLines.append("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000 | shade rgb 0-10% 10-30%: \(shade)")
+                            liveLines.append("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000 | rgb 0-10% 10-30% top10%: \(shade)")
                             print(liveLines.last!)
                         }
                     }
@@ -3701,6 +3705,7 @@ struct ContentView: View {
         "wo": "wobble", "du": "dust", "sm": "smudge", "we": "wear", "gl": "halation", "cy": "cyan", "ma": "magenta", "ye": "yellow",
         "pu": "push", "pc": "colour punch", "ag": "expired", "by": "bleach bypass", "cr": "cross process", "ro": "roll-off",
         "ed": "edge outline", "se": "colour smear", "lb": "lens bend", "lf": "fringing", "ls": "soft edges", "lp": "purple fringing", "og": "old glass", "st": "star filter", "pm": "rainbow streaks",
+        "sh": "shadow colour", "sa": "shadow strength", "lh": "light colour", "la": "light strength",
     ]
     /// (7 Dec) a row swiped on past its end turns the card: past the last on Camera goes to Looks, past the first on Looks back
     private func cardPastEnd(_ d: Int) {

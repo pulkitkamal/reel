@@ -88,6 +88,7 @@ struct UB
     float4 uLab6;    // (8 Dec) star filter amount; rainbow streak amount (already faded in and out), where it is, its tilt
     float4 uLab7;    // (8 Dec) 16mm grain from real scans: x on, y strength, z texels per output dot
     float4 uLab8;    // (8 Dec) Super 8 finish, as a graded transfer: x on, y black point, z white point, w colour kept
+    float4 uLab9;    // (11 Dec) shadow colour (-1...1 round the circle), its strength; light colour, its strength
 };
 
 struct fs_film_out
@@ -911,6 +912,22 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         float3 s8 = fast::clamp((g - float3(v_179.uLab8.y)) / (v_179.uLab8.z - v_179.uLab8.y), float3(0.0), float3(1.0));
         float l8 = dot(s8, float3(0.2126, 0.7152, 0.0722));
         g = mix(float3(l8), s8, v_179.uLab8.w);
+    }
+    // (11 Dec, Pulkit's subway picture: green walls, the tubes white with a warm edge) the dark parts and the bright
+    // parts take a colour each. A colour on the circle (0 green, -1 and 1 pink, left through orange and yellow, right
+    // through blue and violet), made grey-neutral, multiplies the picture where it is dark or bright, so black stays
+    // black and white turns only a little toward it (a blown tube goes cream, not green).
+    if (v_179.uLab9.y > 0.001 || v_179.uLab9.w > 0.001)
+    {
+        float lg = dot(g, float3(0.2126, 0.7152, 0.0722));
+        float2 hh = float2(v_179.uLab9.x, v_179.uLab9.z) * 0.5 + 150.0 / 360.0;
+        float3 tS = fast::clamp(abs(fract(float3(hh.x) + float3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+        float3 tL = fast::clamp(abs(fract(float3(hh.y) + float3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+        tS -= float3(dot(tS, float3(0.2126, 0.7152, 0.0722)));
+        tL -= float3(dot(tL, float3(0.2126, 0.7152, 0.0722)));
+        float wS = 1.0 - smoothstep(0.05, 0.6, lg);
+        float wL = smoothstep(0.4, 0.95, lg);
+        g *= fast::max(float3(1.0) + tS * (wS * v_179.uLab9.y * 0.9) + tL * (wL * v_179.uLab9.w * 0.35), float3(0.0));
     }
     float3 outc = g;
     if (v_179.uOver > 0.5)

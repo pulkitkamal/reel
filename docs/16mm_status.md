@@ -146,3 +146,9 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 - Proof the picture did not change: CK chart for all 12 films matches tools/ck_before_1211.txt within grain noise.
 - Button check: 19 pass, 0 fail (phone must face a lit scene; a dark scene gives false fails).
 - Button check now silences the other log lines once it finishes, so the results can be read.
+
+## 11 Dec, ~13:30 — shadow / light colour (split toning)
+- Colour tab: Shadow colour, Shadow strength, Light colour, Light strength (Lab.shHue/shAmt/liHue/liAmt, recipe keys sh/sa/lh/la, shader uLab9 at the end of web_film.msl's colour).
+- Colour slider -1...1 round the circle: 0 green, left warm (yellow, orange), right cool (blue, violet), ends pink. Multiplies, so black stays black.
+- Phone test (16mm 500T, office, @split = shadow 0/0.8, light -0.6/0.8): shade 39,48,43 -> 32,52,32; top tenth 198,201,185 -> 215,203,157; black 3 -> 2.
+- Button check 19 pass, 0 fail.
