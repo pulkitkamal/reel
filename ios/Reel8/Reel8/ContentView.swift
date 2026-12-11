@@ -1178,7 +1178,10 @@ struct ContentView: View {
                     let wasHDR = hdrPicture
                     FilmRenderer.chartClean = false
                     hdrPicture = film.hasSuffix("@hdr"); cam.reconfigure()
-                    await wait(5)
+                    FilmRenderer.lastRaw = ""; FilmRenderer.rawProbe = true
+                    await wait(6)
+                    if !FilmRenderer.lastRaw.isEmpty { liveLines.append("RAW \(film) \(FilmRenderer.lastRaw)"); print(liveLines.last!) }
+                    FilmRenderer.rawProbe = false
                     if let g = await cam.renderer?.grab() {
                         got.append((c + " " + film, g))
                         if let px = ChartMeter.pixels(g) {

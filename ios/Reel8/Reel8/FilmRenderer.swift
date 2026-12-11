@@ -78,6 +78,8 @@ final class FilmRenderer {
     /// the screen already shows (three quarters) and enlarged into the clip. Set as a clip begins, never in the middle.
     static var recSmall = true
     private var recSmallNow = false, recWas = false
+    static var rawProbe = false, lastRaw = ""
+    private var probeN = 0
     static var lastSpeed = ""                         // (10 Dec) the newest speed reading, for the self-test
     static var testOff = ""                           // (10 Dec) self-test: letters of things held off (v corners, d mist, b bloom, m dust, w wobble, s the 16mm light pass)
     /// (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") slide films on 16mm: no negative and no print,
@@ -421,6 +423,30 @@ final class FilmRenderer {
         // (11 Dec) 3: the HDR picture for a real-film stock, its light above white kept whole (Shaders.metal)
         var full: Float = ten ? (ref16On ? 3 : 2) : (pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ? 1 : 0)
         hdrIn = full > 2.5
+        // (11 Dec, Pulkit's HDR photos: shadows crushed to black with red patches) what the 10-bit picture really holds at
+        // its dark end, read once every 48 pictures for the self-test: the brightness plane's lowest, 1%, middle and top values
+        if ten, Self.rawProbe { probeN += 1; if probeN % 48 == 1 {
+            CVPixelBufferLockBaseAddress(pb, .readOnly)
+            if let base = CVPixelBufferGetBaseAddressOfPlane(pb, 0) {
+                let w = CVPixelBufferGetWidthOfPlane(pb, 0), h = CVPixelBufferGetHeightOfPlane(pb, 0), bpr = CVPixelBufferGetBytesPerRowOfPlane(pb, 0)
+                var v: [Int] = []; v.reserveCapacity(w * h / 64)
+                for y in stride(from: 0, to: h, by: 8) {
+                    let row = base.advanced(by: y * bpr).assumingMemoryBound(to: UInt16.self)
+                    for x in stride(from: 0, to: w, by: 8) { v.append(Int(row[x]) >> 6) }
+                }
+                v.sort()
+                var cmin = 1023, cmax = 0
+                if CVPixelBufferGetPlaneCount(pb) > 1, let cb2 = CVPixelBufferGetBaseAddressOfPlane(pb, 1) {
+                    let w2 = CVPixelBufferGetWidthOfPlane(pb, 1), h2 = CVPixelBufferGetHeightOfPlane(pb, 1), bpr2 = CVPixelBufferGetBytesPerRowOfPlane(pb, 1)
+                    for y in stride(from: 0, to: h2, by: 8) {
+                        let row = cb2.advanced(by: y * bpr2).assumingMemoryBound(to: UInt16.self)
+                        for x in stride(from: 0, to: w2 * 2, by: 16) { let c = Int(row[x]) >> 6; cmin = min(cmin, c); cmax = max(cmax, c) }
+                    }
+                }
+                if !v.isEmpty { Self.lastRaw = "raw 10-bit brightness: lowest \(v[0]) 1% \(v[v.count / 100]) 10% \(v[v.count / 10]) half \(v[v.count / 2]) 99% \(v[v.count * 99 / 100]) top \(v[v.count - 1]) | colour plane \(cmin)...\(cmax) | \(w)x\(h)" }
+            }
+            CVPixelBufferUnlockBaseAddress(pb, .readOnly)
+        } }
         func upload() -> Bool {
             guard yRef == nil else { return true }
             guard let cache else { return false }
