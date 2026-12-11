@@ -462,7 +462,10 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         float3 l = pow(clamp(rgb, 0.0, 1.0), float3(2.2));
         float3 v = l * wbMul;
         v *= dot(l, L) / max(dot(v, L), 1e-6);
-        v = mix(v, l, smoothstep(0.55, 1.0, max(l.r, max(l.g, l.b))));
+        // (11 Dec 19:05, Pulkit: "highlights are washing off") the fade to white began at 0.55, so every bright part lost
+        // the film's light colour and looked washed out. Now only what the camera itself cut off at white (the top tenth)
+        // fades to white; everything below keeps its colour.
+        v = mix(v, l, smoothstep(0.88, 1.0, max(l.r, max(l.g, l.b))));
         float top = max(v.r, max(v.g, v.b));
         if (top > 1.0) v /= top;
         rgb = pow(clamp(v, 0.0, 1.0), float3(1.0 / 2.2));
