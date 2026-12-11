@@ -1536,9 +1536,11 @@ struct AppSettingsSheet: View {
                         row("HDR picture (test)", "Keeps more detail in lamps, windows and skies", $hdrPicture)
                             .disabled(recording)
                             .onChange(of: hdrPicture) { _, _ in cam.reconfigure() }
-                        // (11 Dec) Film meter switch hidden: the phone's combined 0.5x/1x camera takes no hand-set exposure
-                        // (measured: AVCaptureDeviceTypeBuiltInDualWideCamera). Comes back with the single-lens camera.
-                        if false { line; row("Film meter (test)", "The app sets the exposure itself, smoothly, like a film camera's meter. No white flash on lights", $filmMeter) }
+                        line
+                        // (11 Dec, Pulkit: "single lens") the meter uses one lens at a time; 0.5x <-> 1x is a short cut
+                        row("Film meter (test)", "The app sets the exposure itself, like a film camera's meter: no white flash on lights. Uses one lens at a time", $filmMeter)
+                            .disabled(recording)
+                            .onChange(of: filmMeter) { _, _ in cam.reconfigure() }
                     }
                     group("Test tools") {
                         if let onTestSheet { tool("Make a test sheet", "Every film on what the camera sees now", "square.grid.3x3") { onTestSheet() }; line }

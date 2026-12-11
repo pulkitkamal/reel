@@ -14,7 +14,7 @@ final class CameraModel: NSObject, ObservableObject,
     /// (Settings > Film meter, off by default). Step one: smooth, no white flash when a light comes into view.
     static var filmMeter: Bool { UserDefaults.standard.bool(forKey: "filmMeter") }
     /// the meter aims the picture's centre-weighted average at this (8-bit screen value, about a middle grey)
-    static var meterTarget: Double = 112
+    static var meterTarget: Double = 126     // (11 Dec, same window view) 112 read 69 and 138 read 111 against the phone's 92-100
     static var lastMeter = ""
     private var meterN = 0, meterLogE: Double = 0, meterOn = false, meterHold = false
     /// where the meter looks hardest (share of the upright picture); a tap moves it there for six seconds
@@ -218,6 +218,12 @@ final class CameraModel: NSObject, ObservableObject,
             if lens.count < 4 { lens.append((lens.last ?? 2) * 2) }                        // a last stop past the longest lens
             stops = Array(lens.prefix(5))
         }
+        // (11 Dec) Film meter, single lens: the same zoom stops as the joined camera; 0.5x is the ultra-wide's own 1x
+        if Self.filmMeter, !dev.isVirtualDevice, dev.position == .back {
+            let hasUltra = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) != nil
+            base = dev.deviceType == .builtInUltraWideCamera ? 2 : 1
+            stops = hasUltra ? [0.5, 1, 2, 4] : [1, 2, 3, 4]
+        }
         print("Reel8 lenses: \(dev.deviceType.rawValue) parts=\(dev.constituentDevices.map { $0.deviceType.rawValue }) switch=\(dev.virtualDeviceSwitchOverVideoZoomFactors) stops=\(stops)")
         // (audit 4) left to itself the phone also changes lens when something comes close or the light drops, so the
         // picture could jump with nobody touching the zoom. Here the lens changes only when the zoom does.
@@ -340,9 +346,21 @@ final class CameraModel: NSObject, ObservableObject,
         dev.unlockForConfiguration()
     }
 
+    private var lensSwitch: DispatchWorkItem?
     private var lastZoom: CGFloat = 1, autoExp = true        // what the screen shows, kept to be put back after a set-up
     func setZoom(_ z: CGFloat) {
         lastZoom = z
+        // (11 Dec) Film meter, single lens: crossing 1x changes lens (a short cut, as on a film camera's lens turret);
+        // never in the middle of a clip, where the zoom stays inside the lens in use
+        if Self.filmMeter, !facingFront, !recorder.isRecording, let dev = device, !dev.isVirtualDevice,
+           AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) != nil,
+           (z < 0.99) != (dev.deviceType == .builtInUltraWideCamera) {
+            lensSwitch?.cancel()
+            let job = DispatchWorkItem { [weak self] in self?.reconfigure() }
+            lensSwitch = job
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: job)
+            return
+        }
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         dev.videoZoomFactor = factor(z, dev)
         dev.unlockForConfiguration()
@@ -359,6 +377,12 @@ final class CameraModel: NSObject, ObservableObject,
     /// The back camera: all the lenses as one where the phone has them (the phone changes lens by itself as the zoom
     /// passes each one), and the main lens alone where it has not, or where the joined one lacks the picture size the film needs.
     private func backCamera() -> AVCaptureDevice? {
+        // (11 Dec, Pulkit chose "single lens") the Film meter needs a single lens: the joined 0.5x/1x camera takes no
+        // hand-set exposure. Below 1x it is the ultra-wide, from 1x up the main lens (2x and 4x cropped from it).
+        if Self.filmMeter {
+            if lastZoom < 0.99, let u = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back), pickFormat(u) != nil { return u }
+            if let w = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back), pickFormat(w) != nil { return w }
+        }
         let kinds: [AVCaptureDevice.DeviceType] = [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera]
         for k in kinds { if let d = AVCaptureDevice.default(k, for: .video, position: .back), pickFormat(d) != nil { return d } }
         return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)

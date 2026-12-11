@@ -113,3 +113,7 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   becomes a camera switch with a short cut), or steer Apple's exposure with its bias (keeps its lag).
 - Pink shadows (Pulkit, 10:54): this morning's clips lean teal-green in the shade, not pink; waiting for film, HDR on/off
   and a clip.
+- (11:15) Single lens (Pulkit's choice): with the Film meter on, the back camera is one real lens (ultra-wide below 1x,
+  main lens from 1x; crossing 1x is a short cut, never during a clip). Same window view: meter target 112 -> middle 69
+  (phone 100); 138 -> 111 (phone 92, still easing); left at 126. Shutter 1/127 at ISO 18 in daylight, 1/50 when dimmer.
+  Settings > Film meter (test), off by default. Pulkit to try on lights (the white flash) and moving shots.
