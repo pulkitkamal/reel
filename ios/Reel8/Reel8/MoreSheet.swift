@@ -207,7 +207,7 @@ struct MoreSheet: View {
     @State private var pickFilms = false
 
     static let back = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)     // the back pills' colour
-    static let chosen = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour
+    static let chosen = Color(red: 0x40 / 255.0, green: 0x08 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour (12 Dec: dark red, was brown)
     static let rowH: CGFloat = 52
     // The redo (3 Dec, mockup v2): on black, no cards; light text tabs with an orange dot; ruler sliders.
     // Room to breathe: 20 at the sides, 28 under the sheet's top, 28 to the tabs, 18 between settings.

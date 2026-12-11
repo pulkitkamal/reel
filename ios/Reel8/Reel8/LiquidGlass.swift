@@ -67,7 +67,7 @@ struct GlassPress: ButtonStyle {
 /// Reel 8's colours and type, from Pulkit's Figma file (3 Dec). Apple's own fonts stand in for Fjalla One, Outfit and Inclusive Sans.
 enum R8 {
     static let text = Color(red: 0xF6 / 255.0, green: 0xEC / 255.0, blue: 0xD8 / 255.0)       // Reel 8/Text  #F6ECD8
-    static let accent = Color(red: 1, green: 0x8E / 255.0, blue: 0x04 / 255.0)                 // Reel 8/Accent #FF8E04
+    static let accent = Color(red: 1, green: 0, blue: 0)                                         // Reel 8/Accent #FF0000 (12 Dec, Pulkit: red; was orange #FF8E04)
     static let track = Color(red: 0x48 / 255.0, green: 0x48 / 255.0, blue: 0x4C / 255.0)       // Reel 8/Track  #48484C
     static let group = Color(red: 24 / 255.0, green: 24 / 255.0, blue: 24 / 255.0).opacity(0.73)   // the dark pill behind a set of buttons
     static let shutterRing = Color(red: 61 / 255.0, green: 61 / 255.0, blue: 61 / 255.0).opacity(0.73)
@@ -272,7 +272,7 @@ struct LensBody: View {
 extension R8 {
     /// Pulkit's colours from the UI editor (3 Dec 14:21): back pills #121212, selected pill #3F2608 — laid on Apple's glass.
     static let backPillColour = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0).opacity(0.85)
-    static let selectedPillColour = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0).opacity(0.85)
+    static let selectedPillColour = Color(red: 0x40 / 255.0, green: 0x08 / 255.0, blue: 0x08 / 255.0).opacity(0.85)   // (12 Dec) dark red with the red accent; was brown #3F2608
 }
 
 
