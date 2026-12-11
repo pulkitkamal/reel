@@ -504,7 +504,10 @@ struct MoreSheet: View {
 
     // MARK: - the Lab: darkroom choices for people who want them. All off to start
     private var labRows: some View {
-        let can = Lab.negative[film.id] != nil || (Films.pairB[film.id] != nil && !FilmRenderer.slides16.contains(Films.pairB[film.id] ?? "")), pr = look.lab.print   // (11 Dec) real-film stocks too
+        // (11 Dec) on 16mm every film with its own real-film table has the print choice (Vision3 50D had none)
+        let own16 = UserDefaults.standard.string(forKey: "cam") == "16mm" && !FilmRenderer.slides16.contains(film.id)
+            && Bundle.main.url(forResource: "sf_r16_" + FilmRenderer.r16Name(film.id), withExtension: "png") != nil
+        let can = own16 || Lab.negative[film.id] != nil || (Films.pairB[film.id] != nil && !FilmRenderer.slides16.contains(Films.pairB[film.id] ?? "")), pr = look.lab.print   // (11 Dec) real-film stocks too
         return VStack(alignment: .leading, spacing: 0) {
             motionPick; divider
             if can {                                        // a film with no print choice shows no Print row
