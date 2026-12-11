@@ -496,7 +496,7 @@ struct MoreSheet: View {
 
     // MARK: - the Lab: darkroom choices for people who want them. All off to start
     private var labRows: some View {
-        let can = Lab.negative[film.id] != nil, pr = look.lab.print
+        let can = Lab.negative[film.id] != nil || (Films.pairB[film.id] != nil && !FilmRenderer.slides16.contains(Films.pairB[film.id] ?? "")), pr = look.lab.print   // (11 Dec) real-film stocks too
         return VStack(alignment: .leading, spacing: 0) {
             if can {                                        // a film with no print choice shows no Print row
                 VStack(alignment: .leading, spacing: 10) {

@@ -565,7 +565,10 @@ final class FilmRenderer {
         var ch = measured != nil ? (Self.measuredChar[s.stock] ?? PhoneFilms.plain) : ch0
         // the Lab's print (3 Dec): the same negative printed on another print film or paper, straight from spektrafilm
         ref16On = false; ref8On = false; ref35On = false
-        if let aFilm = Films.pairB[s.stock], let t = table("r16_\(Self.r16Name(aFilm))") {
+        // (11 Dec, Pulkit: "yes") a real-film stock takes the Lab's print: the same negative on that print film or paper, as its
+        // own real-film table (Original and Cinema are both the 2383 cinema print it is made on; a slide film has no print)
+        let bTag = s.lab.print > 1 && s.lab.print < Lab.prints.count ? Lab.prints[s.lab.print].tag : ""
+        if let aFilm = Films.pairB[s.stock], let t = (bTag.isEmpty ? nil : table("r16\(bTag)_\(Self.r16Name(aFilm))")) ?? table("r16_\(Self.r16Name(aFilm))") {
             // (11 Dec) a B film: its A's real-film table on any camera and whatever print is chosen in the Lab (a B film is
             // the real film on its own print, or as scanned for a slide film); worked as Super 8 unless the camera is 16mm
             ref16On = true; let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""; ref8On = camNow == "super8"; ref35On = camNow != "super8" && camNow != "16mm"
