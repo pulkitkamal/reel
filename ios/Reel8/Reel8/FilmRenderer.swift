@@ -94,6 +94,7 @@ final class FilmRenderer {
     /// (11 Dec) the camera is held to a light (one chosen, or a real-film stock's own: CameraModel.filmLight); the 85 filter's
     /// daylight-on-lamp-film colour is then already in the picture and is not laid on again
     static var filmLightOn = false
+    static var testNoDarkSmooth = false
     /// (11 Dec) lamp-balanced (tungsten) films: 3200 K. Daylight (5500 K) on them without the 85 filter, as camera colour:
     /// worked out from the two lights' colours (CIE daylight and a 3200 K lamp) in the camera's colours, green held
     static let tungsten: Set<String> = ["500T", "200T", "NEON"]
@@ -452,6 +453,7 @@ final class FilmRenderer {
         // (11 Dec) 3: the HDR picture for a real-film stock, its light above white kept whole (Shaders.metal)
         var full: Float = ten ? (ref16On ? 3 : 2) : (pf == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange ? 1 : 0)
         hdrIn = full > 2.5
+        if ten && Self.testNoDarkSmooth { full += 10 }    // (11 Dec) test only: the HDR dark smoothing off
         // (11 Dec) how much of the HDR picture is above white, read every 8th picture from a sparse grid of the brightness
         // plane (white is code 699 of the 10-bit HLG picture after the 0.234 scale). The plain picture darkens the frame the
         // more of it is bright; measured: 4% above white needs +0.2 stop, 9% -0.74, 22% -0.9 (dim room, lamp, window). The

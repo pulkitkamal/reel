@@ -329,7 +329,9 @@ vertex WebV web_vs(uint vid [[vertex_id]], constant float &flip [[buffer(0)]]) {
     WebV o; o.vUv = a * 0.5 + 0.5; o.pos = float4(a.x, a.y * flip, 0.0, 1.0); return o;
 }
 // The camera picture as a browser hands it to WebGL: plain 8-bit RGB (BT.709, video range), top of the picture at vUv.y = 1.
-fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]], constant float &full [[buffer(0)]], constant float &hdrGain [[buffer(1)]], constant float3 &wbMul [[buffer(2)]]) {
+fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]], constant float &fullIn [[buffer(0)]], constant float &hdrGain [[buffer(1)]], constant float3 &wbMul [[buffer(2)]]) {
+    bool darkSmooth = fullIn < 9.0;                       // (11 Dec) 10 added: test only, the dark smoothing off
+    float full = darkSmooth ? fullIn : fullIn - 10.0;
     constexpr sampler s(address::clamp_to_edge, filter::linear);
     float2 q = float2(in.vUv.x, 1.0 - in.vUv.y);
     float y = yTex.sample(s, q).r;
@@ -337,7 +339,22 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         // (8 Dec, HDR test) the 10-bit HLG picture: back to scene light, BT.2020 to 709, then the light above white is
         // folded softly into the top of the range (film's shoulder) instead of being cut off, and the result is handed on
         // in the same form as the plain picture, so every look reads it the same way.
+        // (11 Dec, Pulkit: HDR on, the dark carpet came out in hard blotches) near black the camera's own noise clean-up
+        // leaves flat patches a few codes apart, and the lift into the plain picture's shadows (20-40 times) turns them into
+        // hard-edged blotches. In the darkest part the brightness (not just the colour) is now taken from a patch about
+        // 12 dots wide, so the patches blend into each other; the film's own grain goes on later. (full 10 and up: test, off)
         float yy = (y - 64.0 / 1023.0) / (876.0 / 1023.0);
+        if (darkSmooth && yy < 0.09) {
+            float2 yt = 3.0 / float2(yTex.get_width(), yTex.get_height());
+            float acc = 0.0, wsum = 0.0;
+            for (int j = -2; j <= 2; j++) { for (int i = -2; i <= 2; i++) {
+                float w = exp(-0.35 * float(i * i + j * j));
+                acc += yTex.sample(s, q + float2(float(i), float(j)) * yt).r * w; wsum += w;
+            } }
+            float ys = acc / wsum;
+            y = mix(y, ys, smoothstep(0.09, 0.03, yy));
+            yy = (y - 64.0 / 1023.0) / (876.0 / 1023.0);
+        }
         float2 c2 = cTex.sample(s, q).rg;
         // (11 Dec, measured indoors at 1.5 stops under: the camera's shade neutral, ours pink-purple, red 41 / green 21 /
         // blue 39, with halation, bloom and mist each switched off in turn and the pink staying) in the dark the colour

@@ -195,3 +195,10 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 - The app-made light colour (phones that cannot lock the camera) cut each colour at white; now the colour is kept whole and
   only the top eases into white from 0.8.
 - Phone, 500T B on Lamp, no 85: gains 0.61 / 1 / 1.65 (once); 99.5% at 186, nothing over 215.
+
+## 11 Dec, 16:05 — white desk / carpet (Pulkit: "hdr on fixes the table highlight and hdr off crushes the carpet")
+- HDR off: the phone's plain picture is already cut off at a white desk near the lens; the film cannot bring it back.
+- HDR on: the desk holds, but a dark carpet came out in hard blotches (seen in Pulkit's picture). Added: the darkest
+  brightness is taken from a ~12-dot patch before the shadow lift (Shaders.metal web_ingest, darkSmooth).
+- Phone check (HDR, 500T B, view's darkest tenth at 2,2,3): patch-to-patch "dark blotch" 1.87 off / 1.88 and 2.12 on:
+  no measurable change in that view (carpet probably not in it). Not proven; needs Pulkit's eye on the carpet.

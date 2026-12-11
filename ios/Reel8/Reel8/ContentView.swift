@@ -1188,6 +1188,8 @@ struct ContentView: View {
                     let wasLook = look
                     if film.hasSuffix("@split") { look.lab.shHue = 0; look.lab.shAmt = 0.8; look.lab.liHue = -0.6; look.lab.liAmt = 0.8 }
                     if film.contains("@no85") { look.lab.no85 = true } else if film.contains("@w85") { look.lab.no85 = false }   // (11 Dec) a lamp film without / with the 85 filter
+                    FilmRenderer.testNoDarkSmooth = film.contains("@nosm")    // (11 Dec) HDR dark smoothing off, to compare
+                    defer { FilmRenderer.testNoDarkSmooth = false }
                     defer { look = wasLook }
                     // (11 Dec) "@blur0" / "@blur1": while Pulkit pans the phone, how much fine detail is left, blur off and on
                     if film.contains("@blur") {
@@ -1238,9 +1240,22 @@ struct ContentView: View {
                                 if b >= 0 { bands[b][0] += Int(px[o]); bands[b][1] += Int(px[o + 1]); bands[b][2] += Int(px[o + 2]); bands[b][3] += 1 }
                             } }
                             let shade = bands.map { b in b[3] > 0 ? "\(b[0] / b[3]),\(b[1] / b[3]),\(b[2] / b[3])" : "-" }.joined(separator: " ")
+                            // (11 Dec) blotches in the dark: 8x8 patch averages (grain averages out), how far each dark patch is from
+                            // its right and lower neighbours
+                            var bm = [Int](repeating: 0, count: 144 * 192)
+                            for by in 0..<192 { for bx in 0..<144 {
+                                var t = 0
+                                for y in stride(from: by * 8, to: by * 8 + 8, by: 2) { for x in stride(from: bx * 8, to: bx * 8 + 8, by: 2) {
+                                    let o = (y * 1152 + x) * 4; t += (Int(px[o]) * 2126 + Int(px[o + 1]) * 7152 + Int(px[o + 2]) * 722) / 10000 } }
+                                bm[by * 144 + bx] = t / 16 } }
+                            let s20 = ls.sorted()[ls.count / 5]
+                            var bd = 0, bn = 0
+                            for by in 0..<191 { for bx in 0..<143 where bm[by * 144 + bx] <= s20 {
+                                bd += abs(bm[by * 144 + bx] - bm[by * 144 + bx + 1]) + abs(bm[by * 144 + bx] - bm[(by + 1) * 144 + bx]); bn += 2 } }
+                            let blotch = bn > 0 ? String(format: "%.2f", Double(bd) / Double(bn)) : "-"
                             ls.sort()
                             let r = cam.readout
-                            liveLines.append("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000 | rgb 0-10% 10-30% top10%: \(shade)")
+                            liveLines.append("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000 | rgb 0-10% 10-30% top10%: \(shade) | dark blotch \(blotch)")
                             print(liveLines.last!)
                         }
                     }
