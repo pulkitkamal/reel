@@ -47,6 +47,21 @@ struct Reel8App: App {
             }
             ud.set(true, forKey: "more16a")
         }
+        // (11 Dec, Pulkit: "reset all the colour sliders on my behalf" for 16mm) Warmth, Tint, Red or cyan, Blue or yellow
+        // and Colour punch go back to 0 on 16mm: its kept look, every film's kept look on it, and the look in use if 16mm
+        // is the camera in use; every other slider stays; done once
+        if !ud.bool(forKey: "colour16a") {
+            var keys = ud.dictionaryRepresentation().keys.filter { $0 == "camLook.16mm" || $0.hasPrefix("filmLook.16mm.") }
+            if ud.string(forKey: "cam") == "16mm" { keys.append("look2") }
+            for k in keys {
+                if let data = ud.data(forKey: k), var l = try? JSONDecoder().decode(Look.self, from: data) {
+                    l.filter = 0; l.magenta = 0; l.cyan = 0; l.yellow = 0; l.lab.punch = 0
+                    if let out = try? JSONEncoder().encode(l) { ud.set(out, forKey: k) }
+                }
+            }
+            print("Reel8 colour reset on 16mm: \(keys.count) kept looks")
+            ud.set(true, forKey: "colour16a")
+        }
         // (11 Dec, Pulkit: "for 16mm only keep stocks that you have worked on") the kept 16mm strip keeps only the eleven
         // measured films, in the order they were in; done once
         if !ud.bool(forKey: "only16a") {
