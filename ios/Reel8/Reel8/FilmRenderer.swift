@@ -90,7 +90,7 @@ final class FilmRenderer {
     /// (11 Dec, Pulkit: "auto-match") the HDR picture's exposure match: share of it above white, and the eased gain
     private var hdrShareN = 0
     /// (11 Dec) the chosen light's colour when the camera itself cannot be locked to it (CameraModel.wbFollow)
-    var wbMat = matrix_identity_float3x3     // (11 Dec 23:35) the change of light, a 3x3 in the picture's light (was three gains)
+    var wbMul = SIMD3<Float>(1, 1, 1)
     /// (11 Dec) the camera is held to a light (one chosen, or a real-film stock's own: CameraModel.filmLight); the 85 filter's
     /// daylight-on-lamp-film colour is then already in the picture and is not laid on again
     static var filmLightOn = false
@@ -585,9 +585,9 @@ final class FilmRenderer {
             guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return false }
             enc.setRenderPipelineState(ingestPSO)
             var flip: Float = -1; enc.setVertexBytes(&flip, length: 4, index: 0)
-            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1); var wbm = wbMat
-            if look.lab.no85, !Self.filmLightOn, Self.tungsten.contains(Films.pairB[film.id] ?? film.id) { wbm = simd_float3x3(diagonal: Self.daylightOnTungsten) * wbm }   // (11 Dec, Pulkit: blown highlights on Lamp) only while the camera is not already held to a light: else it was done twice   // (11 Dec) no 85 filter
-            enc.setFragmentBytes(&wbm, length: MemoryLayout<simd_float3x3>.stride, index: 2)
+            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1); var wbm = wbMul
+            if look.lab.no85, !Self.filmLightOn, Self.tungsten.contains(Films.pairB[film.id] ?? film.id) { wbm *= Self.daylightOnTungsten }   // (11 Dec, Pulkit: blown highlights on Lamp) only while the camera is not already held to a light: else it was done twice   // (11 Dec) no 85 filter
+            enc.setFragmentBytes(&wbm, length: MemoryLayout<SIMD3<Float>>.stride, index: 2)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); enc.endEncoding()
             srcAspect = Float(srcW) / Float(srcH)
             return true

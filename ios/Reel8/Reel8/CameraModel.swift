@@ -452,48 +452,19 @@ final class CameraModel: NSObject, ObservableObject,
         let fm = Self.filmHold ? filmLight() : 0
         if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
         guard wbSoft, let dev = device else { return }
-        // (11 Dec 23:35, Pulkit's TV on 500T came out teal-green, faces with no red, and the colour moved as he panned) the
-        // camera's own colour sense: the light it balanced this picture to. The picture is then changed from that light to the
-        // film's (Bradford, in the eye's cone colours), so whatever the camera decides, the film sees the same light: steady.
-        var now = dev.deviceWhiteBalanceGains
         let top = dev.maxWhiteBalanceGain
-        guard top >= 1, now.redGain.isFinite, now.greenGain.isFinite, now.blueGain.isFinite else { return }
+        var now = dev.deviceWhiteBalanceGains
+        guard top >= 1, now.redGain.isFinite, now.greenGain > 0, now.blueGain.isFinite else { return }
         now.redGain = min(max(1, now.redGain), top); now.greenGain = min(max(1, now.greenGain), top); now.blueGain = min(max(1, now.blueGain), top)
-        let tNow = dev.temperatureAndTintValues(for: now).temperature
-        guard tNow.isFinite, tNow > 1500 else { return }
         let kelvin: Float = mode == 1 ? 5500 : mode == 2 ? 6500 : 3200
-        let m = Self.lightChange(from: min(max(tNow, 2000), 12000), to: kelvin)
-        let was = renderer?.wbMat ?? matrix_identity_float3x3
-        renderer?.wbMat = was + (m - was) * 0.5
-        let w = m * SIMD3<Float>(1, 1, 1)
-        Self.lastWB = String(format: "wb soft: camera %.0f K to film %.0f K, white %.2f %.2f %.2f", tNow, kelvin, w.x, w.y, w.z)
-        if wbN % 180 == 1 { print("Reel8 \(Self.lastWB)") }     // every 6 seconds, for checking from Xcode
-    }
-    /// a colour temperature's white (CIE xy): the daylight line from 4000 K, the lamp (Planckian) line below
-    static func whiteXY(_ t0: Float) -> SIMD2<Float> {
-        let T = Double(t0); var x: Double, y: Double
-        if T >= 4000 {
-            x = T <= 7000 ? -4.6070e9 / (T * T * T) + 2.9678e6 / (T * T) + 99.11 / T + 0.244063
-                          : -2.0064e9 / (T * T * T) + 1.9018e6 / (T * T) + 247.48 / T + 0.237040
-            y = -3 * x * x + 2.87 * x - 0.275
-        } else {
-            x = -0.2661239e9 / (T * T * T) - 0.2343589e6 / (T * T) + 877.6956 / T + 0.179910
-            y = T < 2222 ? -1.1063814 * x * x * x - 1.34811020 * x * x + 2.18555832 * x - 0.20219683
-                         : -0.9549476 * x * x * x - 1.37418593 * x * x + 2.09137015 * x - 0.16748867
-        }
-        return SIMD2(Float(x), Float(y))
-    }
-    /// the picture balanced for light `a`, as film balanced for light `b` sees it, in linear BT.709; white keeps its brightness
-    static func lightChange(from a: Float, to b: Float) -> simd_float3x3 {
-        func xyz(_ p: SIMD2<Float>) -> SIMD3<Float> { SIMD3(p.x / p.y, 1, (1 - p.x - p.y) / p.y) }
-        // rows written as columns (simd is column-major)
-        let B = simd_float3x3(rows: [SIMD3<Float>(0.8951, 0.2664, -0.1614), SIMD3<Float>(-0.7502, 1.7135, 0.0367), SIMD3<Float>(0.0389, -0.0685, 1.0296)])
-        let toXYZ = simd_float3x3(rows: [SIMD3<Float>(0.4124, 0.3576, 0.1805), SIMD3<Float>(0.2126, 0.7152, 0.0722), SIMD3<Float>(0.0193, 0.1192, 0.9505)])
-        let k = (B * xyz(whiteXY(a))) / (B * xyz(whiteXY(b)))
-        var m = toXYZ.inverse * B.inverse * simd_float3x3(diagonal: k) * B * toXYZ
-        let yW = simd_dot(SIMD3<Float>(0.2126, 0.7152, 0.0722), m * SIMD3<Float>(1, 1, 1))
-        if yW > 1e-4 { m = m * (1 / yW) }
-        return m
+        var want = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: kelvin, tint: 0))
+        guard want.redGain.isFinite, want.greenGain > 0, want.blueGain.isFinite else { return }
+        want.redGain = min(max(1, want.redGain), top); want.greenGain = min(max(1, want.greenGain), top); want.blueGain = min(max(1, want.blueGain), top)
+        var m = SIMD3<Float>((want.redGain / want.greenGain) / (now.redGain / now.greenGain), 1, (want.blueGain / want.greenGain) / (now.blueGain / now.greenGain))
+        m = m.clamped(lowerBound: SIMD3<Float>(repeating: 0.25), upperBound: SIMD3<Float>(repeating: 4))
+        let was = renderer?.wbMul ?? SIMD3<Float>(1, 1, 1)
+        renderer?.wbMul = was + (m - was) * 0.5
+        Self.lastWB = String(format: "wb soft: x %.2f %.2f %.2f", m.x, m.y, m.z)
     }
     static var lastWB = ""
     private func applyWhiteBalance() {
@@ -506,10 +477,10 @@ final class CameraModel: NSObject, ObservableObject,
         wbSoft = mode != 0 && !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported
         if mode == 0 || wbSoft {
             if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
-            if mode == 0 { renderer?.wbMat = matrix_identity_float3x3 }
+            if mode == 0 { renderer?.wbMul = SIMD3<Float>(1, 1, 1) }
             return
         }
-        renderer?.wbMat = matrix_identity_float3x3
+        renderer?.wbMul = SIMD3<Float>(1, 1, 1)
         let kelvin: Float = mode == 1 ? 5500 : mode == 2 ? 6500 : 3200
         var g = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: kelvin, tint: 0))
         let top = dev.maxWhiteBalanceGain
