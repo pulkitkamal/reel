@@ -10,6 +10,15 @@ final class CameraModel: NSObject, ObservableObject,
     /// (11 Dec) how many stops under the HDR picture aims; the self-test tries -1.5 against -2
     static var hdrBias: Float = -2.0
     static var lastSpace = ""
+    /// (11 Dec, Pulkit: "your reco - ... we have to think long term") the Film meter: the app sets the exposure itself
+    /// (Settings > Film meter, off by default). Step one: smooth, no white flash when a light comes into view.
+    static var filmMeter: Bool { UserDefaults.standard.bool(forKey: "filmMeter") }
+    /// the meter aims the picture's centre-weighted average at this (8-bit screen value, about a middle grey)
+    static var meterTarget: Double = 112
+    static var lastMeter = ""
+    private var meterN = 0, meterLogE: Double = 0, meterOn = false, meterHold = false
+    /// where the meter looks hardest (share of the upright picture); a tap moves it there for six seconds
+    private var meterPoint = CGPoint(x: 0.5, y: 0.5)
     let session = AVCaptureSession()
     let renderer = FilmRenderer()
     let recorder = Recorder()
@@ -276,6 +285,8 @@ final class CameraModel: NSObject, ObservableObject,
     /// (5 Dec) Tap the picture: the camera focuses there and judges its exposure there. p is a share of the picture
     /// (0...1 from its top left). The camera's own grid lies on its side, hence the turn; the front camera is mirrored.
     func focus(at p: CGPoint) {
+        meterPoint = facingFront ? CGPoint(x: 1 - p.x, y: p.y) : p     // (11 Dec) the Film meter looks there too
+        meterHold = false
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         let q = facingFront ? CGPoint(x: p.y, y: p.x) : CGPoint(x: p.y, y: 1 - p.x)
         if dev.isFocusPointOfInterestSupported {
@@ -304,6 +315,7 @@ final class CameraModel: NSObject, ObservableObject,
     func lockFocus(at p: CGPoint) {
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         focusToken += 1                                       // no going back to the middle after six seconds
+        meterHold = Self.filmMeter && meterOn      // (11 Dec) AE/AF lock: the Film meter holds where it is
         let q = facingFront ? CGPoint(x: p.y, y: p.x) : CGPoint(x: p.y, y: 1 - p.x)
         if dev.isFocusPointOfInterestSupported {
             dev.focusPointOfInterest = q
@@ -317,6 +329,7 @@ final class CameraModel: NSObject, ObservableObject,
     }
     /// focus and brightness are judged from the middle of the picture again
     func centreMetering() {
+        meterPoint = CGPoint(x: 0.5, y: 0.5); meterHold = false
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         let mid = CGPoint(x: 0.5, y: 0.5)
         if dev.isFocusPointOfInterestSupported { dev.focusPointOfInterest = mid; if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus } }
@@ -431,6 +444,65 @@ final class CameraModel: NSObject, ObservableObject,
         let top = dev.maxWhiteBalanceGain
         g.redGain = min(max(1, g.redGain), top); g.greenGain = min(max(1, g.greenGain), top); g.blueGain = min(max(1, g.blueGain), top)
         dev.setWhiteBalanceModeLocked(with: g, completionHandler: nil)
+    }
+
+
+    /// (11 Dec) The Film meter. Reads the camera picture's brightness the way a film camera's meter does (weighted to the
+    /// middle, or to where the picture was tapped), works out how far off it is in stops from the picture's own exposure,
+    /// and moves the exposure there itself: quickly when the picture is too bright (a light came into view: no white
+    /// flash), slowly when it is too dark (as a film camera's needle settles). The shutter stays as long as the lamps allow
+    /// (as on a film camera: natural movement blur); the sensitivity (ISO) does the rest, and only in bright sun does the
+    /// shutter get shorter.
+    private func runMeter(_ pb: CVPixelBuffer, _ sb: CMSampleBuffer) {
+        guard let dev = device else { Self.lastMeter = "meter: no camera"; return }
+        guard dev.isExposureModeSupported(.custom) else { Self.lastMeter = "meter: this camera (\(dev.deviceType.rawValue)) has no hand-set exposure"; return }
+        guard CVPixelBufferLockBaseAddress(pb, .readOnly) == kCVReturnSuccess else { Self.lastMeter = "meter: picture not readable"; return }
+        var sum = 0.0, wsum = 0.0, clip = 0.0
+        if let base = CVPixelBufferGetBaseAddressOfPlane(pb, 0) {
+            let w = CVPixelBufferGetWidthOfPlane(pb, 0), h = CVPixelBufferGetHeightOfPlane(pb, 0), bpr = CVPixelBufferGetBytesPerRowOfPlane(pb, 0)
+            let full = CVPixelBufferGetPixelFormatType(pb) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+            let px = Double(meterPoint.x), py = Double(meterPoint.y)
+            for y in stride(from: 8, to: h, by: 24) {
+                let row = base.advanced(by: y * bpr).assumingMemoryBound(to: UInt8.self)
+                let dy = Double(y) / Double(h) - py
+                for x in stride(from: 8, to: w, by: 24) {
+                    var v = Double(row[x]); if !full { v = (v - 16) * 255 / 219 }
+                    let dx = Double(x) / Double(w) - px
+                    let wt = 0.35 + exp(-(dx * dx + dy * dy) / 0.045)
+                    sum += wt * v; wsum += wt; if v >= 250 { clip += wt }
+                }
+            }
+        }
+        CVPixelBufferUnlockBaseAddress(pb, .readOnly)
+        guard wsum > 0 else { return }
+        let mean = max(1, sum / wsum), clipShare = clip / wsum
+        var e = 2.2 * log2(Self.meterTarget / mean)                 // stops away from the aim
+        if clipShare > 0.02 { e -= min(1.5, (clipShare - 0.02) * 15) }   // a lot of the picture blown: come down further
+        // the exposure this very picture was taken with (its own notes), so the camera's delay cannot fool the meter
+        var e0 = dev.exposureDuration.seconds * Double(dev.iso)
+        if let exif = CMGetAttachment(sb, key: kCGImagePropertyExifDictionary, attachmentModeOut: nil) as? [String: Any],
+           let t = exif[kCGImagePropertyExifExposureTime as String] as? Double,
+           let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue, t > 0, iso > 0 { e0 = t * iso }
+        guard e0 > 0 else { return }
+        if meterLogE == 0 { meterLogE = log2(dev.exposureDuration.seconds * Double(dev.iso)) }
+        let d = log2(e0) + e - meterLogE
+        Self.lastMeter = String(format: "meter: centre %.0f of 255, blown %.1f%%, %+.2f stop", mean, clipShare * 100, e)
+        if abs(d) < 0.08 { return }
+        meterLogE += d * (d < 0 ? 0.5 : 0.12)                      // down fast, up slowly
+        let f = dev.activeFormat
+        let maxT = dev.activeMaxExposureDuration.isValid && dev.activeMaxExposureDuration.seconds > 0 ? dev.activeMaxExposureDuration.seconds : f.maxExposureDuration.seconds
+        let minT = f.minExposureDuration.seconds
+        let total = exp2(meterLogE)
+        var t = min(maxT, 1.0 / Double(max(1, fps)) / 2)           // the film camera's shutter: half the frame time (180 degrees)
+        t = min(t, maxT)
+        var iso = total / t
+        if iso < Double(f.minISO) { iso = Double(f.minISO); t = max(minT, total / iso) }
+        if iso > Double(f.maxISO) { iso = Double(f.maxISO); t = min(maxT, max(t, total / iso)) }
+        meterLogE = log2(t * iso)
+        guard (try? dev.lockForConfiguration()) != nil else { return }
+        dev.setExposureModeCustom(duration: CMTime(seconds: t, preferredTimescale: 1_000_000), iso: Float(iso), completionHandler: nil)
+        dev.unlockForConfiguration()
+        meterOn = true
     }
 
     /// Auto exposure on: the phone keeps adjusting. Off: the exposure stays where it is now.
@@ -608,6 +680,19 @@ final class CameraModel: NSObject, ObservableObject,
                let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue { gain = t * iso }
             else if FilmRenderer.realDay, let d = device { gain = d.exposureDuration.seconds * Double(d.iso) }   // only read when used
             renderer?.process(pb, time: CMSampleBufferGetPresentationTimeStamp(sb), hlg: hlg, gain: gain)
+            // (11 Dec) the Film meter, every third camera picture; the HDR picture keeps the
+            // phone's own exposure for now
+            if Self.filmMeter, !autoExp || hlg || holding { Self.lastMeter = "meter: off because exp lock \(autoExp ? 0 : 1) hdr \(hlg ? 1 : 0) hold \(holding ? 1 : 0)" }
+            if Self.filmMeter, autoExp, !hlg, !holding {
+                meterN += 1
+                if meterN % 3 == 0, !meterHold { runMeter(pb, sb) }
+            } else if meterOn {
+                meterOn = false; meterLogE = 0
+                if autoExp, let dev = device, (try? dev.lockForConfiguration()) != nil {
+                    if dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+                    dev.unlockForConfiguration()
+                }
+            }
         } else {
             recorder.appendAudio(sb)
             if renderer?.fxStyle == 4 || recorder.isRecording { listenForBeat(sb) }

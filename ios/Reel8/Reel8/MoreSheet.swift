@@ -45,6 +45,7 @@ struct MoreSheet: View {
     @AppStorage("gridKind") private var gridKind = 0          // (7 Dec, quality of life) 0 thirds, 1 centre cross, 2 square
     @AppStorage("zebraOn") private var zebraOn = false        // (7 Dec, quality of life) blown-out whites flicker on the screen
     @AppStorage("hdrPicture") private var hdrPicture = false
+    @AppStorage("filmMeter") private var filmMeter = false     // (11 Dec) the app sets the exposure itself
     @AppStorage("stressTest") private var stressTest = false   // (8 Dec) the shutter starts the stress test
     @AppStorage("realismCheck") private var realismCheck = false   // (8 Dec) the shutter runs the realism check
     @AppStorage("devSession") private var devSession = false   // (8 Dec) the shutter runs the developer session   // (8 Dec) test: the camera's 10-bit HDR picture
@@ -1415,6 +1416,7 @@ struct AppSettingsSheet: View {
     @AppStorage("gridKind") private var gridKind = 0
     @AppStorage("zebraOn") private var zebraOn = false
     @AppStorage("hdrPicture") private var hdrPicture = false
+    @AppStorage("filmMeter") private var filmMeter = false     // (11 Dec) the app sets the exposure itself
     @AppStorage("stressTest") private var stressTest = false
     @AppStorage("realismCheck") private var realismCheck = false
     @AppStorage("devSession") private var devSession = false
@@ -1534,6 +1536,9 @@ struct AppSettingsSheet: View {
                         row("HDR picture (test)", "Keeps more detail in lamps, windows and skies", $hdrPicture)
                             .disabled(recording)
                             .onChange(of: hdrPicture) { _, _ in cam.reconfigure() }
+                        // (11 Dec) Film meter switch hidden: the phone's combined 0.5x/1x camera takes no hand-set exposure
+                        // (measured: AVCaptureDeviceTypeBuiltInDualWideCamera). Comes back with the single-lens camera.
+                        if false { line; row("Film meter (test)", "The app sets the exposure itself, smoothly, like a film camera's meter. No white flash on lights", $filmMeter) }
                     }
                     group("Test tools") {
                         if let onTestSheet { tool("Make a test sheet", "Every film on what the camera sees now", "square.grid.3x3") { onTestSheet() }; line }

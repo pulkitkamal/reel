@@ -104,3 +104,12 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
 - (10:52) Built try 3 + one-camera-picture clips on the phone. Pulkit: "i think it's much better now." Kept.
   Still open: the phone's own ~1/3 s exposure flash when swinging onto a bright light (would need the app to set the
   exposure itself); HDR dim room not re-run after auto-match.
+
+## 11 Dec (11:00): Film meter, step one (Pulkit: yes, "think long term")
+- Built in CameraModel (runMeter: centre-weighted meter on every third camera picture, down fast / up slow, shutter half
+  the frame time within the lamp-safe longest, ISO for the rest; tap moves the meter point; AE/AF lock holds it).
+- Measured on the phone: never ran. The back camera is AVCaptureDeviceTypeBuiltInDualWideCamera (0.5x/1x combined), which
+  takes no custom exposure. Settings switch hidden (if false). Options: the single wide lens while the meter is on (0.5x
+  becomes a camera switch with a short cut), or steer Apple's exposure with its bias (keeps its lag).
+- Pink shadows (Pulkit, 10:54): this morning's clips lean teal-green in the shade, not pink; waiting for film, HDR on/off
+  and a clip.

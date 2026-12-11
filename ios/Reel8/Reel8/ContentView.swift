@@ -1171,7 +1171,7 @@ struct ContentView: View {
                 if camID != c { setCamera(Cameras.named(c)); await wait(1.8) }
                 let wasFilm = filmIndex
                 // (11 Dec) "500T@live" / "500T@hdr": not the chart but what the camera sees now, plain and with the HDR picture
-                let live = film.hasSuffix("@live") || film.contains("@hdr"), fid = film.components(separatedBy: "@")[0]
+                let live = film.hasSuffix("@live") || film.contains("@hdr") || film.hasSuffix("@meter"), fid = film.components(separatedBy: "@")[0]
                 // (11 Dec) "@hdr15": the HDR picture aimed 1.5 stops under instead of 2
                 CameraModel.hdrBias = film.contains("@hdr15") ? -1.5 : -2.0
                 // (11 Dec) "@hdr15H": halation off; "@hdr15B": bloom and diffusion off (to find what reddens the shade)
@@ -1181,6 +1181,10 @@ struct ContentView: View {
                 if live {
                     let wasHDR = hdrPicture
                     FilmRenderer.chartClean = false
+                    // (11 Dec) "@meter": the same view with the Film meter setting the exposure
+                    let wasMeter = UserDefaults.standard.bool(forKey: "filmMeter")
+                    UserDefaults.standard.set(film.hasSuffix("@meter"), forKey: "filmMeter")
+                    defer { UserDefaults.standard.set(wasMeter, forKey: "filmMeter") }
                     hdrPicture = film.contains("@hdr"); cam.reconfigure()
                     // (11 Dec) the app's slow old-camera exposure held off, and a longer wait: at 6 s it was still easing after
                     // the switch, so plain and HDR were not read on equal terms
@@ -1188,7 +1192,7 @@ struct ContentView: View {
                     FilmRenderer.lastRaw = ""; FilmRenderer.rawProbe = true
                     await wait(12)
                     let r0 = cam.readout
-                    if !FilmRenderer.lastRaw.isEmpty { liveLines.append("RAW \(film) match \(FilmRenderer.lastHdrMatch) space \(CameraModel.lastSpace) iso \(r0?.iso ?? 0) 1/\(r0.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) \(FilmRenderer.lastRaw)"); print(liveLines.last!) }
+                    if !FilmRenderer.lastRaw.isEmpty { liveLines.append("RAW \(film) \(film.hasSuffix("@meter") ? CameraModel.lastMeter : "") match \(FilmRenderer.lastHdrMatch) space \(CameraModel.lastSpace) iso \(r0?.iso ?? 0) 1/\(r0.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) \(FilmRenderer.lastRaw)"); print(liveLines.last!) }
                     FilmRenderer.rawProbe = false
                     if let g = await cam.renderer?.grab() {
                         got.append((c + " " + film, g))
