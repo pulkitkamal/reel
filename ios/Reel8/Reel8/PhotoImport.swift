@@ -108,7 +108,7 @@ enum ChartMeter {
     static let stocks = ["500T", "50D", "V50D", "200T", "VERITA", "EKTAR", "P400", "GOLD", "400H", "K64", "100D", "VELVIA"]
     /// (11 Dec, Pulkit: the same measuring for Super 8) which camera a test build reads, and that camera's films
     static let testCam = "16mm"
-    static let showList: [(String, String)] = [("16mm", "VERITA@wb0"), ("16mm", "VERITA@wb1"), ("16mm", "VERITA@wb3")]     // camera, film (film@live / film@hdr: the camera's own view; @hdr15 aims 1.5 stops under; a final H: halation off, B: bloom and mist off)
+    static let showList: [(String, String)] = [("16mm", "VERITA@wb0"), ("16mm", "VERITA@wb1"), ("16mm", "VERITA@wb3")]     // camera, film (film@live / film@hdr: the camera's own view; film@wb0..3: with that light chosen)
     static let liveAfter = false        // (11 Dec) after the quick lines, hold the camera's own view (plain, then HDR) on the screen
     static let quick = true             // (11 Dec) only the films' chart lines: no camera card, speed or test clips (keeps the phone cool)
     /// (11 Dec, Pulkit: clips choppy since last night) a test build that only films short clips on 8mm, 8mm B and 16mm
@@ -116,7 +116,7 @@ enum ChartMeter {
     static let speedMode = false
     static let speedList: [(String, String)] = [("super8", "500T"), ("super8", "500T_B"), ("16mm", "500T")]
     /// (11 Dec, Pulkit agreed: "a quick button check") a test build that switches every camera control and measures it
-    static let buttonMode = true
+    static let buttonMode = false
     static let showMode = false         // (11 Dec) a test build that only holds the charts on the screen to be looked at
     static func stocksFor(_ cam: String) -> [String] { cam == "16mm" ? stocks : ["500T_B", "200T_B", "50D_B", "V50D", "EKTAR_B", "K64_B", "P400_B", "500T_B"] }      // "50D" is the film shown as Vision3 250D
     /// what each of the 24 colours should come out as (red, green, blue in thousandths): 500T from the reference's own
@@ -338,6 +338,8 @@ enum ChartMeter {
                 "R8T \(stock) g \(j(grain)) a \(j(Array(alike[3...8]))) b \(j(bars)) e \(j(mtf.map { Int(($0 * 100).rounded()) })) w \(Int((wid * 10).rounded())) n\(edges)",
                 "R8T \(stock) h \(j(halo))",
                 // one short line with what is compared most, so four films fit on the console at once
+                // (11 Dec, clean-up) one line per film to compare before and after a change: tones, colour miss, the three dark greys
+                "CK \(stock) t \(j(Array(tone[3...10]))) c \(Int((miss * 1000).rounded())) g \(skinGrey[2]) \(skinGrey[3])",
                 "S \(stock) skin \(skinGrey[0]) \(skinGrey[1]) | greys \(skinGrey[2]) \(skinGrey[3]) \(skinGrey[4])",
                 "S \(stock) r\(ref ? 1 : 0) t \(j(Array(tone[3...10]))) c \(Int((miss * 1000).rounded())) g \(j(Array(grain[3...10]))) a \(alike[6]) b \(j(Array(bars[0...3]))) e \(j(Array(mtf[0...3].map { Int(($0 * 100).rounded()) }))) h \(j(Array(halo[3...8])))"]
     }

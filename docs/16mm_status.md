@@ -139,3 +139,10 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   detail 3.0 -> 5.2; exposure lock locked, ISO held; tap focus at the tapped point; zoom 0.5x/2x/4x the camera's own
   factor and the picture changed; film change; 18/s; torch; Steady; HDR; front and back; a 3.5 s clip written. Sun
   (daylit office) bluer, as expected. Not covered yet: halation/bloom/mist/lens sliders, step print, burst, photos, gallery.
+
+## 11 Dec, ~12:45 — clean-up (one change, checked)
+- Removed the Film meter code (CameraModel, MoreSheet setting), the @meter/@hdr15/H/B test hooks; HDR aim is now a fixed constant (-2 stops).
+- web_film.msl bright end for real-film tables rewritten as one clear block (same maths).
+- Proof the picture did not change: CK chart for all 12 films matches tools/ck_before_1211.txt within grain noise.
+- Button check: 19 pass, 0 fail (phone must face a lit scene; a dark scene gives false fails).
+- Button check now silences the other log lines once it finishes, so the results can be read.

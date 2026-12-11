@@ -503,33 +503,17 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     if (v_179.uLutOn > 0.5)
     {
         float3 param_11 = pow(fast::clamp(cl, float3(0.0), float3(1.0)), float3(0.4545454680919647216796875));
-        // (10 Dec, 16mm step 4) uLab5.w = 3: a reference table. Its scale runs to twice white, and it holds the finished
-        // picture, so it is read at the picture's own exposure and nothing is added to it.
-        // (11 Dec) the tables now reach 8 times white; they stopped at twice white. Place u: up to 0.875 it stands for light
-        // 2 x (u / 0.875)^3 (the shadows get more of the table than a 2.2 power gave them); the last eighth doubles the light twice more.
-        // The plain camera picture stops at white, so a spot at its very top is a light of unknown strength: it is read as
-        // up to 4 times as bright, which is where real film puts a lamp (warm, with tone), not at the flat white of
-        // something merely white. The HDR picture carries the real light, and the chart is read as it is: neither is touched.
+        // Real-film reference tables (uLab5.w >= 3; made by tools/sf/mk9.py from spektrafilm). The table holds the finished
+        // picture, read at the picture's own exposure. Place u in the table: up to 0.875 it stands for light 2 x (u/0.875)^3
+        // (twice white at 0.875); the last eighth doubles the light twice more (8 times white at the top).
+        // How far up the table each picture reads (settled 11 Dec, after three tries; see docs/16mm_status.md):
+        //   - the plain camera picture stops at twice white, as the tables did the night it "felt native". Guessing
+        //     lights brighter than that (a lift near white, or the light pass's guessed lamps) flattened skies and blew
+        //     highlights, so nothing is guessed here.
+        //   - the HDR picture (its real light, fract .25) and the self-test chart (fract .5) read the whole table.
         if (v_179.uLab5.w > 2.5) {
-            // (11 Dec, Pulkit's balcony photos: the sun and a cloud came out as pale cut-out shapes with a hard, ragged edge)
-            // the lift was switched on over the last tenth of the range, so it drew a line in any smooth sky. It is now one
-            // smooth curve over the whole range, the reverse of how a phone squeezes its bright end: next to nothing up to
-            // the middle (1.06 times at half), 1.5 at 0.8, 2.3 at 0.9, 6.7 at the very top. No line anywhere.
-            float sl = fast::clamp(srcL, 0.0, 1.0);
-            // (11 Dec, Pulkit: "the overly bright highlights are a turn off, in both 8mm and 16mm"; it felt native the night
-            // before, when there was no lift) the lift above made skin, skies and white walls 1.5 to 2.3 times brighter. Now
-            // nothing changes up to 0.85; above that it rises smoothly (no line in a sky) to 3 times at the very top, so
-            // only real lights (a lamp, the sun) are taken brighter than white: 1.07 at 0.9, 1.6 at 0.95.
-            float hiT = fast::max(sl - 0.85, 0.0) / 0.15;
-            // (11 Dec, try 3: Pulkit's daytime clips, skies flat and pale) even the lift above 0.85 took a hazy sky (0.9-0.95)
-            // to the table's top and flattened it. No lift on the plain picture: its bright end is read as last night.
-            float up = 1.0 + 0.0 * hiT;
-            // (11 Dec, Pulkit after try 1: "highlights are still blown out. just fix this") try 2: on the plain picture the
-            // light read from the table stops at twice white, where the tables stopped last night (when it "felt native");
-            // the guessed lights (the 16mm light pass's 4x / 16x, the lift above) no longer run on to the table's 8x end and
-            // burn to white. The HDR picture (real light) and the chart keep the full table.
             float ltTop = (fract(v_179.uLab5.w) > 0.2) ? 8.0 : 2.0;
-            float3 lt = fast::clamp(cl * (1.41421356 * up), float3(0.0), float3(ltTop));
+            float3 lt = fast::clamp(cl * 1.41421356, float3(0.0), float3(ltTop));
             param_11 = mix(0.875 * pow(lt * 0.5, float3(0.33333334)), float3(0.875) + 0.0625 * log2(fast::max(lt, float3(2.0)) * 0.5), step(float3(2.0), lt));
         }
         float3 _1131 = lut3(param_11, uLut, uLutSmplr);

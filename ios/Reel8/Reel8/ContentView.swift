@@ -1171,20 +1171,12 @@ struct ContentView: View {
                 if camID != c { setCamera(Cameras.named(c)); await wait(1.8) }
                 let wasFilm = filmIndex
                 // (11 Dec) "500T@live" / "500T@hdr": not the chart but what the camera sees now, plain and with the HDR picture
-                let live = film.hasSuffix("@live") || film.contains("@hdr") || film.hasSuffix("@meter") || film.contains("@wb"), fid = film.components(separatedBy: "@")[0]
-                // (11 Dec) "@hdr15": the HDR picture aimed 1.5 stops under instead of 2
-                CameraModel.hdrBias = film.contains("@hdr15") ? -1.5 : -2.0
-                // (11 Dec) "@hdr15H": halation off; "@hdr15B": bloom and diffusion off (to find what reddens the shade)
-                FilmRenderer.testOff = film.hasSuffix("H") ? "H" : (film.hasSuffix("B") ? "bd" : "")
+                let live = film.hasSuffix("@live") || film.contains("@hdr") || film.contains("@wb"), fid = film.components(separatedBy: "@")[0]
                 if let i = Films.index(of: fid) { filmIndex = i }
                 await wait(1.0)
                 if live {
                     let wasHDR = hdrPicture
                     FilmRenderer.chartClean = false
-                    // (11 Dec) "@meter": the same view with the Film meter setting the exposure
-                    let wasMeter = UserDefaults.standard.bool(forKey: "filmMeter")
-                    UserDefaults.standard.set(film.hasSuffix("@meter"), forKey: "filmMeter")
-                    defer { UserDefaults.standard.set(wasMeter, forKey: "filmMeter") }
                     hdrPicture = film.contains("@hdr"); cam.reconfigure()
                     // (11 Dec, Pulkit: "is wb working?") "@wb1" sun, "@wb2" cloud, "@wb3" lamp, "@wb0" auto: the camera's own colour read
                     if let r = film.range(of: "@wb"), let m = Int(film[r.upperBound...]) { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { cam.setWhiteBalance(m) } }
@@ -1194,7 +1186,7 @@ struct ContentView: View {
                     FilmRenderer.lastRaw = ""; FilmRenderer.rawProbe = true
                     await wait(12)
                     let r0 = cam.readout
-                    if !FilmRenderer.lastRaw.isEmpty { liveLines.append("RAW \(film) \(film.hasSuffix("@meter") ? CameraModel.lastMeter : "") \(film.contains("@wb") ? CameraModel.lastWB : "") match \(FilmRenderer.lastHdrMatch) space \(CameraModel.lastSpace) iso \(r0?.iso ?? 0) 1/\(r0.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) \(FilmRenderer.lastRaw)"); print(liveLines.last!) }
+                    if !FilmRenderer.lastRaw.isEmpty { liveLines.append("RAW \(film) \(film.contains("@wb") ? CameraModel.lastWB : "") match \(FilmRenderer.lastHdrMatch) space \(CameraModel.lastSpace) iso \(r0?.iso ?? 0) 1/\(r0.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) \(FilmRenderer.lastRaw)"); print(liveLines.last!) }
                     FilmRenderer.rawProbe = false
                     if let g = await cam.renderer?.grab() {
                         got.append((c + " " + film, g))
@@ -1221,7 +1213,7 @@ struct ContentView: View {
                         }
                     }
                     if film.contains("@wb") { cam.setWhiteBalance(whiteBalance) }
-                    hdrPicture = wasHDR; CameraModel.hdrBias = -2.0; FilmRenderer.testNoAE = false; FilmRenderer.testOff = ""; cam.reconfigure(); await wait(1.5)
+                    hdrPicture = wasHDR; FilmRenderer.testNoAE = false; FilmRenderer.testOff = ""; cam.reconfigure(); await wait(1.5)
                     FilmRenderer.chartClean = true
                 } else if cam.beginDevelop(chart) != nil {
                     await wait(4)
@@ -1390,6 +1382,7 @@ struct ContentView: View {
             testing = false
             let fails = out.filter { $0.contains(" FAIL ") }
             let sum = "BTN SUMMARY \(out.count - fails.count) pass, \(fails.count) fail" + (fails.isEmpty ? "" : ": " + fails.map { $0.components(separatedBy: ":")[0].replacingOccurrences(of: "BTN FAIL ", with: "") }.joined(separator: ", "))
+            FilmRenderer.quietLog = true     // only the results from here, so they can be read
             print(sum)
             for turn in 0..<80 { await wait(4); let all = [sum] + out; print("\(turn % all.count + 1)/\(all.count) " + all[turn % all.count]) }
         }
@@ -1510,7 +1503,7 @@ struct ContentView: View {
             // said again in turn so it can be read: the films' short lines four at a time, then the other lines four at a time
             var short: [String] = [], rest: [String] = []
             for group in out { for l in group {
-                if l.hasPrefix("S ") { short.append(l) } else if !l.hasPrefix("R8T") || l.contains("glow") { rest.append(l) }
+                if l.hasPrefix("CK ") { short.append(l) }      // (11 Dec, clean-up) only the compare lines are said again
             } }
             var pages: [[String]] = []
             for list in [short, rest] { var i = 0; while i < list.count { pages.append(Array(list[i..<min(i + 4, list.count)])); i += 4 } }

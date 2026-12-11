@@ -283,7 +283,7 @@ final class FilmRenderer {
         if Self.chartClean || Self.testNoAE { s.ae = false; s.ev = 0; s.con = 0 }
         if !Self.testOff.isEmpty {
             if Self.testOff.contains("v") { s.vigAmt = 0 }; if Self.testOff.contains("d") { s.diffAmt = 0 }; if Self.testOff.contains("b") { s.bloomAmt = 0 }
-            if Self.testOff.contains("m") { s.dmgAmt = 0 }; if Self.testOff.contains("w") { s.weaveAmt = 0 }; if Self.testOff.contains("H") { s.halAmt = 0 }
+            if Self.testOff.contains("m") { s.dmgAmt = 0 }; if Self.testOff.contains("w") { s.weaveAmt = 0 }
         }
         if Self.chartClean { s.breathAmt = 0; s.burn = false }
         if Self.chartClean { s.vigAmt = 0; s.diffAmt = 0; s.bloomAmt = 0; s.weaveAmt = 0; s.dmgAmt = 0; s.smAmt = 0; s.lens.bend = 0; s.lens.fringe = 0; s.lens.soft = 0; s.lens.purple = 0; s.lens.glass = 0; s.lens.star = 0 }   // (10 Dec) the lens too: its red edge was being read as glow
@@ -487,7 +487,7 @@ final class FilmRenderer {
                 calmSlow *= pow(L / calmSlow, 1 - exp(-dt / 1.0))
                 if calmNow < -0.05 { Self.lastCalm = String(format: "calm: jump %+.2f stop, darkened %.2f", jump, calmNow) }
 #if DEBUG
-                if aim < -0.3, t - calmLogT > 0.5 { calmLogT = t; print("Reel8 " + Self.lastCalm) }
+                if aim < -0.3, t - calmLogT > 0.5, !Self.quietLog { calmLogT = t; print("Reel8 " + Self.lastCalm) }
 #endif
             }
             CVPixelBufferUnlockBaseAddress(pb, .readOnly)
