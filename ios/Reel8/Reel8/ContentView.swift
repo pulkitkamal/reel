@@ -1277,6 +1277,21 @@ struct ContentView: View {
                 FilmRenderer.testOff = "es"; await wait(6.5); let f4 = FilmRenderer.lastSpeed
                 FilmRenderer.testOff = ""; FilmRenderer.testFull = false
                 out.append(["R8F filming \(f1)", "R8F no light pass \(f2)", "R8F one camera picture \(f3)", "R8F both \(f4)"]); for l in out.last! { print(l) }
+                // (11 Dec) and two real clips, thrown away afterwards: made at full size, then at the screen's size
+                var recLines: [String] = []
+                for small in [false, true] {
+                    FilmRenderer.recSmall = small
+                    var began = false
+                    cam.startRecording(fps: fps) { ok in began = ok }
+                    await wait(8); let sp = FilmRenderer.lastSpeed
+                    var gone = false
+                    cam.stopRecording { url in if let url { try? FileManager.default.removeItem(at: url) }; DispatchQueue.main.async { gone = true } }
+                    for _ in 0..<40 where !gone { await wait(0.1) }
+                    recLines.append("R8R clip \(small ? "screen size" : "full size") began \(began ? 1 : 0) \(sp)")
+                    await wait(1)
+                }
+                FilmRenderer.recSmall = true
+                out.append(recLines); for l in recLines { print(l) }
             }
             filmIndex = was16Film; recipeNow = wasRecipe
             await wait(0.3)

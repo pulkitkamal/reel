@@ -109,7 +109,9 @@ final class Recorder {
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb)
         guard let pb else { return nil }
         var ref: CVMetalTexture?
-        CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, .bgra8Unorm,
+        // (11 Dec) the frame can now be drawn into, not only copied into (a picture made smaller is enlarged into it)
+        let use = [kCVMetalTextureUsage as String: NSNumber(value: MTLTextureUsage([.shaderRead, .renderTarget]).rawValue)] as CFDictionary
+        CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, use, .bgra8Unorm,
                                                   CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb), 0, &ref)
         guard let ref else { return nil }
         return (pb, ref)

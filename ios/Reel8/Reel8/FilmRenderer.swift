@@ -71,6 +71,12 @@ final class FilmRenderer {
     /// (11 Dec) the self-test draws as it does while filming: the full-size picture, camera pictures mixed for movement.
     /// Pulkit's clips came out at 13 to 15 pictures a second; the speed had only ever been read on the smaller live picture.
     static var testFull = false
+    /// (11 Dec, Pulkit's clips: 13 pictures a second on 16mm instead of 24, 15 on 8mm instead of 18) a real-film stock at the
+    /// full recording size took the chip to 97% busy before the movie was even being written; the last step alone (the
+    /// film itself, at full size) was over half of that. While such a stock is filming, the picture is made at the size
+    /// the screen already shows (three quarters) and enlarged into the clip. Set as a clip begins, never in the middle.
+    static var recSmall = true
+    private var recSmallNow = false, recWas = false
     static var lastSpeed = ""                         // (10 Dec) the newest speed reading, for the self-test
     static var testOff = ""                           // (10 Dec) self-test: letters of things held off (v corners, d mist, b bloom, m dust, w wobble, s the 16mm light pass)
     /// (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") slide films on 16mm: no negative and no print,
@@ -395,7 +401,9 @@ final class FilmRenderer {
             if let t = device.makeTexture(descriptor: sd) { fullScreen = t; screen = t; gpu.register(t, .clamp); gpu.screen = t; W = ws.0; H = ws.1; fullW = ws.0; fullH = ws.1; smallScreen = nil; MV.curF = -1; MV.done = true }
         }
         lock.lock(); let photoDue = photoWanted != nil; lock.unlock()
-        useSize(small: Self.previewScale < 1 && !(recorder?.isRecording ?? false) && !photoDue && !Self.testFull)
+        let recNow = recorder?.isRecording ?? false
+        if recNow != recWas { recWas = recNow; recSmallNow = recNow && Self.recSmall && ref16On }
+        useSize(small: Self.previewScale < 1 && !photoDue && ((!recNow && !Self.testFull) || recSmallNow || (Self.testFull && Self.testOff.contains("h"))))
         if fw && s.burn { let u = R(); startFilmFlare(u < 0.2 ? 1 : u < 0.65 ? 0.55 : 0.22) }
         guard let cb = queue.makeCommandBuffer() else { return }
         gpu.cb = cb
@@ -1268,8 +1276,22 @@ final class FilmRenderer {
         }
         var target0: (CVPixelBuffer, CVMetalTexture)?
         if let rec = recorder, rec.isRecording, let target = rec.makeTarget(cache: cache),
-           let t = CVMetalTextureGetTexture(target.1), t.width == screen.width, t.height == screen.height, let blit = cb.makeBlitCommandEncoder() {
-            blit.copy(from: screen, to: t); blit.endEncoding(); target0 = target
+           let t = CVMetalTextureGetTexture(target.1) {
+            if t.width == screen.width, t.height == screen.height, let blit = cb.makeBlitCommandEncoder() {
+                blit.copy(from: screen, to: t); blit.endEncoding(); target0 = target
+            } else {
+                // (11 Dec) the picture was made smaller than the clip (recSmall): it is enlarged into the clip's frame
+                let rp = MTLRenderPassDescriptor()
+                rp.colorAttachments[0].texture = t; rp.colorAttachments[0].loadAction = .dontCare; rp.colorAttachments[0].storeAction = .store
+                var pp = ScreenP(shot: [0, 0, 1, 1], fill: [1, 1, 0, 1], frame: [Float(t.width) / Float(max(1, t.height)), 0, 0, 0])
+                if let enc = cb.makeRenderCommandEncoder(descriptor: rp) {
+                    enc.setRenderPipelineState(presentPSO)
+                    enc.setFragmentBytes(&pp, length: MemoryLayout<ScreenP>.stride, index: 0)
+                    enc.setFragmentTexture(screen, index: 0)
+                    enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+                    enc.endEncoding(); target0 = target
+                }
+            }
         }
         var snap: MTLTexture?
         if photo != nil {
