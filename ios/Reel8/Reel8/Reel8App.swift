@@ -69,11 +69,23 @@ struct Reel8App: App {
             if ud.string(forKey: "cam") == "16mm" { keys.append("look2") }
             for k in keys {
                 if let data = ud.data(forKey: k), var l = try? JSONDecoder().decode(Look.self, from: data) {
-                    l.wobble = -0.6; l.flicker = -0.9
+                    l.wobble = -0.6; l.flicker = 0.6
                     if let out = try? JSONEncoder().encode(l) { ud.set(out, forKey: k) }
                 }
             }
             ud.set(true, forKey: "arri16a")
+        }
+        // (11 Dec, Pulkit liked the flicker from before) the flicker set to -90 by arri16a goes back to +60 once
+        if !ud.bool(forKey: "arri16b") {
+            var keys = ud.dictionaryRepresentation().keys.filter { $0 == "camLook.16mm" || $0.hasPrefix("filmLook.16mm.") }
+            if ud.string(forKey: "cam") == "16mm" { keys.append("look2") }
+            for k in keys {
+                if let data = ud.data(forKey: k), var l = try? JSONDecoder().decode(Look.self, from: data), l.flicker < -0.8 {
+                    l.flicker = 0.6
+                    if let out = try? JSONEncoder().encode(l) { ud.set(out, forKey: k) }
+                }
+            }
+            ud.set(true, forKey: "arri16b")
         }
         // (11 Dec, Pulkit: "more stocks") Portra 160, Portra 800, C200 and Provia 100F now have their own 16mm tables (made by
         // the same spektrafilm steps, checked by remaking four existing tables: within 0.6 of 255): added once to the kept strip
