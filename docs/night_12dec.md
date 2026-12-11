@@ -27,3 +27,11 @@
 ## 4. Lag (Engineering) — see docs/lag.md
 - Done in code (this commit, free, no visible change): HitchWatch off, the 2-second light/calm prints quiet.
 - Next: measure (ScreenMeter + speedLog), then a lighter preview behind settings, then split the giant camera screen.
+
+## 1b. How much darker (03:00 sweep, chai and mocha, two scene brightnesses)
+- Middle tones identical at every setting (115/117 of 255): the lift brings them back exactly.
+- Flat white: none 27.6% -> 0.5 stop 14.1% -> 0.8 / 1.0 / 1.3 stop 14.2%. Same on mocha (28.2 -> 16.1).
+  In the dimmer scene: 11.0% -> 3.5% at 0.5 stop, no further gain beyond.
+- So 0.5 stop is enough: the soft top does the work, and less darkening means less noise in dark rooms.
+  headroomStops set to 0.5 (still off until the phone test). Exposure bias lives in CameraModel (setExposureTargetBias,
+  the `bias` line in the camera setup); the lift in Shaders.metal web_ingest (buffer 3).

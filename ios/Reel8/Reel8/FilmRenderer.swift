@@ -430,7 +430,7 @@ final class FilmRenderer {
     /// up with a soft top, so the middle is the same and the glow fades: flat white 28% of the frame down to 14%, the glow
     /// 4 levels up to 19-29. Off until measured on the phone (the phone's own picture is not straight light; HDR showed it).
     static let headroomOn = false
-    static let headroomStops: Float = 0.8
+    static let headroomStops: Float = 0.5     // (12 Dec 03:00 sweep: 0.5 gives the same gain as 0.8-1.3, less noise)
     private var liftNow: Float = 0
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil, lift: Float = 0) {
         liftNow = hlg ? 0 : lift
