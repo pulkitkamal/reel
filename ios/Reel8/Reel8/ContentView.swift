@@ -1212,7 +1212,7 @@ struct ContentView: View {
             if camID != wasCam.id { setCamera(wasCam) }
             for round in 0..<2 { for (c, g) in got {
                 testShown = g
-                for _ in 0..<9 { for l in liveLines { print(l) }; print("SHOW \(c) round \(round) size \(g.cgImage?.width ?? 0)x\(g.cgImage?.height ?? 0)"); await wait(5) }
+                for k in 0..<9 { if !liveLines.isEmpty { let n = k % liveLines.count; print("\(n + 1)/\(liveLines.count) " + liveLines[n]) } else { print("SHOW \(c) round \(round)") }; await wait(5) }
             } }
             testShown = nil; testing = false; FilmRenderer.quietLog = false
             print("SHOW over")

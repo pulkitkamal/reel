@@ -440,7 +440,7 @@ final class FilmRenderer {
                 v.sort()
                 if !v.isEmpty {
                     let at = [5, 20, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950, 980, 995]
-                    Self.lastRaw = "\(ten ? "HDR10" : "PLAIN8") range \(Int(full)) \(w)x\(h) at \(at.map(String.init).joined(separator: ",")) per 1000: " + at.map { String(v[min(v.count - 1, v.count * $0 / 1000)]) }.joined(separator: " ")
+                    Self.lastRaw = "\(ten ? "HDR10" : "PLAIN8") \(w)x\(h): " + at.map { String(v[min(v.count - 1, v.count * $0 / 1000)]) }.joined(separator: " ")
                 }
             }
             CVPixelBufferUnlockBaseAddress(pb, .readOnly)
