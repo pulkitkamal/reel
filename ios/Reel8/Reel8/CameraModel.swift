@@ -447,7 +447,7 @@ final class CameraModel: NSObject, ObservableObject,
     private func wbFollow() {
         wbN += 1; if wbN % 12 != 1 { return }
         let fm = filmLight()
-        if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = wbMode == 0 && fm != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
+        if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
         guard wbSoft, let dev = device else { return }
         let top = dev.maxWhiteBalanceGain
         var now = dev.deviceWhiteBalanceGains
@@ -470,7 +470,7 @@ final class CameraModel: NSObject, ObservableObject,
         // (11 Dec, Pulkit: "is wb working?" - measured: Auto, Sun and Lamp gave the very same camera colour) the joined
         // 0.5x/1x camera cannot be locked to a light, so the choice did nothing. Where it cannot, the camera stays on auto
         // and the app shifts the colour itself (wbFollow below), as a film loaded for that light would.
-        FilmRenderer.filmLightOn = wbMode == 0 && filmMode != 0
+        FilmRenderer.filmLightOn = mode != 0
         wbSoft = mode != 0 && !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported
         if mode == 0 || wbSoft {
             if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }

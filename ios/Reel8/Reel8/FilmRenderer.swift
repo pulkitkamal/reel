@@ -91,7 +91,8 @@ final class FilmRenderer {
     private var hdrShareN = 0
     /// (11 Dec) the chosen light's colour when the camera itself cannot be locked to it (CameraModel.wbFollow)
     var wbMul = SIMD3<Float>(1, 1, 1)
-    /// (11 Dec) the camera is held to a real-film stock's own light (CameraModel.filmLight): the 85 filter is done there
+    /// (11 Dec) the camera is held to a light (one chosen, or a real-film stock's own: CameraModel.filmLight); the 85 filter's
+    /// daylight-on-lamp-film colour is then already in the picture and is not laid on again
     static var filmLightOn = false
     /// (11 Dec) lamp-balanced (tungsten) films: 3200 K. Daylight (5500 K) on them without the 85 filter, as camera colour:
     /// worked out from the two lights' colours (CIE daylight and a 3200 K lamp) in the camera's colours, green held
@@ -581,7 +582,7 @@ final class FilmRenderer {
             enc.setRenderPipelineState(ingestPSO)
             var flip: Float = -1; enc.setVertexBytes(&flip, length: 4, index: 0)
             enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1); var wbm = wbMul
-            if look.lab.no85, !(Self.filmLightOn && Films.pairB[film.id] != nil), Self.tungsten.contains(Films.pairB[film.id] ?? film.id) { wbm *= Self.daylightOnTungsten }   // (11 Dec) no 85 filter
+            if look.lab.no85, !Self.filmLightOn, Self.tungsten.contains(Films.pairB[film.id] ?? film.id) { wbm *= Self.daylightOnTungsten }   // (11 Dec, Pulkit: blown highlights on Lamp) only while the camera is not already held to a light: else it was done twice   // (11 Dec) no 85 filter
             enc.setFragmentBytes(&wbm, length: MemoryLayout<SIMD3<Float>>.stride, index: 2)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); enc.endEncoding()
             srcAspect = Float(srcW) / Float(srcH)

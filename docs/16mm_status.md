@@ -188,3 +188,10 @@ frame; slide films scanned, no print), run off the phone; its figures per film a
   top 145,196,212 (blue); 500T B with 85 37,29,32 / 199,201,196; 250D B 36,28,31 / 198,200,195 (these tubes are near daylight).
 - Tried and dropped: one shared lab setting for all films (Vision3 films still alike; Ektar went pink).
 - Grain not raised: spektrafilm/Kodak data give 500T and 250D about the same grain; Pulkit: no heavy grain on phone screens.
+
+## 11 Dec, 15:55 — blown highlights on Lamp fixed (Pulkit: "look at the blown out highlights - wb is set to lamp")
+- With a light chosen, the "85 filter off" blue was laid on a second time (lamp x 85-off: blue about 3.6x). Now the 85
+  colour is only added while the camera is not already held to a light.
+- The app-made light colour (phones that cannot lock the camera) cut each colour at white; now the colour is kept whole and
+  only the top eases into white from 0.8.
+- Phone, 500T B on Lamp, no 85: gains 0.61 / 1 / 1.65 (once); 99.5% at 186, nothing over 215.
