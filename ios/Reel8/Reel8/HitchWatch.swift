@@ -9,8 +9,11 @@ final class HitchWatch: NSObject {
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
     private var tagAt: CFTimeInterval = 0
+    /// (12 Dec, lag: Engineering) off in normal builds: it ran a 120-per-second clock on the main thread all the time and
+    /// held the screen at its highest refresh rate. Turn on only to hunt a stutter.
+    static let on = false
     func start() {
-        guard link == nil else { return }
+        guard Self.on, link == nil else { return }
         let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
         l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)   // else a resting screen slows down and every frame looks late
         l.add(to: .main, forMode: .common)

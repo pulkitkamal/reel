@@ -329,7 +329,7 @@ vertex WebV web_vs(uint vid [[vertex_id]], constant float &flip [[buffer(0)]]) {
     WebV o; o.vUv = a * 0.5 + 0.5; o.pos = float4(a.x, a.y * flip, 0.0, 1.0); return o;
 }
 // The camera picture as a browser hands it to WebGL: plain 8-bit RGB (BT.709, video range), top of the picture at vUv.y = 1.
-fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]], constant float &fullIn [[buffer(0)]], constant float &hdrGain [[buffer(1)]], constant float3 &wbMul [[buffer(2)]]) {
+fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture(0)]], texture2d<float> cTex [[texture(1)]], constant float &fullIn [[buffer(0)]], constant float &hdrGain [[buffer(1)]], constant float3 &wbMul [[buffer(2)]], constant float &lift [[buffer(3)]]) {
     bool darkSmooth = fullIn < 9.0;                       // (11 Dec) 10 added: test only, the dark smoothing off
     float full = darkSmooth ? fullIn : fullIn - 10.0;
     constexpr sampler s(address::clamp_to_edge, filter::linear);
@@ -452,6 +452,15 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
     float2 c = cTex.sample(s, q).rg - 128.0 / 255.0;
     if (full < 0.5) { y = (y - 16.0 / 255.0) / (219.0 / 255.0); c = c / (224.0 / 255.0); }     // video range; Safari on iPhone gets full range
     float3 rgb = float3(y + 1.5748 * c.y, y - 0.1873 * c.x - 0.4681 * c.y, y + 1.8556 * c.x);
+    // (12 Dec, headroom) the camera took this picture darker by `lift` stops so a lamp's glow is not cut off at white; it is
+    // brought back up in light, straight to just over half, then bending softly so the camera's white lands just under
+    // white: the middle as before, the top fading instead of flat (FilmRenderer.headroomOn)
+    if (lift > 0.01) {
+        float3 x = pow(clamp(rgb, 0.0, 1.0), float3(2.2)) * exp2(lift);
+        const float kn = 0.55;
+        x = select(x, kn + (1.0 - kn) * (1.0 - exp(-(x - kn) / (1.0 - kn))), x > kn);
+        rgb = pow(clamp(x, 0.0, 1.0), float3(1.0 / 2.2));
+    }
     // (11 Dec) the light chosen, done here where the camera could not be locked to it: in light, then back to screen values
     // (11 Dec 19:40, Pulkit: "build this fix in today's colour") the washed-out look was the lamp blob, so today's colour is back
     // (11 Dec, Pulkit: "look at the blown out highlights" on Lamp, then "it's only happening on lamp white balance") the

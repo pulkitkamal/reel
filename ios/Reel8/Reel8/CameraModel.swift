@@ -186,7 +186,7 @@ final class CameraModel: NSObject, ObservableObject,
         // (8 Dec) the HDR picture: the camera aims darker, so bright windows keep more; the conversion lifts the rest.
         // (developer sessions) at half a stop under, a bright screen's top greys hit the top of the HDR picture: now 2 under
         if (try? dev.lockForConfiguration()) != nil {
-            let bias: Float = hlg ? CameraModel.hdrBias : 0
+            let bias: Float = hlg ? CameraModel.hdrBias : (FilmRenderer.headroomOn ? -FilmRenderer.headroomStops : 0)   // (12 Dec) headroom for lamps
             dev.setExposureTargetBias(min(max(bias, dev.minExposureTargetBias), dev.maxExposureTargetBias), completionHandler: nil)
             dev.unlockForConfiguration()
         }
@@ -667,7 +667,9 @@ final class CameraModel: NSObject, ObservableObject,
             if FilmRenderer.motionBlur, let d = device {                   // (11 Dec) for the film shutter's smear
                 mbN += 1; if mbN % 6 == 1 { FilmRenderer.camShutter = d.exposureDuration.seconds }
             }
-            renderer?.process(pb, time: CMSampleBufferGetPresentationTimeStamp(sb), hlg: hlg, gain: gain)
+            let lift: Float = FilmRenderer.headroomOn ? FilmRenderer.headroomStops : 0
+            if lift > 0, let g = gain { gain = g * Double(exp2(lift)) }      // the light the scene has is as before; only the camera took less of it
+            renderer?.process(pb, time: CMSampleBufferGetPresentationTimeStamp(sb), hlg: hlg, gain: gain, lift: lift)
         } else {
             recorder.appendAudio(sb)
             if renderer?.fxStyle == 4 || recorder.isRecording { listenForBeat(sb) }

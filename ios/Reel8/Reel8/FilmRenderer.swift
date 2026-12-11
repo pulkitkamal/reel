@@ -113,7 +113,7 @@ final class FilmRenderer {
     /// (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") slide films on 16mm: no negative and no print,
     /// their reference table is the film itself as scanned
     static let slides16: Set<String> = ["K64", "100D", "VELVIA", "PROVIA"]     // (11 Dec) Provia 100F added, its own 16mm table
-    static var quietLog = false                       // (10 Dec) the self-test's lines are not pushed away by the light log
+    static var quietLog = true                        // (10 Dec) the self-test's lines are not pushed away by the light log; (12 Dec, lag) quiet by default: a line every 2 s for nobody
     private var ref16On = false                       // (10 Dec) 16mm is reading a reference table (web_film.msl, uLab5.w = 3)
     private func table(_ k: String) -> MTLTexture? {
         if let t = sfLut[k] { return t }
@@ -424,7 +424,16 @@ final class FilmRenderer {
     static let smAng: Float = -0.42, smSteps: [Float] = [0.008, 0.016, 0.032, 0.064, 0.12], smHaze: Float = 0.5, smStreak: Float = 2.6, smThr: Float = 0.84   // the live web app's values (3 Dec)
     static let realDay = true                       // (4 Dec) day or night for the halation from the camera's true exposure, not guessed from the picture
     static let realLight = false                    // off: tried 3 Dec, the glow came out far too strong when the camera darkened. Same halation as the web app.
-    func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil) {
+    /// (12 Dec, Pulkit's bathroom lamp: flat white patches with hard edges, on every look) the plain camera picture cut the
+    /// lamp's glow on the wall off at white, and the look then had only a few levels left for it. Worked out on his iPhone HDR
+    /// clip of the same wall (docs/highlights.md): the camera takes the picture 0.8 stop darker, and here it is brought back
+    /// up with a soft top, so the middle is the same and the glow fades: flat white 28% of the frame down to 14%, the glow
+    /// 4 levels up to 19-29. Off until measured on the phone (the phone's own picture is not straight light; HDR showed it).
+    static let headroomOn = false
+    static let headroomStops: Float = 0.8
+    private var liftNow: Float = 0
+    func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil, lift: Float = 0) {
+        liftNow = hlg ? 0 : lift
         let now = CACurrentMediaTime() * 1000
         defer { perfCpu += CACurrentMediaTime() * 1000 - now }
         if let g = gain, g > 0 { camGain = g } else { camGain = 0 }      // a photo being developed has no exposure of its own
@@ -588,6 +597,7 @@ final class FilmRenderer {
             enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1); var wbm = wbMul
             if look.lab.no85, !Self.filmLightOn, Self.tungsten.contains(Films.pairB[film.id] ?? film.id) { wbm *= Self.daylightOnTungsten }   // (11 Dec, Pulkit: blown highlights on Lamp) only while the camera is not already held to a light: else it was done twice   // (11 Dec) no 85 filter
             enc.setFragmentBytes(&wbm, length: MemoryLayout<SIMD3<Float>>.stride, index: 2)
+            var lift = liftNow; enc.setFragmentBytes(&lift, length: 4, index: 3)     // (12 Dec) the camera's darker picture brought back up (headroom)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); enc.endEncoding()
             srcAspect = Float(srcW) / Float(srcH)
             return true
