@@ -362,7 +362,12 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
             // the brightest the HDR picture carries lands near 4 times white. Colour is carried along with the brightness.
             float Y3 = dot(lin, float3(0.2126, 0.7152, 0.0722));
             float L3 = hdrToPlain(max(Y3, 1e-7));
-            lin = min(lin * (L3 / max(Y3, 1e-7)), float3(4.3));
+            // (11 Dec, first look at it on the phone: the window held its detail, the middle matched the plain picture, but the
+            // darkest corners were black with purple blotches) down there the HDR picture has only a handful of steps and
+            // its colour is mostly noise, and its black is a hard zero where the plain picture's darkest is about 0.003. So
+            // the colour fades to grey over the bottom steps, and the same small floor is put under everything.
+            lin = mix(float3(Y3), lin, smoothstep(1.5e-4, 3e-3, Y3));
+            lin = min(lin * (L3 / max(Y3, 1e-7)) + float3(0.0025), float3(4.3));
             float3 gy3 = pow(lin, float3(1.0 / 2.2));
             float3 gv3 = select(0.5 + 0.48 * log(1.0 + 4.0 * (gy3 - 0.5)) / log(1.0 + 4.0 * 1.44), gy3, gy3 < float3(0.5));
             return float4(clamp(gv3, 0.0, 1.0), 1.0);
