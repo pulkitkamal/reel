@@ -1219,7 +1219,7 @@ struct ContentView: View {
                 for l in out.last ?? [] { print(l) }
             }
             // the glow round lights on 500T: the white block taken as a light 4 times white (day), then 16 times (dark room)
-            if !recording, tc == "16mm", camID == tc, let i = Films.index(of: "500T") {
+            if !recording, !ChartMeter.quick, tc == "16mm", camID == tc, let i = Films.index(of: "500T") {
                 filmIndex = i
                 await wait(0.9)
                 if cam.beginDevelop(chart) != nil {
@@ -1236,7 +1236,7 @@ struct ContentView: View {
             }
             FilmRenderer.chartClean = false
             // (10 Dec, lens and camera steps) the camera card on 500T with everything the camera does left on: 16 frames
-            if !recording, camID == tc, let i = Films.index(of: tc == "16mm" ? "500T" : "500T_B") {
+            if !recording, !ChartMeter.quick, camID == tc, let i = Films.index(of: tc == "16mm" ? "500T" : "500T_B") {
                 filmIndex = i
                 await wait(0.9)
                 FilmRenderer.testNoAE = true
@@ -1264,7 +1264,7 @@ struct ContentView: View {
                 FilmRenderer.testNoAE = false
             }
             // speed on the live camera: with the 16mm light pass, then without it
-            if !recording, camID == tc {
+            if !recording, !ChartMeter.quick, camID == tc {
                 await wait(6.5); let on = FilmRenderer.lastSpeed
                 FilmRenderer.testOff = "s"; await wait(6.5); let off = FilmRenderer.lastSpeed
                 FilmRenderer.testOff = ""
