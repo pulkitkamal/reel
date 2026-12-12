@@ -828,7 +828,9 @@ final class FilmRenderer {
         ref16On = false; ref8On = false; ref35On = false
         // (11 Dec, Pulkit: "yes") a real-film stock takes the Lab's print: the same negative on that print film or paper, as its
         // own real-film table (Original and Cinema are both the 2383 cinema print it is made on; a slide film has no print)
-        let bTag = s.lab.print > 1 && s.lab.print < Lab.prints.count ? Lab.prints[s.lab.print].tag : ""
+        // (13 Dec) Cinema has its own table where the film is not already made on the 2383 (Portra: made on Portra Endura);
+        // where there is none (Vision3, made on 2383) the plain table is that print
+        let bTag = s.lab.print > 0 && s.lab.print < Lab.prints.count ? Lab.prints[s.lab.print].tag : ""
         if let aFilm = Films.pairB[s.stock], let t = (bTag.isEmpty ? nil : table("r16\(bTag)_\(Self.r16Name(aFilm))")) ?? table("r16_\(Self.r16Name(aFilm))") {
             // (11 Dec) a B film: its A's real-film table on any camera and whatever print is chosen in the Lab (a B film is
             // the real film on its own print, or as scanned for a slide film); worked as Super 8 unless the camera is 16mm

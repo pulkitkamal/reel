@@ -283,6 +283,9 @@ struct Lab: Equatable, Codable {
         ("Bright", "Bright, clean paper", "bp"),
         ("Deep", "Deep reds, dark and moody", "ue"),       // (10 Dec, Pulkit picked "d" of four new papers)
     ]
+    /// (13 Dec, Pulkit: "yeah" to hiding Soft on Portra) prints that would show the very same picture as Original, left out
+    /// of the list: Portra is made on Portra Endura (Soft), Vision3 on the 2383 (Cinema). Keyed by the 16mm table's name.
+    static let samePrint: [String: Set<Int>] = ["P400": [3], "250D": [1], "500T": [1]]
     /// which real negative each film is printed from (films not listed have no print choice)
     static let negative: [String: String] = [
         "50D": "50D", "200T": "200T", "250D": "250D", "500T": "500T", "400H": "400H", "P400": "P400", "GOLD": "GOLD", "EKTAR": "EKTAR",

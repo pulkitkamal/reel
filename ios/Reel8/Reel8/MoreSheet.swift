@@ -525,7 +525,9 @@ struct MoreSheet: View {
                         Spacer()
                         Text(Lab.prints[min(pr, Lab.prints.count - 1)].about).font(.caption).foregroundStyle(R8.accent).lineLimit(1)
                     }
-                    GlassChoices(items: Lab.prints.map { $0.short }, selected: pr) { i in look.lab.print = i }
+                    let hide = Lab.samePrint[FilmRenderer.r16Name(film.id)] ?? []
+                    let shown = Lab.prints.indices.filter { !hide.contains($0) }
+                    GlassChoices(items: shown.map { Lab.prints[$0].short }, selected: shown.firstIndex(of: pr) ?? 0) { i in look.lab.print = shown[i] }
                 }
                 .padding(.top, 14).padding(.bottom, 6)
             }
