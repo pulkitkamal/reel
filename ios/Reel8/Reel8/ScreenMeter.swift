@@ -5,7 +5,7 @@ import UIKit
 final class ScreenMeter: NSObject {
     static let shared = ScreenMeter()
     static let on = true         // turn on to see smoothness in the console (on for the 6 Dec night audit; 12 Dec lag measure; off before release)
-    static var main = 0, sheet = 0, films = 0, zoom = 0, gallery = 0
+    static var main = 0, sheet = 0, films = 0, zoom = 0, gallery = 0, why = 0
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0, frames = 0, stalls = 0, longest: CFTimeInterval = 0, t0: CFTimeInterval = 0
 

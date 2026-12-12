@@ -5170,6 +5170,12 @@ struct ContentView: View {
                 else { cam.start(); if let first = shots.list.first { shots.wantThumb(first) } }
             }
             .onChange(of: showTray) { _, on in if on { markTip("films") } }
+            // (12 Dec, lag measure: the chip went from ~47% to 95-166% busy the moment All settings opened, and the phone hit
+            // "hot, slowed") the camera and the film drawing rest while All settings covers them, as they do for the Gallery
+            .onChange(of: showAppSettings) { _, on in
+                guard !recording else { return }
+                if on { if flashMode == 2 { flashMode = 0; cam.setTorch(false) }; cam.stop() } else { cam.start() }
+            }
             .onChange(of: showMore) { _, on in if on { markTip("settings") } }
             .onChange(of: filmIndex) { _, _ in markTip("strip") }
             .onChange(of: camID) { _, _ in markTip("camera") }
