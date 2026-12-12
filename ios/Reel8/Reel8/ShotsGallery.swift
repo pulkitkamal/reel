@@ -219,6 +219,7 @@ struct ShotsGallery: View {
     }
 
     var body: some View {
+        let _ = ScreenMeter.gallery += 1                    // (12 Dec) lag measure
         NavigationStack {
             VStack(spacing: 0) {
                 // (8 Dec, Pulkit: "our gallery looks cluttered", after Claude's Projects screen) one quiet row: back on the

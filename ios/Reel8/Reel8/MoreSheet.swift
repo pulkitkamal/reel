@@ -1491,6 +1491,7 @@ struct AppSettingsSheet: View {
     @AppStorage("screenFlash") private var screenFlash = true
 
     var body: some View {
+        let _ = ScreenMeter.sheet += 1                      // (12 Dec) lag measure
         VStack(spacing: 0) {
             // (10 Dec, Pulkit: "settings should follow similar syntax as the gallery section") the Gallery's own top: back at
             // the left, the big title under it. A switch takes effect at once, so there is nothing to confirm with a tick.
