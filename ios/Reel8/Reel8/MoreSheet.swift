@@ -543,19 +543,23 @@ struct MoreSheet: View {
     private func sliderRow(_ e: Effect) -> some View {
         let raw = look[keyPath: e.key] / e.scale, v = e.half ? (raw + 1) / 2 : raw
         let toLook: (Float) -> Float = { (e.half ? $0 * 2 - 1 : $0) * e.scale }
+        let dead = e.name == "Halation" && Films.stopsHalation(film.id)     // (12 Dec) this film stops halation: greyed, says so
         return VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 named(e.name)
                 if let h = e.hint, touched == e.name { Text(h).font(.caption).foregroundStyle(R8.text.opacity(0.45)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
                 Spacer()
+                if dead { Text("Not on this film").font(.footnote).foregroundStyle(R8.text.opacity(0.45)) } else {
                 Text(label(e, v)).font(.footnote.monospaced())
                     .contentTransition(.numericText(value: Double(v)))                 // the number rolls
                     .animation(.snappy(duration: 0.2), value: v)
                     .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
+                }
             }
             RulerSlider(value: Binding(get: { e.half ? (look[keyPath: e.key] / e.scale + 1) / 2 : look[keyPath: e.key] / e.scale }, set: { look[keyPath: e.key] = toLook($0); if touched != e.name { withAnimation(.easeOut(duration: 0.2)) { touched = e.name } } }), lo: e.half ? 0 : e.lo, paint: e.paint, glow: e.glow,
                         reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look[keyPath: e.key] = 0 }; tick() })   // double-tap the row to put it back
                 .frame(height: 22)
+                .opacity(dead ? 0.3 : 1).allowsHitTesting(!dead)
                 .padding(.horizontal, inline ? -11 : 0)        // the knob's room hangs into the margin, so the ticks start under the label
                 .accessibilityElement()
                 .accessibilityLabel(e.name)

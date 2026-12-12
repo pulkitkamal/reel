@@ -108,6 +108,7 @@ final class FilmRenderer {
     private var hdrGainStops: Float = 0
     static var lastHdrMatch = ""
     private var probeN = 0
+    static var cpuWas = 0.0                           // (12 Dec, heat) for the cores reading
     static var lastSpeed = ""                         // (10 Dec) the newest speed reading, for the self-test
     static var testOff = ""                           // (10 Dec) self-test: letters of things held off (v corners, d mist, b bloom, m dust, w wobble, s the 16mm light pass)
     /// (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") slide films on 16mm: no negative and no print,
@@ -408,6 +409,8 @@ final class FilmRenderer {
     // Halation from the camera's real exposure (this app knows it; the web app has to guess from the picture).
     // camGain: shutter time x boost for the newest picture. filmLog: the same, eased over 1.5 s, as the film's own exposure.
     private var hqFlip = false, hqN = 0, hqSize = 0
+    private var haloClear = false                      // (12 Dec) the glow map has been cleared while unused
+    static let haloSkip = true                         // (12 Dec, heat) false: always work the glow map out, as before
     static let haloCarry: Float = 0.2               // how much of the last frame's hot-light map is kept (the web keeps 0.5)
     private var aeReady = false
     private var lastCheck = 0.0
@@ -415,7 +418,7 @@ final class FilmRenderer {
     private var easy = false
     /// (7 Dec, quality of life) set on the main thread: Low Power Mode, or battery under 20% and not charging
     static var saver = false
-    static let speedLog = false      // speed lines in Xcode's console (3 Dec lag hunt; on for the 12 Dec lag measure)
+    static let speedLog = true       // speed lines in Xcode's console (3 Dec lag hunt; on for the 12 Dec lag measure)
     static let mathsCheck = false    // quick vs full-precision maths, pass by pass (3 Dec: final picture at most 1/255 apart in 0.04% of values)
     // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
     private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0, perfIn = 0.0, perfInN = 0, perfCam = 0, perfCpu = 0.0
@@ -721,14 +724,17 @@ final class FilmRenderer {
         let dt = now - mbPrevT; mbPrevT = now
         let had = mbHave; mbHave = true
         guard had, dt > 0.01, dt < 0.2 else { return }                       // the first frame, or after a pause: nothing to compare
-        let flow = gpu.target("MFLOW", fw, fh, true)
-        gpu.bind(0, cur.tex); gpu.bind(1, prev.tex)
-        _ = gpu.use("mflow", ["uA": .tex(0), "uB": .tex(1), "uPx": .v(fpx), "uR": .f(6)]); gpu.draw(flow)
         // the shutter is open for half of each film frame (1/48 at 24, 1/36 at 18); the phone's shutter already smeared some
         let open = 0.5 / Double(max(1, s.fps))
         let k = Float(max(0, min(1.5, (open - Self.camShutter) / dt)))
         Self.lastBlur = String(format: "blur: frame %.0f ms, shutter 1/%.0f, phone 1/%.0f, smear %.2f of each move", dt * 1000, 1 / open, Self.camShutter > 0 ? 1 / Self.camShutter : 0, k)
+        // (12 Dec, heat: Pulkit "yes") the smear amount is known before the moves are worked out: when the phone's own shutter
+        // already smeared as much as film would (indoors, at 1/50), the moves were worked out and thrown away, 11% of the chip's
+        // work. Now they are only worked out when they are used. The picture is the same.
         guard k > 0.02 else { return }
+        let flow = gpu.target("MFLOW", fw, fh, true)
+        gpu.bind(0, cur.tex); gpu.bind(1, prev.tex)
+        _ = gpu.use("mflow", ["uA": .tex(0), "uB": .tex(1), "uPx": .v(fpx), "uR": .f(6)]); gpu.draw(flow)
         let out = gpu.target(fg.Pt === gpu.existing("P") ? "P2" : "P", fg.pw, fg.ph)
         gpu.bind(0, fg.Pt.tex); gpu.bind(1, flow.tex)
         _ = gpu.use("mblur", ["uTex": .tex(0), "uFlow": .tex(1), "uFpx": .v(fpx), "uPx": .v([1 / Float(fg.pw), 1 / Float(fg.ph)]), "uK": .f(k)])
@@ -944,70 +950,88 @@ final class FilmRenderer {
         }
         // pass 3b: halation, as spektrafilm models it
         let H0 = WebData.halo
-        let HS = gpu.target("HS", gw, gh), HA = gpu.target("HA", gw, gh, true), HB = gpu.target("HB", gw, gh, true), HC = gpu.target("HC", gw, gh, true)
-        let HD = gpu.target("HD", gw, gh, true), HF2 = gpu.target("HF", gw, gh, true)
         let halReach: Float = s.halAmt <= 1 ? 1 : 1 + (s.halAmt - 1) * 0.7
         let halAmt: Float = s.halAmt <= 1 ? s.halAmt : 1 + (s.halAmt - 1) * 0.55
-        // (3 Dec, Pulkit picked E) a tight red edge on every film; neon (CineStill, no anti-halation layer) keeps the wide red glow
-        // (5 Dec, after reading how spektrafilm sizes halation: a fixed width on the film itself) the red edge is the same
-        // few hundredths of a millimetre on any film, so on a bigger frame it covers less of the picture. Super 8 is what the
-        // width was tuned on; 16mm's frame is 1.78 times wider, so its edge is 0.56 as wide. The plastic camera's film is
-        // about ten times wider: its edge would all but vanish, so it is held at 0.35 to stay smooth.
-        // (10 Dec, Pulkit: "16mm and 35 look alike") 35mm's frame is 3.8 times wider than Super 8's, so its glow edge would be
-        // 0.26 as wide; held at 0.35, as the plastic camera's, to stay smooth. It was drawn as wide as Super 8's.
-        let camHal: Float = ["16mm": 0.56, "plastic": 0.35, "reel": 0.35][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
-        let sig = H0["sig"]! * fgw * halReach * (s.stock == "NEON" ? 1.6 : 0.7) * camHal
-        func stp(_ v: Float) -> Float { v / 1.45 }
-        func blur1(_ src: WebGPU.Target, _ a: WebGPU.Target, _ b: WebGPU.Target, _ s1: Float) { blur(src, a, [s1 / fgw, 0]); blur(a, b, [0, s1 / fgh]) }
-        func blur2(_ src: WebGPU.Target, _ a: WebGPU.Target, _ b: WebGPU.Target, _ s1: Float) {
-            if s1 > 1.8 { let k = s1 > 3.6 ? 4 : 2, q = s1 / Float(k).squareRoot(); blur1(src, a, b, q); for _ in 1..<k { blur1(b, a, b, q) } }
-            else { blur1(src, a, b, s1) }
+        // (12 Dec, heat: Pulkit "yes to all") the film picture uses this glow map only for the halation slider's red edge (times
+        // uHal) and the highlight shoulder (uShoulder). With both at 0 (every real film on 16mm with Halation at 0, the default)
+        // the map was worked out every frame (about 30 blur steps, a third of the chip's work) and multiplied by nothing.
+        // It is now skipped then, and the map is left clear; the picture is the same.
+        let uHalNow: Float = ref16On && (ref8On || ref35On) ? 0 : st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1)
+        let uShoulderNow: Float = ref16On ? 0 : WebData.lookShoulder
+        let HU2 = gpu.target("HU2", gpw, gph, true)
+        if uHalNow > 0 || uShoulderNow > 0 || !Self.haloSkip {
+            haloClear = false
+            let HS = gpu.target("HS", gw, gh), HA = gpu.target("HA", gw, gh, true), HB = gpu.target("HB", gw, gh, true), HC = gpu.target("HC", gw, gh, true)
+            let HD = gpu.target("HD", gw, gh, true), HF2 = gpu.target("HF", gw, gh, true)
+            // (3 Dec, Pulkit picked E) a tight red edge on every film; neon (CineStill, no anti-halation layer) keeps the wide red glow
+            // (5 Dec, after reading how spektrafilm sizes halation: a fixed width on the film itself) the red edge is the same
+            // few hundredths of a millimetre on any film, so on a bigger frame it covers less of the picture. Super 8 is what the
+            // width was tuned on; 16mm's frame is 1.78 times wider, so its edge is 0.56 as wide. The plastic camera's film is
+            // about ten times wider: its edge would all but vanish, so it is held at 0.35 to stay smooth.
+            // (10 Dec, Pulkit: "16mm and 35 look alike") 35mm's frame is 3.8 times wider than Super 8's, so its glow edge would be
+            // 0.26 as wide; held at 0.35, as the plastic camera's, to stay smooth. It was drawn as wide as Super 8's.
+            let camHal: Float = ["16mm": 0.56, "plastic": 0.35, "reel": 0.35][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1
+            let sig = H0["sig"]! * fgw * halReach * (s.stock == "NEON" ? 1.6 : 0.7) * camHal
+            func stp(_ v: Float) -> Float { v / 1.45 }
+            func blur1(_ src: WebGPU.Target, _ a: WebGPU.Target, _ b: WebGPU.Target, _ s1: Float) { blur(src, a, [s1 / fgw, 0]); blur(a, b, [0, s1 / fgh]) }
+            func blur2(_ src: WebGPU.Target, _ a: WebGPU.Target, _ b: WebGPU.Target, _ s1: Float) {
+                if s1 > 1.8 { let k = s1 > 3.6 ? 4 : 2, q = s1 / Float(k).squareRoot(); blur1(src, a, b, q); for _ in 1..<k { blur1(b, a, b, q) } }
+                else { blur1(src, a, b, s1) }
+            }
+            gpu.bind(0, Pg.tex); _ = gpu.use("hsrc", ["uTex": .tex(0), "uPx": .v([1 / Float(gpw), 1 / Float(gph)])]); gpu.draw(HS)
+            blur1(HS, HA, HB, sig * 2.5); blur1(HB, HA, HB, sig * 5); blur1(HB, HA, HB, sig * 9)
+            blur2(HS, HA, HD, stp(sig * 2.5))
+            gpu.bind(0, HS.tex); gpu.bind(1, HB.tex); gpu.bind(2, Pg.tex); gpu.bind(3, HD.tex)
+            var real: [String: WebGPU.V] = ["uReal": .f(0)]
+            if camGain > 0 && Self.realDay {
+                let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
+                filmLog = filmLog == 0 ? lc : filmLog + (lc - filmLog) * (1 - exp(-dtf / 1.5))
+                // day or night: bright daylight (0.4 or less, e.g. ISO 50 at 1/125 s) ... a dim room at night (6 or more, e.g. ISO 400 at 1/60 s)
+                let t = max(0, min(1, (filmLog - log2(0.4)) / (log2(6.0) - log2(0.4)))), day = 1 - t * t * (3 - 2 * t)
+                let ex = max(0.25, min(4, exp2(filmLog - lc)))       // the phone's quick exposure changes taken back out
+                // (4 Dec, Pulkit's recording: a window's sky flipping between blue and flooded pink) the shader judged day or
+                // night from how bright the picture was, and a dark room with a bright window sits right on that line, so the
+                // halation jumped between its daylight strength and 30 times that. Day or night now comes from the camera's
+                // true exposure, eased over a second and a half. The exposure correction stays off: it made the glow far too strong.
+                real = ["uReal": .f(1), "uRealDay": .f(Float(day)), "uRealExp": .f(Self.realLight ? Float(ex) : 1)]
+    #if DEBUG
+                if now - realLogT > 2000, !Self.quietLog { realLogT = now; print(String(format: "Reel8 light: camera %.3f  film %.3f  day %.2f  exp %.2f", camGain, exp2(filmLog), day, ex) + (UserDefaults.standard.bool(forKey: "grainInside") ? "  grain IN" : "  grain TOP") + "  dmap \(UserDefaults.standard.integer(forKey: "grainDarkMap"))") }
+                #endif
+            }
+            // (10 Dec, self-test) the same chart read 0.006 darker from one run to the next: the glow round bright things is
+            // set by how dark the room is, as the camera sees it. For the chart it is held at daylight so runs agree.
+            if Self.chartClean { real = ["uReal": .f(1), "uRealDay": .f(Self.chartDay), "uRealExp": .f(1)] }
+            let hv: [String: WebGPU.V] = ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uArea": .f(H0["area"]!), "uBn": .f(H0["night"]!), "uBd": .f(H0["day"]!), "uEmax": .f(1)]
+            _ = gpu.use("hotw", hv.merging(real) { $1 })
+            gpu.draw(HC)
+            // the hot-light map carried from frame to frame: half this frame, half the last (the web's HQT, v66)
+            let HQa = gpu.target("HQa", gw, gh, true), HQb = gpu.target("HQb", gw, gh, true), hq = hqFlip ? HQa : HQb, hp = hqFlip ? HQb : HQa
+            hqFlip.toggle()
+            if hqN > 0 && hqSize == gw * 10000 + gh { gpu.bind(1, hp.tex) } else { gpu.bind(1, HC.tex); hqN = 0 }   // first frame: only itself (a new picture on the phone holds leftover memory, not black as on the web)
+            hqSize = gw * 10000 + gh
+            gpu.bind(0, HC.tex); // (4 Dec, Pulkit: "the halation was drifting on lights") at half and half the glow sat where the light WAS, and
+            // trailed it whenever the camera or the light moved. Now a fifth of the last frame: enough to stop it shimmering
+            _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(hqN > 0 ? Self.haloCarry : 0)]); gpu.draw(hq); hqN += 1
+            blur2(hq, HA, HB, stp(sig)); blur2(HB, HA, HD, stp(sig * 1.732)); blur2(HD, HA, HF2, stp(sig * 2.236))
+            let HE = HC; blur2(HS, HA, HE, stp(sig * 0.6))
+            gpu.bind(0, HB.tex); gpu.bind(1, HD.tex); gpu.bind(2, HF2.tex); gpu.bind(3, HE.tex)
+            _ = gpu.use("hmix", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3)]); gpu.draw(HA)
+            // (5 Dec, Pulkit on halation: "looks blocky or smeared, not a soft glow") The red edge is worked out on a small
+            // copy of the picture (a quarter of its width or less), where the edge is only a dot or two thick. Laid straight
+            // back over the full picture, those dots showed as steps and blocks. It is now first carried up to twice that
+            // size through a gentle blur, so it reaches the picture as a smooth glow. Two light passes; the look's
+            // strength and colour are untouched.
+            let HU1 = gpu.target("HU1", gpw, gph, true)
+            blur(HA, HU1, [1 / Float(gpw), 0]); blur(HU1, HU2, [0, 1 / Float(gph)])
+        } else {
+            if !haloClear { gpu.clear(HU2); haloClear = true }   // once: a new picture holds leftover memory, not zeros
+            hqN = 0                                               // the glow starts fresh when it is turned back on
+            // the film's own eased exposure is also read by the 16mm light pass (dayNow): it keeps easing, exactly as in the block above
+            if camGain > 0 && Self.realDay {
+                let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
+                filmLog = filmLog == 0 ? lc : filmLog + (lc - filmLog) * (1 - exp(-dtf / 1.5))
+            }
         }
-        gpu.bind(0, Pg.tex); _ = gpu.use("hsrc", ["uTex": .tex(0), "uPx": .v([1 / Float(gpw), 1 / Float(gph)])]); gpu.draw(HS)
-        blur1(HS, HA, HB, sig * 2.5); blur1(HB, HA, HB, sig * 5); blur1(HB, HA, HB, sig * 9)
-        blur2(HS, HA, HD, stp(sig * 2.5))
-        gpu.bind(0, HS.tex); gpu.bind(1, HB.tex); gpu.bind(2, Pg.tex); gpu.bind(3, HD.tex)
-        var real: [String: WebGPU.V] = ["uReal": .f(0)]
-        if camGain > 0 && Self.realDay {
-            let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
-            filmLog = filmLog == 0 ? lc : filmLog + (lc - filmLog) * (1 - exp(-dtf / 1.5))
-            // day or night: bright daylight (0.4 or less, e.g. ISO 50 at 1/125 s) ... a dim room at night (6 or more, e.g. ISO 400 at 1/60 s)
-            let t = max(0, min(1, (filmLog - log2(0.4)) / (log2(6.0) - log2(0.4)))), day = 1 - t * t * (3 - 2 * t)
-            let ex = max(0.25, min(4, exp2(filmLog - lc)))       // the phone's quick exposure changes taken back out
-            // (4 Dec, Pulkit's recording: a window's sky flipping between blue and flooded pink) the shader judged day or
-            // night from how bright the picture was, and a dark room with a bright window sits right on that line, so the
-            // halation jumped between its daylight strength and 30 times that. Day or night now comes from the camera's
-            // true exposure, eased over a second and a half. The exposure correction stays off: it made the glow far too strong.
-            real = ["uReal": .f(1), "uRealDay": .f(Float(day)), "uRealExp": .f(Self.realLight ? Float(ex) : 1)]
-#if DEBUG
-            if now - realLogT > 2000, !Self.quietLog { realLogT = now; print(String(format: "Reel8 light: camera %.3f  film %.3f  day %.2f  exp %.2f", camGain, exp2(filmLog), day, ex) + (UserDefaults.standard.bool(forKey: "grainInside") ? "  grain IN" : "  grain TOP") + "  dmap \(UserDefaults.standard.integer(forKey: "grainDarkMap"))") }
-            #endif
-        }
-        // (10 Dec, self-test) the same chart read 0.006 darker from one run to the next: the glow round bright things is
-        // set by how dark the room is, as the camera sees it. For the chart it is held at daylight so runs agree.
-        if Self.chartClean { real = ["uReal": .f(1), "uRealDay": .f(Self.chartDay), "uRealExp": .f(1)] }
-        let hv: [String: WebGPU.V] = ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uArea": .f(H0["area"]!), "uBn": .f(H0["night"]!), "uBd": .f(H0["day"]!), "uEmax": .f(1)]
-        _ = gpu.use("hotw", hv.merging(real) { $1 })
-        gpu.draw(HC)
-        // the hot-light map carried from frame to frame: half this frame, half the last (the web's HQT, v66)
-        let HQa = gpu.target("HQa", gw, gh, true), HQb = gpu.target("HQb", gw, gh, true), hq = hqFlip ? HQa : HQb, hp = hqFlip ? HQb : HQa
-        hqFlip.toggle()
-        if hqN > 0 && hqSize == gw * 10000 + gh { gpu.bind(1, hp.tex) } else { gpu.bind(1, HC.tex); hqN = 0 }   // first frame: only itself (a new picture on the phone holds leftover memory, not black as on the web)
-        hqSize = gw * 10000 + gh
-        gpu.bind(0, HC.tex); // (4 Dec, Pulkit: "the halation was drifting on lights") at half and half the glow sat where the light WAS, and
-        // trailed it whenever the camera or the light moved. Now a fifth of the last frame: enough to stop it shimmering
-        _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(hqN > 0 ? Self.haloCarry : 0)]); gpu.draw(hq); hqN += 1
-        blur2(hq, HA, HB, stp(sig)); blur2(HB, HA, HD, stp(sig * 1.732)); blur2(HD, HA, HF2, stp(sig * 2.236))
-        let HE = HC; blur2(HS, HA, HE, stp(sig * 0.6))
-        gpu.bind(0, HB.tex); gpu.bind(1, HD.tex); gpu.bind(2, HF2.tex); gpu.bind(3, HE.tex)
-        _ = gpu.use("hmix", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3)]); gpu.draw(HA)
-        // (5 Dec, Pulkit on halation: "looks blocky or smeared, not a soft glow") The red edge is worked out on a small
-        // copy of the picture (a quarter of its width or less), where the edge is only a dot or two thick. Laid straight
-        // back over the full picture, those dots showed as steps and blocks. It is now first carried up to twice that
-        // size through a gentle blur, so it reaches the picture as a smooth glow. Two light passes; the look's
-        // strength and colour are untouched.
-        let HU1 = gpu.target("HU1", gpw, gph, true), HU2 = gpu.target("HU2", gpw, gph, true)
-        blur(HA, HU1, [1 / Float(gpw), 0]); blur(HU1, HU2, [0, 1 / Float(gph)])
         let HB2 = HU2
         // film movement, flare and damage that carry from frame to frame
         dyn.breath += (R() - 0.5) * 0.006; dyn.breath *= 0.94
@@ -1070,7 +1094,7 @@ final class FilmRenderer {
         U["uHalCore"] = .f(H0["core"]!)
         U["uHalNear"] = .f(H0["near"]!)
         U["uHalE"] = .f(1)
-        U["uShoulder"] = .f(ref16On ? 0 : WebData.lookShoulder)
+        U["uShoulder"] = .f(uShoulderNow)
         U["uNoise"] = .tex(2)
         U["uGate"] = .tex(8)
         U["uDustTex"] = .tex(3)
@@ -1213,7 +1237,7 @@ final class FilmRenderer {
         // (11 Dec, Pulkit: "on 16mm vision3 250d halation isn't turning on") on the real-film tables the Halation slider was
         // cut off here, so it did nothing. The tables' own soft glow stays as it is; the slider now adds the red edge (the
         // one Pulkit picked, "E") on top, from nothing at 0. By day it is the halation's own daylight strength, as on any film.
-        U["uHal"] = .f(ref16On && (ref8On || ref35On) ? 0 : st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1))   // (11 Dec 19:15, Pulkit: 8mm highlights "blow to flat white", "colour drains") the slider glow is for 16mm; real films on 8mm and 35mm have none, as before
+        U["uHal"] = .f(uHalNow)   // (11 Dec 19:15, Pulkit: 8mm highlights "blow to flat white", "colour drains") the slider glow is for 16mm; real films on 8mm and 35mm have none, as before
         U["uBloom"] = .f(st.bloom * WebData.lookBloom * s.bloomAmt)
         U["uLift"] = .f(ref16On ? 0 : st.bw > 0 ? WebData.lookLift * 0.6 : WebData.lookLift)
         U["uBw"] = .f(st.bw)
@@ -1548,6 +1572,11 @@ final class FilmRenderer {
                 self.perfGpu += (c.gpuEndTime - c.gpuStartTime) * 1000; self.perfN += 1
                 if t0 - self.perfT > 2 {
                     if self.perfT > 0 && FilmRenderer.speedLog { let el = t0 - self.perfT, busy = (self.perfIn + self.perfPre + self.perfGpu) / (el * 10)
+                    // (12 Dec, heat) the whole app's real use of the processor cores, in percent of one core (all threads)
+                    var ru = rusage(); getrusage(RUSAGE_SELF, &ru)
+                    let cpuNow = Double(ru.ru_utime.tv_sec + ru.ru_stime.tv_sec) + Double(ru.ru_utime.tv_usec + ru.ru_stime.tv_usec) / 1e6
+                    let cpuPct = FilmRenderer.cpuWas > 0 ? (cpuNow - FilmRenderer.cpuWas) / el * 100 : 0; FilmRenderer.cpuWas = cpuNow
+                    print(String(format: "Reel8 cores: the app used %.0f%% of one core (all its threads together)", cpuPct))
                     print(String(format: "Reel8 speed: camera %.0f/s, film %.1f/s | chip busy %.0f%% | per film frame: extra camera pictures %.1f ms (%ld), develop %.1f ms, film pass + screen %.1f ms | %ldx%ld | video thread %.1f ms per camera picture | heat %@",
                                  Double(self.perfCam) / el, Double(self.perfN) / el, busy, self.perfIn / Double(max(1, self.perfN)), self.perfInN, self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h, self.perfCpu / Double(max(1, self.perfCam)), ["normal", "warm", "hot (slowed)", "very hot (slowed a lot)"][ProcessInfo.processInfo.thermalState.rawValue] as NSString)) }
                     if self.perfT > 0 { let el2 = t0 - self.perfT, n2 = Double(max(1, self.perfN))      // (10 Dec) kept for the self-test to read

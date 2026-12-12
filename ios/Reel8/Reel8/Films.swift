@@ -48,6 +48,10 @@ enum Films {
     /// porta400a/porta400b") each B film is the real-film version of the film it stands beside (its A): the film's own
     /// reference table, grain, softness and glow, matched to the film at Super 8's frame size. Key: the B, value: its A.
     /// (11 Dec) "V50D" stands for itself: a film that exists only as the real film (Vision3 50D), with no older A version
+    /// (12 Dec 09:29, Pulkit: "our target is realism"; "yes" to greying it) the real films (Vision3, Portra, Ektar, Kodachrome)
+    /// have a layer that stops halation, so off 16mm the renderer draws none for them (FilmRenderer, uHal) and the Halation
+    /// slider is greyed out with a line saying so, instead of moving and doing nothing
+    static func stopsHalation(_ id: String) -> Bool { pairB[id] != nil && UserDefaults.standard.string(forKey: "cam") != "16mm" }
     static let pairB: [String: String] = ["V50D": "V50D", "500T_B": "500T", "200T_B": "200T", "50D_B": "50D", "EKTAR_B": "EKTAR", "K64_B": "K64", "P400_B": "P400"]
     static let realName: [String: String] = [
         "200T": "1000island", "500T": "Vision3 500T", "V50D": "Vision3 50D", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",

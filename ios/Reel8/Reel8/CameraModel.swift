@@ -243,6 +243,7 @@ final class CameraModel: NSObject, ObservableObject,
     /// two or three camera pictures, mixed while the shutter is open (FilmRenderer, the web's camFrame). If 60 is not on offer,
     /// the camera runs at 30 and the film takes the newest picture each time.
     static let rateFromFilm = true          // false: back to 60 a second
+    private var stepWas = false
     func setFPS(_ fps: Int) {
         self.fps = fps
         renderer?.fps = fps
@@ -251,9 +252,14 @@ final class CameraModel: NSObject, ObservableObject,
         // (6 Dec, lag and heat) The camera ran at 60 pictures a second whatever the film's speed, and every picture costs the
         // chip and the battery. The film needs twice its own speed to mix two pictures into each frame (FilmRenderer's
         // rateFits: 1.9 times or more), so the camera now runs at exactly that: 36 for 18, 48 for 24. 40% fewer pictures at 18.
-        let twice = Double(fps * 2)
-        let fits = Self.rateFromFilm && ranges.contains { $0.minFrameRate <= twice && twice <= $0.maxFrameRate }
-        let rate = fits ? fps * 2 : ranges.contains { $0.maxFrameRate >= 60 } ? 60 : ranges.contains { $0.maxFrameRate >= 30 } ? 30 : fps
+        // (12 Dec, heat: the video thread spent ~5-7 ms on every camera picture, 48 a second at 24) since 11 Dec each film
+        // frame is made from one camera picture (clips too), so the second picture was thrown away. The camera now runs at
+        // the film's own speed; only step printing, which keeps the shutter open over several pictures, takes twice.
+        let mix = (renderer?.step ?? 0) > 0
+        stepWas = mix
+        let want = Double(fps * (mix ? 2 : 1))
+        let fits = Self.rateFromFilm && ranges.contains { $0.minFrameRate <= want && want <= $0.maxFrameRate }
+        let rate = fits ? Int(want) : ranges.contains { $0.maxFrameRate >= 60 } ? 60 : ranges.contains { $0.maxFrameRate >= 30 } ? 30 : fps
         let t = CMTime(value: 1, timescale: CMTimeScale(rate))
         dev.activeVideoMinFrameDuration = t
         dev.activeVideoMaxFrameDuration = t
@@ -262,7 +268,8 @@ final class CameraModel: NSObject, ObservableObject,
         // line, so an exposure that is not a whole number of pulses catches a different part of the pulse on each line:
         // bands. At 24 the camera takes 48 pictures a second and in dim light held each open for 1/48 s (2.08 pulses).
         // The longest exposure is now the largest whole number of pulses that fits: 1/50 s here (1/60 on 60 Hz mains).
-        let half = 1.0 / (Self.mains60 ? 120.0 : 100.0), frame = 1.0 / Double(rate)
+        // the longest exposure stays half a film frame, as a film camera's 180 degree shutter (1/50 at 24), whatever the rate
+        let half = 1.0 / (Self.mains60 ? 120.0 : 100.0), frame = 1.0 / Double(max(rate, fps * 2))
         let pulses = max(1, (frame / half + 0.001).rounded(.down))
         let longest = CMTime(seconds: pulses * half, preferredTimescale: 1_000_000)
         let f = dev.activeFormat
@@ -449,6 +456,7 @@ final class CameraModel: NSObject, ObservableObject,
     /// (a lamp room on "Sun" turns orange, as on daylight film). Read every twelfth camera picture and eased.
     private func wbFollow() {
         wbN += 1; if wbN % 12 != 1 { return }
+        if ((renderer?.step ?? 0) > 0) != stepWas { let f = fps; DispatchQueue.main.async { self.setFPS(f) } }   // step printing turned on or off: the camera's rate follows
         let fm = Self.filmHold ? filmLight() : 0
         if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
         guard wbSoft, let dev = device else { return }

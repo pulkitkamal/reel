@@ -1,5 +1,6 @@
 import Metal
 import MetalKit
+import QuartzCore
 
 /// A small copy of the web app's WebGL helpers (makeProg, target, bind, use, draw), on Metal.
 /// The shaders are the web app's own, converted unchanged (GLSL -> SPIR-V -> Metal by glslang and SPIRV-Cross, see port/conv.py),
@@ -42,6 +43,56 @@ final class WebGPU {
     var cb: MTLCommandBuffer?
     var screen: MTLTexture?                    // what draw(nil) draws into
 
+    // (12 Dec, heat: Pulkit "yes") a step-by-step chip timer, for measuring only: the chip's own clock at the start and end of
+    // every step's drawing, summed by step name and printed every 4 s as the share of each step. Off in normal builds.
+    static let stepTimes = true
+    private var sampleBuf: MTLCounterSampleBuffer?
+    private var sampleNext = 0
+    private var pendingSteps: [ObjectIdentifier: [(Int, String)]] = [:]
+    private let stepLock = NSLock()
+    private var stepMs: [String: Double] = [:], stepN: [String: Int] = [:], stepT0 = CACurrentMediaTime(), stepFrames = 0
+    private var tickMs: Double = 0                 // chip clock ticks to milliseconds
+    private func setupSteps() {
+        guard Self.stepTimes, device.supportsCounterSampling(.atStageBoundary),
+              let set = device.counterSets?.first(where: { $0.name == MTLCommonCounterSet.timestamp.rawValue }) else { print("Reel8 steps: not available"); return }
+        let d = MTLCounterSampleBufferDescriptor(); d.counterSet = set; d.sampleCount = 1024; d.storageMode = .shared
+        sampleBuf = try? device.makeCounterSampleBuffer(descriptor: d)
+        let (c0, g0) = device.sampleTimestamps(); usleep(20000); let (c1, g1) = device.sampleTimestamps()
+        var tb = mach_timebase_info_data_t(); mach_timebase_info(&tb)
+        let cpuNs = Double(c1 - c0) * Double(tb.numer) / Double(tb.denom)
+        tickMs = g1 > g0 ? cpuNs / Double(g1 - g0) / 1e6 : 1e-6
+    }
+    private func noteStep(_ rp: MTLRenderPassDescriptor, _ cb: MTLCommandBuffer, _ name: String) {
+        guard let sb = sampleBuf else { return }
+        let i = sampleNext; sampleNext = (sampleNext + 2) % 1024
+        let a = rp.sampleBufferAttachments[0]!
+        a.sampleBuffer = sb
+        a.startOfVertexSampleIndex = MTLCounterDontSample; a.endOfVertexSampleIndex = MTLCounterDontSample
+        a.startOfFragmentSampleIndex = i; a.endOfFragmentSampleIndex = i + 1
+        let key = ObjectIdentifier(cb)
+        stepLock.lock(); let first = pendingSteps[key] == nil; pendingSteps[key, default: []].append((i, name)); stepLock.unlock()
+        guard first else { return }
+        cb.addCompletedHandler { [weak self] _ in
+            guard let self, let sb = self.sampleBuf else { return }
+            self.stepLock.lock(); defer { self.stepLock.unlock() }
+            let list = self.pendingSteps.removeValue(forKey: key) ?? []
+            for (j, n) in list {
+                guard let d = try? sb.resolveCounterRange(j..<(j + 2)), d.count >= 16 else { continue }
+                let t = d.withUnsafeBytes { $0.bindMemory(to: UInt64.self) }
+                if t[1] > t[0], t[0] != UInt64.max { self.stepMs[n, default: 0] += Double(t[1] - t[0]) * self.tickMs; self.stepN[n, default: 0] += 1 }
+            }
+            self.stepFrames += 1
+            let now = CACurrentMediaTime()
+            if now - self.stepT0 > 4 {
+                let el = now - self.stepT0, total = self.stepMs.values.reduce(0, +)
+                let top = self.stepMs.sorted { $0.value > $1.value }.prefix(14)
+                    .map { String(format: "%@ %.1fms/s (%.0f%%, x%.1f)", $0.key as NSString, $0.value / el, $0.value / max(total, 1e-6) * 100, Double(self.stepN[$0.key] ?? 0) / el) }
+                print(String(format: "Reel8 steps: chip %.0f ms of every second on these steps | ", total / el) + top.joined(separator: " | "))
+                self.stepMs = [:]; self.stepN = [:]; self.stepT0 = now
+            }
+        }
+    }
+
     init?(device: MTLDevice, library: MTLLibrary) {
         self.device = device
         guard let v = library.makeFunction(name: "web_vs") else { return nil }
@@ -82,6 +133,7 @@ final class WebGPU {
             p.samplers = (L["samplers"] as? [String]) ?? []
             progs[name] = p
         }
+        setupSteps()
     }
 
     func has(_ name: String) -> Bool { progs[name] != nil }
@@ -147,6 +199,16 @@ final class WebGPU {
             }
         }
     }
+    /// (12 Dec, heat) a picture set to zero (black, no alpha) in the current frame's work, without drawing anything into it
+    func clear(_ t: Target) {
+        guard let cb else { return }
+        let rp = MTLRenderPassDescriptor()
+        rp.colorAttachments[0].texture = t.tex
+        rp.colorAttachments[0].loadAction = .clear
+        rp.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        rp.colorAttachments[0].storeAction = .store
+        cb.makeRenderCommandEncoder(descriptor: rp)?.endEncoding()
+    }
     var checking = false
     var checks: [(String, MTLTexture, MTLTexture)] = []
 
@@ -181,6 +243,7 @@ final class WebGPU {
         rp.colorAttachments[0].texture = dst
         rp.colorAttachments[0].loadAction = .dontCare
         rp.colorAttachments[0].storeAction = .store
+        if Self.stepTimes && !safe { noteStep(rp, cb, p.name + "@\(dst.width)") }
         guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return }
         enc.setRenderPipelineState(pso)
         var flip: Float = toScreen ? 1 : -1

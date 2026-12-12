@@ -243,7 +243,10 @@ struct LensOnly: View {
     @ViewBuilder private var live: some View {
         #if compiler(>=6.2)
         // frosted and lightly darkened, so an orange name on it reads over any picture (clear glass took on the picture's colour)
-        if #available(iOS 26.0, *) { Color.clear.glassEffect(.regular.tint(R8.selectedPillColour).interactive(), in: Capsule()).allowsHitTesting(false) }
+        // (12 Dec 10:11, Pulkit: "liquid glass like we have on the quick setting on the zoom pill") the same glass and tint as the
+        // quick-settings buttons (BarGlassMod), in place of the brown selected-pill tint
+        // (12 Dec 10:16, Pulkit: "zoom pill should be clear glass") Apple's clear glass, no tint
+        if #available(iOS 26.0, *) { Color.clear.glassEffect(.clear.interactive(), in: Capsule()).allowsHitTesting(false) }
         else { SelectedPill() }
         #else
         SelectedPill()

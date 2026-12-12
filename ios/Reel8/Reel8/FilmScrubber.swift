@@ -58,7 +58,7 @@ struct FilmScrubber: View {
     static let cellPad: CGFloat = 14
     /// (12 Dec) a short plain strip (no pill) that always fits: every name, the gaps, the chosen one's sign and its air
     static func plainWidth(_ names: [String]) -> CGFloat {
-        names.map(width).reduce(0, +) + gap * CGFloat(max(0, names.count - 1)) + iconW + 28 + 12
+        names.map(width).reduce(0, +) + gap * CGFloat(max(0, names.count - 1)) + iconW + 14 + 15   // (12 Dec 09:16) 14 before, 15 after: with the line's 4, the same 19 as between names
     }
     static func evenWidth(_ names: [String]) -> CGFloat { ((names.map(width).max() ?? 0) + 2 * cellPad) * CGFloat(names.count) }
     var groupN = 0
@@ -161,6 +161,9 @@ struct FilmScrubber: View {
     /// where name i sits: moved right by half the icon's room as it comes into the pill, so icon and name stay centred
     func nameX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat {
         if iconsOnly { let k = share(i, f) * nameK, w = Self.signW + (6 + t[i]) * k; return c[i] - w / 2 + Self.signW + 6 + t[i] / 2 }
+        // (12 Dec 09:16, Pulkit: "distance between 16mm 35mm is not the same as between plastic and instant") with nothing
+        // chosen there is no sign beside the name, so it must not be moved right to make room for one (it was, by 11 points)
+        if none { return c[i] }
         return c[i] + iconRoom * share(i, f) / 2 - editW(i) * share(i, f) / 2
     }
     func iconX(_ c: [CGFloat], _ t: [CGFloat], _ i: Int, _ f: CGFloat) -> CGFloat {

@@ -11,11 +11,14 @@ final class HitchWatch: NSObject {
     static var shutterLines: [String] = []
     private var watchName = "", watchUntil: CFTimeInterval = 0, worstScreen = 0.0
     static var worstPicture = 0.0
+    /// (12 Dec) the summary said on screen too, so a test from the home screen (no Xcode) can be read off the phone
+    static var show: ((String) -> Void)?
     private func startWatch(_ name: String) {
         watchName = name; watchUntil = CACurrentMediaTime() + 2; worstScreen = 0; Self.worstPicture = 0
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.05) { [self] in
             Self.shutterLines.append(String(format: "SHUTTER %@: screen froze up to %.0f ms, picture stopped up to %.0f ms", watchName, worstScreen, Self.worstPicture))
             print("SHUTTER SUMMARY ----"); for l in Self.shutterLines { print(l) }
+            Self.show?(String(format: "%@: screen froze %.0f ms, picture stopped %.0f ms", watchName.replacingOccurrences(of: "shutter: ", with: ""), worstScreen, Self.worstPicture))
         }
     }
     private var link: CADisplayLink?
@@ -23,7 +26,7 @@ final class HitchWatch: NSObject {
     private var tagAt: CFTimeInterval = 0
     /// (12 Dec, lag: Engineering) off in normal builds: it ran a 120-per-second clock on the main thread all the time and
     /// held the screen at its highest refresh rate. Turn on only to hunt a stutter.
-    static let on = false      // (12 Dec) on only to hunt a stutter (the shutter freeze turned out to be Xcode attached: 0.0 s from the home screen)
+    static let on = false      // (12 Dec) off for the heat measure (its 120-a-second clock adds load); on only to hunt a stutter (the shutter freeze turned out to be Xcode attached: 0.0 s from the home screen)
     /// (12 Dec, Pulkit: "screen stutters when the app opens fresh") every stall in the first 10 s after opening, with when it
     /// came and what was happening, printed together at 10 s
     private var openedAt: CFTimeInterval = 0

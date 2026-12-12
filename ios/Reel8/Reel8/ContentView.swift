@@ -72,7 +72,7 @@ struct ContentView: View {
     @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
     @State private var shapeWord = false                        // "shape" beside the picture's shape, the same way
     @State private var fpsWord = false                          // "fps" beside the speed, for two seconds after a tap
-    @State private var quickBump = [0, 0, 0, 0, 0, 0, 0, 0]           // each quick control hops when it is tapped
+    @State private var quickBump = [0, 0, 0, 0, 0, 0, 0, 0, 0]           // each quick control hops when it is tapped
     // (8 Dec, QoL round, Pulkit: "build 2": all behind one switch, Settings > "New features (test)")
     @AppStorage("qolOn") private var qolOn = true
     @AppStorage("steady") private var steady = false
@@ -129,6 +129,10 @@ struct ContentView: View {
     // (7 Dec, Pulkit: "all of them") quality of life
     @AppStorage("gridOn") private var gridOn = false
     @AppStorage("levelOn") private var levelOn = false
+    /// (12 Dec, Pulkit: "an option to remove overlays", "yes") one quick-settings button hides every helper drawn over or
+    /// above the picture: the C/E and live numbers, grid, level, roll counter, brightness graph, focus glow and ruler.
+    /// Nothing recorded changes (the film frame is part of the picture and keeps its own button).
+    @AppStorage("cleanScreen") private var cleanScreen = false
     @AppStorage("timerSecs") private var timerSecs = 0                 // 0 off, 3 or 10
     @AppStorage("lookFront") private var lookFront = ""                 // favourite looks, first in the row (ids, comma-separated)
     @State private var countdown: Int?
@@ -261,7 +265,7 @@ struct ContentView: View {
             // Pulkit's Figma (3 Dec): 8 around and between; top 54, the picture, then the footer (strip 44, row 44, shutter row 76, 8 apart)
             // Spacing (Pulkit, 3 Dec 14:06): 12 at the sides, 0 top and bottom, 12 picture to controls, 16 to the shutter row, 12 inside the picture
             VStack(spacing: 12) {
-                viewfinder
+                VStack(spacing: 10) { numbersRow; viewfinder }   // (12 Dec 09:20, Pulkit: "some breathing room") was 4
                 // (10 Dec, Pulkit's second layout) the live numbers in one row under the picture, off the picture itself
                 // (10 Dec, Pulkit: "the text on screen and both the camera and filter rows can be closer... bring the camera and
                 // filter rows closer to the shutter") the numbers, the cameras, the films and the shutter sit closer together;
@@ -499,7 +503,7 @@ struct ContentView: View {
             zoomGoal = nil
         }
         .onAppear {
-            HitchWatch.shared.start()
+            HitchWatch.shared.start(); HitchWatch.show = { line in withAnimation { toast = line }; DispatchQueue.main.asyncAfter(deadline: .now() + 6) { withAnimation { if toast == line { toast = nil } } } }
             if camID == "super8" { sharpPicture = false }       // (9 Dec, Pulkit) Super 8 opens on Film, not Sharp
             // (5 Dec, audit 2) space nearly gone mid-clip: stop while the clip can still be kept
             cam.recorder.onLowSpace = { if recording { stopIfRecording(); Haptics.recStop(); say("Storage nearly full. Clip saved.") } }
@@ -594,7 +598,7 @@ struct ContentView: View {
     }
 
     // MARK: - the picture
-    static let rimGlass = false
+    static let rimGlass = false      // (12 Dec) unused: the rim was removed
     private var viewfinder: some View {
         GeometryReader { g in
             let r = ratio(shape)
@@ -664,33 +668,7 @@ struct ContentView: View {
                     // (10 Dec) the second blind test (grain in the dark areas) stood here too: he chose the one without it
                     // (7 Dec, Pulkit: "brightness and contrast nos ... on the screen all the time, faded on top left and right. c20, e-1")
                     // contrast on the left (its slide's side), light on the right, quiet white numbers
-                    .overlay(alignment: .top) {
-                        if !showMore && !developing {
-                            // (8 Dec, Pulkit: "all" the QoL list) tap a number and it goes back to 0
-                            HStack(alignment: .firstTextBaseline) {      // (12 Dec, Pulkit: "is the c0 live text and e0 aligned well?") one text line
-                                cornerNumber(Self.contrastWord(look.contrast), on: look.contrast != 0, what: "Contrast") {
-                                    look.contrast = 0
-                                }
-                                // (12 Dec, Pulkit: "put the live numbers in between c0 and e0") the live numbers on the top row of
-                                // the picture, between the two corner numbers
-                                if readoutOn && !showMore && !developing && !devSession {
-                                    readoutNumbers(pad: 4).shadow(color: .black.opacity(0.5), radius: 3, y: 1)
-                                        .frame(maxWidth: .infinity).allowsHitTesting(false).transition(.opacity)
-                                } else {
-                                    Spacer()
-                                }
-                                if devSession {                               // (8 Dec) so it is never left on by accident
-                                    Text(devRunning ? "Dev session running" : "Dev session").font(R8.small.weight(.semibold))
-                                        .foregroundStyle(R8.accent).padding(.top, 12).allowsHitTesting(false)
-                                    Spacer()
-                                }
-                                cornerNumber(Self.lightWord(look.ev), on: look.ev != 0, what: "Light") {
-                                    look.ev = 0
-                                }
-                            }
-                            .padding(.horizontal, 6).padding(.top, 2)
-                        }
-                    }
+                    // (12 Dec 09:03, Pulkit) C, the live numbers and E moved off the picture: they sit in their own row above it (numbersRow)
                     // (5 Dec, Pulkit) the camera and film row left the picture: it sits under it now, above the zoom row,
                     // and the dark fade that stood behind it went with it. The picture is clear to its foot.
                     // (4 Dec) where the two finger tips point: the right side for light, the middle for holding
@@ -756,7 +734,9 @@ struct ContentView: View {
                         if pagedOn {                                     // (7 Dec, Pulkit: "zoom in centre") the zoom lies flat in the middle of the foot
                             // (7 Dec, Pulkit: "looks hideous this wide. keep it how it was") back to 52 a stop
                             zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)
+                                .offset(x: zoomNudge(CGFloat(max(zoomShown.count, 2)) * 52 + 8, w))
                                 .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
+                                .animation(.spring(response: 0.4, dampingFraction: 0.85), value: sideOpen)
                                 .padding(.bottom, 12).transition(.opacity)
                         }
                     }
@@ -776,7 +756,7 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit: "the extended zoom looks very weird") in Easy the
                         if !Self.oneMode && Self.unified && Self.lookRing && !showMore && !developing && !showTweak {   // zoom is a small pill on the foot of the picture, as in Apple's Camera (6 Dec: B)
-                            zoomPills.frame(width: CGFloat(zoomShown.count) * 56 + 8).padding(.bottom, 12).transition(.opacity)
+                            zoomPills.frame(width: CGFloat(zoomShown.count) * 56 + 8).offset(x: zoomNudge(CGFloat(zoomShown.count) * 56 + 8, w)).padding(.bottom, 12).transition(.opacity)
                         }
                     }
                     .overlay(alignment: .bottomTrailing) { zoomStack }   // (7 Dec, Pulkit's sketch) the zoom back in the bottom right corner, the ways beside it  // (7 Dec, Pulkit: "move the zoom to right side", "all the way to 4x")
@@ -844,25 +824,7 @@ struct ContentView: View {
                     // (later, Pulkit: "the outline should be of liquid glass, there's still some diff that i can eyeball") the
                     // real thing now: the same glass as the capsules, laid over the picture and cut down to its outer 2 points,
                     // so only its rim of light is left
-                    .overlay {
-                        // (5 Dec, lag hunt) the outline was live glass laid over the whole moving picture and cut down to a
-                        // 2 pt line: the phone had to work the glass out for the full picture, many times a second, to show
-                        // a hairline of it. A plain light line looks all but the same and costs nothing.
-                        if Self.rimGlass {
-                            Color.clear
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .barGlass(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                                .mask(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(lineWidth: 2))
-                                .opacity(developing ? 0 : 1)
-                                .allowsHitTesting(false)
-                        } else {
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                // (7 Dec, Pulkit: "keep it consistent with the overall app style") the same faint rim as the card under it
-                                .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
-                                .opacity(developing ? 0 : 1)
-                                .allowsHitTesting(false)
-                        }
-                    }
+                    // (12 Dec 09:06, Pulkit: "remove the outline glass effect from the viewfinder") the rim on the picture's edge is gone
                     .overlay(Color.white.opacity(flash ? 0.7 : 0).allowsHitTesting(false))
                     .overlay {                   // the new camera's card stays where it landed, then clears to show the live picture
                         if let c = coverCam { CameraCard(camera: c).opacity(coverShown ? 1 : 0).allowsHitTesting(false) }
@@ -914,6 +876,40 @@ struct ContentView: View {
     }
 
     /// (8 Dec) one corner number: quiet white, a generous tap area; a tap sends it back to 0 with a notch
+    /// (12 Dec 09:03, Pulkit: "put the C0, E0 and the numbers on the screen, live numbers above the viewfinder, and move the
+    /// viewfinder a bit below that") one row above the picture, on the black; its room is kept even when it is empty, so the
+    /// picture never jumps
+    private var numbersRow: some View {
+        ZStack {
+            if !showMore && !developing && !cleanScreen {
+                HStack(alignment: .firstTextBaseline) {      // (12 Dec, Pulkit: "is the c0 live text and e0 aligned well?") one text line
+                    cornerNumber(Self.contrastWord(look.contrast), on: look.contrast != 0, what: "Contrast") {
+                        look.contrast = 0
+                    }
+                    // (12 Dec, Pulkit: "put the live numbers in between c0 and e0") the live numbers on the top row of
+                    // the picture, between the two corner numbers
+                    if readoutOn && !showMore && !developing && !devSession {
+                        readoutNumbers(pad: 4)
+                            .frame(maxWidth: .infinity).allowsHitTesting(false).transition(.opacity)
+                    } else {
+                        Spacer()
+                    }
+                    if devSession {                               // (8 Dec) so it is never left on by accident
+                        Text(devRunning ? "Dev session running" : "Dev session").font(R8.small.weight(.semibold))
+                            .foregroundStyle(R8.accent).padding(.top, 12).allowsHitTesting(false)
+                        Spacer()
+                    }
+                    cornerNumber(Self.lightWord(look.ev), on: look.ev != 0, what: "Light") {
+                        look.ev = 0
+                    }
+                }
+
+            }
+        }
+        .padding(.horizontal, 6)                  // the numbers stand where they stood on the picture, just higher
+        .frame(maxWidth: .infinity).frame(height: 22)
+    }
+
     private func cornerNumber(_ word: String, on: Bool, what: String, reset: @escaping () -> Void) -> some View {
         Text(word)
             .font(.system(size: 10, weight: .semibold, design: .monospaced)).kerning(0.6)   // (12 Dec) the same type as the live numbers beside it, so the top row reads as one strip
@@ -1162,7 +1158,7 @@ struct ContentView: View {
             }
             .foregroundStyle(R8.text)
             .padding(.horizontal, shapeWord ? 14 : 0)
-            .frame(minWidth: Self.lookRing ? Self.sideWide : R8.round).frame(height: R8.round)
+            .frame(minWidth: R8.round).frame(height: R8.round)   // (12 Dec) round, beside the film frame (was as wide as two)
             .barGlass(Capsule())
             .contentShape(Capsule())
         }
@@ -1362,7 +1358,7 @@ struct ContentView: View {
                             let redDark = String(format: "%.1f", Double(redN) / Double(1152 * 1536 / 4) * 1000)
                             ls.sort()
                             let r = cam.readout
-                            liveLines.append("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000 | rgb 0-10% 10-30% top10%: \(shade) | dark blotch \(blotch) | red dots \(redDark) per 1000")
+                            liveLines.append("LIVE \(c) \(film) hdr \(cam.hdr ? 1 : 0) iso \(r?.iso ?? 0) shutter 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) | brightness of 255: 5% \(ls[ls.count / 20]) half \(ls[ls.count / 2]) 95% \(ls[ls.count * 19 / 20]) 99.5% \(ls[ls.count * 199 / 200]) top \(mx) | over 215: \(ls.filter { $0 > 215 }.count * 1000 / ls.count) per 1000 | rgb 0-10% 10-30% top10%: \(shade) | dark blotch \(blotch) | red dots \(redDark) per 1000 | SPEED \(FilmRenderer.lastSpeed) heat \(ProcessInfo.processInfo.thermalState.rawValue)")
                             print(liveLines.last!)
                         }
                     }
@@ -1988,7 +1984,9 @@ struct ContentView: View {
                 }
             }
             .font(.system(size: 10, weight: .semibold, design: .monospaced)).kerning(0.6)
-            .foregroundStyle(R8.accent.opacity(0.5))            // (10 Dec, Pulkit: "lower the opacity of the text on screen by 40%") was 0.6, then 0.36 on black; (12 Dec) 0.5 on the picture, with a dark edge
+            // (12 Dec 09:20, Pulkit: "revert to the previous color") the red with a glow was tried at 09:14 and dropped
+            .foregroundStyle(R8.accent.opacity(0.5))
+            // was R8.accent.opacity(0.5) (10 Dec, Pulkit: "lower the opacity of the text on screen by 40%") was 0.6, then 0.36 on black; (12 Dec) 0.5 on the picture, with a dark edge
             .lineLimit(1)
             .padding(.horizontal, pad)
             .frame(height: 14)
@@ -2144,6 +2142,14 @@ struct ContentView: View {
     }
     /// (12 Dec, Pulkit: "film frames option should be there on the quick setting") the soft black frame round the picture,
     /// as on scanned film: the same switch as in the sliders' Wear section, its sign the same as there
+    private var cleanButton: some View {
+        quick(8, label: "Clean screen", value: cleanScreen ? "On" : "Off") {
+            cleanScreen.toggle()
+            say(cleanScreen ? "Clean screen: helpers hidden" : "Helpers back")
+        } content: {
+            Image(systemName: cleanScreen ? "eye.slash" : "eye").font(R8.iconFont).foregroundStyle(cleanScreen ? R8.accent : R8.text)
+        }
+    }
     private var frameButton: some View {
         quick(7, label: "Film frame", value: look.lab.border ? "On" : "Off") {
             look.lab.border.toggle()
@@ -2379,11 +2385,13 @@ struct ContentView: View {
                         // (10 Dec, Pulkit: "interchange aspect ratios with lock button") the lock sits by the light, the shape is the wide pill below
                         HStack(spacing: 8) { lightButton; if qolOn { screenLockButton } }
                         HStack(alignment: .top, spacing: 8) {
-                            VStack(spacing: 8) { aeLockButton; timerButton; if qolOn { steadyButton } }
-                            torchColumn(rows: qolOn ? 3 : 2)
+                            // (12 Dec) Clean screen joins this column; the flash's pill stands as tall as the four, so no gap is left
+                            VStack(spacing: 8) { aeLockButton; timerButton; if qolOn { steadyButton }; cleanButton }
+                            torchColumn(rows: qolOn ? 4 : 3)
                         }
-                        frameButton                     // (12 Dec, Pulkit) the film frame, in the left column under the others
-                        if Self.lookRing { shapeButton.morph("shape", sideNS) }
+                        // (12 Dec 09:14, Pulkit: "empty tile space next to the film frame pill") the film frame and the shape share
+                        // one row of round buttons, so no gap is left; the shape still stretches into its word when tapped
+                        HStack(spacing: 8) { frameButton; if Self.lookRing { shapeButton.morph("shape", sideNS) } }
                     }
                     // (10 Dec, Pulkit: "there's no animation") the buttons grow out of the corner the folded button sits in and
                     // draw back into it, on the spring the open and close already use; the folded button swells into More
@@ -2411,7 +2419,9 @@ struct ContentView: View {
                 Text("More").font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(R8.text)
-            .frame(width: 80, height: R8.round)       // (10 Dec, his screenshot: "(more) clashes with the pill") at the two columns' width it touched the zoom pill; 80 leaves the same air as between the other buttons
+            // (12 Dec 09:20, Pulkit: "can the more pill be extended till the edges of the other pill?") as wide as the two columns
+            // again; the zoom row steps right when it would come too close (zoomNudge)
+            .frame(width: Self.sideWide, height: R8.round)       // was 80 (10 Dec, his screenshot: "(more) clashes with the pill") at the two columns' width it touched the zoom pill; 80 leaves the same air as between the other buttons
             .barGlass(Capsule())
             .contentShape(Capsule())
         }
@@ -2561,8 +2571,10 @@ struct ContentView: View {
                     let d: CGFloat = abs(CGFloat(i) - at) - (26 + halfW(n)) / max(slot, 1)     // how far the pill is from this number's edge, in stops
                     let near: CGFloat = max(0, 1 - abs(d) / 0.6)
                     Text(zoomName(n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit().lineLimit(1).fixedSize()   // never cut to "0…"
+                        .shadow(color: .black.opacity(0.55), radius: 3)     // (12 Dec 09:20) the dark edge, on the numbers only
                         // (6 Dec, Pulkit's "0.55x") hidden as soon as the pill starts to cover it, back once it is clear
-                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, d / fadeOver)))))
+                        // (12 Dec 10:11, Pulkit: "if the zoom is set at 4x, the other numbers should fade out by 40%")
+                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, d / fadeOver))) * (zoom >= 3.95 ? 0.6 : 1)))
                         .scaleEffect(1 + 0.12 * near)       // lifts a little as the lens comes near
                         .offset(y: -2 * near)
                         .position(x: first + slot * CGFloat(i), y: g.size.height / 2)
@@ -2604,9 +2616,13 @@ struct ContentView: View {
                 })
         }
         .frame(height: 44)
-        // (12 Dec, Pulkit: "remove back fill from the zoom slider as well") no glass behind the stops: the numbers sit on the
-        // picture with a soft dark edge so they read on a bright sky; the selected one keeps its lens
-        .shadow(color: .black.opacity(0.55), radius: 3)
+        // (12 Dec, Pulkit: "remove back fill from the zoom slider as well") no glass behind the stops; the selected one keeps its lens
+        // (12 Dec 09:20, Pulkit: "remove drop shadow from the zoom pill") the dark edge is now on the numbers only, not the pill
+    }
+    /// (12 Dec 09:20) how far the centred zoom row steps right so it keeps 8 points clear of the wide More pill
+    private func zoomNudge(_ rowW: CGFloat, _ picW: CGFloat) -> CGFloat {
+        guard sideOpen && !recording && !showMore && !developing else { return 0 }
+        return max(0, 12 + Self.sideWide + 8 - (picW - rowW) / 2)
     }
     private func zoomHaptic(_ a: CGFloat, _ b: CGFloat) {
         for x in cam.zoomStops {
@@ -4038,10 +4054,10 @@ struct ContentView: View {
     /// picture's long chain of layers stays quick for the compiler)
     @ViewBuilder private var pictureHelpers: some View {
         ZStack {
-            if gridOn && !showMore && !developing { ThirdsGrid() }
-            if levelOn && !showMore && !developing && !recording { LevelLine(turn: phoneTurn.value) }
+            if gridOn && !showMore && !developing && !cleanScreen { ThirdsGrid() }
+            if levelOn && !showMore && !developing && !recording && !cleanScreen { LevelLine(turn: phoneTurn.value) }
             if let n = countdown { countdownNumber(n) }
-            if qolOn && !showMore && !developing { qolPicture }
+            if qolOn && !showMore && !developing && !cleanScreen { qolPicture }
         }
     }
     /// (8 Dec, QoL) on the picture: the focus glow and ruler, the brightness graph, the roll counter
@@ -4648,19 +4664,21 @@ struct ContentView: View {
     private func tweakSlider(_ name: String, value: Binding<Float>, range: ClosedRange<Float>, left: String, right: String, rest: Float = 0) -> some View {
         let v = value.wrappedValue, lo = range.lowerBound
         let n = Int((v * 100).rounded())
-        let text = lo < 0 ? (n == 0 ? "Normal" : n > 0 ? "\(right) \(n)" : "\(left) \(-n)") : (n == 0 ? "None" : "\(n)")   // (8 Dec, Pulkit: "grain shows none, but there's grain") the middle of a two-sided slider is the film's own amount, not none, as in Settings
+        let dead = name == "Halation" && Films.stopsHalation(film.id)     // (12 Dec) this film stops halation: greyed, says so
+        let text = dead ? "Not on this film" : lo < 0 ? (n == 0 ? "Normal" : n > 0 ? "\(right) \(n)" : "\(left) \(-n)") : (n == 0 ? "None" : "\(n)")   // (8 Dec, Pulkit: "grain shows none, but there's grain") the middle of a two-sided slider is the film's own amount, not none, as in Settings
         return VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(name).font(.subheadline).lineLimit(1)
                 Spacer()
-                Text(text).font(.footnote.monospaced())
+                Text(text).font(dead ? .footnote : .footnote.monospaced()).lineLimit(1).minimumScaleFactor(0.8)
                     .contentTransition(.numericText(value: Double(v)))
                     .animation(.snappy(duration: 0.2), value: v)
-                    .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
+                    .foregroundStyle(dead ? R8.text.opacity(0.45) : abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
             }
             RulerSlider(value: value, lo: lo,
                         reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { value.wrappedValue = rest }; tick() })
                 .frame(height: 22)
+                .opacity(dead ? 0.3 : 1).allowsHitTesting(!dead)
                 .accessibilityElement()
                 .accessibilityLabel(name)
                 .accessibilityValue(text)
