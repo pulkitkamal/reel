@@ -5115,21 +5115,21 @@ struct ContentView: View {
             // (4 Dec) the button answers at once; the movie file is set up off to the side, so the screen never freezes
             recStart = Date()
             HitchWatch.shared.tag = "shutter: record start"
-            print(String(format: "REC %.3f main: press", CACurrentMediaTime()))
+            if HitchWatch.on { print(String(format: "REC %.3f main: press", CACurrentMediaTime())) }
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = true }
-            print(String(format: "REC %.3f main: screen told recording", CACurrentMediaTime()))
+            if HitchWatch.on { print(String(format: "REC %.3f main: screen told recording", CACurrentMediaTime())) }
             if stylesOn && easyStyle == "loop" {                  // a loop is two seconds: it stops by itself
                 loopToken += 1
                 let t = loopToken
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { if recording && loopToken == t { shutterTap() } }
             }
             Haptics.recStart()
-            print(String(format: "REC %.3f main: haptic done", CACurrentMediaTime()))
+            if HitchWatch.on { print(String(format: "REC %.3f main: haptic done", CACurrentMediaTime())) }
             // (8 Dec, a 16mm clip saved on its side) the turn was only written when it changed outside a recording, so a turn
             // seen during the last clip, or none seen since, left an old "sideways"; it is now written as the clip starts
             UserDefaults.standard.set(phoneTurn.value, forKey: "shootTurn")
             cam.startRecording(fps: fps) { ok in
-                print(String(format: "REC %.3f main: recorder ready", CACurrentMediaTime()))
+                if HitchWatch.on { print(String(format: "REC %.3f main: recorder ready", CACurrentMediaTime())) }
                 if ok { recStart = Date(); cam.renderer?.flashLeak() }
                 else {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = false }
@@ -5139,7 +5139,7 @@ struct ContentView: View {
         }
     }
 
-    static let autoRecTest = true
+    static let autoRecTest = false      // (12 Dec) the self-running first-recording test: on only to check
     private func runAutoRecTest() {
         guard !recording, !testing else { return }
         say("Test: recording by itself…")

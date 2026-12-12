@@ -23,7 +23,7 @@ final class HitchWatch: NSObject {
     private var tagAt: CFTimeInterval = 0
     /// (12 Dec, lag: Engineering) off in normal builds: it ran a 120-per-second clock on the main thread all the time and
     /// held the screen at its highest refresh rate. Turn on only to hunt a stutter.
-    static let on = true       // (12 Dec) on for the shutter-freeze hunt; off again after
+    static let on = false      // (12 Dec) on only to hunt a stutter (the shutter freeze turned out to be Xcode attached: 0.0 s from the home screen)
     /// (12 Dec, Pulkit: "screen stutters when the app opens fresh") every stall in the first 10 s after opening, with when it
     /// came and what was happening, printed together at 10 s
     private var openedAt: CFTimeInterval = 0

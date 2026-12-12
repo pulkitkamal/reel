@@ -415,7 +415,7 @@ final class FilmRenderer {
     private var easy = false
     /// (7 Dec, quality of life) set on the main thread: Low Power Mode, or battery under 20% and not charging
     static var saver = false
-    static let speedLog = true       // speed lines in Xcode's console (3 Dec lag hunt; on for the 12 Dec lag measure)
+    static let speedLog = false      // speed lines in Xcode's console (3 Dec lag hunt; on for the 12 Dec lag measure)
     static let mathsCheck = false    // quick vs full-precision maths, pass by pass (3 Dec: final picture at most 1/255 apart in 0.04% of values)
     // how hard the chip works: printed to Xcode's console every 2 s (3 Dec, finding the lag)
     private var perfGpu = 0.0, perfN = 0, perfT = 0.0, perfPre = 0.0, perfIn = 0.0, perfInN = 0, perfCam = 0, perfCpu = 0.0

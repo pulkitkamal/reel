@@ -31,7 +31,7 @@ final class Recorder {
     var isRecording: Bool { _rec }
     private let appendGate = NSLock()
     /// (12 Dec, freeze hunt: the first clip's startWriting took 6.4 s with HEVC, the camera and the screen stalling meanwhile) a test: H.264
-    static let fragTest = true       // (12 Dec freeze hunt) crash-safe pieces off, to time startWriting without them
+    static let fragTest = false      // (12 Dec freeze hunt) true: crash-safe pieces off (ruled out: 5.6 s without them too)
     static let codecTest = false     // H.264 tried 12 Dec: startWriting still 6.3 s, so not the codec
     // (5 Dec, audit 2) a full phone used to lose the whole clip without a word. Now the recorder says when space is nearly
     // gone, while the clip can still be finished and kept, and says so if the movie file fails anyway.
@@ -71,7 +71,6 @@ final class Recorder {
         setup.async { let ok = self.build(width: width, height: height, fps: fps); DispatchQueue.main.async { done(ok) } }
     }
     private func build(width: Int, height: Int, fps: Int) -> Bool {
-        print(String(format: "REC %.3f setup: start %dx%d", CACurrentMediaTime(), width, height)); defer { print(String(format: "REC %.3f setup: done", CACurrentMediaTime())) }
         let u = Shots.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 10)).mov")
         try? FileManager.default.removeItem(at: u)
         guard let w = try? AVAssetWriter(outputURL: u, fileType: .mov) else { return false }
@@ -103,9 +102,9 @@ final class Recorder {
         if Recorder.fragments && !Self.fragTest { w.movieFragmentInterval = CMTime(value: 1, timescale: 1) }
         guard w.canAdd(v) else { return false }
         w.add(v); if w.canAdd(a) { w.add(a) }
-        print(String(format: "REC %.3f setup: writer made", CACurrentMediaTime()))
+        if HitchWatch.on { print(String(format: "REC %.3f setup: writer made", CACurrentMediaTime())) }
         guard w.startWriting() else { return false }
-        print(String(format: "REC %.3f setup: writing started", CACurrentMediaTime()))
+        if HitchWatch.on { print(String(format: "REC %.3f setup: writing started", CACurrentMediaTime())) }
         let d = UserDefaults.standard
         let cfg = (whirr: d.bool(forKey: "whirr"), fps: fps)
         lock.lock()
@@ -157,7 +156,7 @@ final class Recorder {
         appendGate.lock()                                   // finish() waits for a hand-over in progress before closing the input
         let a0 = CACurrentMediaTime()
         let ok = _rec && v.isReadyForMoreMediaData && ad.append(pb, withPresentationTime: t)   // _rec again: a stop may have come meanwhile
-        if nIn <= 3 || CACurrentMediaTime() - a0 > 0.05 { print(String(format: "REC %.3f frame %d handed over in %.0f ms", CACurrentMediaTime(), nIn, (CACurrentMediaTime() - a0) * 1000)) }
+        if nIn <= 3 || CACurrentMediaTime() - a0 > 0.05 { if HitchWatch.on { print(String(format: "REC %.3f frame %d handed over in %.0f ms", CACurrentMediaTime(), nIn, (CACurrentMediaTime() - a0) * 1000)) } }
         appendGate.unlock()
         lock.lock()
         if ok {
