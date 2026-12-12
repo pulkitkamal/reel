@@ -106,7 +106,10 @@ final class FilmRenderer {
     static let tungsten: Set<String> = ["500T", "200T", "NEON"]
     /// (12 Dec 19:02) the real films rebuilt and checked, which get the lab-scan steps (light kept in part, night brightening).
     /// Our own films are not in it and look exactly as before.
-    static let labScanned: Set<String> = ["P400", "VELVIA", "50D", "500T"]
+    // (13 Dec, Velvia next) Velvia is a slide film: the slide itself is the picture, and a scan copies it as it is. No lab
+    // balances its colour or brightens a dark frame, so a lamp-lit room on Velvia stays deep orange and a dark street
+    // stays dark, as real slides do. Negatives (Portra, Vision3) keep the lab.
+    static let labScanned: Set<String> = ["P400", "50D", "500T"]
     static let daylightOnTungsten = SIMD3<Float>(0.576, 1, 2.215)
     /// (11 Dec, Pulkit: "calm the flash in the picture") the camera picture's average light, slow, and the darkening laid on
     /// the film while the phone's own exposure catches up after a light comes into view
@@ -1314,6 +1317,7 @@ final class FilmRenderer {
         let camGs: Float = ref35On ? 0.54 : camGrain == "reel" ? 0.35 : (is16 || ref8On) ? 0.54 : 1      // (step 6: 44% at 0.68, the reference 41%) (10 Dec, step 3: at 0.80 it read 56%) (step 2) 16mm: on the phone's chart neighbouring dots were 19% alike at 0.52, against the reference's 40%
         U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : (is16 || ref8On || ref35On) ? 0.30 : camGrain == "reel" ? 0.85 : GM.rho)
         U["uGs"] = .f(GM.gs * gpx * camGs * gSize)
+        U["uLab11"] = .v([s.lab.hi, s.lab.sh, s.lab.wh, s.lab.bl]); U["uLab12"] = .v([s.lab.sat, s.lab.vib, 0, 0])   // (13 Dec) the scan's tone and colour
         U["uLab9"] = .v([s.lab.shHue, s.lab.shAmt, s.lab.liHue, s.lab.liAmt])     // (11 Dec) shadow colour, light colour
         // (11 Dec) Kodak VISION3 (50D, 250D, 200T, 500T): less grain in the shadows, as Kodak's data sheets say
         U["uLab10"] = .v([["V50D", "50D", "200T", "500T"].contains(Films.pairB[s.stock] ?? s.stock) ? 1 : 0, 0, 0, 0])

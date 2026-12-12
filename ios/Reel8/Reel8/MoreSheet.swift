@@ -72,7 +72,7 @@ struct MoreSheet: View {
                                           .wear: "scribble.variable", .lab: "flask"]
     static let icons: [String: String] = [
         "Grain": "circle.dotted", "Glow": "sun.max", "Halation": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
-        "Warmth": "thermometer.medium", "Shadow colour": "circle.bottomhalf.filled", "Shadow strength": "circle.bottomhalf.filled",
+        "Warmth": "thermometer.medium", "Highlights": "sun.max", "Shadows": "moon", "Whites": "circle", "Blacks": "circle.fill", "Saturation": "drop.halffull", "Vibrance": "paintpalette", "Shadow colour": "circle.bottomhalf.filled", "Shadow strength": "circle.bottomhalf.filled",
         "Light colour": "circle.tophalf.filled", "Anamorphic": "arrow.left.and.right", "Motion blur": "wind", "85 filter": "camera.filters", "Light strength": "circle.tophalf.filled", "Cyan": "drop", "Magenta": "drop.halffull", "Yellow": "drop.fill",
         "Dark corners": "camera.aperture", "Flicker": "lightbulb", "Wobble": "water.waves", "Dust and hairs": "allergens", "Lens smudge": "hand.point.up",
         "Push / pull": "plusminus", "Colour punch": "paintpalette", "Expired film": "hourglass",
@@ -137,6 +137,11 @@ struct MoreSheet: View {
         // Fade is the Lab's "Expired film" (the same setting), so it is here only.
         .look: [Effect(name: "Brightness", key: \.ev, lo: -1, left: "Darker", right: "Brighter", scale: 3, paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
                 Effect(name: "Contrast", key: \.contrast, lo: -1, left: "Softer", right: "Punchier", paint: [[0.50, 0.48, 0.46], [0.50, 0.48, 0.46], [1, 0.97, 0.90]]),
+                // (13 Dec, Pulkit: "make the photo editor as rich as possible") the scan's own tones, after the film
+                Effect(name: "Highlights", key: \.lab.hi, lo: -1, left: "Darker", right: "Brighter", hint: "Only the bright parts", paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
+                Effect(name: "Shadows", key: \.lab.sh, lo: -1, left: "Darker", right: "Brighter", hint: "Only the dark parts", paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
+                Effect(name: "Whites", key: \.lab.wh, lo: -1, left: "Duller", right: "Brighter", hint: "How bright the brightest parts go", paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
+                Effect(name: "Blacks", key: \.lab.bl, lo: -1, left: "Deeper", right: "Lifted", hint: "How dark the darkest parts go", paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
                 Effect(name: "Warmth", key: \.filter, lo: -1, left: "Cool", right: "Warm", paint: [[0.31, 0.55, 1], [0.85, 0.83, 0.80], [1, 0.56, 0.02]]),
                 // (10 Dec, Pulkit picked "Smooth Warmth + Tint") Tint came here from Colour ("Green or magenta"), right under Warmth
                 Effect(name: "Tint", key: \.magenta, lo: -1, left: "Green", right: "Magenta", paint: [[0.25, 0.76, 0.35], [0.85, 0.83, 0.80], [0.88, 0.25, 0.78]]),
@@ -147,7 +152,9 @@ struct MoreSheet: View {
                 Effect(name: "Bloom", key: \.bloom, lo: -1, hint: "Soft haze over bright areas", half: true, paint: [[0.45, 0.43, 0.40], [1, 0.90, 0.70]]),
                 Effect(name: "Mist", key: \.diffusion, lo: 0, hint: "Diffusion: soft and dreamy", paint: [[0.45, 0.43, 0.40], [0.80, 0.88, 1]]),
                 Effect(name: "Soft highlights", key: \.lab.rolloff, lo: 0, hint: "Bright areas fade out gently", paint: [[0.45, 0.43, 0.40], [1, 0.97, 0.90]])],
-        .colour: [Effect(name: "Red or cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan", paint: [[1, 0.30, 0.24], [0.85, 0.83, 0.80], [0.13, 0.78, 0.84]]),
+        .colour: [Effect(name: "Saturation", key: \.lab.sat, lo: -1, left: "Less", right: "More", hint: "All colours", paint: [[0.54, 0.52, 0.50], [1, 0.42, 0.16]]),
+                  Effect(name: "Vibrance", key: \.lab.vib, lo: -1, left: "Less", right: "More", hint: "Quiet colours most, strong ones less", paint: [[0.54, 0.52, 0.50], [0.25, 0.60, 1]]),
+                  Effect(name: "Red or cyan", key: \.cyan, lo: -1, left: "Red", right: "Cyan", paint: [[1, 0.30, 0.24], [0.85, 0.83, 0.80], [0.13, 0.78, 0.84]]),
                   Effect(name: "Blue or yellow", key: \.yellow, lo: -1, left: "Blue", right: "Yellow", paint: [[0.24, 0.42, 1], [0.85, 0.83, 0.80], [1, 0.82, 0.12]]),
                   // (11 Dec) colour for the dark parts and the bright parts on their own (Lightroom's split toning)
                   Effect(name: "Shadow colour", key: \.lab.shHue, lo: -1, left: "Warm", right: "Cool", hint: "Which colour the dark parts take", paint: [[1, 0.30, 0.55], [1, 0.55, 0.15], [0.80, 0.85, 0.15], [0.20, 0.80, 0.40], [0.25, 0.60, 1], [0.60, 0.35, 1], [1, 0.30, 0.55]]),

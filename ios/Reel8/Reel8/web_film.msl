@@ -90,6 +90,8 @@ struct UB
     float4 uLab8;    // (8 Dec) Super 8 finish, as a graded transfer: x on, y black point, z white point, w colour kept
     float4 uLab9;    // (11 Dec) shadow colour (-1...1 round the circle), its strength; light colour, its strength
     float4 uLab10;   // (11 Dec) x: 1 a Kodak VISION3 film (less grain in the shadows, Kodak's Dye Layering Technology); unused x3
+    float4 uLab11;   // (13 Dec) the scan: highlights, shadows, whites, blacks (-1...1)
+    float4 uLab12;   // (13 Dec) the scan: saturation, vibrance (-1...1); unused x2
 };
 
 struct fs_film_out
@@ -932,6 +934,27 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         float wS = 1.0 - smoothstep(0.05, 0.6, lg);
         float wL = smoothstep(0.4, 0.95, lg);
         g *= fast::max(float3(1.0) + tS * (wS * v_179.uLab9.y * 0.9) + tL * (wL * v_179.uLab9.w * 0.35), float3(0.0));
+    }
+    // (13 Dec, Pulkit: a richer editor) the scan's own tone and colour, after the film and its grain, as a scanner operator
+    // sets them: each tone slider moves its own band of brightness, the colour kept; then saturation and vibrance (vibrance
+    // lifts the quiet colours most and leaves strong ones be). All at 0: nothing changes.
+    if (any(abs(v_179.uLab11) > float4(0.001)) || any(abs(v_179.uLab12.xy) > float2(0.001)))
+    {
+        float L0 = dot(g, float3(0.2126, 0.7152, 0.0722));
+        float L1 = L0;
+        float hiW = smoothstep(0.4, 0.95, L0), shW = smoothstep(0.0, 0.12, L0) * (1.0 - smoothstep(0.2, 0.6, L0));
+        float whW = smoothstep(0.65, 1.0, L0), blW = 1.0 - smoothstep(0.0, 0.3, L0);
+        L1 += v_179.uLab11.x * 0.3 * hiW * (v_179.uLab11.x > 0.0 ? (1.0 - L0) : L0);
+        L1 += v_179.uLab11.y * 0.3 * shW * (v_179.uLab11.y > 0.0 ? (1.0 - L0) : L0);
+        L1 += v_179.uLab11.z * 0.15 * whW;
+        L1 += v_179.uLab11.w * 0.08 * blW;
+        L1 = fast::clamp(L1, 0.0, 1.0);
+        float3 kept = g * (L1 / fast::max(L0, 1e-3));
+        g = mix(g + float3(L1 - L0), kept, smoothstep(0.02, 0.15, L0));
+        float Lc = dot(g, float3(0.2126, 0.7152, 0.0722));
+        float ch = fast::max(g.x, fast::max(g.y, g.z)) - fast::min(g.x, fast::min(g.y, g.z));
+        float s = 1.0 + v_179.uLab12.x + v_179.uLab12.y * (1.0 - smoothstep(0.0, 0.5, ch));
+        g = fast::clamp(float3(Lc) + (g - float3(Lc)) * fast::max(s, 0.0), float3(0.0), float3(1.0));
     }
     float3 outc = g;
     if (v_179.uOver > 0.5)
