@@ -431,6 +431,10 @@ struct ContentView: View {
         .onAppear {
             print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); HitchWatch.shared.tag = "opening: camera start"; cam.start()
             // (12 Dec) a hidden warm-up clip 3 s after opening was tried: it made the screen choppy for 3 s on opening. Off.
+            // (12 Dec, Pulkit: "can't you build a ... simulation?") the first-recording test runs by itself: 5 s after opening
+            // the app records 3 s on its own, throws the clip away, and says on the screen how long the recorder took to be
+            // ready and how long the picture stopped, so it can be read without Xcode too
+            if Self.autoRecTest { DispatchQueue.main.asyncAfter(deadline: .now() + 5) { runAutoRecTest() } }
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
             cam.onInterrupted = {                                         // (8 Dec, QoL) a call or another app took the camera: keep the clip so far
                 guard recording else { return }
@@ -5130,6 +5134,26 @@ struct ContentView: View {
                 else {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = false }
                     say("Could not start recording.")
+                }
+            }
+        }
+    }
+
+    static let autoRecTest = true
+    private func runAutoRecTest() {
+        guard !recording, !testing else { return }
+        say("Test: recording by itself…")
+        HitchWatch.shared.tag = "shutter: record start"          // the shutter summary measures the 2 s after it
+        let t0 = CACurrentMediaTime()
+        cam.startRecording(fps: fps) { ok in
+            let ready = CACurrentMediaTime() - t0
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                cam.stopRecording { url in
+                    if let url { try? FileManager.default.removeItem(at: url) }
+                    DispatchQueue.main.async {
+                        let line = String(format: "Test: recorder ready in %.1f s, picture stopped up to %.1f s%@", ready, HitchWatch.worstPicture / 1000, ok ? "" : " (failed)")
+                        print("AUTOTEST " + line); say(line)
+                    }
                 }
             }
         }

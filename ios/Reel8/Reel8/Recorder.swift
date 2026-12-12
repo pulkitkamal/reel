@@ -31,7 +31,8 @@ final class Recorder {
     var isRecording: Bool { _rec }
     private let appendGate = NSLock()
     /// (12 Dec, freeze hunt: the first clip's startWriting took 6.4 s with HEVC, the camera and the screen stalling meanwhile) a test: H.264
-    static let codecTest = true
+    static let fragTest = true       // (12 Dec freeze hunt) crash-safe pieces off, to time startWriting without them
+    static let codecTest = false     // H.264 tried 12 Dec: startWriting still 6.3 s, so not the codec
     // (5 Dec, audit 2) a full phone used to lose the whole clip without a word. Now the recorder says when space is nearly
     // gone, while the clip can still be finished and kept, and says so if the movie file fails anyway.
     var onLowSpace: (() -> Void)?
@@ -99,7 +100,7 @@ final class Recorder {
         a.expectsMediaDataInRealTime = true
         // (11 Dec, audit; Pulkit: "turn on crash safe recording") the movie is written in pieces of a second each, so a clip cut
         // off by a crash or a dead battery still plays up to its last second. Before, such a clip could not be opened at all.
-        if Recorder.fragments { w.movieFragmentInterval = CMTime(value: 1, timescale: 1) }
+        if Recorder.fragments && !Self.fragTest { w.movieFragmentInterval = CMTime(value: 1, timescale: 1) }
         guard w.canAdd(v) else { return false }
         w.add(v); if w.canAdd(a) { w.add(a) }
         print(String(format: "REC %.3f setup: writer made", CACurrentMediaTime()))
