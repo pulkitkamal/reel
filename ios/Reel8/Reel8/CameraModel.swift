@@ -526,39 +526,9 @@ final class CameraModel: NSObject, ObservableObject,
         // follows it all the way (to within 5 mired), not just to the edge of the 35: that left a room under-corrected.
         if abs(sceneM - heldM) > 35 { heldAway += 1 } else if abs(sceneM - heldM) < 5 { heldAway = 0 }
         if heldAway > 4 { heldM += (sceneM - heldM) * 0.3 }
-        // (12 Dec 20:50, Pulkit: "No lab correction") the live lab balance made a colour wash slide over the picture as the
-        // light changed. Off: the film's own colour only. Kept here, switched off, in case it is wanted on the saved photo later.
+        // (13 Dec, clean-up) the live lab balance that used to sit here (off since 12 Dec 20:50, "No lab correction") is
+        // gone: the lab is applied once per photo or clip (FilmRenderer.labGains), never on the live picture.
         renderer?.labOK = wbMode == 0 && FilmRenderer.labScanned.contains(renderer?.film.id ?? "")   // (12 Dec) the lab, once per photo or clip (FilmRenderer.labGains)
-        if Self.labColourOn, wbMode == 0, FilmRenderer.labScanned.contains(renderer?.film.id ?? "") {
-            let heldK = Float(1e6 / heldM)
-            var hg = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: heldK, tint: 0))
-            hg.redGain = min(max(1, hg.redGain), top); hg.greenGain = min(max(1, hg.greenGain), top); hg.blueGain = min(max(1, hg.blueGain), top)
-            // the cast the film shows in this light (held), and what the lab takes out of it
-            let cx = logf((want.redGain / want.greenGain) / (hg.redGain / hg.greenGain)), cz = logf((want.blueGain / want.greenGain) / (hg.blueGain / hg.greenGain))
-            let pw = cx * 0.507 - cz * 0.862, pt = cx * 0.862 + cz * 0.507
-            var dn = (FilmRenderer.frameMean - 0.006) / 0.006;   // (12 Dec: his bulb-lit room reads 0.02 to 0.09; dark streets below 0.01)
-            dn = min(1, max(0, dn)); let night = Float(dn * dn * (3 - 2 * dn))
-            // (12 Dec 19:35, his room still read 0.82 orange) the phone's video camera keeps more of a bulb's warmth than its
-            // gains say (its photo app shows the same wall at 0.30), so the lab also takes out half of how far the light is
-            // warmer than daylight, along the light's line (measured on his rooms: about red x0.74, blue x1.66 at 3000 K)
-            // (12 Dec 19:45, his first comparison pair: camera picture cast 0.46, film 0.62; my copy of the film needs this
-            // at 1.0 to land at 0.30, his iPhone photo of the room and the middle of real Portra indoors, 0.28)
-            // (12 Dec 19:46, his second pair, a selfie in the same room: the front camera read the bulbs as 2,700 K and left
-            // the wall at 0.14; the back camera read them as 3,500 K and left it at 0.45. The front camera's own balance
-            // already takes the warmth out, the back one keeps it, so the extra is the back camera's only.)
-            // (12 Dec 20:41, his store at 3,000 K went deep blue, while his kitchen and living room needed a lot taken out) the
-            // light alone cannot say how much to take out: the phone's camera sometimes leaves a bulb's warmth in its picture
-            // and sometimes takes it out itself. So, as a lab scanner does, it is read from the picture (FilmRenderer.camWarm).
-            // Fitted on nine of his comparison pairs (kitchen, living room, selfie, store, fish stall x2, traffic, flyover,
-            // garage) so each lands near real Portra (orange 0.28): total warmth given = 0.3 - 1.15 x the camera picture's.
-            let cw = FilmRenderer.camWarm.isNaN ? 0.3 : FilmRenderer.camWarm
-            let aim = Float(min(0.4, max(-1.2, 0.3 - 1.15 * cw)))
-            let tx = -(0.5 * pt * 0.862) * night, tz = -(0.5 * pt * 0.507) * night
-            m = SIMD3<Float>(m.x * expf(tx), 1, m.z * expf(tz))
-            let nu = logf(m.x) * 0.507 - logf(m.z) * 0.862
-            let d = (aim - nu) * night
-            m.x *= expf(d * 0.507); m.z *= expf(-d * 0.862)
-        }
         let was = renderer?.wbMul ?? SIMD3<Float>(1, 1, 1)
         renderer?.wbMul = was + (m - was) * 0.5
         Self.lastWB = String(format: "wb soft: x %.2f %.2f %.2f", m.x, m.y, m.z)
@@ -572,12 +542,8 @@ final class CameraModel: NSObject, ObservableObject,
                          Double(dev.temperatureAndTintValues(for: now).temperature), mRaw.x, mRaw.z, m.x, m.z, w.x, w.y, w.z) + String(format: " | held %.0f K, frame %.3f", 1e6 / max(heldM, 1), FilmRenderer.frameMean))
         }
     }
-    static let labColourOn = false
     static var lastWB = ""
     static var lastDiag = ""      // (12 Dec) the light step's last reading, for the development pairs (DevPair)
-    /// how much of the light's cast a film keeps, as a lab scan leaves it (0 none, 1 all of it)
-    static let greenKeep: Float = 0.5   // (12 Dec 19:02) green/magenta (tube lights) kept half
-    static let labKeep: Float = 0.15   // (12 Dec 18:41, Pulkit: "yeah") 0.3 left his warm room 1.5 times as warm as the iPhone
     private func applyWhiteBalance() {
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         defer { dev.unlockForConfiguration() }

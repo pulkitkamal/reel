@@ -424,13 +424,6 @@ final class FilmRenderer {
     static let haloSkip = true                         // (12 Dec, heat) false: always work the glow map out, as before
     static let haloCarry: Float = 0.2               // how much of the last frame's hot-light map is kept (the web keeps 0.5)
     private var aeReady = false
-    private var scanAim: Float = 0, scanLift: Float = 0      // (12 Dec) lab-scan brightness for dark scenes, in stops
-    /// (12 Dec 19:22, Pulkit: "yea") the lab scanner's colour balance for the rebuilt real films: the phone's video camera
-    /// leaves a bulb-lit room far warmer than its photo app (measured: our step changed it by only 1%, the room still came
-    /// out deep orange). A scanner looks at each frame and takes out most of the overall cast: judged from the near-grey
-    /// parts only, 15% of warm/cool and 50% of green (tube lights) kept, at most 0.85 stop. Dark night frames (a black sky
-    /// with lamps) are left as they are: real Portra night streets stay orange (68 measured, typical cast 0.40).
-    private var scanGain = SIMD3<Float>(1, 1, 1), scanGainAim = SIMD3<Float>(1, 1, 1)
     static var lastScan = ""
     static var sceneK: Double = 0     // (12 Dec) the light the camera measured, in kelvin (CameraModel)
     /// (12 Dec 23:07, Pulkit: "yes" to the lab scanning once) a real lab sets the colour once for each frame it scans; a
@@ -661,7 +654,7 @@ final class FilmRenderer {
             if recNow { if clipEv == nil { clipEv = lift0 } } else { clipEv = nil }
             labEvFrame = recNow ? (clipEv ?? 0) : (photoDue ? lift0 : 0)
             if photoDue || recNow { Self.lastLabEv = labEvFrame }
-            var wbm = wbMul * scanGain * labMul      // (12 Dec) the lab scanner's balance (see scanAim)
+            var wbm = wbMul * labMul      // (12 Dec) the lab's balance, once per photo or clip (labGains)
             if look.lab.no85, !Self.filmLightOn, Self.tungsten.contains(Films.pairB[film.id] ?? film.id) { wbm *= Self.daylightOnTungsten }   // (11 Dec, Pulkit: blown highlights on Lamp) only while the camera is not already held to a light: else it was done twice   // (11 Dec) no 85 filter
             enc.setFragmentBytes(&wbm, length: MemoryLayout<SIMD3<Float>>.stride, index: 2)
             var lift = liftNow; enc.setFragmentBytes(&lift, length: 4, index: 3)     // (12 Dec) the camera's darker picture brought back up (headroom)
@@ -1100,7 +1093,7 @@ final class FilmRenderer {
         damage.roll(WebData.s8Dmg * s.dmgAmt); rollFilmFlare()
         let wv = WebData.s8Weave * s.weaveAmt; weaveStep()
         // aeStep: how bright the camera's picture is against what it has been lately (read back every third frame)
-        if !s.ae { dyn.ae = 0; dyn.aeY = 0; dyn.aeX = 0; dyn.aeRef = 0; scanAim = 0; scanLift = 0; scanGainAim = SIMD3<Float>(1, 1, 1); scanGain = scanGainAim } else {
+        if !s.ae { dyn.ae = 0; dyn.aeY = 0; dyn.aeX = 0; dyn.aeRef = 0 } else {
             if dyn.aeN % 3 == 0 {
                 // Read what the chip measured three frames ago, then measure this frame for next time. The web reads it back at
                 // once, but here waiting for the chip stalled every third frame (3 Dec lag); a sixth of a second later changes nothing
@@ -1115,9 +1108,6 @@ final class FilmRenderer {
                 let x = max(-2, min(2, log2(L / Double(dyn.aeRef))))
                 dyn.aeRef *= Float(pow(L / Double(dyn.aeRef), 1 - exp(-dt / 4)))
                 dyn.aeX = abs(x) < 0.15 ? 0 : Float(x)
-                // (12 Dec, Pulkit: "yeah" to lab-scan brightness) a lab scanning an underexposed negative brightens the frame:
-                // a dark scene (whole-frame light under 0.05) is lifted toward it, at most 2.5 stops. Daylight is untouched.
-                scanAim = Float(min(2.5, max(0, log2(0.05 / L))))
                 // (12 Dec 19:33) how bright the frame is, for the lab's balance (CameraModel.wbFollow): dark night frames keep
                 // their warmth. The balance itself is no longer read from the frame (it changed with what was in the picture).
                 var ym = 0.0
@@ -1136,12 +1126,11 @@ final class FilmRenderer {
                     if y > 0.03 && y < 0.6 { lr += log((r + 1e-4) / (g + 1e-4)); lb += log((b + 1e-4) / (g + 1e-4)); nW += 1 }
                 }
                 if nW > 20 {
-                    let w = wbMul * scanGain
+                    let w = wbMul
                     let seen = (lr / nW) * 0.507 - (lb / nW) * 0.862 - (Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862)
                     if Self.camWarm.isNaN { Self.camWarm = seen }
                     else if abs(seen - Self.camWarm) > 0.06 { Self.camWarm += (seen - Self.camWarm) * (1 - exp(-dt / 2)) }
                 }
-                scanGainAim = SIMD3<Float>(1, 1, 1)
                 }
                 gpu.bind(0, PB.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v([0, 0]), "uThr": .f(0)])
                 gpu.draw(WebGPU.Target(tex: aeTex, w: 16, h: 16, half: false))
@@ -1149,8 +1138,6 @@ final class FilmRenderer {
             }
             dyn.aeN += 1
             let dt = Float(min(0.25, max(0.005, (now - dyn.aeF) / 1000))); dyn.aeF = now
-            scanLift += (scanAim - scanLift) * (1 - exp(-dt / 1.0))       // eased over about a second
-            scanGain += (scanGainAim - scanGain) * (1 - exp(-dt / 1.5))
             let x = dyn.aeX, y = dyn.aeY
             if x > 0 {
                 // (11 Dec, Pulkit: "point the camera to light > highlight rolls off" - it blew up first, then toned down)
