@@ -1101,7 +1101,7 @@ struct ContentView: View {
         // (7 Dec, Pulkit: LUTs) the user's own LUTs follow the films; one goes over the film in use, a film picked takes it off
         let ls = Self.lutsOn ? luts : []
         let more = showsAllFilms ? [String]() : ["More films"]
-        let add = Self.lutsOn ? ["Add a LUT"] : [String]()          // (10 Dec, his pick A and B) the last place on the row
+        let add = [String]()          // (12 Dec, Pulkit: "remove add luts from the main screen filter section") LUTs are added in All settings; the ones added still sit on the row
         return FilmScrubber(names: vis.map { Films.all[$0].name } + ls.map { $0.name } + more + add,
                      icons: vis.map { Films.all[$0].icon } + ls.map { _ in "camera.filters" } + more.map { _ in "plus" } + add.map { _ in "square.and.arrow.down" },
                      index: Binding(get: { if let j = ls.firstIndex(where: { $0.id == lutNow }) { return vis.count + j }; return vis.firstIndex(of: filmIndex) ?? 0 },
