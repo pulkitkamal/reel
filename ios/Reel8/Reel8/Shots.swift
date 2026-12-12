@@ -69,10 +69,13 @@ final class Shots: ObservableObject {
         if Self.thumbs.object(forKey: s.url as NSURL) != nil || asked.contains(s.url) { return }
         asked.insert(s.url)
         Self.thumbIO.async {                                    // (6 Dec) one reader, not one per tile on the screen
-            if let t = UIImage(contentsOfFile: Self.thumbFile(s.url, short: Self.isShort(s)).path) {
+            // (12 Dec, lag measure: the gallery froze ~150 ms every couple of seconds while scrolling) a picture read from a
+            // file is only unpacked when first drawn, on the main thread, mid-scroll; it is unpacked here, off the screen's thread
+            if let f = UIImage(contentsOfFile: Self.thumbFile(s.url, short: Self.isShort(s)).path) {
+                let t = f.preparingForDisplay() ?? f
                 DispatchQueue.main.async { self.setThumb(t, s, store: false) }
             } else if s.isPhoto {
-                let t = Self.smallFromFile(s.url)
+                let t = Self.smallFromFile(s.url).map { $0.preparingForDisplay() ?? $0 }
                 DispatchQueue.main.async { if let t { self.setThumb(t, s) } else { self.asked.remove(s.url) } }
             } else {
                 DispatchQueue.main.async { self.makeThumb(s) }          // a clip: its first frame is read (it stays "asked" until that is done)
