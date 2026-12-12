@@ -27,9 +27,11 @@ float3 s(thread const float2& uv, texture2d<float> uTex, sampler uTexSmplr, cons
     float3 c = uTex.sample(uTexSmplr, uv).xyz;
     if (v_27.uThr > 0.0)
     {
-        c *= c;
-        c = fast::max(c - float3(v_27.uThr), float3(0.0)) / float3(1.0 - v_27.uThr);
-        c = sqrt(c);
+        // (12 Dec, Pulkit's white tube lights and street lamps glowing sky-blue) the cut-off was made colour by colour, so a
+        // light only a little bluish lost most of its red and green and its glow came out strongly blue. The cut-off is now
+        // made on the light's brightness and the light keeps its own colour. A white light glows exactly as before.
+        float y2 = dot(c * c, float3(0.2126, 0.7152, 0.0722));
+        c *= sqrt(fast::max(y2 - v_27.uThr, 0.0) / (1.0 - v_27.uThr) / fast::max(y2, 1e-4));
     }
     return c;
 }

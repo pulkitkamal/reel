@@ -277,6 +277,28 @@ final class CameraModel: NSObject, ObservableObject,
         print(String(format: "Reel8 lamps: %d pictures a second, longest exposure 1/%.0f s", rate, 1 / (pulses * half)))
         dev.unlockForConfiguration()
     }
+    /// (12 Dec 13:38, Pulkit picked "1": smooth viewfinder only while zooming) the screen shows the film at its own speed
+    /// (24 or 18 pictures a second), so a zoom moved in visible steps. While a finger is on the zoom the camera and the
+    /// screen run at 60, as the glass viewfinder of a real camera would; on letting go they go back to the film's speed.
+    /// Never while recording (the clip keeps the film's speed) or step printing.
+    private(set) var smoothing = false
+    func smoothView(_ on: Bool) {
+        if on == smoothing { return }
+        if on, (recorder.isRecording || (renderer?.step ?? 0) > 0) { return }
+        if !on { smoothing = false; setFPS(fps); return }
+        // (13:42, his recording: "breathing" while zooming) going to 60 made the longest exposure drop from 1/50 to 1/100, so
+        // the camera doubled its ISO mid-zoom and the picture pulsed in brightness. Now it goes to twice the film's speed
+        // (48 at 24, 36 at 18): the 1/50 exposure still fits, so nothing about the exposure changes, only the smoothness
+        let want = Double(fps * 2)
+        guard let dev = device, dev.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= want && want <= $0.maxFrameRate }),
+              (try? dev.lockForConfiguration()) != nil else { return }
+        smoothing = true
+        let t = CMTime(value: 1, timescale: CMTimeScale(want))
+        dev.activeVideoMinFrameDuration = t
+        dev.activeVideoMaxFrameDuration = t
+        dev.unlockForConfiguration()
+        renderer?.fps = fps * 2
+    }
     /// mains power at 60 Hz (the Americas, Korea, Taiwan, the Philippines, Saudi Arabia, half of Japan); 50 Hz elsewhere
     private static let mains60: Bool = {
         let r = Locale.current.region?.identifier ?? ""
@@ -341,7 +363,12 @@ final class CameraModel: NSObject, ObservableObject,
     func setZoom(_ z: CGFloat) {
         lastZoom = z
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
-        dev.videoZoomFactor = factor(z, dev)
+        // (12 Dec 13:34, Pulkit: "the zooming in feels a bit jerky and unnatural") the zoom was set in a jump at every touch
+        // event, which arrive unevenly. Now the camera glides to it (Apple's own ramp, which the next call takes over), as
+        // the iPhone Camera does: fast enough to keep up with the finger, smooth between touches
+        let f = factor(z, dev)
+        if abs(f - dev.videoZoomFactor) < 0.002 { dev.unlockForConfiguration(); return }
+        dev.ramp(toVideoZoomFactor: f, withRate: 12)
         dev.unlockForConfiguration()
     }
     /// The zooms the screen offers, in order: where each lens begins (0.5 for the wide one, 1 for the main one, 3 or 5
@@ -369,7 +396,8 @@ final class CameraModel: NSObject, ObservableObject,
         lastShape = shape
         if developWas != nil { return }          // a photo is being developed: it keeps its own shape; this one is used after
         renderer?.setShape(shape)
-        let h = shape == "16:9" || shape == "1.66" ? 1080 : 1440      // (11 Dec) Super 16's 1.66 is cut from the wide camera picture
+        let tall = shape == "Free" && FilmRenderer.freeRatio > 1.45     // Free taller than 4:3 is cut from the wide camera picture too
+        let h = shape == "16:9" || shape == "1.66" || tall ? 1080 : 1440      // (11 Dec) Super 16's 1.66 is cut from the wide camera picture
         videoQueue.async {
             guard h != self.wantH else { return }
             self.wantH = h
@@ -438,7 +466,7 @@ final class CameraModel: NSObject, ObservableObject,
         if let c = videoOut.connection(with: .video) { o["steady"] = c.activeVideoStabilizationMode == .off ? 0 : 1 }
         return o
     }
-    private var wbSoft = false, wbN = 0
+    private var wbSoft = false, wbN = 0, wbLogN = 0, heldM = 0.0, heldAway = 0
     /// (11 Dec, Pulkit picked "B") a real-film (B) stock sees the light as that film would: the camera is held to the light
     /// the film is made for (daylight film 5500 K; lamp film 3200 K, or 5500 K with the 85 filter on) instead of the phone
     /// correcting every light to white. Only while the light choice is on Auto; a chosen light still wins.
@@ -447,9 +475,17 @@ final class CameraModel: NSObject, ObservableObject,
     /// own again. filmMode stays 0; only a light you choose holds the camera.
     static let filmHold = true        // (11 Dec 19:40, Pulkit: "build this fix in today's colour") back on
     private var mode: Int { wbMode != 0 ? wbMode : filmMode }
+    /// (12 Dec, Pulkit: "yes" to "True film colour", the Super 16 Vision3 50D/250D frames: "how did they get this beautiful
+    /// green tint") every film is now held to the light it is made for, not only the real-film (B) versions: the real films
+    /// on 16mm and 35mm, and the app's own looks by the negative they are printed from (chai: Ektar, daylight). A camcorder
+    /// balances itself, as the phone does, so MiniDV and VHS stay on auto. Off in Settings > True film colour.
     private func filmLight() -> Int {
-        guard let r = renderer, let a = Films.pairB[r.film.id] else { return 0 }
-        return FilmRenderer.tungsten.contains(a) && r.look.lab.no85 ? 3 : 1
+        guard let r = renderer, UserDefaults.standard.object(forKey: "trueFilmColour") as? Bool ?? true else { return 0 }
+        let cam = UserDefaults.standard.string(forKey: "cam") ?? ""
+        if cam == "minidv" || cam == "vhs" { return 0 }
+        let id = r.film.id
+        let base = Films.pairB[id] ?? Lab.negative[id] ?? id
+        return FilmRenderer.tungsten.contains(base) && r.look.lab.no85 ? 3 : 1
     }
     /// (11 Dec) the light chosen, done by the app: the camera balanced the picture for the light it found (its auto
     /// gains); the gains it would use for the chosen light, over the ones it used, put back the colour that light gives
@@ -470,11 +506,74 @@ final class CameraModel: NSObject, ObservableObject,
         want.redGain = min(max(1, want.redGain), top); want.greenGain = min(max(1, want.greenGain), top); want.blueGain = min(max(1, want.blueGain), top)
         var m = SIMD3<Float>((want.redGain / want.greenGain) / (now.redGain / now.greenGain), 1, (want.blueGain / want.greenGain) / (now.blueGain / now.greenGain))
         m = m.clamped(lowerBound: SIMD3<Float>(repeating: 0.25), upperBound: SIMD3<Float>(repeating: 4))
+        // (12 Dec, Pulkit: "yes" to the lab-scan version) a light you choose gives its full colour; a film holding its own
+        // light keeps only part of it, as a lab scanner takes most of the cast out: a white wall by a window stays near
+        // white, a lamp room stays warm, a tube stays a little green.
+        // (12 Dec 19:33, Pulkit: pointing at the lamp turned the room from yellow to white, "is this how real cameras
+        // work?") No: film does not follow the scene. The light shift above is kept whole, so the picture is the film
+        // held to its light whatever the phone's own auto colour does. For the rebuilt real films a lab's balance then
+        // takes out most of the room's cast, set from the light the camera measured but held steady: it only moves when
+        // the light really changes (more than about 35 mired, for 3 seconds) and then eases over 4 seconds, as a lab sets
+        // one balance per scene. Warm/cool kept 15%, tube green kept 50%; dark night frames keep all their warmth.
+        let mRaw = m
+        let sceneM = 1e6 / Double(max(1500, dev.temperatureAndTintValues(for: now).temperature))
+        if heldM == 0 { heldM = sceneM }
+        // wbFollow runs about 1.5 times a second. Once the light has clearly changed (35 mired, 3 seconds) the balance
+        // follows it all the way (to within 5 mired), not just to the edge of the 35: that left a room under-corrected.
+        if abs(sceneM - heldM) > 35 { heldAway += 1 } else if abs(sceneM - heldM) < 5 { heldAway = 0 }
+        if heldAway > 4 { heldM += (sceneM - heldM) * 0.3 }
+        // (12 Dec 20:50, Pulkit: "No lab correction") the live lab balance made a colour wash slide over the picture as the
+        // light changed. Off: the film's own colour only. Kept here, switched off, in case it is wanted on the saved photo later.
+        renderer?.labOK = wbMode == 0 && FilmRenderer.labScanned.contains(renderer?.film.id ?? "")   // (12 Dec) the lab, once per photo or clip (FilmRenderer.labGains)
+        if Self.labColourOn, wbMode == 0, FilmRenderer.labScanned.contains(renderer?.film.id ?? "") {
+            let heldK = Float(1e6 / heldM)
+            var hg = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: heldK, tint: 0))
+            hg.redGain = min(max(1, hg.redGain), top); hg.greenGain = min(max(1, hg.greenGain), top); hg.blueGain = min(max(1, hg.blueGain), top)
+            // the cast the film shows in this light (held), and what the lab takes out of it
+            let cx = logf((want.redGain / want.greenGain) / (hg.redGain / hg.greenGain)), cz = logf((want.blueGain / want.greenGain) / (hg.blueGain / hg.greenGain))
+            let pw = cx * 0.507 - cz * 0.862, pt = cx * 0.862 + cz * 0.507
+            var dn = (FilmRenderer.frameMean - 0.006) / 0.006;   // (12 Dec: his bulb-lit room reads 0.02 to 0.09; dark streets below 0.01)
+            dn = min(1, max(0, dn)); let night = Float(dn * dn * (3 - 2 * dn))
+            // (12 Dec 19:35, his room still read 0.82 orange) the phone's video camera keeps more of a bulb's warmth than its
+            // gains say (its photo app shows the same wall at 0.30), so the lab also takes out half of how far the light is
+            // warmer than daylight, along the light's line (measured on his rooms: about red x0.74, blue x1.66 at 3000 K)
+            // (12 Dec 19:45, his first comparison pair: camera picture cast 0.46, film 0.62; my copy of the film needs this
+            // at 1.0 to land at 0.30, his iPhone photo of the room and the middle of real Portra indoors, 0.28)
+            // (12 Dec 19:46, his second pair, a selfie in the same room: the front camera read the bulbs as 2,700 K and left
+            // the wall at 0.14; the back camera read them as 3,500 K and left it at 0.45. The front camera's own balance
+            // already takes the warmth out, the back one keeps it, so the extra is the back camera's only.)
+            // (12 Dec 20:41, his store at 3,000 K went deep blue, while his kitchen and living room needed a lot taken out) the
+            // light alone cannot say how much to take out: the phone's camera sometimes leaves a bulb's warmth in its picture
+            // and sometimes takes it out itself. So, as a lab scanner does, it is read from the picture (FilmRenderer.camWarm).
+            // Fitted on nine of his comparison pairs (kitchen, living room, selfie, store, fish stall x2, traffic, flyover,
+            // garage) so each lands near real Portra (orange 0.28): total warmth given = 0.3 - 1.15 x the camera picture's.
+            let cw = FilmRenderer.camWarm.isNaN ? 0.3 : FilmRenderer.camWarm
+            let aim = Float(min(0.4, max(-1.2, 0.3 - 1.15 * cw)))
+            let tx = -(0.5 * pt * 0.862) * night, tz = -(0.5 * pt * 0.507) * night
+            m = SIMD3<Float>(m.x * expf(tx), 1, m.z * expf(tz))
+            let nu = logf(m.x) * 0.507 - logf(m.z) * 0.862
+            let d = (aim - nu) * night
+            m.x *= expf(d * 0.507); m.z *= expf(-d * 0.862)
+        }
         let was = renderer?.wbMul ?? SIMD3<Float>(1, 1, 1)
         renderer?.wbMul = was + (m - was) * 0.5
         Self.lastWB = String(format: "wb soft: x %.2f %.2f %.2f", m.x, m.y, m.z)
+        wbLogN += 1
+        if wbLogN % 4 == 1 {     // (12 Dec, diagnosis: Portra on Auto still deep orange indoors) what the light step is doing
+            let w = renderer?.wbMul ?? SIMD3<Float>(1, 1, 1)
+            Self.lastDiag = String(format: "camera light %.0f K · film shift %.2f/%.2f · after lab %.2f/%.2f · held %.0f K",
+                                   Double(dev.temperatureAndTintValues(for: now).temperature), mRaw.x, mRaw.z, m.x, m.z, 1e6 / max(heldM, 1))
+            print(String(format: "Reel8 WBDIAG film=%@ wbMode=%ld filmMode=%ld soft=%ld sceneK=%.0f raw=%.2f/%.2f kept=%.2f/%.2f mul=%.2f/%.2f/%.2f",
+                         renderer?.film.id ?? "-", wbMode, filmMode, wbSoft ? 1 : 0,
+                         Double(dev.temperatureAndTintValues(for: now).temperature), mRaw.x, mRaw.z, m.x, m.z, w.x, w.y, w.z) + String(format: " | held %.0f K, frame %.3f", 1e6 / max(heldM, 1), FilmRenderer.frameMean))
+        }
     }
+    static let labColourOn = false
     static var lastWB = ""
+    static var lastDiag = ""      // (12 Dec) the light step's last reading, for the development pairs (DevPair)
+    /// how much of the light's cast a film keeps, as a lab scan leaves it (0 none, 1 all of it)
+    static let greenKeep: Float = 0.5   // (12 Dec 19:02) green/magenta (tube lights) kept half
+    static let labKeep: Float = 0.15   // (12 Dec 18:41, Pulkit: "yeah") 0.3 left his warm room 1.5 times as warm as the iPhone
     private func applyWhiteBalance() {
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         defer { dev.unlockForConfiguration() }
@@ -482,7 +581,7 @@ final class CameraModel: NSObject, ObservableObject,
         // 0.5x/1x camera cannot be locked to a light, so the choice did nothing. Where it cannot, the camera stays on auto
         // and the app shifts the colour itself (wbFollow below), as a film loaded for that light would.
         FilmRenderer.filmLightOn = mode != 0
-        wbSoft = mode != 0 && !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported
+        wbSoft = mode != 0 && (wbMode == 0 || !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported)   // a film's own light is always done softly, so only part of its cast is kept
         if mode == 0 || wbSoft {
             if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
             if mode == 0 { renderer?.wbMul = SIMD3<Float>(1, 1, 1) }
@@ -515,6 +614,7 @@ final class CameraModel: NSObject, ObservableObject,
     }
 
     func startRecording(fps: Int, done: @escaping (Bool) -> Void) {
+        if smoothing { smoothView(false) }       // (12 Dec) a clip always runs at the film's speed
         guard let r = renderer else { done(false); return }
         recorder.start(width: r.fullSize.0, height: r.fullSize.1, fps: fps, done: done)     // full size: the screen may be drawn smaller
     }
@@ -558,7 +658,12 @@ final class CameraModel: NSObject, ObservableObject,
         holdLock.lock(); let pb = lastPB; holdLock.unlock()
         guard let pb else { return nil }
         let mirror = UserDefaults.standard.object(forKey: "mirrorFront") as? Bool ?? true
-        var ci = CIImage(cvPixelBuffer: pb).oriented(facingFront ? (mirror ? .leftMirrored : .left) : .right)
+        // (12 Dec 19:56, his comparison pairs: the camera picture always came out on its side) the camera already hands over
+        // upright frames (videoRotationAngle 90), so this turned them a second time. Turn only a frame that is still lying down.
+        // The same sideways picture fed the focus outlines, the brightness graph and "Change look" later.
+        let lying = CVPixelBufferGetWidth(pb) > CVPixelBufferGetHeight(pb)
+        var ci = CIImage(cvPixelBuffer: pb)
+        ci = lying ? ci.oriented(facingFront ? (mirror ? .leftMirrored : .left) : .right) : (facingFront && mirror ? ci.oriented(.upMirrored) : ci)
         let e = ci.extent
         var aspect: CGFloat = 3.0 / 4.0
         if let r = renderer { aspect = CGFloat(r.fullSize.0) / CGFloat(max(r.fullSize.1, 1)) }
@@ -751,4 +856,62 @@ extension CameraModel: AVCaptureSessionControlsDelegate {
     func sessionControlsWillEnterFullscreenAppearance(_ session: AVCaptureSession) {}
     func sessionControlsWillExitFullscreenAppearance(_ session: AVCaptureSession) {}
     func sessionControlsDidBecomeInactive(_ session: AVCaptureSession) {}
+}
+
+/// (12 Dec 19:37, Pulkit: "a build for the development of this app where I click something, it exports the print and a
+/// normal iPhone photo ... with all the information, the stock, the camera") While on, every photo also saves one
+/// picture to Photos: the film shot on the left, the camera's own picture before any film on the right (the very
+/// picture the film was made from, same moment), and a strip under them with every setting. Off for release.
+enum DevPair {
+    static var on: Bool { UserDefaults.standard.object(forKey: "devPairs") as? Bool ?? true }
+
+    static func info(film: Film, cam: CameraModel, renderer: FilmRenderer?) -> String {
+        let ud = UserDefaults.standard
+        let r = cam.readout
+        let wb = ["Auto", "Sun", "Cloud", "Lamp"][min(max(ud.integer(forKey: "whiteBalance"), 0), 3)]
+        let tf = (ud.object(forKey: "trueFilmColour") as? Bool ?? true) ? "on" : "off"
+        let w = renderer?.wbMul ?? SIMD3<Float>(1, 1, 1)
+        let df = DateFormatter(); df.dateFormat = "d MMM HH:mm:ss"
+        var s = "\(Films.realName[film.id] ?? film.name) [\(film.id)] · \(ud.string(forKey: "cam") ?? "-") · light \(wb) · true film colour \(tf)"
+        let pi = FilmRenderer.lastPrint
+        s += " · print \(pi >= 0 && pi < Lab.prints.count ? Lab.prints[pi].short : "?")"
+        s += "\nISO \(r?.iso ?? 0) · 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) s · light \(r?.kelvin ?? 0) K"
+        let lb = FilmRenderer.lastLab
+        s += String(format: " · colour x %.2f %.2f %.2f · frame %.3f · cam warm %.2f · lab %.2f/%.2f %+.1f stop", w.x, w.y, w.z, FilmRenderer.frameMean, FilmRenderer.camWarm, lb.x, lb.z, FilmRenderer.lastLabEv)
+        s += "\n" + CameraModel.lastDiag + " · " + df.string(from: Date())
+        return s
+    }
+
+    /// film | camera, same height, with the strip under them
+    static func compose(film: UIImage, original orig0: UIImage, info: String) -> UIImage? {
+        // (12 Dec, his first pair: the camera picture came out on its side) turned upright to match the film shot
+        var original = orig0
+        // (19:50, still on its side: the camera picture is made from a CIImage, so it has no cgImage; make one)
+        let cg0 = orig0.cgImage ?? orig0.ciImage.flatMap { CIContext().createCGImage($0, from: $0.extent) }
+        if (film.size.height > film.size.width) != (orig0.size.height > orig0.size.width), let cg = cg0 {
+            original = UIImage(cgImage: cg, scale: 1, orientation: .left).upright()
+        }
+        let h = min(film.size.height, 1600)
+        let fw = film.size.width * h / film.size.height, ow = original.size.width * h / original.size.height
+        let strip: CGFloat = 150, gap: CGFloat = 12
+        let size = CGSize(width: fw + gap + ow, height: h + strip)
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1; fmt.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
+            UIColor.black.setFill(); ctx.fill(CGRect(origin: .zero, size: size))
+            film.draw(in: CGRect(x: 0, y: 0, width: fw, height: h))
+            original.draw(in: CGRect(x: fw + gap, y: 0, width: ow, height: h))
+            let p = NSMutableParagraphStyle(); p.lineSpacing = 4
+            (info as NSString).draw(in: CGRect(x: 20, y: h + 14, width: size.width - 40, height: strip - 20),
+                                    withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: 26, weight: .regular),
+                                                     .foregroundColor: UIColor.white, .paragraphStyle: p])
+        }
+    }
+}
+
+extension UIImage {
+    /// drawn once the right way up, so its size and pixels agree
+    func upright() -> UIImage {
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: fmt).image { _ in draw(in: CGRect(origin: .zero, size: size)) }
+    }
 }

@@ -13,12 +13,24 @@ struct Film: Identifiable, Hashable {
     /// the film's own grain, from the web
     var grain: Float { Films.grain[id] ?? Films.grain[Films.pairB[id] ?? ""] ?? 0.45 }
     /// its little icon (Apple's SF Symbols), shown beside the name when the film is chosen (3 Dec, Pulkit's pick 1)
-    var icon: String { Films.icons[id] ?? Films.icons[Films.pairB[id] ?? ""] ?? "film" }
+    var icon: String { Films.useIcons[id] ?? Films.useIcons[Films.pairB[id] ?? ""] ?? Films.icons[id] ?? Films.icons[Films.pairB[id] ?? ""] ?? "film" }
 }
 
 enum Films {
     // (5 Dec) one family for every film: sky, light, weather and growing things, with cups for the coffee films. The odd
     // ones went (a carrot, a beach umbrella, a party popper, a desk lamp, a person in a circle, a lightning bolt that read as flash).
+    /// (12 Dec 14:13, Pulkit: "add icons like sun, moon etc to indicate when this stock should be used" — "Sure") each real
+    /// film's sign says when it is made for, as its box does (its speed, daylight or tungsten): sun, a bright day (slow
+    /// daylight films); cloud and sun, any daylight (400 speed daylight films); lamp, indoor lamps (tungsten films); moon,
+    /// night (the fastest films). Our own looks with no real film behind them keep their icons below.
+    static let useIcons: [String: String] = [
+        "EKTAR": "sun.max", "GOLD": "sun.max", "C200": "sun.max", "VELVIA": "sun.max", "K64": "sun.max", "V50D": "sun.max",
+        "100D": "sun.max", "PROVIA": "sun.max", "VERITA": "sun.max", "IWIDE": "sun.max",
+        "P400": "cloud.sun", "ZEST": "cloud.sun", "50D": "cloud.sun", "P160": "cloud.sun", "400H": "cloud.sun", "SAGE": "cloud.sun",
+        "C400D": "cloud.sun", "LPURPLE": "cloud.sun", "BW": "cloud.sun", "NOIRA": "cloud.sun",
+        "200T": "lightbulb", "500T": "lightbulb", "ETERNA": "lightbulb",
+        "NEON": "moon", "P800": "moon",
+    ]
     static let icons: [String: String] = [
         "GULAL": "sunset",
         "200T": "water.waves", "50D": "cloud", "V50D": "sun.max.fill", "100D": "snowflake", "250D": "sunset", "500T": "tree",
@@ -36,10 +48,20 @@ enum Films {
     /// neon the same (CineStill 800T), so each pair is one film now. "Except coffee, remove all": our own looks with no
     /// real film behind them are taken off. All of them stay in the code; a choice saved on one of them moves to the film
     /// beside it here. To bring one back, take it out of this list.
+    /// (12 Dec 18:20, Pulkit: "Portra and Velvia. Remove everything else except our own made stocks") the real films are
+    /// rebuilt one by one, each checked before it comes back; until then only Portra 400 and Velvia 50 (rebuilt) stay, with
+    /// our own: 1000island, latte, mocha, chai, matcha, espresso, cortado. Each entry points straight at a film that stays (one hop).
     static let replacedBy: [String: String] = [
-        "NOCTAR": "NEON",     // (9 Dec, Pulkit: "yes, name it 1000island. I want my same super 8") islands is its own film again
-        "CINDRA": "400H", "SOLANE": "GOLD", "LAGRA": "C200", "UMBRIN": "BW", "RUBRA": "EKTAR",
+        "NOCTAR": "200T",     // (9 Dec, Pulkit: "yes, name it 1000island. I want my same super 8") islands is its own film again
+        "CINDRA": "P400", "SOLANE": "CHAI", "LAGRA": "P400", "UMBRIN": "P400", "RUBRA": "CHAI",
         "ROSEL": "P400", "PEACH": "P400", "GULAL": "P400",
+        // (12 Dec 18:20) hidden until rebuilt
+        "500T_B": "500T", "200T_B": "200T", "NEON": "500T",      // (12 Dec 19:02, Pulkit: "yes") Vision3 500T and 250D back, rebuilt
+        "50D_B": "50D", "V50D": "50D", "VERITA": "50D", "ETERNA": "500T", "C400D": "50D",
+        "P160": "P400", "P800": "P400", "P400_B": "P400", "400H": "P400", "SAGE": "P400", "C200": "P400", "IWIDE": "P400",
+        "LPURPLE": "P400", "BW": "P400", "NOIRA": "P400",
+        "100D": "VELVIA", "PROVIA": "VELVIA", "K64": "VELVIA", "K64_B": "VELVIA",
+        "EKTAR_B": "EKTAR", "GOLD": "CHAI", "ZEST": "CHAI",   // (12 Dec 18:21, Pulkit: "latte stays") latte (EKTAR) kept, under our own name
     ]
     /// (9 Dec, Pulkit: "keep the original names, Portra 400 etc. we'll change the names if there's an issue in future") each
     /// real film shows the name of the film it is matched to; our own names stay in the code. Set false to show ours again.
@@ -55,11 +77,11 @@ enum Films {
     static let pairB: [String: String] = ["V50D": "V50D", "500T_B": "500T", "200T_B": "200T", "50D_B": "50D", "EKTAR_B": "EKTAR", "K64_B": "K64", "P400_B": "P400"]
     static let realName: [String: String] = [
         "200T": "1000island", "500T": "Vision3 500T", "V50D": "Vision3 50D", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
-        "VELVIA": "Velvia 50", "400H": "Pro 400H", "P400": "Portra 400", "GOLD": "Gold 200", "EKTAR": "Ektar 100",
+        "VELVIA": "Velvia 50", "400H": "Pro 400H", "P400": "Portra 400", "GOLD": "Gold 200",
         "BW": "HP5 Plus", "NOIRA": "Tri-X 400", "P160": "Pro 160NS", "C200": "C200", "VERITA": "Verita 200D",
         "IWIDE": "Instax Wide", "C400D": "CineStill 400D", "ETERNA": "Eterna 500", "LPURPLE": "LomoChrome Purple",
         "PROVIA": "Provia 100F", "ZEST": "UltraMax 400", "SAGE": "Superia 400", "NEON": "CineStill 800T", "P800": "Portra 800",
-        "500T_B": "Vision3 500T", "200T_B": "1000island", "50D_B": "Vision3 250D", "EKTAR_B": "Ektar 100", "K64_B": "Kodachrome 64", "P400_B": "Portra 400",   // (11 Dec) the A films left 8mm: no "B" needed
+        "500T_B": "Vision3 500T", "200T_B": "1000island", "50D_B": "Vision3 250D", "K64_B": "Kodachrome 64", "P400_B": "Portra 400",   // (11 Dec) the A films left 8mm: no "B" needed
     ]
     static let all: [Film] = everything.filter { replacedBy[$0.id] == nil }.map { f in
         var g = f
@@ -81,7 +103,7 @@ enum Films {
     /// (5 Dec, Pulkit: "the spectrum should be uniformly built") the 13 films of the grid, in the order the film row and the
     /// store show them: cool, green, warm, pink-red, each from soft to bold, then black and white. Swiping along the row
     /// goes through the colours in turn. Films outside the grid follow, in their old order.
-    static let gridOrder = ["400H", "200T", "500T", "NEON", "VELVIA", "K64", "GOLD", "CHAI", "EKTAR", "ESPRESSO", "BW"]   // (8 Dec) merged and removed films taken out; laurel and neon take the merged ones' places
+    static let gridOrder = ["P400", "VELVIA", "50D", "500T", "200T", "MATCHA", "CORTADO", "EKTAR", "MOCHA", "CHAI", "ESPRESSO"]   // (12 Dec 18:20) the films that stay   // (8 Dec) merged and removed films taken out; laurel and neon take the merged ones' places
     private static let ranks: [String: Int] = {
         var r: [String: Int] = [:]
         for (i, id) in gridOrder.enumerated() { r[id] = i }

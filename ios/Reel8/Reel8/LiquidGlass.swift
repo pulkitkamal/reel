@@ -236,6 +236,7 @@ struct LensOnly: View {
     /// (12 Dec, Pulkit: "the selected pill in the zoom slider should have glass") a lens with no glass pill under it (the zoom,
     /// now bare) is Apple's own Liquid Glass; one sitting on a glass pill stays drawn, as Apple asks not to lay glass on glass
     var real = false
+    @AppStorage("glassDark") private var dark = 0.3      // the quick-settings buttons' own tint setting
     var body: some View {
         // (4 Dec) always drawn: Apple asks not to lay glass on glass, and the lens always sits on a glass pill
         if real { live } else { DrawnGlass(shape: Capsule(), fill: R8.selectedPillColour, bright: true) }
@@ -245,8 +246,9 @@ struct LensOnly: View {
         // frosted and lightly darkened, so an orange name on it reads over any picture (clear glass took on the picture's colour)
         // (12 Dec 10:11, Pulkit: "liquid glass like we have on the quick setting on the zoom pill") the same glass and tint as the
         // quick-settings buttons (BarGlassMod), in place of the brown selected-pill tint
-        // (12 Dec 10:16, Pulkit: "zoom pill should be clear glass") Apple's clear glass, no tint
-        if #available(iOS 26.0, *) { Color.clear.glassEffect(.clear.interactive(), in: Capsule()).allowsHitTesting(false) }
+        // (12 Dec 10:16, Pulkit: "zoom pill should be clear glass") tried; (10:51) "zoom pill was better dark": back to the
+        // quick-settings buttons' dark glass
+        if #available(iOS 26.0, *) { Color.clear.glassEffect(.regular.tint(R8.backPillColour.opacity(dark)).interactive(), in: Capsule()).allowsHitTesting(false) }
         else { SelectedPill() }
         #else
         SelectedPill()
@@ -470,6 +472,27 @@ struct R8MorphGroup<C: View>: View {
 /// (7 Dec, the morph's first try left the side buttons as empty discs: glass drawn behind a control, inside a glass
 /// container, is lifted above the icon) a control that morphs carries its glass on itself, Apple's way, so the icon
 /// stays on top; every other control keeps the glass behind it as before.
+/// (12 Dec, Pulkit: the zoom pill "the same treatment" as the quick settings) the quick-settings buttons' glass, for a
+/// view that is not one of the morphing buttons: Apple's glass with the same dark tint (the glassDark setting)
+private struct QuickGlassMod<S: InsettableShape>: ViewModifier {
+    let shape: S
+    @AppStorage("glassDark") private var dark = 0.3
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), R8.realGlass {
+            content.glassEffect(Glass.regular.tint(R8.backPillColour.opacity(dark)).interactive(), in: shape)
+        } else {
+            content.barGlassPlain(shape)
+        }
+        #else
+        content.barGlassPlain(shape)
+        #endif
+    }
+}
+extension View {
+    func quickGlass<S: InsettableShape>(_ shape: S) -> some View { modifier(QuickGlassMod(shape: shape)) }
+}
+
 private struct BarGlassMod<S: InsettableShape>: ViewModifier {
     let shape: S
     @Environment(\.r8Morph) private var morph

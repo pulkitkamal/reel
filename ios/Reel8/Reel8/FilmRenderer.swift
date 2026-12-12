@@ -15,9 +15,13 @@ final class FilmRenderer {
     private var wantShape: (Int, Int)?
     /// 1:1, 4:3 or 16:9 (upright). Takes effect from the next frame.
     /// any size, for a photo brought in from the library (its own shape, not one of the camera's three)
+    /// the full viewfinder's height over its width, set by the camera screen: the shape a "Free" clip takes
+    static var freeRatio: CGFloat = 1.6
     func setShape(width: Int, height: Int) { lock.lock(); wantShape = (width, height); lock.unlock() }
     func setShape(_ shape: String) {
-        let h = shape == "1:1" ? 1152 : shape == "16:9" ? 2048 : shape == "1.66" ? 1912 : 1536      // (11 Dec) 1.66: Super 16
+        // (12 Dec 13:55, Pulkit: "free form shooting what we have now") Free: the clip takes the viewfinder's own shape
+        let free = Int((1152 * Self.freeRatio / 16).rounded()) * 16
+        let h = shape == "Free" ? free : shape == "1:1" ? 1152 : shape == "16:9" ? 2048 : shape == "1.66" ? 1912 : 1536      // (11 Dec) 1.66: Super 16
         lock.lock(); wantShape = (1152, h); lock.unlock()
     }
 
@@ -100,6 +104,9 @@ final class FilmRenderer {
     /// (11 Dec) lamp-balanced (tungsten) films: 3200 K. Daylight (5500 K) on them without the 85 filter, as camera colour:
     /// worked out from the two lights' colours (CIE daylight and a 3200 K lamp) in the camera's colours, green held
     static let tungsten: Set<String> = ["500T", "200T", "NEON"]
+    /// (12 Dec 19:02) the real films rebuilt and checked, which get the lab-scan steps (light kept in part, night brightening).
+    /// Our own films are not in it and look exactly as before.
+    static let labScanned: Set<String> = ["P400", "VELVIA", "50D", "500T"]
     static let daylightOnTungsten = SIMD3<Float>(0.576, 1, 2.215)
     /// (11 Dec, Pulkit: "calm the flash in the picture") the camera picture's average light, slow, and the darkening laid on
     /// the film while the phone's own exposure catches up after a light comes into view
@@ -410,9 +417,45 @@ final class FilmRenderer {
     // camGain: shutter time x boost for the newest picture. filmLog: the same, eased over 1.5 s, as the film's own exposure.
     private var hqFlip = false, hqN = 0, hqSize = 0
     private var haloClear = false                      // (12 Dec) the glow map has been cleared while unused
+    private weak var haloClearedTex: MTLTexture?       // which glow map was cleared (a new size makes a new one)
     static let haloSkip = true                         // (12 Dec, heat) false: always work the glow map out, as before
     static let haloCarry: Float = 0.2               // how much of the last frame's hot-light map is kept (the web keeps 0.5)
     private var aeReady = false
+    private var scanAim: Float = 0, scanLift: Float = 0      // (12 Dec) lab-scan brightness for dark scenes, in stops
+    /// (12 Dec 19:22, Pulkit: "yea") the lab scanner's colour balance for the rebuilt real films: the phone's video camera
+    /// leaves a bulb-lit room far warmer than its photo app (measured: our step changed it by only 1%, the room still came
+    /// out deep orange). A scanner looks at each frame and takes out most of the overall cast: judged from the near-grey
+    /// parts only, 15% of warm/cool and 50% of green (tube lights) kept, at most 0.85 stop. Dark night frames (a black sky
+    /// with lamps) are left as they are: real Portra night streets stay orange (68 measured, typical cast 0.40).
+    private var scanGain = SIMD3<Float>(1, 1, 1), scanGainAim = SIMD3<Float>(1, 1, 1)
+    static var lastScan = ""
+    static var sceneK: Double = 0     // (12 Dec) the light the camera measured, in kelvin (CameraModel)
+    /// (12 Dec 23:07, Pulkit: "yes" to the lab scanning once) a real lab sets the colour once for each frame it scans; a
+    /// cinema lab once for each shot. So the lab's colour is set when a photo is taken, or when a clip starts and kept for
+    /// the whole clip. The viewfinder is never moved by it (that was the sliding colour wash). Settings > Lab scan.
+    static var labScanOn: Bool { UserDefaults.standard.object(forKey: "labScan") as? Bool ?? true }
+    var labOK = false                                  // set by CameraModel.wbFollow: light on Auto, a real film on 16mm
+    private var clipLab: SIMD3<Float>? = nil
+    private var clipEv: Float? = nil
+    private var labEvFrame: Float = 0
+    static var lastLabEv: Float = 0
+    static var lastPrint = 0
+    static var lastLab = SIMD3<Float>(1, 1, 1)
+    /// the lab's colour for this frame: fitted on nine of his comparison pairs so each lands near real Portra (orange
+    /// 0.28): the total warmth given = 0.3 - 1.15 x the camera picture's own warmth (camWarm). Green/magenta untouched,
+    /// so tubes stay as Kodak's sheet says film sees them.
+    func labGains() -> SIMD3<Float> {
+        guard labOK, Self.labScanOn, !Self.camWarm.isNaN else { return SIMD3<Float>(1, 1, 1) }
+        let w = wbMul
+        let u = Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862
+        // (12 Dec 23:32, his crates under white LEDs went orange: the camera's picture was cool, -0.23, and the fit, made on
+        // pictures from 0.15 up, gave it +0.4 of warmth) a lab balances a cool frame toward neutral, never on to orange:
+        // the warmth given is held at most 0.15, where the fit's coolest pictures sat.
+        let d = Float(min(0.15, max(-1.2, 0.3 - 1.15 * Self.camWarm)) - u)
+        return SIMD3<Float>(expf(d * 0.507), 1, expf(-d * 0.862))
+    }
+    static var camWarm: Double = .nan     // (12 Dec 20:41) how warm the camera's own picture is (see the AE read)
+    static var frameMean: Double = 0.05  // (12 Dec) the frame's mean light, before the film
     private var lastCheck = 0.0
     /// the phone is hot: lighter work until it cools (see camFrame)
     private var easy = false
@@ -605,7 +648,17 @@ final class FilmRenderer {
             guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return false }
             enc.setRenderPipelineState(ingestPSO)
             var flip: Float = -1; enc.setVertexBytes(&flip, length: 4, index: 0)
-            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1); var wbm = wbMul
+            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1); if recNow { if clipLab == nil { clipLab = labGains() } } else { clipLab = nil }
+            let labMul = recNow ? (clipLab ?? SIMD3<Float>(1, 1, 1)) : (photoDue ? labGains() : SIMD3<Float>(1, 1, 1))   // (12 Dec) the lab, once: photo or clip
+            if photoDue || recNow { Self.lastLab = labMul }
+            // (12 Dec 23:15, Pulkit: "1", night exposure like real Portra) the lab's scanner also sets each frame's brightness
+            // once: a thin night negative is printed up. Fitted on five of his night pairs (real Portra night scans sit at a
+            // middle brightness of 0.13): lifted to a frame light of 0.075, at most 2.5 stops; daylight and lit rooms untouched.
+            let lift0: Float = (labOK && Self.labScanOn) ? Float(min(2.5, max(0, log2(0.075 / max(Self.frameMean, 1e-4))))) : 0
+            if recNow { if clipEv == nil { clipEv = lift0 } } else { clipEv = nil }
+            labEvFrame = recNow ? (clipEv ?? 0) : (photoDue ? lift0 : 0)
+            if photoDue || recNow { Self.lastLabEv = labEvFrame }
+            var wbm = wbMul * scanGain * labMul      // (12 Dec) the lab scanner's balance (see scanAim)
             if look.lab.no85, !Self.filmLightOn, Self.tungsten.contains(Films.pairB[film.id] ?? film.id) { wbm *= Self.daylightOnTungsten }   // (11 Dec, Pulkit: blown highlights on Lamp) only while the camera is not already held to a light: else it was done twice   // (11 Dec) no 85 filter
             enc.setFragmentBytes(&wbm, length: MemoryLayout<SIMD3<Float>>.stride, index: 2)
             var lift = liftNow; enc.setFragmentBytes(&lift, length: 4, index: 3)     // (12 Dec) the camera's darker picture brought back up (headroom)
@@ -753,6 +806,7 @@ final class FilmRenderer {
         let lutAlone = ContentView.lutsOn && previewRecipe == nil && !(UserDefaults.standard.string(forKey: "lutNow") ?? "").isEmpty
             && FileManager.default.fileExists(atPath: LutStore.file(UserDefaults.standard.string(forKey: "lutNow") ?? "").path) && table("plain") != nil
         if lutAlone { s.stock = "P400"; s.lab.print = 0; s.lab.cross = 0 }
+        Self.lastPrint = s.lab.print      // for the dev pair info strip
         var cb = firstCB
         let pw = fg.pw, ph = fg.ph, Pt = fg.Pt
         let fi = max(0, min(8, s.filter)), fa = WebData.filters[Int(fi)], fb = WebData.filters[min(8, Int(fi) + 1)], ft = fi - Float(Int(fi))
@@ -1024,7 +1078,10 @@ final class FilmRenderer {
             let HU1 = gpu.target("HU1", gpw, gph, true)
             blur(HA, HU1, [1 / Float(gpw), 0]); blur(HU1, HU2, [0, 1 / Float(gph)])
         } else {
-            if !haloClear { gpu.clear(HU2); haloClear = true }   // once: a new picture holds leftover memory, not zeros
+            // (12 Dec 15:31, Pulkit: "as soon as I press sharp, it goes black") cleared once was not enough: a new picture
+            // size (Sharp, a photo being developed) makes a new glow map, full of leftover memory, which turned the whole
+            // picture black. It is cleared again whenever the glow map is a new one.
+            if !haloClear || HU2.tex !== haloClearedTex { gpu.clear(HU2); haloClear = true; haloClearedTex = HU2.tex }
             hqN = 0                                               // the glow starts fresh when it is turned back on
             // the film's own eased exposure is also read by the 16mm light pass (dayNow): it keeps easing, exactly as in the block above
             if camGain > 0 && Self.realDay {
@@ -1038,7 +1095,7 @@ final class FilmRenderer {
         damage.roll(WebData.s8Dmg * s.dmgAmt); rollFilmFlare()
         let wv = WebData.s8Weave * s.weaveAmt; weaveStep()
         // aeStep: how bright the camera's picture is against what it has been lately (read back every third frame)
-        if !s.ae { dyn.ae = 0; dyn.aeY = 0; dyn.aeX = 0; dyn.aeRef = 0 } else {
+        if !s.ae { dyn.ae = 0; dyn.aeY = 0; dyn.aeX = 0; dyn.aeRef = 0; scanAim = 0; scanLift = 0; scanGainAim = SIMD3<Float>(1, 1, 1); scanGain = scanGainAim } else {
             if dyn.aeN % 3 == 0 {
                 // Read what the chip measured three frames ago, then measure this frame for next time. The web reads it back at
                 // once, but here waiting for the chip stalled every third frame (3 Dec lag); a sixth of a second later changes nothing
@@ -1053,6 +1110,33 @@ final class FilmRenderer {
                 let x = max(-2, min(2, log2(L / Double(dyn.aeRef))))
                 dyn.aeRef *= Float(pow(L / Double(dyn.aeRef), 1 - exp(-dt / 4)))
                 dyn.aeX = abs(x) < 0.15 ? 0 : Float(x)
+                // (12 Dec, Pulkit: "yeah" to lab-scan brightness) a lab scanning an underexposed negative brightens the frame:
+                // a dark scene (whole-frame light under 0.05) is lifted toward it, at most 2.5 stops. Daylight is untouched.
+                scanAim = Float(min(2.5, max(0, log2(0.05 / L))))
+                // (12 Dec 19:33) how bright the frame is, for the lab's balance (CameraModel.wbFollow): dark night frames keep
+                // their warmth. The balance itself is no longer read from the frame (it changed with what was in the picture).
+                var ym = 0.0
+                for i in stride(from: 0, to: 1024, by: 4) {
+                    ym += (pow(Double(px[i]) / 255, 2.2) * 0.2126 + pow(Double(px[i + 1]) / 255, 2.2) * 0.7152 + pow(Double(px[i + 2]) / 255, 2.2) * 0.0722)
+                }
+                Self.frameMean = ym / 256
+                // (12 Dec 20:41, his store shot went blue: the lab took out bulb warmth the camera had already taken out) how warm
+                // the camera's own picture is, along the warm-cool line, from its middle tones (lamps and black left out), with the
+                // colour step this picture already got taken back off. Eased over about two seconds and only moved by a clear
+                // change, so a lamp coming into the frame does not swing it.
+                var lr = 0.0, lb = 0.0, nW = 0.0
+                for i in stride(from: 0, to: 1024, by: 4) {
+                    let r = pow(Double(px[i]) / 255, 2.2), g = pow(Double(px[i + 1]) / 255, 2.2), b = pow(Double(px[i + 2]) / 255, 2.2)
+                    let y = r * 0.2126 + g * 0.7152 + b * 0.0722
+                    if y > 0.03 && y < 0.6 { lr += log((r + 1e-4) / (g + 1e-4)); lb += log((b + 1e-4) / (g + 1e-4)); nW += 1 }
+                }
+                if nW > 20 {
+                    let w = wbMul * scanGain
+                    let seen = (lr / nW) * 0.507 - (lb / nW) * 0.862 - (Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862)
+                    if Self.camWarm.isNaN { Self.camWarm = seen }
+                    else if abs(seen - Self.camWarm) > 0.06 { Self.camWarm += (seen - Self.camWarm) * (1 - exp(-dt / 2)) }
+                }
+                scanGainAim = SIMD3<Float>(1, 1, 1)
                 }
                 gpu.bind(0, PB.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v([0, 0]), "uThr": .f(0)])
                 gpu.draw(WebGPU.Target(tex: aeTex, w: 16, h: 16, half: false))
@@ -1060,6 +1144,8 @@ final class FilmRenderer {
             }
             dyn.aeN += 1
             let dt = Float(min(0.25, max(0.005, (now - dyn.aeF) / 1000))); dyn.aeF = now
+            scanLift += (scanAim - scanLift) * (1 - exp(-dt / 1.0))       // eased over about a second
+            scanGain += (scanGainAim - scanGain) * (1 - exp(-dt / 1.5))
             let x = dyn.aeX, y = dyn.aeY
             if x > 0 {
                 // (11 Dec, Pulkit: "point the camera to light > highlight rolls off" - it blew up first, then toned down)
@@ -1133,7 +1219,7 @@ final class FilmRenderer {
         U["uBlack"] = .v(st.black)
         U["uWhite"] = .v(st.white)
         U["uSeed"] = .f(seed)
-        U["uEv"] = .f(s.ev + (calmNow < 0 ? min(dyn.ae, calmNow) : dyn.ae) + Self.evBase)   // (11 Dec) the calm darkening and the slow exposure: the stronger, not both
+        U["uEv"] = .f(s.ev + (calmNow < 0 ? min(dyn.ae, calmNow) : dyn.ae) + Self.evBase + labEvFrame)   // (12 Dec 21:39) the lab's night brightening goes with the lab: off. His favourite evening Portra shots were taken before it, dark and moody   // (11 Dec) the calm darkening and the slow exposure: the stronger, not both
         U["uSat"] = .f(st.sat)
         U["uK"] = .f(st.k)
         U["uGain"] = .f(st.gain)

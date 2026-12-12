@@ -1476,6 +1476,8 @@ struct AppSettingsSheet: View {
     @AppStorage("gridKind") private var gridKind = 0
     @AppStorage("zebraOn") private var zebraOn = false
     @AppStorage("hdrPicture") private var hdrPicture = false
+    @AppStorage("trueFilmColour") private var trueFilmColour = true     // (12 Dec) every film held to its own light
+    @AppStorage("labScan") private var labScan = true     // (12 Dec, Pulkit: "yes") the lab sets the colour once per photo or clip
     @AppStorage("stressTest") private var stressTest = false
     @AppStorage("realismCheck") private var realismCheck = false
     @AppStorage("devSession") private var devSession = false
@@ -1582,6 +1584,14 @@ struct AppSettingsSheet: View {
                             row("Looks page", "The page with ready-made looks", $looksPageOn)
                                 .onChange(of: looksPageOn) { _, on in if !on && !camPageOn { camPageOn = true } }
                         }
+                        line
+                        // (12 Dec, Pulkit: "yes") the camera holds the light the film is made for, as real film does: overcast
+                        // comes out cool, tubes green, street lamps orange; off: the phone corrects every light to white
+                        row("True film colour", "Lights keep their real colour, as on film: tubes green, lamps orange", $trueFilmColour)
+                        line
+                        // (12 Dec, Pulkit: "yes") as a real lab scans each frame once: set when the photo is taken, or when a
+                        // clip starts and kept for the whole clip. Never while framing. Off: the raw negative's colour.
+                        row("Lab scan", "The lab sets each photo's colour once, as real labs do. Off: raw negative colour", $labScan)
                         line
                         row("New features (test)", "Album, graph, roll counter and screen flash", $qolOn)
                         line

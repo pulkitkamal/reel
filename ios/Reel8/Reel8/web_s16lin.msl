@@ -34,6 +34,25 @@ fragment fs_s16lin_out fs_s16lin(fs_s16lin_in in [[stage_in]], constant UB& u [[
     // (11 Dec, Pulkit: "keep improving the glow") the light stays as the camera gave it (pumping it up made the big white
     // blob); a lamp's light above white goes in the fourth channel instead, and only the film's warm halation is made from it
     float3 lin = pow(fast::max(c, float3(0.0)), float3(2.2));
-    out.oColor = float4(lin, u.uK * smoothstep(0.94, 1.0, mx) * dot(lin, float3(0.2126, 0.7152, 0.0722)));
+    // (12 Dec, Pulkit's photos of white baby clothes by a window, 8mm Portra 400: the cloth glowed orange, the hands went red,
+    // and orange lines traced the folds) a lamp was any spot with one colour near the top, so white cloth in a dim room was
+    // taken as a lamp, and the 0.94-1.0 step drew rings along the folds. On film only a real light halates: something the
+    // camera ran out of in all three colours, and small against what is around it (a bulb, a tube, a reflection), not a
+    // big white area (cloth, paper, a wall). So: all three colours at the top, and only where the ring around the spot is
+    // mostly below the top (8 points, 6% of the picture's width away).
+    float mn = fast::min(c.x, fast::min(c.y, c.z));
+    float hot = smoothstep(0.95, 1.0, mn);
+    float lampW = 0.0;
+    if (hot > 0.0 && u.uK > 0.0) {
+        float2 r = float2(0.06, 0.06 * float(uTex.get_width()) / float(fast::max(uTex.get_height(), 1u)));
+        float around = 0.0;
+        for (int k = 0; k < 8; k++) {
+            float a = float(k) * 0.785398163;
+            float3 q = uTex.sample(uTexSmplr, in.vUv + float2(cos(a), sin(a)) * r).xyz;
+            around += smoothstep(0.95, 1.0, fast::min(q.x, fast::min(q.y, q.z)));
+        }
+        lampW = hot * (1.0 - smoothstep(0.15, 0.45, around / 8.0));
+    }
+    out.oColor = float4(lin, u.uK * lampW * dot(lin, float3(0.2126, 0.7152, 0.0722)));
     return out;
 }

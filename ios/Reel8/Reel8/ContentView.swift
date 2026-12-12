@@ -168,6 +168,12 @@ struct ContentView: View {
     @State private var zoomStart: CGFloat?
     @State private var zoomGoal: CGFloat?                 // as the web app: the zoom glides toward this
     @State private var zoomDrag: (x: CGFloat, z: CGFloat, moved: Bool)?
+    /// (12 Dec 13:31, Pulkit: "tactile motion... slight movement pertaining to the slide of the finger") how far the pill
+    /// leans after the finger (points) and how much it stretches with the finger's speed; both spring back to 0 on release
+    @State private var zoomLean: CGFloat = 0
+    @State private var smoothToken = 0
+    private static var zoomClickAt = Date.distantPast      // not @State: a click must not rebuild the screen
+    @State private var zoomStretch: CGFloat = 0
     @State private var glideClock = GlideClock()           // not drawn, so no redraw each tick
     /// The zoom glide's clock (3 Dec): ticks with the screen only while the zoom is gliding, instead of a timer firing
     /// 60 times a second all the time.
@@ -249,14 +255,27 @@ struct ContentView: View {
     private var film: Film { Films.all[min(max(filmIndex, 0), Films.all.count - 1)] }
     private static let orange = R8.accent
     // (11 Dec, Pulkit: "do it") Super 16's own shape, 1.66 (its frame: 12.52 x 7.41 mm)
-    private static let shapes: [(String, CGFloat)] = [("1:1", 1), ("4:3", 4.0 / 3.0), ("1.66", 1.66), ("16:9", 16.0 / 9.0)]   // height over width, upright
+    private static let shapes: [(String, CGFloat)] = [("1:1", 1), ("4:3", 4.0 / 3.0), ("1.66", 1.66), ("16:9", 16.0 / 9.0), ("Free", 0)]   // (12 Dec 13:55) Free: the whole viewfinder, as before   // height over width, upright
     /// Where a picture of shape r (height over width) sits inside the camera screen, as parts of it, when all of it must show.
     private func fitRect(_ r: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect? {
         guard w > 0, h > 0, abs(r - h / w) > 0.01 else { return nil }
         if r < h / w { let fh = w * r / h; return CGRect(x: 0, y: (1 - fh) / 2, width: 1, height: fh) }
         let fw = (h / r) / w; return CGRect(x: (1 - fw) / 2, y: 0, width: fw, height: 1)
     }
-    private func ratio(_ s: String) -> CGFloat { Self.shapes.first { $0.0 == s }?.1 ?? 4.0 / 3.0 }
+    /// (12 Dec 13:55) the viewfinder in the chosen shape, as large as fits the room; Free (and a photo being developed) take the whole room
+    private func vfFit(_ bw: CGFloat, _ bh: CGFloat) -> CGSize {
+        let r: CGFloat = (shape == "Free" || developing) ? bh / max(bw, 1) : ratio(shape)
+        return CGSize(width: min(bw, bh / r), height: min(bh, bw * r))
+    }
+    /// the whole room's shape is what a Free clip takes
+    private func freeFrom(_ sz: CGSize) {
+        guard sz.width > 10 else { return }
+        let fr: CGFloat = sz.height / sz.width
+        guard abs(fr - FilmRenderer.freeRatio) > 0.01 else { return }
+        FilmRenderer.freeRatio = fr
+        if shape == "Free" { cam.setShape("Free") }
+    }
+    private func ratio(_ s: String) -> CGFloat { s == "Free" ? FilmRenderer.freeRatio : Self.shapes.first { $0.0 == s }?.1 ?? 4.0 / 3.0 }
 
     var body: some View {
         let _ = ScreenMeter.main += 1
@@ -325,7 +344,7 @@ struct ContentView: View {
         .overlay { if let shown = testShown { ZStack { Color.black.ignoresSafeArea(); Image(uiImage: shown).interpolation(.none).resizable().frame(width: CGFloat(shown.size.width * shown.scale) / UIScreen.main.scale, height: CGFloat(shown.size.height * shown.scale) / UIScreen.main.scale) } } }
         .onAppear {
             phoneTurn.start()
-            for k in 0..<30 { DispatchQueue.main.asyncAfter(deadline: .now() + 5 + Double(k) * 4) { runSelfTest() } }      // (10 Dec) only when launched from Xcode; (11 Dec) tried again for two minutes if the phone was locked or a photo open
+            for k in 0..<30 { DispatchQueue.main.asyncAfter(deadline: .now() + 5 + Double(k) * 4) { runSelfTest(); runFingerprint() } }      // (10 Dec) only when launched from Xcode; (11 Dec) tried again for two minutes if the phone was locked or a photo open
             // (7 Dec, quality of life) the zoom as it was left
             let z = UserDefaults.standard.double(forKey: "zoomLast")
             if z > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { let c = min(zoomMax, max(zoomMin, CGFloat(z))); zoom = c; cam.setZoom(c) } }
@@ -601,12 +620,15 @@ struct ContentView: View {
     static let rimGlass = false      // (12 Dec) unused: the rim was removed
     private var viewfinder: some View {
         GeometryReader { g in
-            let r = ratio(shape)
-            // One fixed viewfinder for every shape (3 Dec): 4:3's width (the full width) and 16:9's height (all the room there is).
-            // The picture fills it, so there are never bars; the clip itself keeps the chosen shape.
-            // (5 Dec, Pulkit) the picture fills the screen; the next camera's card shows only while sliding to it
-            let full = g.size.width, w = full, h = g.size.height
-            let _ = r
+            // (12 Dec 13:55, Pulkit: "view finder aspect ratio should change while shooting + free form shooting what we have
+            // now") the viewfinder takes the chosen shape, as large as fits the room (what you see is what the clip gets);
+            // "Free" is the whole room, as the viewfinder always was, and its clip takes that same shape
+            let boxW: CGFloat = g.size.width, boxH: CGFloat = g.size.height
+            let fit: CGSize = vfFit(boxW, boxH)
+            // (14:03, Pulkit: "setting pills are getting hidden in square") the buttons and settings keep the whole room, as
+            // before; only the picture itself takes the chosen shape, in the middle, with black around it
+            let w: CGFloat = boxW, h: CGFloat = boxH
+            let full: CGFloat = w
             ZStack {
                 Group {                                            // (6 Dec) the swipe goes to Pro on the right, Easy on the left
                     if Self.modeSwipe { ModeCard(pro: true) } else { CameraCard(camera: Cameras.next(after: camID, by: 1)) }
@@ -625,7 +647,8 @@ struct ContentView: View {
                                 if on && recording { return }             // (5 Dec, audit 3) a resting finger no longer films "without the effects" into the clip
                                 look.compare = on; Haptics.compare(); readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
                             onZoom: { s, end in
-                                if zoomStart == nil { zoomStart = zoom; zoomGoal = nil }
+                                if zoomStart == nil { zoomStart = zoom; zoomGoal = nil; smoothZoom(true) }
+                                if end { smoothZoom(false) }
                                 let was = zoom
                                 zoom = min(zoomMax, max(zoomMin, (zoomStart ?? 1) * s)); zoomHaptic(was, zoom); cam.setZoom(zoom)
                                 if end { withAnimation(.easeOut(duration: 0.25).delay(0.5)) { zoomStart = nil } }
@@ -640,7 +663,7 @@ struct ContentView: View {
                                     if open { tick() }
                                 } else { vibePull = dx }
                             })
-                    .frame(width: w, height: h)
+                    .modifier(PictureFit(size: fit, room: CGSize(width: w, height: h)))
                     // developing a photo: all of it shows, at its own shape, black around it
                     .onChange(of: "\(developing) \(Int(w)) \(Int(h)) \(developRatio)") { _, _ in
                         cam.renderer?.shotRect = developing ? fitRect(developRatio, w, h) : nil
@@ -733,8 +756,9 @@ struct ContentView: View {
                     .overlay(alignment: .bottom) {                       // (7 Dec, Pulkit's drawing) the ways to shoot, on frosted glass
                         if pagedOn {                                     // (7 Dec, Pulkit: "zoom in centre") the zoom lies flat in the middle of the foot
                             // (7 Dec, Pulkit: "looks hideous this wide. keep it how it was") back to 52 a stop
-                            zoomPills.frame(width: CGFloat(max(zoomShown.count, 2)) * 52 + 8)
-                                .offset(x: zoomNudge(CGFloat(max(zoomShown.count, 2)) * 52 + 8, w))
+                            let zf = zoomFit(CGFloat(max(cam.zoomStops.count, 2)) * 52 + 8, w)   // (13:45) the row's width no longer changes mid-slide
+                            zoomPills.frame(width: zf.w)
+                                .offset(x: zf.x)
                                 .animation(.spring(response: 0.4, dampingFraction: 0.85), value: zoomShown.count)
                                 .animation(.spring(response: 0.4, dampingFraction: 0.85), value: sideOpen)
                                 .padding(.bottom, 12).transition(.opacity)
@@ -756,7 +780,8 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (6 Dec, Pulkit: "the extended zoom looks very weird") in Easy the
                         if !Self.oneMode && Self.unified && Self.lookRing && !showMore && !developing && !showTweak {   // zoom is a small pill on the foot of the picture, as in Apple's Camera (6 Dec: B)
-                            zoomPills.frame(width: CGFloat(zoomShown.count) * 56 + 8).offset(x: zoomNudge(CGFloat(zoomShown.count) * 56 + 8, w)).padding(.bottom, 12).transition(.opacity)
+                            let zf = zoomFit(CGFloat(cam.zoomStops.count) * 56 + 8, w)
+                            zoomPills.frame(width: zf.w).offset(x: zf.x).padding(.bottom, 12).transition(.opacity)
                         }
                     }
                     .overlay(alignment: .bottomTrailing) { zoomStack }   // (7 Dec, Pulkit's sketch) the zoom back in the bottom right corner, the ways beside it  // (7 Dec, Pulkit: "move the zoom to right side", "all the way to 4x")
@@ -871,6 +896,8 @@ struct ContentView: View {
                 }
             }
             .frame(width: g.size.width, height: g.size.height)
+            .animation(.spring(response: 0.4, dampingFraction: 0.86), value: shape)
+            .onChange(of: g.size, initial: true) { _, sz in freeFrom(sz) }
         }
         .frame(maxHeight: .infinity)
     }
@@ -973,7 +1000,9 @@ struct ContentView: View {
     private var visibleFilms: [Int] {
         // (8 Dec, Pulkit: "remove the 10 filter capping, navigating and unlocking the filters is painful") every film is on
         // every camera's row: the camera's own films first, in its order, then all the rest in the grid's order
-        let own = Cameras.named(camID).films.map { Films.replacedBy[$0] ?? $0 }
+        // (12 Dec, Pulkit: "there are duplicates of portra") several hidden films now stand in for the same film: each once
+        var seenOwn = Set<String>()
+        let own = Cameras.named(camID).films.map { Films.replacedBy[$0] ?? $0 }.filter { seenOwn.insert($0).inserted }
         if !showsAllFilms {
             var v = own.compactMap { id in Films.all.firstIndex { $0.id == id } }
             if !v.contains(filmIndex) { v.append(filmIndex) }        // a film picked from "More films" stays on the row
@@ -1154,7 +1183,8 @@ struct ContentView: View {
             HStack(spacing: 5) {
                 Text(shape).font(Self.sideFont)
                     .contentTransition(.numericText())
-                if shapeWord { Text("shape").font(.subheadline.weight(.medium)).transition(.opacity) }
+                // (14:05, Pulkit: "Free Shape with diff fonts look weird") "shape" in the same type as the shape's own name
+                if shapeWord { Text("shape").font(Self.sideFont).transition(.opacity) }
             }
             .foregroundStyle(R8.text)
             .padding(.horizontal, shapeWord ? 14 : 0)
@@ -1538,6 +1568,11 @@ struct ContentView: View {
             print(sum)
             for turn in 0..<80 { await wait(4); let all = [sum] + out; print("\(turn % all.count + 1)/\(all.count) " + all[turn % all.count]) }
         }
+    }
+    /// (12 Dec 14:30) the film fingerprint measurement (FingerprintTest), once, when launched from Xcode
+    private func runFingerprint() {
+        guard FingerprintTest.on, !FingerprintTest.ran, ChartMeter.debugged, !recording, !developing, cam.renderer != nil else { return }
+        FingerprintTest.run(cam: cam) { }
     }
     private func runSelfTest() {
         guard ChartMeter.runOnLaunch, !selfTestRan, ChartMeter.debugged, UserDefaults.standard.object(forKey: "selfTest") as? Bool ?? true else { return }
@@ -2338,6 +2373,20 @@ struct ContentView: View {
     private var zoomMin: CGFloat { cam.zoomStops.first ?? 1 }
     private var zoomMax: CGFloat { cam.zoomStops.last ?? 4 }
     /// where a zoom sits on the row, counted in stops: 0 at the first stop, 1 at the second, and so on
+    /// how far the middle pill is from a number's edge, in stops (split out so the compiler can check the row in time)
+    private func zoomGap(_ i: Int, _ at: CGFloat, _ half: CGFloat, _ dial: CGFloat) -> CGFloat {
+        abs(CGFloat(i) - at) - (32 + half) / dial
+    }
+    /// numbers fade out near the ends of the row
+    private func zoomEdge(_ x: CGFloat, _ mid: CGFloat) -> Double {
+        let v: CGFloat = (mid - abs(x - mid) - 12) / 16
+        return Double(max(0, min(1, v)))
+    }
+    /// a number hides as the pill covers it; all numbers at 60% once zoom is at 4x
+    private func zoomInk(_ d: CGFloat, _ dial: CGFloat) -> Double {
+        let v: CGFloat = max(0, min(1, d / (16 / dial)))     // a soft 16 pt fade, clear of the pill's edge, so no cut-off bits show
+        return Double(v) * (zoom >= 3.95 ? 0.6 : 1)
+    }
     private func zoomPlace(_ z: CGFloat) -> CGFloat {
         let st = cam.zoomStops
         guard st.count > 1 else { return 0 }
@@ -2420,7 +2469,7 @@ struct ContentView: View {
             }
             .foregroundStyle(R8.text)
             // (12 Dec 09:20, Pulkit: "can the more pill be extended till the edges of the other pill?") as wide as the two columns
-            // again; the zoom row steps right when it would come too close (zoomNudge)
+            // again; the zoom row keeps clear of it (zoomFit)
             .frame(width: Self.sideWide, height: R8.round)       // was 80 (10 Dec, his screenshot: "(more) clashes with the pill") at the two columns' width it touched the zoom pill; 80 leaves the same air as between the other buttons
             .barGlass(Capsule())
             .contentShape(Capsule())
@@ -2555,64 +2604,108 @@ struct ContentView: View {
             let pw: CGFloat = 52
             let first = 4 + pw / 2, last = g.size.width - 4 - pw / 2, slot = (last - first) / CGFloat(max(1, stops.count - 1))
             let at = zoomPlace(zoom)
-            let px = first + slot * at
             let label = zoomName(zoom)
             // a number hides only once the pill reaches it (pill half 26, plus 4), in stops: at 0.6x the 1x stays
             // (7 Dec, Pulkit's screenshot: "0.5×" sat half under the pill at 0.8×) a number hides once the pill reaches
             // its own edge: half the pill plus half that number's width, in stops
             let halfW: (CGFloat) -> CGFloat = { z in CGFloat(zoomName(z).count) * 4.6 }
-            let fadeOver = 6 / max(slot, 1)
             let zPress: CGFloat = zoomDrag?.moved == true ? 1 : 0
+            // (12 Dec 13:15, Pulkit: "we only show the other numbers when the pill is scrubbing, we can move it left or right
+            // and it snaps back") at rest only the pill shows, in the middle of the row; a finger sliding on it brings the
+            // numbers out and the pill rides to the zoom it is on; let go and the numbers fade and the pill springs back to
+            // the middle (the zoom stays where it was left). A tap steps to the next stop, as Apple's Camera does.
+            let open = zoomDrag?.moved == true
+            // (12 Dec 13:23, Pulkit: "when I touch the zoom pill at 1.3 to zoom in, it drifts... I'd like a simplified approach")
+            // the pill used to jump from the middle to its place on the row as the finger landed, and the numbers re-spaced
+            // under it. Now the pill never moves: it stays in the middle and the numbers slide under it like a dial, a fixed
+            // 50 points per stop, as on Apple's Camera. Slide left to zoom in, right to zoom out.
+            let mid = g.size.width / 2, dial: CGFloat = 64   // (13:34, his recording: the numbers crowded the pill and blinked in and out) wider apart
+            let shownPx = mid
             ZStack(alignment: .topLeading) {
-                LensBody(press: zPress, real: true).frame(width: pw, height: 36)
-                    .position(x: px, y: g.size.height / 2).allowsHitTesting(false)
+                // (12 Dec 11:07, Pulkit: "why is the text on the quick settings visible but not on zoom? build the same treatment")
+                // the glass was a separate shape laid under the label, so the label was not part of the glass. The label now
+                // carries the glass itself, exactly as the quick-settings buttons do (barGlass on the button's own content)
                 ZStack(alignment: .topLeading) {
                 ForEach(Array(stops.enumerated()), id: \.offset) { i, n in
-                    let d: CGFloat = abs(CGFloat(i) - at) - (26 + halfW(n)) / max(slot, 1)     // how far the pill is from this number's edge, in stops
-                    let near: CGFloat = max(0, 1 - abs(d) / 0.6)
+                    let d: CGFloat = zoomGap(i, at, halfW(n), dial)
+                    let nx: CGFloat = mid + (CGFloat(i) - at) * dial
+                    let edge: Double = zoomEdge(nx, mid)
                     Text(zoomName(n)).font(R8.body).kerning(R8.bodyKern).monospacedDigit().lineLimit(1).fixedSize()   // never cut to "0…"
                         .shadow(color: .black.opacity(0.55), radius: 3)     // (12 Dec 09:20) the dark edge, on the numbers only
                         // (6 Dec, Pulkit's "0.55x") hidden as soon as the pill starts to cover it, back once it is clear
                         // (12 Dec 10:11, Pulkit: "if the zoom is set at 4x, the other numbers should fade out by 40%")
-                        .foregroundStyle(R8.text.opacity(Double(max(0, min(1, d / fadeOver))) * (zoom >= 3.95 ? 0.6 : 1)))
-                        .scaleEffect(1 + 0.12 * near)       // lifts a little as the lens comes near
-                        .offset(y: -2 * near)
-                        .position(x: first + slot * CGFloat(i), y: g.size.height / 2)
+                        .foregroundStyle(R8.text.opacity(zoomInk(d, dial)))
+                        .opacity(open ? edge : 0)
+                        // (13:34) no lift or grow near the pill any more: that was the up-and-down drift; the numbers stay on one line
+                        .position(x: nx, y: g.size.height / 2)
                         .accessibilityElement().accessibilityLabel("Zoom \(zoomName(n))").accessibilityAddTraits(.isButton)
                         .accessibilityAction { zoomGoal = n }
                 }
-                Text(label).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.accent)
-                    .frame(width: pw, height: 36)
-                    .position(x: px, y: g.size.height / 2)
-                    .allowsHitTesting(false)
                 }
                 .frame(width: g.size.width, height: g.size.height)
-                .r8Lens(centre: CGPoint(x: px, y: g.size.height / 2), half: CGSize(width: pw / 2, height: 18), press: zPress)
+                .r8Lens(centre: CGPoint(x: shownPx, y: g.size.height / 2), half: CGSize(width: pw / 2, height: R8.round / 2), press: zPress)
+                // (12 Dec 11:10, Pulkit: "the pill treatment is not right") the pill sat inside the lens effect, which draws its
+                // content as a flat picture: Apple's glass cannot be drawn that way, so it came out as a flat grey disc with a
+                // ring. The pill now sits on top of the lens, with the very same glass the quick-settings buttons use
+                // (12 Dec 12:19, Pulkit: "zoom pill light like the others with the highlighted text white (condensed font?)")
+                // the quick-settings buttons' own type (sideFont: condensed, semibold) in white, and their glass drawn inside a
+                // glass container as they are (the container is what lightens their glass)
+                // (12:44, "light pill like the quick setting") the quick-settings buttons do not use Apple's glass but the app's
+                // own (barGlass, as R8.morphOn is off): the same call here, now that the pill sits outside the lens effect
+                Text(label).font(R8.body).kerning(R8.bodyKern).monospacedDigit().foregroundStyle(R8.text)   // (12:23, Pulkit: "keep it the other font")
+                    .frame(width: pw * (1 + zoomStretch), height: R8.round * (1 - 0.35 * zoomStretch))      // (12:46, Pulkit: "match the height as well") as tall as the quick-settings buttons
+                    .barGlass(Capsule())
+                .scaleEffect(1 + 0.1 * zPress)
+                .position(x: shownPx + zoomLean, y: g.size.height / 2)
+                .allowsHitTesting(false)
             }
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: zPress)
+            .animation(.spring(response: 0.38, dampingFraction: 0.82), value: open)
             .frame(width: g.size.width, height: g.size.height)
             .contentShape(Capsule())
-            .gesture(DragGesture(minimumDistance: 0)
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                // (13:45, Pulkit: "when i slide, the number shows .5 > .6 > .5 > .6 > .7") the row changed width as the 4x stop
+                // came in, so the finger's place measured inside the row jumped back and forth. The finger is now measured
+                // on the screen itself, and the row keeps one width
                 .onChanged { v in
                     if zoomDrag == nil { zoomDrag = (v.startLocation.x, zoomGoal ?? zoom, false) }
                     guard var d = zoomDrag else { return }
-                    let dx = v.location.x - d.x
-                    if !d.moved && abs(dx) < 6 { return }
+                    let dx = v.location.x - d.x                 // since the last step (d.x is where the finger was then)
+                    if !d.moved && abs(v.translation.width) < 6 { return }
+                    if !d.moved { smoothZoom(true) }
                     d.moved = true; zoomDrag = d
                     zoomGoal = nil
-                    let was = zoom, shownBefore = stops.count
+                    let was = zoom
                     // past the last stop shown, the finger keeps going: that is what brings the long lens in
-                    zoom = min(zoomMax, zoomAt(zoomPlace(d.z) + dx / slot))        // follows the finger: one stop's width is one stop
+                    // (13:48, Pulkit: "zoom can be slower if the fingers move slower and faster if they move faster") a slow finger
+                    // moves the zoom at under half the rate (fine framing), a quick flick at about 1.6 times; in between it eases
+                    let fv = abs(v.velocity.width), e = max(0, min(1, (fv - 80) / 1100))
+                    let gain = 0.45 + 1.15 * e * e * (3 - 2 * e)
+                    zoom = min(zoomMax, max(zoomMin, zoomAt(zoomPlace(d.z) - dx / dial * gain)))
+                    d.x = v.location.x; d.z = zoom; zoomDrag = d
+                    // the pill leans after the finger with give (a third of the slide, at most 10 points) and stretches a
+                    // little with speed (up to 18% wider, a touch flatter), like a drop of glass being pulled
+                    let lean = v.translation.width / 3
+                    let speed = min(1, abs(v.velocity.width) / 1400)
+                    withAnimation(.interactiveSpring(response: 0.22, dampingFraction: 0.7)) {
+                        zoomLean = 10 * tanh(lean / 10)
+                        zoomStretch = 0.18 * speed
+                    }
                     zoomHaptic(was, zoom)
                     cam.setZoom(zoom)
-                    if zoomShown.count != shownBefore { zoomDrag = (v.location.x, zoom, true) }   // the row re-spaced: carry on from here
                 }
                 .onEnded { v in
                     if let d = zoomDrag, !d.moved {
-                        let i = max(0, min(stops.count - 1, Int(((v.location.x - first) / slot).rounded())))
-                        zoomGoal = stops[i]; tick()
+                        // (12 Dec 13:15) the numbers are hidden at rest, so a tap cannot aim at one: it steps to the next
+                        // stop (0.5x, 1x, 2x, then back to the first), as Apple's Camera does
+                        let near = stops.indices.min { abs(stops[$0] - zoom) < abs(stops[$1] - zoom) } ?? 0
+                        zoomGoal = stops[(near + 1) % max(1, stops.count)]; tick()
+                        _ = v
                     }
                     zoomDrag = nil
+                    smoothZoom(false)
+                    // let go: the pill springs back to the middle with a small wobble
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { zoomLean = 0; zoomStretch = 0 }
                 })
         }
         .frame(height: 44)
@@ -2620,13 +2713,31 @@ struct ContentView: View {
         // (12 Dec 09:20, Pulkit: "remove drop shadow from the zoom pill") the dark edge is now on the numbers only, not the pill
     }
     /// (12 Dec 09:20) how far the centred zoom row steps right so it keeps 8 points clear of the wide More pill
-    private func zoomNudge(_ rowW: CGFloat, _ picW: CGFloat) -> CGFloat {
-        guard sideOpen && !recording && !showMore && !developing else { return 0 }
-        return max(0, 12 + Self.sideWide + 8 - (picW - rowW) / 2)
+    /// (12 Dec 10:51, Pulkit's screenshot: the 4x pill ran into the video button) while the quick settings are open, the zoom
+    /// row keeps 8 points clear of the wide More pill on the left AND of the photo/video button on the right: it sits in the
+    /// middle of the room between them, and its stops draw a little closer together when four of them would not fit
+    private func zoomFit(_ rowW: CGFloat, _ picW: CGFloat) -> (w: CGFloat, x: CGFloat) {
+        guard sideOpen && !recording && !showMore && !developing else { return (rowW, 0) }
+        let left = 12 + Self.sideWide + 8, right = picW - 12 - 48 - 8        // the photo/video button: 48 wide with its ring
+        let room = max(120, right - left), w = min(rowW, room)
+        return (w, (left + right) / 2 - picW / 2)
+    }
+    /// (12 Dec 13:38, Pulkit: "1") the viewfinder runs smooth (60 a second) while a finger zooms, the film's speed again
+    /// half a second after letting go (so a quick second touch does not switch it back and forth)
+    private func smoothZoom(_ on: Bool) {
+        smoothToken += 1
+        if on { if !recording { cam.smoothView(true) }; return }
+        let t = smoothToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if t == smoothToken { cam.smoothView(false) } }
     }
     private func zoomHaptic(_ a: CGFloat, _ b: CGFloat) {
         for x in cam.zoomStops {
             if (a < x && b >= x) || (a > x && b <= x) { Haptics.notch(); return }
+        }
+        // (13:48, Pulkit: "also haptics please") a light click at every tenth (0.6x, 0.7x ...), as the numbers roll past,
+        // a firmer one at each stop (above); never more than one click every 25 ms so a fast flick stays crisp
+        if Int((a * 10).rounded(.down)) != Int((b * 10).rounded(.down)), Date().timeIntervalSince(Self.zoomClickAt) > 0.025 {
+            Self.zoomClickAt = Date(); Haptics.tick()
         }
     }
 
@@ -3732,7 +3843,8 @@ struct ContentView: View {
                     .foregroundStyle(on ? R8.accent : R8.text)
                     .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
                     .frame(width: 36, height: 36)
-                    .background { if on { LensOnly() } }
+                    // (12 Dec 13:21, Pulkit: "let go of the dark pill in the camera medium" — yes) the chosen way is its orange
+                    // sign on the column's light glass, as a quick setting that is on; no dark disc, open or folded
                     .contentShape(Rectangle())
                     .onTapGesture {
                         guard !recording, !bursting else { say("Stop recording to change how you shoot."); return }
@@ -5102,6 +5214,10 @@ struct ContentView: View {
                         if sflash { screenFlashOn = false; UIScreen.main.brightness = wasBright }
                         guard let img else { say("Could not take the photo."); return }
                         shots.addPhoto(img, film: name, original: orig)
+                        // (12 Dec) development: the film shot and the camera's own picture side by side, with the settings
+                        if DevPair.on, let orig, let pair = DevPair.compose(film: img, original: orig, info: DevPair.info(film: film, cam: cam, renderer: cam.renderer)) {
+                            Recorder.saveToPhotos(image: pair) { _ in }
+                        }
                     }
                 }
             }
@@ -5698,4 +5814,16 @@ struct StackBreak<Content: View>: View {
     let make: () -> Content
     init(@ViewBuilder _ make: @escaping () -> Content) { self.make = make }
     var body: some View { make() }
+}
+
+/// (12 Dec 14:03) the picture in the chosen shape, in the middle of the whole viewfinder room, black around it
+struct PictureFit: ViewModifier {
+    let size: CGSize, room: CGSize
+    func body(content: Content) -> some View {
+        content
+            .frame(width: size.width, height: size.height)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .frame(width: room.width, height: room.height)
+            .background(Color.black)
+    }
 }
