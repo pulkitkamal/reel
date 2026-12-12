@@ -72,7 +72,7 @@ struct ContentView: View {
     @AppStorage("whiteBalance") private var whiteBalance = 0     // 0 the phone decides, 1 sun, 2 cloud, 3 lamp
     @State private var shapeWord = false                        // "shape" beside the picture's shape, the same way
     @State private var fpsWord = false                          // "fps" beside the speed, for two seconds after a tap
-    @State private var quickBump = [0, 0, 0, 0, 0, 0, 0]           // each quick control hops when it is tapped
+    @State private var quickBump = [0, 0, 0, 0, 0, 0, 0, 0]           // each quick control hops when it is tapped
     // (8 Dec, QoL round, Pulkit: "build 2": all behind one switch, Settings > "New features (test)")
     @AppStorage("qolOn") private var qolOn = true
     @AppStorage("steady") private var steady = false
@@ -2138,6 +2138,17 @@ struct ContentView: View {
         }
         .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
     }
+    /// (12 Dec, Pulkit: "film frames option should be there on the quick setting") the soft black frame round the picture,
+    /// as on scanned film: the same switch as in the sliders' Wear section, its sign the same as there
+    private var frameButton: some View {
+        quick(7, label: "Film frame", value: look.lab.border ? "On" : "Off") {
+            look.lab.border.toggle()
+            say(look.lab.border ? "Film frame on" : "Film frame off")
+        } content: {
+            Image(systemName: "rectangle.inset.filled").font(R8.iconFont).foregroundStyle(look.lab.border ? R8.accent : R8.text)
+        }
+        .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+    }
     private var screenLockButton: some View {
         quick(6, label: "Lock the screen", value: "Off") {
             screenLocked = true; lockHint = true
@@ -2150,7 +2161,7 @@ struct ContentView: View {
         VStack(alignment: .trailing, spacing: 8) {
             if !recording { fpsButton; lightButton }
             aeLockButton
-            if !recording { timerButton }
+            if !recording { timerButton; frameButton }
             if qolOn { qolButtons }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.75), value: recording)
@@ -2367,6 +2378,7 @@ struct ContentView: View {
                             VStack(spacing: 8) { aeLockButton; timerButton; if qolOn { steadyButton } }
                             torchColumn(rows: qolOn ? 3 : 2)
                         }
+                        frameButton                     // (12 Dec, Pulkit) the film frame, in the left column under the others
                         if Self.lookRing { shapeButton.morph("shape", sideNS) }
                     }
                     // (10 Dec, Pulkit: "there's no animation") the buttons grow out of the corner the folded button sits in and
