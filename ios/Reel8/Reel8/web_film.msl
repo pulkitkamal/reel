@@ -191,14 +191,18 @@ float3 labFx(float3 g, float4 A, float4 B)
         cp = mix(float3(y), cp, float3(1.18));
         g = mix(g, cp, float3(c));
     }
-    // bleach bypass: silver left in the print, a black-and-white layer on top of the colour
+    // bleach bypass (13 Dec, Pulkit: "replace"): silver left in the print, as a cinema lab's ENR / silver retention does.
+    // The silver is neutral and builds where the print's dyes are dense, so each colour's density gets the same extra
+    // density, 0.9 x the mean of the three at full strength: shadows go denser and quieter, the brightest parts barely
+    // change. Worked in the print's own density (light = 10^-density), not as a blend. Was a black-and-white overlay.
     float b = A.w;
     if (b > 0.001) {
-        float y = dot(clamp(g, float3(0.0), float3(1.0)), Y);
-        float3 bw = sCurve(float3(y), float3(1.55), 0.45);
-        float3 o = select(1.0 - 2.0 * (1.0 - g) * (1.0 - bw), 2.0 * g * bw, bw < float3(0.5));
-        o = mix(float3(dot(o, Y)), o, float3(0.55));
-        g = mix(g, o, float3(b));
+        float3 s = clamp(g, float3(0.0), float3(1.0));
+        float3 l = mix(s / 12.92, pow((s + 0.055) / 1.055, float3(2.4)), step(float3(0.04045), s));
+        float3 D = -log10(max(l, float3(1e-4)));
+        float Ds = 0.9 * b * (D.x + D.y + D.z) / 3.0;
+        float3 o = pow(float3(10.0), -(D + float3(Ds)));
+        g = mix(o * 12.92, 1.055 * pow(o, float3(1.0 / 2.4)) - 0.055, step(float3(0.0031308), o));
     }
     // colour punch: how hard the film's colour layers hold each other back. More: purer, deeper colour; less: calmer
     float u = B.x;

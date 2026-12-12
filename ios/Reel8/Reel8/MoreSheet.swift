@@ -179,7 +179,7 @@ struct MoreSheet: View {
                     let st = Double(v) * 2
                     return abs(st) < 0.05 ? "None" : String(format: st > 0 ? "Push %.1f stop" : "Pull %.1f stop", abs(st)) + (abs(st) > 1.05 ? "s" : "")
                }, paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
-               Effect(name: "Bleach bypass", key: \.lab.bypass, lo: 0, hint: "Silvery, less colour", paint: [[1, 0.56, 0.02], [0.78, 0.80, 0.82]]),
+               Effect(name: "Bleach bypass", key: \.lab.bypass, lo: 0, hint: "Silver left in: deeper blacks, quieter colour", paint: [[1, 0.56, 0.02], [0.78, 0.80, 0.82]]),
                Effect(name: "Cross process", key: \.lab.cross, lo: 0, hint: "Shifted colours", paint: [[0.25, 0.76, 0.35], [0.85, 0.83, 0.80], [0.88, 0.25, 0.78]])],
     ]
 
