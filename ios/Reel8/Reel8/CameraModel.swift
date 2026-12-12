@@ -520,6 +520,7 @@ final class CameraModel: NSObject, ObservableObject,
     func warmUpRecording(fps: Int) {
         guard !warmed, !warming, !recorder.isRecording, renderer != nil else { return }
         warming = true; warmed = true
+        HitchWatch.shared.tag = "warm-up clip"
         startRecording(fps: fps) { [weak self] ok in
             guard let self else { return }
             guard ok else { self.warming = false; return }

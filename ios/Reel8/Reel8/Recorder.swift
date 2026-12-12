@@ -26,7 +26,10 @@ final class Recorder {
     private var _rec = false
     private var soundCfg = (whirr: false, fps: 18)
     private var stripe: SoundStripe?            // the camera whirr on the clip's sound (made from the first buffer's rate)
-    var isRecording: Bool { lock.lock(); defer { lock.unlock() }; return _rec }
+    /// (12 Dec, freeze hunt) read without waiting: the film drawing asks this several times a frame, and it used to wait
+    /// behind a picture being handed to the encoder (slow on the first clip), which stopped the picture
+    var isRecording: Bool { _rec }
+    private let appendGate = NSLock()
     // (5 Dec, audit 2) a full phone used to lose the whole clip without a word. Now the recorder says when space is nearly
     // gone, while the clip can still be finished and kept, and says so if the movie file fails anyway.
     var onLowSpace: (() -> Void)?
@@ -142,9 +145,17 @@ final class Recorder {
         if !started { w.startSession(atSourceTime: t); started = true; firstT = t }
         nIn += 1
         if lastT.isValid, t <= lastT { nOrder += 1; return }         // never a picture at or before the one already written
-        if v.isReadyForMoreMediaData, ad.append(pb, withPresentationTime: t) {
+        // (12 Dec, freeze hunt) the hand-over to the encoder happens with the lock let go, so the sound and the film drawing
+        // are not kept waiting while the encoder starts up on the first clip
+        lock.unlock()
+        appendGate.lock()                                   // finish() waits for a hand-over in progress before closing the input
+        let ok = _rec && v.isReadyForMoreMediaData && ad.append(pb, withPresentationTime: t)   // _rec again: a stop may have come meanwhile
+        appendGate.unlock()
+        lock.lock()
+        if ok {
             if lastT.isValid { maxGap = max(maxGap, CMTimeGetSeconds(t - lastT)) }
-            lastT = t; nOK += 1
+            if !lastT.isValid || t > lastT { lastT = t }
+            nOK += 1
         } else { nBusy += 1 }
     }
 
@@ -193,7 +204,7 @@ final class Recorder {
         let hadFrames = started && long >= 0.3
         Self.lastStats = String(format: "in %d written %d busy-dropped %d order-dropped %d over %.1f s = %.1f/s, longest gap %.0f ms", nIn, nOK, nBusy, nOrder, long, long > 0 ? Double(max(0, nOK - 1)) / long : 0, maxGap * 1000)
         tooShort = !hadFrames
-        vIn?.markAsFinished(); aIn?.markAsFinished()
+        appendGate.lock(); vIn?.markAsFinished(); aIn?.markAsFinished(); appendGate.unlock()
         writer = nil; vIn = nil; aIn = nil; adaptor = nil
         lock.unlock()
         guard hadFrames else { w.cancelWriting(); try? FileManager.default.removeItem(at: u); done(nil); return }

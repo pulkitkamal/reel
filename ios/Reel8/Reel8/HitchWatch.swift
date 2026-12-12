@@ -24,8 +24,17 @@ final class HitchWatch: NSObject {
     /// (12 Dec, lag: Engineering) off in normal builds: it ran a 120-per-second clock on the main thread all the time and
     /// held the screen at its highest refresh rate. Turn on only to hunt a stutter.
     static let on = true       // (12 Dec) on for the shutter-freeze hunt; off again after
+    /// (12 Dec, Pulkit: "screen stutters when the app opens fresh") every stall in the first 10 s after opening, with when it
+    /// came and what was happening, printed together at 10 s
+    private var openedAt: CFTimeInterval = 0
+    private var openLines: [String] = []
     func start() {
         guard Self.on, link == nil else { return }
+        openedAt = CACurrentMediaTime()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [self] in
+            print("OPENING SUMMARY ---- stalls in the first 10 s: \(openLines.count)")
+            for l in openLines { print(l) }
+        }
         let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
         l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)   // else a resting screen slows down and every frame looks late
         l.add(to: .main, forMode: .common)
@@ -36,6 +45,7 @@ final class HitchWatch: NSObject {
         if last > 0 {
             let gap = (now - last) * 1000
             if now < watchUntil { worstScreen = max(worstScreen, gap) }
+            if gap > 50, now - openedAt < 10 { openLines.append(String(format: "OPENING at %.1f s: screen stopped %.0f ms  last: %@", now - openedAt, gap, now - tagAt < 0.6 ? tag : "-")) }
             if gap > 25 {
                 let recent = now - tagAt < 0.5 ? tag : "-"
                 print(String(format: "[hitch] %.0f ms  last: %@", gap, recent))

@@ -429,8 +429,8 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if !recording && !testing { cam.warmUpRecording(fps: fps) } }   // (12 Dec) the first clip's set-up, paid ahead
+            print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); HitchWatch.shared.tag = "opening: camera start"; cam.start()
+            // (12 Dec) a hidden warm-up clip 3 s after opening was tried: it made the screen choppy for 3 s on opening. Off.
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
             cam.onInterrupted = {                                         // (8 Dec, QoL) a call or another app took the camera: keep the clip so far
                 guard recording else { return }
