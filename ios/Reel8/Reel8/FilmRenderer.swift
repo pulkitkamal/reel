@@ -432,8 +432,16 @@ final class FilmRenderer {
     static let headroomOn = false
     static let headroomStops: Float = 0.5     // (12 Dec 03:00 sweep: 0.5 gives the same gain as 0.8-1.3, less noise)
     private var liftNow: Float = 0
+    private var lastIn: CFTimeInterval = 0
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil, lift: Float = 0) {
         liftNow = hlg ? 0 : lift
+        // (12 Dec, shutter-freeze hunt) a camera picture that comes late: the picture on screen stops while the rest moves on
+        if HitchWatch.on {
+            let now = CACurrentMediaTime()
+            if lastIn > 0 { HitchWatch.worstPicture = max(HitchWatch.worstPicture, (now - lastIn) * 1000) }
+            if lastIn > 0, now - lastIn > 0.12 { print(String(format: "[picture] %.0f ms without a camera picture  last: %@", (now - lastIn) * 1000, HitchWatch.shared.tag)) }
+            lastIn = now
+        }
         let now = CACurrentMediaTime() * 1000
         defer { perfCpu += CACurrentMediaTime() * 1000 - now }
         if let g = gain, g > 0 { camGain = g } else { camGain = 0 }      // a photo being developed has no exposure of its own

@@ -5,13 +5,25 @@ import UIKit
 /// Nothing shows in the app. Remove it once the cause is found.
 final class HitchWatch: NSObject {
     static let shared = HitchWatch()
-    var tag = "" { didSet { tagAt = CACurrentMediaTime() } }
+    var tag = "" { didSet { tagAt = CACurrentMediaTime(); if tag.hasPrefix("shutter") { startWatch(tag) } } }
+    /// (12 Dec, shutter-freeze hunt) after each shutter press: the longest screen freeze and the longest stop of the picture
+    /// in the next 2 s, kept as one line; all the lines are printed together each time, so the latest print has them all
+    static var shutterLines: [String] = []
+    private var watchName = "", watchUntil: CFTimeInterval = 0, worstScreen = 0.0
+    static var worstPicture = 0.0
+    private func startWatch(_ name: String) {
+        watchName = name; watchUntil = CACurrentMediaTime() + 2; worstScreen = 0; Self.worstPicture = 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.05) { [self] in
+            Self.shutterLines.append(String(format: "SHUTTER %@: screen froze up to %.0f ms, picture stopped up to %.0f ms", watchName, worstScreen, Self.worstPicture))
+            print("SHUTTER SUMMARY ----"); for l in Self.shutterLines { print(l) }
+        }
+    }
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
     private var tagAt: CFTimeInterval = 0
     /// (12 Dec, lag: Engineering) off in normal builds: it ran a 120-per-second clock on the main thread all the time and
     /// held the screen at its highest refresh rate. Turn on only to hunt a stutter.
-    static let on = false
+    static let on = true       // (12 Dec) on for the shutter-freeze hunt; off again after
     func start() {
         guard Self.on, link == nil else { return }
         let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
@@ -23,6 +35,7 @@ final class HitchWatch: NSObject {
         let now = l.timestamp
         if last > 0 {
             let gap = (now - last) * 1000
+            if now < watchUntil { worstScreen = max(worstScreen, gap) }
             if gap > 25 {
                 let recent = now - tagAt < 0.5 ? tag : "-"
                 print(String(format: "[hitch] %.0f ms  last: %@", gap, recent))

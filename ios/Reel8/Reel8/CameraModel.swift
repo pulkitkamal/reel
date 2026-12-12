@@ -512,6 +512,25 @@ final class CameraModel: NSObject, ObservableObject,
     }
 
     func stopRecording(_ done: @escaping (URL?) -> Void) { recorder.stop(done) }
+    /// (12 Dec, shutter-freeze hunt: the first clip after opening froze the screen ~1 s and the picture ~0.7 s; the second
+    /// clip ~40 ms) the first clip pays for setting up the video encoder and the clip-sized pictures. A short clip nobody sees,
+    /// thrown away, pays it once the camera has settled, so the first real press is as quick as the second.
+    private(set) var warming = false
+    private var warmed = false
+    func warmUpRecording(fps: Int) {
+        guard !warmed, !warming, !recorder.isRecording, renderer != nil else { return }
+        warming = true; warmed = true
+        startRecording(fps: fps) { [weak self] ok in
+            guard let self else { return }
+            guard ok else { self.warming = false; return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                self.stopRecording { url in
+                    if let url { try? FileManager.default.removeItem(at: url) }
+                    DispatchQueue.main.async { self.warming = false; print("Reel8 recording warmed up") }
+                }
+            }
+        }
+    }
     var clipWasTooShort: Bool { recorder.tooShort }
 
     // (4 Dec) My films: one camera picture is held and shown through every film, so the small pictures all match

@@ -430,6 +430,7 @@ struct ContentView: View {
         }
         .onAppear {
             print("Reel8 glass: " + (R8.realGlass ? "Apple Liquid Glass" : "drawn stand-in (needs Xcode 26 + iOS 26)")); ScreenMeter.shared.start(); Haptics.prepare(); cam.start()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if !recording && !testing { cam.warmUpRecording(fps: fps) } }   // (12 Dec) the first clip's set-up, paid ahead
             withAnimation(.easeOut(duration: 0.9).delay(0.25)) { launched = true }   // like a projector warming up
             cam.onInterrupted = {                                         // (8 Dec, QoL) a call or another app took the camera: keep the clip so far
                 guard recording else { return }
@@ -5044,6 +5045,7 @@ struct ContentView: View {
         if stylesOn && easyStyle == "burst" && !switching { startBurst(); return }     // (6 Dec) Burst in Easy: one press
         if switching { return }                               // (5 Dec, audit) mid camera change: the shot would be taken with the camera half set up
         if photoMode {
+            HitchWatch.shared.tag = "shutter: photo"
             Haptics.shutter()
             fxBlink += 1; fxPulse += 1
             shutterDip = true
@@ -5072,6 +5074,7 @@ struct ContentView: View {
             return
         }
         if recording {
+            HitchWatch.shared.tag = "shutter: record stop"
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = false }
             Haptics.recStop()
             let name = film.name, f = fps, loop = stylesOn && easyStyle == "loop"
@@ -5086,6 +5089,8 @@ struct ContentView: View {
                 } }
             } }
         } else {
+            // (12 Dec) the hidden warm-up clip is still finishing: start a moment later instead of clashing with it
+            if cam.warming { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { if !recording { shutterTap(timed: true) } }; return }
             // (5 Dec, audit 2) no room, no clip: say so before starting, not after losing it
             if Recorder.freeMB() < 200 { say("Not enough space to record. Free some storage."); Haptics.reset(); Recorder.checkRoom(); return }
             lowWarning()
@@ -5093,6 +5098,7 @@ struct ContentView: View {
             if flashMode == 1 && !cam.torch && cam.isDark { cam.setTorch(true); autoLit = true }     // Auto: lit for this clip
             // (4 Dec) the button answers at once; the movie file is set up off to the side, so the screen never freezes
             recStart = Date()
+            HitchWatch.shared.tag = "shutter: record start"
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = true }
             if stylesOn && easyStyle == "loop" {                  // a loop is two seconds: it stops by itself
                 loopToken += 1
