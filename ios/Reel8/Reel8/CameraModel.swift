@@ -492,6 +492,10 @@ final class CameraModel: NSObject, ObservableObject,
     /// (a lamp room on "Sun" turns orange, as on daylight film). Read every twelfth camera picture and eased.
     private func wbFollow() {
         wbN += 1; if wbN % 12 != 1 { return }
+        // (13 Dec 00:00, Pulkit: "the editor turns every image warm as soon as I load it") a photo brought in to develop was
+        // given the light of the room the phone was in (a bulb-lit room at night: red x1.15, blue x0.70), and the lab and
+        // night lift on saving. That photo was taken somewhere else and is already balanced: it gets none of them.
+        if developWas != nil { renderer?.wbMul = SIMD3<Float>(1, 1, 1); renderer?.labOK = false; return }
         if ((renderer?.step ?? 0) > 0) != stepWas { let f = fps; DispatchQueue.main.async { self.setFPS(f) } }   // step printing turned on or off: the camera's rate follows
         let fm = Self.filmHold ? filmLight() : 0
         if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
@@ -771,6 +775,7 @@ final class CameraModel: NSObject, ObservableObject,
         let size = PhotoImport.frameSize(width: w, height: h)
         if developWas == nil { developWas = (r.mirror, r.step, r.fxStyle) }
         r.mirror = false; r.step = 0; r.fxStyle = 0      // (6 Dec, audit) no Split or Echo on a photo being developed
+        r.wbMul = SIMD3<Float>(1, 1, 1); r.labOK = false   // (13 Dec) not the room's light: see wbFollow
         r.setShape(width: size.0, height: size.1)
         holdLock.lock(); holding = true; held = pb; holdLock.unlock()
         return CGFloat(h) / CGFloat(w)
