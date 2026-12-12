@@ -224,53 +224,6 @@ struct ShotsGallery: View {
                 // (8 Dec, Pulkit: "our gallery looks cluttered", after Claude's Projects screen) one quiet row: back on the
                 // left, one pill on the right holding add a photo, recently deleted, sort and filter, and select; the big title
                 // sits under it and folds into this row as the shots scroll up
-                HStack(alignment: .center) {
-                    Button { dismiss() } label: { Image(systemName: "chevron.left").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true)) }
-                        .accessibilityLabel("Back")
-                    Spacer(minLength: 8)
-                    if selecting {
-                        let all = !shown.isEmpty && picked.count == shown.count
-                        Button { withAnimation(.snappy(duration: 0.15)) { picked = all ? [] : Set(shown.map { $0.id }) } } label: { wordPill(all ? "Select none" : "Select all") }
-                            .buttonStyle(GlassPress())
-                        Button { stopSelecting() } label: { wordPill("Cancel", tint: R8.accent) }
-                            .buttonStyle(GlassPress())
-                    } else {
-                        HStack(spacing: 0) {
-                            PhotosPicker(selection: $picked1, matching: .images) {
-                                Group {
-                                    if importing { ProgressView().tint(R8.text) } else { Image(systemName: "photo.badge.plus").foregroundStyle(R8.text) }
-                                }
-                                .font(.system(size: 16, weight: .medium)).frame(width: 46, height: R8.round).contentShape(Rectangle())
-                            }
-                            .disabled(importing)
-                            .accessibilityLabel("Bring in a photo from your library")
-                            if developMany != nil {
-                                PhotosPicker(selection: $pickedMany, maxSelectionCount: 50, matching: .images) {
-                                    Image(systemName: "photo.stack").foregroundStyle(R8.text)
-                                        .font(.system(size: 16, weight: .medium)).frame(width: 46, height: R8.round).contentShape(Rectangle())
-                                }
-                                .disabled(importing)
-                                .accessibilityLabel("Develop many photos in the film you are on")
-                            }
-                            if !shots.gone.isEmpty {
-                                Button { showGone = true } label: { pillIcon("trash") }
-                                    .accessibilityLabel("Recently deleted, \(shots.gone.count)")
-                            }
-                            if !shots.list.isEmpty { filterMenu }
-                            if !shots.list.isEmpty {
-                                Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { pillIcon("checkmark.circle") }
-                                    .accessibilityLabel("Select shots")
-                            }
-                        }
-                        .padding(.horizontal, 4)
-                        .containerGlass(Capsule())
-                    }
-                }
-                .overlay {                                          // the title, small, once the big one has scrolled away
-                    Text("Gallery").font(.headline).opacity(titleGone && !selecting ? 1 : 0).allowsHitTesting(false)
-                        .animation(.easeOut(duration: 0.18), value: titleGone)
-                }
-                .padding(.horizontal, R8.side).padding(.top, 16).padding(.bottom, 2)
                 ScrollView {
                     VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 8) {           // (8 Dec, "increase the space between gallery and 21 shots")
@@ -343,6 +296,55 @@ struct ShotsGallery: View {
                     }
                                     }
                     }
+                }
+                .softHeader {   // (12 Dec, Pulkit: "the top fade while scrolling is so good in Claude app") the top floats over the list, which fades and blurs under it
+                HStack(alignment: .center) {
+                    Button { dismiss() } label: { Image(systemName: "chevron.left").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true)) }
+                        .accessibilityLabel("Back")
+                    Spacer(minLength: 8)
+                    if selecting {
+                        let all = !shown.isEmpty && picked.count == shown.count
+                        Button { withAnimation(.snappy(duration: 0.15)) { picked = all ? [] : Set(shown.map { $0.id }) } } label: { wordPill(all ? "Select none" : "Select all") }
+                            .buttonStyle(GlassPress())
+                        Button { stopSelecting() } label: { wordPill("Cancel", tint: R8.accent) }
+                            .buttonStyle(GlassPress())
+                    } else {
+                        HStack(spacing: 0) {
+                            PhotosPicker(selection: $picked1, matching: .images) {
+                                Group {
+                                    if importing { ProgressView().tint(R8.text) } else { Image(systemName: "photo.badge.plus").foregroundStyle(R8.text) }
+                                }
+                                .font(.system(size: 16, weight: .medium)).frame(width: 46, height: R8.round).contentShape(Rectangle())
+                            }
+                            .disabled(importing)
+                            .accessibilityLabel("Bring in a photo from your library")
+                            if developMany != nil {
+                                PhotosPicker(selection: $pickedMany, maxSelectionCount: 50, matching: .images) {
+                                    Image(systemName: "photo.stack").foregroundStyle(R8.text)
+                                        .font(.system(size: 16, weight: .medium)).frame(width: 46, height: R8.round).contentShape(Rectangle())
+                                }
+                                .disabled(importing)
+                                .accessibilityLabel("Develop many photos in the film you are on")
+                            }
+                            if !shots.gone.isEmpty {
+                                Button { showGone = true } label: { pillIcon("trash") }
+                                    .accessibilityLabel("Recently deleted, \(shots.gone.count)")
+                            }
+                            if !shots.list.isEmpty { filterMenu }
+                            if !shots.list.isEmpty {
+                                Button { withAnimation(.snappy(duration: 0.2)) { selecting = true } } label: { pillIcon("checkmark.circle") }
+                                    .accessibilityLabel("Select shots")
+                            }
+                        }
+                        .padding(.horizontal, 4)
+                        .containerGlass(Capsule())
+                    }
+                }
+                .overlay {                                          // the title, small, once the big one has scrolled away
+                    Text("Gallery").font(.headline).opacity(titleGone && !selecting ? 1 : 0).allowsHitTesting(false)
+                        .animation(.easeOut(duration: 0.18), value: titleGone)
+                }
+                .padding(.horizontal, R8.side).padding(.top, 16).padding(.bottom, 2)
                 }
                 .coordinateSpace(name: "galleryScroll")
                 .onPreferenceChange(GalleryTitleY.self) { y in let g = y < 8; if g != titleGone { titleGone = g } }

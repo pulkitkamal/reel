@@ -156,20 +156,6 @@ struct RecipesSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Recipes").font(.title2.weight(.semibold))
-                    Text("A film and all its settings, saved under a name").font(.footnote).foregroundStyle(R8.text.opacity(0.55))
-                }
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
-                        .modifier(RoundAction(fill: R8.accent, glyph: 13))
-                }
-                .buttonStyle(GlassPress())
-                .accessibilityLabel("Done")
-            }
-            .padding(.horizontal, R8.side).padding(.top, 26).padding(.bottom, 14)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
@@ -195,6 +181,22 @@ struct RecipesSheet: View {
                     .padding(.top, 10)
                 }
                 .padding(.horizontal, R8.side).padding(.bottom, 40)
+            }
+            .softHeader {   // (12 Dec, Pulkit: "the top fade while scrolling is so good in Claude app") the top floats over the list, which fades and blurs under it
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Recipes").font(.title2.weight(.semibold))
+                    Text("A film and all its settings, saved under a name").font(.footnote).foregroundStyle(R8.text.opacity(0.55))
+                }
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
+                        .modifier(RoundAction(fill: R8.accent, glyph: 13))
+                }
+                .buttonStyle(GlassPress())
+                .accessibilityLabel("Done")
+            }
+            .padding(.horizontal, R8.side).padding(.top, 26).padding(.bottom, 14)
             }
             .scrollIndicators(.hidden)
         }

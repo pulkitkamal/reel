@@ -1415,6 +1415,25 @@ extension View {
 }
 
 /// (8 Dec, as Claude's app) iOS 26's soft scroll edge at the top, under a thin clear bar; older phones keep the plain fade
+/// (12 Dec, Pulkit: "the top fade while scrolling is so good in Claude app, I want something similar in our app") a
+/// screen's top row (back, title, buttons) floats over its list, and what scrolls under it fades and blurs softly, as in
+/// Claude's app: Apple's own soft scroll edge (iOS 26). Before iOS 26: the row sits above the list, as before.
+struct SoftHeader<H: View>: ViewModifier {
+    let header: H
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .safeAreaBar(edge: .top) { header }
+                .scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            VStack(spacing: 0) { header; content }
+        }
+    }
+}
+extension View {
+    func softHeader<H: View>(@ViewBuilder _ header: () -> H) -> some View { modifier(SoftHeader(header: header())) }
+}
+
 struct AppleSoftEdge: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
@@ -1475,14 +1494,6 @@ struct AppSettingsSheet: View {
         VStack(spacing: 0) {
             // (10 Dec, Pulkit: "settings should follow similar syntax as the gallery section") the Gallery's own top: back at
             // the left, the big title under it. A switch takes effect at once, so there is nothing to confirm with a tick.
-            HStack {
-                Button { Haptics.tick(); dismiss() } label: {
-                    Image(systemName: "chevron.left").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
-                }
-                .buttonStyle(GlassPress()).accessibilityLabel("Back to the camera")
-                Spacer()
-            }
-            .padding(.horizontal, R8.side).padding(.top, 16).padding(.bottom, 2)
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -1614,6 +1625,16 @@ struct AppSettingsSheet: View {
                         .padding(.horizontal, 20).padding(.bottom, 36)
                 }
                 .padding(.horizontal, 14)
+            }
+            .softHeader {   // (12 Dec, Pulkit: "the top fade while scrolling is so good in Claude app") the top floats over the list, which fades and blurs under it
+            HStack {
+                Button { Haptics.tick(); dismiss() } label: {
+                    Image(systemName: "chevron.left").foregroundStyle(R8.text).modifier(RoundAction(fill: RoundAction.grey, glyph: 16, onBlack: true))
+                }
+                .buttonStyle(GlassPress()).accessibilityLabel("Back to the camera")
+                Spacer()
+            }
+            .padding(.horizontal, R8.side).padding(.top, 16).padding(.bottom, 2)
             }
             .scrollIndicators(.hidden)
         }
