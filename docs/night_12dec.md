@@ -35,3 +35,22 @@
 - So 0.5 stop is enough: the soft top does the work, and less darkening means less noise in dark rooms.
   headroomStops set to 0.5 (still off until the phone test). Exposure bias lives in CameraModel (setExposureTargetBias,
   the `bias` line in the camera setup); the lift in Shaders.metal web_ingest (buffer 3).
+
+## 3b. HDR switching — numbers (05:30)
+- Light index = phone ISO x shutter seconds, read in the plain picture (with HDR on, x4 to undo its 2-stop aim).
+  Measured: Pulkit's dark room 644 x 1/33 = 19.5 (HDR there: 192 x 1/50 x 4 = 15.4, same room); bright bathroom
+  104 x 1/50 = 2.1; daylight ~0.05.
+- Rule: HDR on below 3, off above 8, keep as is between (no back-and-forth). Check every 2 s, only while not recording;
+  a change waits for the next stop. Show the skeleton over the picture for the ~0.5 s camera restart.
+- Only 16mm real films (the HDR path is only built there).
+
+## 2b. Teal under LED — step by step (05:30)
+1. Camera picture: the phone balanced the bathroom LED to ~4724 K (its log); light held to 3200 K for 500T -> blue.
+2. Real-film table (r16_500T, 500T on 2383 print): leans cyan in the middle — grey in 62,72,72 (red 14% down).
+   A blue wall in -> 77,116,147 (still blue, but green high).
+3. 8mm light pass (web_s16mix.msl line 39): the final divide by 1 + (0.055, 0.042, 0.026) takes ~3% more off red than
+   blue even where nothing glows — a small extra push to cyan. Worth fixing on its own: divide by the same amount on
+   all three (the warm glow then stays warm without tinting everything else cyan).
+4. Result on the phone: walls 95,170,176 — green as high as blue = teal.
+- Main cause: steps 1+2 (strong light shift on a film that leans cyan). Small cause: step 3 (ours, easy fix).
+- The Bradford attempt (git 16a1074, reverted) fixed step 1's colour math but not 2-3; do not bring it back alone.
