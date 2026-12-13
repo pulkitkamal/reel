@@ -206,6 +206,14 @@ struct ContentView: View {
     /// that button is held
     @State private var developPhoto: UIImage? = nil
     @State private var showOriginal = false
+    /// (13 Dec, Pulkit: "can't zoom into images") developing a photo, a pinch opens the film's picture large: pinch, drag,
+    /// double tap to go back. The picture is taken from the film once, as it is now; changing the film closes it.
+    @State private var dzImg: UIImage?
+    @State private var dzBusy = false
+    @State private var dzScale: CGFloat = 1
+    @State private var dzBase: CGFloat = 1
+    @State private var dzOff: CGSize = .zero
+    @State private var dzOffBase: CGSize = .zero
     /// (11 Dec, Pulkit: "all" the editing ideas; idea 2) the photo being developed, small, in each film of the row: made once
     /// when the photo comes in, while a still of the picture covers the screen so the films flicking past are not seen
     @State private var devThumbs: [String: UIImage] = [:]
@@ -364,7 +372,7 @@ struct ContentView: View {
             if !recording { cam.reconfigure() }               // Steady follows the switch
         }
         .onChange(of: camID) { _, _ in focusManual = false; developSaved = false; if developing { makeDevThumbs() } }        // a new camera focuses by itself again
-        .onChange(of: developing) { _, d in developSaved = false; developSaving = false; showOriginal = false; if !d { FilmRenderer.chartClean = false; developPhoto = nil; devThumbs = [:]; devFreeze = nil } else { makeDevThumbs() } }
+        .onChange(of: developing) { _, d in devZoomClose(); developSaved = false; developSaving = false; showOriginal = false; if !d { FilmRenderer.chartClean = false; developPhoto = nil; devThumbs = [:]; devFreeze = nil } else { makeDevThumbs() } }
         .onChange(of: cam.front) { _, _ in focusManual = false }
         // (5 Dec, Pulkit: "go back by swiping... or the shots can open as a card") Shots is a card now: pull it down to close
         .sheet(isPresented: $showShots) {
@@ -500,6 +508,7 @@ struct ContentView: View {
         }
         .onChange(of: look.autoExposure) { _, on in cam.setAutoExposure(on) }
         .onChange(of: filmIndex) { was, i in
+            if dzImg != nil { devZoomClose() }             // (13 Dec) a zoomed picture of another film would be wrong
             if Films.all.indices.contains(was) { recordFilmUndo(Films.all[was].id) }
             HitchWatch.shared.tag = "film change to " + Films.all[i].id
             developSaved = false
@@ -647,6 +656,7 @@ struct ContentView: View {
                                 if on && recording { return }             // (5 Dec, audit 3) a resting finger no longer films "without the effects" into the clip
                                 look.compare = on; Haptics.compare(); readout = on ? Readout(label: "Without the effects", value: "Before") : nil },
                             onZoom: { s, end in
+                                if developing { devPinch(s, end); return }
                                 if zoomStart == nil { zoomStart = zoom; zoomGoal = nil; smoothZoom(true) }
                                 if end { smoothZoom(false) }
                                 let was = zoom
@@ -679,6 +689,7 @@ struct ContentView: View {
                             ZStack { Color.black; Image(uiImage: p).resizable().scaledToFit() }
                                 .frame(width: w, height: h).clipped().allowsHitTesting(false)
                         }
+                        if developing, let z = dzImg { devZoomView(z, w: w, h: h) }
                     }
                     .overlay(alignment: .bottom) {
                         // the half-circle zoom dial is gone (3 Dec); the pill shows the zoom
@@ -2758,7 +2769,7 @@ struct ContentView: View {
         let ids = visibleFilms
         return ScrollViewReader { pr in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(alignment: .top, spacing: 8) {           // (13 Dec) a one-line name no longer drops its picture lower
                     ForEach(ids, id: \.self) { i in
                         let f = Films.all[i], on = i == filmIndex
                         Button { pickDevFilm(i) } label: {
@@ -3935,7 +3946,7 @@ struct ContentView: View {
                 StackBreak { cardWindow(onlyPage) }     // (8 Dec) one page left: just that card, no title or dots
             }
         }
-            .frame(height: headerShown(bothPages ? cardPage : onlyPage) || bothPages ? 100 + R8.round + 10 + 20 : Self.rowsTight + 4)
+            .frame(height: headerShown(bothPages ? cardPage : onlyPage) || bothPages ? 100 + R8.round + 10 + 20 : (developing ? R8.round + 4 : Self.rowsTight + 4))
             .onAppear { if !bothPages { cardPage = onlyPage } }
             .animation(.spring(response: 0.42, dampingFraction: 0.86), value: switchWords)
             .task(id: cardPage) {                                  // (8 Dec) after 3 s still, the titles fold to signs; a turn wakes them
@@ -4000,9 +4011,10 @@ struct ContentView: View {
         if p == 0 {
             VStack(spacing: bothPages ? 8 : 6) {
                 cameraRow.padding(.horizontal, 4).frame(height: R8.round)   // (10 Dec, Pulkit's sketch) two glass pills; they were bare orange names, 36 high, with faded ends
-                StackBreak { filmCapsuleBody(fadeEnds: true) }      // (8 Dec, Pulkit: "bottom pill will be like this") no capsule behind the films either, as the cameras
+                // (13 Dec, Pulkit: "no point a pill and a thumbnail here") developing a photo, the thumbnails under the card pick the film
+                if !developing { StackBreak { filmCapsuleBody(fadeEnds: true) } }      // (8 Dec, Pulkit: "bottom pill will be like this") no capsule behind the films either, as the cameras
             }
-            .frame(height: bothPages ? 100 : Self.rowsTight)
+            .frame(height: bothPages ? 100 : (developing ? R8.round : Self.rowsTight))
         } else {
             lookFramesRow.frame(height: 100)
         }
@@ -5016,7 +5028,55 @@ struct ContentView: View {
         }
         .accessibilityLabel(recording ? (paused ? "Go on recording" : "Pause recording") : "Open clips and photos")
     }
-    private func doubleTapped() { if !developing && !showMore && !switching { flipCam() } }
+    private func doubleTapped() {
+        if developing && !showMore { devZoomOpen(at: 2.5); return }      // (13 Dec) developing: a double tap looks closer
+        if !developing && !showMore && !switching { flipCam() }
+    }
+    /// (13 Dec) the first pinch on a photo being developed: the film's picture is taken once, then the pinch carries on in it
+    private func devPinch(_ s: CGFloat, _ end: Bool) {
+        if dzImg != nil { dzScale = min(8, max(1, dzBase * s)); if end { dzBase = dzScale; if dzScale < 1.05 { devZoomClose() } }; return }
+        if s > 1.05 { devZoomOpen(at: min(8, s)) }
+    }
+    private func devZoomOpen(at s: CGFloat) {
+        guard !dzBusy, dzImg == nil, let r = cam.renderer else { return }
+        dzBusy = true
+        Task { @MainActor in
+            let im = await r.grab()
+            dzBusy = false
+            guard developing, let im else { return }
+            dzScale = s; dzBase = s; dzOff = .zero; dzOffBase = .zero
+            withAnimation(.easeOut(duration: 0.2)) { dzImg = im }
+        }
+    }
+    private func devZoomClose() {
+        withAnimation(.easeOut(duration: 0.2)) { dzImg = nil }
+        dzScale = 1; dzBase = 1; dzOff = .zero; dzOffBase = .zero
+    }
+    /// keeps a dragged picture from leaving the frame
+    private func dzClamp(_ o: CGSize, _ w: CGFloat, _ h: CGFloat) -> CGSize {
+        let mx = w * (dzScale - 1) / 2, my = h * (dzScale - 1) / 2
+        return CGSize(width: min(mx, max(-mx, o.width)), height: min(my, max(-my, o.height)))
+    }
+    private func devZoomView(_ z: UIImage, w: CGFloat, h: CGFloat) -> some View {
+        ZStack(alignment: .topTrailing) {
+            ZStack { Color.black; Image(uiImage: z).resizable().scaledToFit().scaleEffect(dzScale).offset(dzOff) }
+                .frame(width: w, height: h).clipped()
+                .contentShape(Rectangle())
+                .gesture(MagnifyGesture()
+                    .onChanged { v in dzScale = min(8, max(1, dzBase * v.magnification)); dzOff = dzClamp(dzOff, w, h) }
+                    .onEnded { _ in dzBase = dzScale; dzOffBase = dzOff; if dzScale < 1.05 { devZoomClose() } })
+                .simultaneousGesture(DragGesture(minimumDistance: 4)
+                    .onChanged { v in dzOff = dzClamp(CGSize(width: dzOffBase.width + v.translation.width, height: dzOffBase.height + v.translation.height), w, h) }
+                    .onEnded { _ in dzOffBase = dzOff })
+                .onTapGesture(count: 2) { devZoomClose() }
+            Text(String(format: "%.1f×", dzScale)).font(R8.small).foregroundStyle(R8.text)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(Capsule().fill(Color.black.opacity(0.55)))
+                .padding(12).allowsHitTesting(false)
+        }
+        .frame(width: w, height: h)
+        .transition(.opacity)
+    }
     private func flipCam() {
         turnPicture(wait: 0.45) { cam.flip() }; tick()                           // (5 Dec) also while filming: the clip carries on with the other camera
         withAnimation(.spring(response: 0.45, dampingFraction: 0.7)) { flipTurns += 1 }
