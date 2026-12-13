@@ -4833,7 +4833,10 @@ struct ContentView: View {
         else { next = RecipeCode.apply(camera.vals ?? [:], to: Look()); next.ev = 0; next.contrast = 0
             // (11 Dec, Pulkit picked "B") a real-film lamp stock starts as loaded indoors: no 85 filter, so daylight shows blue
             // (11 Dec 19:40, back with today's colour) a real-film lamp stock starts as loaded indoors: no 85 filter
-            if let a = Films.pairB[newID], FilmRenderer.tungsten.contains(a) { next.lab.no85 = true } }
+            // (13 Dec night, his 500T lamp photo: blacks purple, the lab pulling blue x2) since the 12 Dec rebuild the lamp films are
+            // shown by their own name (500T, 200T), not as "500T_B", so this missed them and they started with the 85 filter on:
+            // shot under lamps the film came out deep orange and the lab pulled it back hard, turning the darks purple
+            if FilmRenderer.tungsten.contains(Films.pairB[newID] ?? newID) { next.lab.no85 = true } }
         for f in RecipeCode.floats where Self.bodyKeys.contains(f.key) { next[keyPath: f.path] = mine[keyPath: f.path] }
         next.lab.border = mine.lab.border; next.leak = mine.leak; next.autoExposure = mine.autoExposure; next.compare = false
         if showMore && !undoing {                    // one Undo step: the film you were on, with its sliders as they were
@@ -5303,14 +5306,19 @@ struct ContentView: View {
             if cam.warming { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { if !recording { shutterTap(timed: true) } }; return }
             // (5 Dec, audit 2) no room, no clip: say so before starting, not after losing it
             if Recorder.freeMB() < 200 { say("Not enough space to record. Free some storage."); Haptics.reset(); Recorder.checkRoom(); return }
-            lowWarning()
+            // (13 Dec night) the press watch starts first, so every step below is timed
+            HitchWatch.shared.tag = "shutter: record start"
+            var st = CACurrentMediaTime()
+            func lap(_ n: String) { let t = CACurrentMediaTime(); HitchWatch.step(n, (t - st) * 1000); st = t }
+            lowWarning(); lap("warnings")
             look.compare = false
             if flashMode == 1 && !cam.torch && cam.isDark { cam.setTorch(true); autoLit = true }     // Auto: lit for this clip
+            lap("torch")
             // (4 Dec) the button answers at once; the movie file is set up off to the side, so the screen never freezes
             recStart = Date()
-            HitchWatch.shared.tag = "shutter: record start"
             if HitchWatch.on { print(String(format: "REC %.3f main: press", CACurrentMediaTime())) }
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { recording = true }
+            lap("screen change")
             if HitchWatch.on { print(String(format: "REC %.3f main: screen told recording", CACurrentMediaTime())) }
             if stylesOn && easyStyle == "loop" {                  // a loop is two seconds: it stops by itself
                 loopToken += 1
@@ -5322,7 +5330,9 @@ struct ContentView: View {
             // (8 Dec, a 16mm clip saved on its side) the turn was only written when it changed outside a recording, so a turn
             // seen during the last clip, or none seen since, left an old "sideways"; it is now written as the clip starts
             UserDefaults.standard.set(phoneTurn.value, forKey: "shootTurn")
+            lap("haptic")
             cam.startRecording(fps: fps) { ok in
+                HitchWatch.ready()
                 if HitchWatch.on { print(String(format: "REC %.3f main: recorder ready", CACurrentMediaTime())) }
                 if ok { recStart = Date(); cam.renderer?.flashLeak() }
                 else {
@@ -5330,6 +5340,7 @@ struct ContentView: View {
                     say("Could not start recording.")
                 }
             }
+            lap("recorder asked")
         }
     }
 

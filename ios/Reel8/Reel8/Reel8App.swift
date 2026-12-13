@@ -194,6 +194,20 @@ struct Reel8App: App {
             }
             ud.set(true, forKey: "filmLightB3")
         }
+        // (13 Dec night) the lamp films as shown since the 12 Dec rebuild (500T, 200T by their own name) start without the 85
+        // filter, as Pulkit picked on 11 Dec; their saved looks had it on (see ContentView.swapFilmLook)
+        if !ud.bool(forKey: "filmLightB4") {
+            let lamp = Array(FilmRenderer.tungsten) + Films.pairB.filter { FilmRenderer.tungsten.contains($0.value) }.map(\.key)
+            var keys = ud.dictionaryRepresentation().keys.filter { k in k.hasPrefix("filmLook.") && lamp.contains { k.hasSuffix("." + $0) } }
+            if let f = ud.string(forKey: "filmID"), lamp.contains(f) { keys.append("look2") }
+            for k in keys {
+                guard let d = ud.data(forKey: k), var l = try? JSONDecoder().decode(Look.self, from: d) else { continue }
+                l.lab.no85 = true
+                if let e = try? JSONEncoder().encode(l) { ud.set(e, forKey: k) }
+            }
+            print("Reel8 film light: \(keys.count) lamp-film looks set to no 85 filter (13 Dec)")
+            ud.set(true, forKey: "filmLightB4")
+        }
         if ud.object(forKey: "grainDarkMap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainDarkMap") }   // the second blind test's letters
         print("Reel8 grain kept: \(ud.bool(forKey: "grainInside") ? "inside the film" : "on top")")
     }
