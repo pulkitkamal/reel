@@ -38,7 +38,10 @@ e_old = np.interp(-1.0, -old_sa[:, 1], le); ek = np.linspace(-4, 2, 6001); e_kod
 off = e_kod - e_old; rep['logE offset'] = round(float(off), 3)
 DELTA = [float(x) for x in (sys.argv[2].split(',') if len(sys.argv) > 2 else '0,0,0'.split(','))]   # per-layer speed balance (log E)
 rep['layer balance'] = DELTA
-target = np.stack([kod(k, le + off + DELTA[i]) for i, k in enumerate('RGB')], 1)
+SCALE = [float(x) for x in (sys.argv[3].split(',') if len(sys.argv) > 3 else '1,1,1'.split(','))]  # per-layer contrast (fitted to Kodak's measured Kodachrome IT8 grey scale, Q60K3)
+rep['layer contrast'] = SCALE
+e_mid = e_kod
+target = np.stack([kod(k, e_mid + (le + off + DELTA[i] - e_mid) * SCALE[i]) for i, k in enumerate('RGB')], 1)
 new_dc = np.zeros_like(dcn); a = dcn[0].copy()
 for j in range(len(le)):
     r = least_squares(lambda x: stA(x) - target[j], np.maximum(a, 0), bounds=(0, 10)); a = r.x; new_dc[j] = a
