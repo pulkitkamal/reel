@@ -80,7 +80,7 @@ enum Films {
     static let pairB: [String: String] = ["V50D": "V50D", "500T_B": "500T", "200T_B": "200T", "50D_B": "50D", "EKTAR_B": "EKTAR", "K64_B": "K64", "P400_B": "P400"]
     static let realName: [String: String] = [
         "200T": "1000island", "500T": "Vision3 500T", "V50D": "Vision3 50D", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
-        "VELVIA": "Velvia 50", "400H": "Pro 400H", "P400": "Portra 400", "GOLD": "Gold 200",
+        "VELVIA": "Velvia 100", "400H": "Pro 400H", "P400": "Portra 400", "GOLD": "Gold 200",
         "BW": "HP5 Plus", "NOIRA": "Tri-X 400", "P160": "Pro 160NS", "C200": "C200", "VERITA": "Verita 200D",
         "IWIDE": "Instax Wide", "C400D": "CineStill 400D", "ETERNA": "Eterna 500", "LPURPLE": "LomoChrome Purple",
         "PROVIA": "Provia 100F", "ZEST": "UltraMax 400", "SAGE": "Superia 400", "NEON": "CineStill 800T", "P800": "Portra 800",
