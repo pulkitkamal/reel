@@ -28,7 +28,7 @@ enum Films {
         "100D": "sun.max", "PROVIA": "sun.max", "VERITA": "sun.max", "IWIDE": "sun.max",
         "P400": "cloud.sun", "ZEST": "cloud.sun", "50D": "cloud.sun", "P160": "cloud.sun", "400H": "cloud.sun", "SAGE": "cloud.sun",
         "C400D": "cloud.sun", "LPURPLE": "cloud.sun", "BW": "cloud.sun", "NOIRA": "cloud.sun",
-        "200T": "lightbulb", "500T": "lightbulb", "ETERNA": "lightbulb",
+        "200T": "lightbulb", "500T": "lightbulb", "ETERNA": "lightbulb", "X400": "cloud.sun",
         "NEON": "moon", "P800": "moon",
     ]
     static let icons: [String: String] = [
@@ -39,7 +39,7 @@ enum Films {
         "CORTADO": "cloud.sun", "BW": "camera.filters", "CINDRA": "sparkle", "SOLANE": "sun.horizon",
         "LAGRA": "shuffle", "ROSEL": "camera.macro", "NOCTAR": "moon", "UMBRIN": "hourglass", "RUBRA": "flame", "NOIRA": "moon.stars",
         "PEACH": "sun.haze", "NEON": "lightbulb.max", "SAGE": "laurel.leading", "ZEST": "sparkles",
-        "P160": "wind", "P800": "fireplace", "C200": "bird", "VERITA": "sun.dust", "PROVIA": "sun.min",
+        "P160": "wind", "P800": "fireplace", "C200": "bird", "X400": "tram", "VERITA": "sun.dust", "PROVIA": "sun.min",
         "IWIDE": "photo.on.rectangle", "C400D": "film", "ETERNA": "movieclapper", "LPURPLE": "paintpalette",
     ]
     /// every film ever made, kept in the code; the app shows only `all`
@@ -82,7 +82,7 @@ enum Films {
     static let realName: [String: String] = [
         "200T": "Vision3 200T", "500T": "Vision3 500T", "V50D": "Vision3 50D", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
         "VELVIA": "Velvia 100", "400H": "Pro 400H", "P400": "Portra 400", "GOLD": "Gold 200",
-        "BW": "HP5 Plus", "NOIRA": "Tri-X 400", "P160": "Pro 160NS", "C200": "C200", "VERITA": "Verita 200D",
+        "BW": "HP5 Plus", "NOIRA": "Tri-X 400", "P160": "Pro 160NS", "C200": "C200", "X400": "Superia X-TRA 400", "VERITA": "Verita 200D",
         "IWIDE": "Instax Wide", "C400D": "CineStill 400D", "ETERNA": "Eterna 500", "LPURPLE": "LomoChrome Purple",
         "PROVIA": "Provia 100F", "ZEST": "UltraMax 400", "SAGE": "Superia 400", "NEON": "CineStill 800T", "P800": "Portra 800",
         "500T_B": "Vision3 500T", "200T_B": "1000island", "50D_B": "Vision3 250D", "K64_B": "Kodachrome 64", "P400_B": "Portra 400",   // (11 Dec) the A films left 8mm: no "B" needed
@@ -107,7 +107,7 @@ enum Films {
     /// (5 Dec, Pulkit: "the spectrum should be uniformly built") the 13 films of the grid, in the order the film row and the
     /// store show them: cool, green, warm, pink-red, each from soft to bold, then black and white. Swiping along the row
     /// goes through the colours in turn. Films outside the grid follow, in their old order.
-    static let gridOrder = ["P400", "VELVIA", "50D", "500T", "200T", "MATCHA", "CORTADO", "EKTAR", "MOCHA", "CHAI", "ESPRESSO"]   // (12 Dec 18:20) the films that stay   // (8 Dec) merged and removed films taken out; laurel and neon take the merged ones' places
+    static let gridOrder = ["P400", "VELVIA", "50D", "500T", "200T", "X400", "MATCHA", "CORTADO", "EKTAR", "MOCHA", "CHAI", "ESPRESSO"]   // (12 Dec 18:20) the films that stay   // (8 Dec) merged and removed films taken out; laurel and neon take the merged ones' places
     private static let ranks: [String: Int] = {
         var r: [String: Int] = [:]
         for (i, id) in gridOrder.enumerated() { r[id] = i }
@@ -146,7 +146,7 @@ enum Films {
         "P400": 0.58, "GOLD": 0.5, "EKTAR": 0.4, "MOCHA": 0.4, "CHAI": 0.4, "MATCHA": 0.4, "ESPRESSO": 0.4, "CORTADO": 0.4, "BW": 0.53,
         "CINDRA": 0.6, "SOLANE": 0.5, "LAGRA": 0.46, "ROSEL": 0.55, "NOCTAR": 0.6, "UMBRIN": 0.55, "RUBRA": 0.4, "NOIRA": 1.05,
         "PEACH": 0.55, "NEON": 0.62, "SAGE": 0.58, "ZEST": 0.62,
-        "P160": 0.42, "P800": 0.66, "C200": 0.55, "VERITA": 0.48, "PROVIA": 0.36, "GULAL": 0.6,
+        "P160": 0.42, "P800": 0.66, "C200": 0.55, "X400": 0.58, "VERITA": 0.48, "PROVIA": 0.36, "GULAL": 0.6,
         "IWIDE": 0.3, "C400D": 0.55, "ETERNA": 0.56, "LPURPLE": 0.6]
     static let families: [(String, String)] = [("all", "All"), ("classic", "Classic"), ("latte", "Latte"), ("odd", "Odd"), ("bw", "B&W")]
 }
@@ -293,12 +293,12 @@ struct Lab: Equatable, Codable {
     ]
     /// (13 Dec, Pulkit: "yeah" to hiding Soft on Portra) prints that would show the very same picture as Original, left out
     /// of the list: Portra is made on Portra Endura (Soft), Vision3 on the 2383 (Cinema). Keyed by the 16mm table's name.
-    static let samePrint: [String: Set<Int>] = ["P400": [3], "250D": [1], "500T": [1]]
+    static let samePrint: [String: Set<Int>] = ["P400": [3], "250D": [1], "500T": [1], "200T": [1], "X400": [4]]   // (13 Dec) Superia is made on Crystal Archive (Bright)
     /// which real negative each film is printed from (films not listed have no print choice)
     static let negative: [String: String] = [
         "50D": "50D", "200T": "200T", "250D": "250D", "500T": "500T", "400H": "400H", "P400": "P400", "GOLD": "GOLD", "EKTAR": "EKTAR",
         "MOCHA": "EKTAR", "CHAI": "EKTAR", "MATCHA": "EKTAR", "ESPRESSO": "EKTAR", "CORTADO": "EKTAR",
-        "PEACH": "P400", "SAGE": "400H", "ZEST": "GOLD", "P160": "P160", "P800": "P800", "C200": "C200", "VERITA": "VERITA",
+        "PEACH": "P400", "SAGE": "400H", "ZEST": "GOLD", "P160": "P160", "P800": "P800", "C200": "C200", "VERITA": "VERITA", "X400": "X400",
     ]
 }
 

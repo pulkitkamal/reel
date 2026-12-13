@@ -109,7 +109,7 @@ final class FilmRenderer {
     // (13 Dec, Velvia next) Velvia is a slide film: the slide itself is the picture, and a scan copies it as it is. No lab
     // balances its colour or brightens a dark frame, so a lamp-lit room on Velvia stays deep orange and a dark street
     // stays dark, as real slides do. Negatives (Portra, Vision3) keep the lab.
-    static let labScanned: Set<String> = ["P400", "50D", "500T", "200T"]
+    static let labScanned: Set<String> = ["P400", "50D", "500T", "200T", "X400"]
     static let daylightOnTungsten = SIMD3<Float>(0.576, 1, 2.215)
     /// (11 Dec, Pulkit: "calm the flash in the picture") the camera picture's average light, slow, and the darkening laid on
     /// the film while the phone's own exposure catches up after a light comes into view
@@ -1299,7 +1299,7 @@ final class FilmRenderer {
         let grain16: Float = (ref8On ? 1.42 * 0.90 : ref35On ? 1.42 * 0.467 : (["16mm": 1.42][UserDefaults.standard.string(forKey: "cam") ?? ""] ?? 1)) * (ref16On ? (["V50D": 1.44, "50D": 1.65, "200T": 1.04, "P400": 0.76, "GOLD": 0.755, "400H": 0.755, "K64": 0.80, "100D": 0.82, "VELVIA": 0.63,
             // (11 Dec, four more films with their own 16mm tables) not yet read against their reference: set from Portra 400's
             // 0.76 by each film's own grain against Portra 400's (Films.grain), and Velvia's 0.63 for the slide film
-            "C200": 0.72, "P160": 0.55, "P800": 0.86, "PROVIA": 0.60, "ZEST": 0.80, "SAGE": 0.78][Films.pairB[s.stock] ?? s.stock] ?? 1) : 1)   // the six added films: mid-grey grain against their own reference (400H not yet read)
+            "C200": 0.72, "X400": 0.755, "P160": 0.55, "P800": 0.86, "PROVIA": 0.60, "ZEST": 0.80, "SAGE": 0.78][Films.pairB[s.stock] ?? s.stock] ?? 1) : 1)   // the six added films: mid-grey grain against their own reference (400H not yet read)
         U["uGrain"] = .f(stG * s.grainAmt * grain16 * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
         U["uLab"] = .v([realPush ? 0 : stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)

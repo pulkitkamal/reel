@@ -830,6 +830,7 @@ final class CameraModel: NSObject, ObservableObject,
     static let fullPhotoW = 2304
     static var lastPhotoKind = "live"
     private var photoDone: ((UIImage?, UIImage?) -> Void)?
+    private var photoT0: TimeInterval = 0           // (13 Dec) when the shutter was pressed, to time the full-detail photo
     private static let stillCI = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!])
     /// takes a full-detail photo; false if it cannot (the caller takes the old one)
     func takeFullPhoto(_ done: @escaping (UIImage?, UIImage?) -> Void) -> Bool {
@@ -843,7 +844,7 @@ final class CameraModel: NSObject, ObservableObject,
             st = AVCapturePhotoSettings(); st.photoQualityPrioritization = .speed; Self.lastPhotoKind = "still"
         }
         st.maxPhotoDimensions = photoOut.maxPhotoDimensions
-        photoDone = done
+        photoDone = done; photoT0 = ProcessInfo.processInfo.systemUptime
         photoOut.capturePhoto(with: st, delegate: self)
         return true
     }
@@ -1082,8 +1083,14 @@ extension UIImage {
 // (13 Dec) the full-detail still (see takeFullPhoto)
 extension CameraModel: AVCapturePhotoCaptureDelegate {
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
-        guard let done = photoDone else { return }
+        guard let first = photoDone else { return }
         photoDone = nil
+        let t0 = photoT0, tGot = ProcessInfo.processInfo.systemUptime
+        let done: (UIImage?, UIImage?) -> Void = { a, b in
+            print(String(format: "Reel8 photo timing: still arrived after %.2f s, photo ready after %.2f s (%@)",
+                         tGot - t0, ProcessInfo.processInfo.systemUptime - t0, CameraModel.lastPhotoKind))
+            first(a, b)
+        }
         guard error == nil, let data = photo.fileDataRepresentation(), let ci = developStill(data, raw: photo.isRawPhoto) else {
             print("Reel8 still photo failed: \(String(describing: error)); the live picture is used")
             oldPhoto(done); return

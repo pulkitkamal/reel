@@ -14,6 +14,8 @@ enum PhoneFilms {
         Film(id: "P160", name: "linen", about: "Fine and gentle, true skin", family: "classic"),
         Film(id: "P800", name: "ember", about: "Warm low light, at home at night", family: "classic"),
         Film(id: "C200", name: "kiwi", about: "Everyday snaps, fresh greens", family: "classic"),
+        // (13 Dec, Pulkit: "yes pls") Fujifilm Superia X-TRA 400 as a real film: Fuji's data on Fuji Crystal Archive paper, its own table
+        Film(id: "X400", name: "superia", about: "Everyday Fuji film. Punchy, teal shadows", family: "classic"),
         Film(id: "VERITA", name: "dune", about: "Clean cinema daylight", family: "classic"),
         Film(id: "PROVIA", name: "clara", about: "Clear slide film, true blue skies", family: "classic"),
         // (4 Dec) made from Pulkit's own Lightroom edit of a dusk photo (16 Mar 2019): the recipe was read from the photo's
@@ -61,6 +63,7 @@ enum PhoneFilms {
         "P160": like("P400", lut: "pr_P160", sf: true, grain: 0.42, hal: 4.4, bloom: 0.12),
         "P800": like("P400", lut: "pr_P800", sf: true, grain: 0.66, hal: 4.8, bloom: 0.14),
         "C200": like("400H", lut: "pr_C200", sf: true, grain: 0.55, hal: 4.2, bloom: 0.12),
+        "X400": like("400H", lut: nil, sf: true, grain: 0.58, hal: 4.4, bloom: 0.13),     // (13 Dec) colour comes from its 16mm table; grain as Pro 400H (Fuji: RMS 4 for both)
         "VERITA": like("250D", lut: "pr_VERITA", sf: true, grain: 0.48, hal: 4.6, bloom: 0.12),
         "PROVIA": like("VELVIA", lut: "pr_PROVIA", sf: true, grain: 0.36, hal: 2.6, bloom: 0.07),
         "GULAL": like("250D", lut: nil, sf: false, grain: 0.6, hal: 4.2, bloom: 0.12),
@@ -80,7 +83,7 @@ enum PhoneFilms {
         "NEON": WebChar(m0: [1.0, 0.02, 0.0], m1: [0.0, 1.0, 0.02], m2: [0.0, 0.04, 1.04], shT: [-0.03, 0.01, 0.04], hiT: [0.02, 0.01, -0.01], ch: [1.15, 0.9, 0.45]),
         "SAGE": WebChar(m0: [0.95, 0.05, 0.0], m1: [0.0, 1.08, 0.0], m2: [0.0, 0.07, 0.97], shT: [-0.03, 0.06, 0.015], hiT: [0.01, 0.022, 0.004], ch: [1.06, 1.06, 0.46]),
         "ZEST": WebChar(m0: [1.08, 0.04, -0.02], m1: [0.04, 1.0, -0.02], m2: [-0.02, 0.02, 0.84], shT: [0.02, 0.008, -0.02], hiT: [0.05, 0.04, -0.02], ch: [1.14, 1.25, 0.46]),
-        "P160": plain, "P800": plain, "C200": plain, "VERITA": plain, "PROVIA": plain,
+        "P160": plain, "P800": plain, "C200": plain, "X400": plain, "VERITA": plain, "PROVIA": plain,
         "IWIDE": plain, "C400D": plain, "ETERNA": plain, "LPURPLE": plain,
         "GULAL": WebChar(m0: [0.97, 0.02, -0.01], m1: [0.01, 0.9, 0.0], m2: [0.0, 0.01, 0.78], shT: [0.045, 0.05, 0.0], hiT: [0.15, -0.11, 0.13], ch: [1.2, 0.74, 0.5]),
     ]
