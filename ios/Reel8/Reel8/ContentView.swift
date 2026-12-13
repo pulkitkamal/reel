@@ -309,7 +309,7 @@ struct ContentView: View {
                                 // (8 Dec, "yes, let's do that too") Edit works on a photo being developed: the same panel
                                 if developing && easy && Self.oneMode && Self.pagedCard && showTweak { tweakPanel }
                                 else if developing && easy && Self.oneMode && Self.pagedCard { StackBreak { cardPager }; devThumbRow; developRow }
-                                else if developing { filmRow; devThumbRow; developRow }   // (11 Dec) the hint line gave its place to your photo in each film
+                                else if developing { devThumbRow; developRow }   // (13 Dec, Pulkit: "no point a pill and a thumbnail here") the film pill left this screen: the thumbnails pick the film, and carry its full name and light icon   // (11 Dec) the hint line gave its place to your photo in each film
                                 else if easy && showTweak { tweakPanel }
                                 // (6 Dec, Pulkit: "easy mode and pro mode have crazy layout diff") one layout for both: the styles,
                                 // the circles round the shutter (looks in Easy, films in Pro), the name pill. unified = false: as before
@@ -2769,8 +2769,10 @@ struct ContentView: View {
                                 .frame(width: 52, height: 52)
                                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(on ? R8.accent : Color.white.opacity(0.08), lineWidth: on ? 2 : 1))
-                                Text(f.name).font(R8.small).foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
-                                    .lineLimit(1).frame(width: 64)
+                                (Text(Image(systemName: f.icon)).font(.system(size: 10)) + Text(" " + f.name).font(R8.small))
+                                    .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
+                                    .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                    .frame(width: 72, alignment: .top)
                             }
                         }
                         .buttonStyle(.plain).id(i)
@@ -2783,7 +2785,7 @@ struct ContentView: View {
             .onAppear { pr.scrollTo(filmIndex, anchor: .center) }
             .onChange(of: filmIndex) { _, i in withAnimation(.easeOut(duration: 0.25)) { pr.scrollTo(i, anchor: .center) } }
         }
-        .frame(height: 72)
+        .frame(height: 92)
     }
     /// the same as picking a film on the film row
     private func pickDevFilm(_ i: Int) {
