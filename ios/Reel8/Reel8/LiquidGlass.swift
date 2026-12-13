@@ -127,22 +127,9 @@ struct DrawnSelectedGlass: View {
 }
 
 extension View {
-    /// Apple's glass behind this view, in any shape (used for the film strip's lens, which moves and changes width).
-    /// The view itself stays on top of its glass. Without Apple's glass, nothing is added.
-    @ViewBuilder func glassBehind<S: Shape>(_ shape: S, tint: Color? = nil) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) { self.glassEffect(.clear.interactive(), in: shape) } else { self }
-        #else
-        self
-        #endif
-    }
 }
 
 extension R8 {
-    /// Pulkit's Figma glass for the back pills: fill #181818 at 50%.
-    static let glassFill = Color(red: 0x18 / 255.0, green: 0x18 / 255.0, blue: 0x18 / 255.0).opacity(0.5)
-    /// The selected pill: fill #B2B2B2 at 20%, same glass and light.
-    static let selectedFill = Color(red: 0xB2 / 255.0, green: 0xB2 / 255.0, blue: 0xB2 / 255.0).opacity(0.2)
 }
 
 /// The light on a glass edge, as the Figma's glass (light at −45°, 80%): bright where the light strikes the top-left edge,
@@ -359,17 +346,6 @@ struct R8GlassBase<S: InsettableShape>: View {
 }
 
 extension View {
-    /// Apple's clear (unfrosted) Liquid Glass, tinted dark; before iOS 26, the drawn dark pill.
-    /// (10 Dec, Pulkit: "liquid glass on top of this... the glass fill on the back can come on foreground") clear glass laid
-    /// over what is drawn under it, so the glass bends and edges it. Before iOS 26: the usual glass behind, as it was.
-    @ViewBuilder func clearGlassOver<S: InsettableShape>(_ shape: S) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) { self.overlay { Color.clear.glassEffect(.clear.interactive(), in: shape).allowsHitTesting(false) } }
-        else { self.containerGlass(shape) }
-        #else
-        self.containerGlass(shape)
-        #endif
-    }
     @ViewBuilder func liquidGlass<S: InsettableShape>(_ shape: S, tint: Color) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) { self.glassEffect(.clear.tint(tint).interactive(), in: shape) }
@@ -490,7 +466,6 @@ private struct QuickGlassMod<S: InsettableShape>: ViewModifier {
     }
 }
 extension View {
-    func quickGlass<S: InsettableShape>(_ shape: S) -> some View { modifier(QuickGlassMod(shape: shape)) }
 }
 
 private struct BarGlassMod<S: InsettableShape>: ViewModifier {

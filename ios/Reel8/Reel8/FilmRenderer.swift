@@ -433,7 +433,6 @@ final class FilmRenderer {
     /// parts only, 15% of warm/cool and 50% of green (tube lights) kept, at most 0.85 stop. Dark night frames (a black sky
     /// with lamps) are left as they are: real Portra night streets stay orange (68 measured, typical cast 0.40).
     private var scanGain = SIMD3<Float>(1, 1, 1), scanGainAim = SIMD3<Float>(1, 1, 1)
-    static var lastScan = ""
     static var sceneK: Double = 0     // (12 Dec) the light the camera measured, in kelvin (CameraModel)
     /// (12 Dec 23:07, Pulkit: "yes" to the lab scanning once) a real lab sets the colour once for each frame it scans; a
     /// cinema lab once for each shot. So the lab's colour is set when a photo is taken, or when a clip starts and kept for

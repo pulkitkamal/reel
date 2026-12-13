@@ -39,7 +39,6 @@ struct ContentView: View {
     @State private var flashOpen = false                // (7 Dec) the flash button stretched into its three choices
     @State private var sideOpen = false                 // (7 Dec) the side buttons, open or folded into one
     @State private var sideTimer: DispatchWorkItem?
-    @State private var sideClosedAt = Date.distantPast    // (10 Dec) when the camera-settings button last put the grid away
     @State private var waysOpen = false                 // (8 Dec, Pulkit: "only that slider should open") the right column folds on its own
     @State private var waysTimer: DispatchWorkItem?
     @AppStorage("fpsNow") private var fps = 18          // (5 Dec) kept between launches: each camera sets its own
@@ -254,8 +253,6 @@ struct ContentView: View {
     @State private var showShots = false
     @State private var showMore = false
     @State private var saveTask: Task<Void, Never>?
-    @State private var sheetSize: PresentationDetent = .fraction(0.5)
-    @Namespace private var zoomNS
     private var dialShown: Bool { zoomStart != nil || zoomDrag?.moved == true }
 
     struct Readout: Equatable { let label: String; let value: String; var level: Double? = nil }     // level: -1...1, drawn as a bar that fills from its middle
@@ -625,7 +622,6 @@ struct ContentView: View {
     }
 
     // MARK: - the picture
-    static let rimGlass = false      // (12 Dec) unused: the rim was removed
     private var viewfinder: some View {
         GeometryReader { g in
             // (12 Dec 13:55, Pulkit: "view finder aspect ratio should change while shooting + free form shooting what we have
@@ -1998,22 +1994,6 @@ struct ContentView: View {
         tick()
         say(paused ? "Paused" : "Recording")
     }
-    /// the film in use, small and faint in the picture's top left: its name and its type ("velo · 250D")
-    /// (6 Dec, Pulkit: "things like Mina and the log profile... specifications like you get on zoom lenses, the pro
-    /// cameras") Pro's readout on the picture, in small monospace capitals: the film and its stock, the camera; then the
-    /// live numbers (frames a second, ISO, shutter, colour of the light, exposure), read once a second. Hold for the test sheet.
-    private var readoutTitle: some View {
-        let stock = film.id.lowercased() == film.name.lowercased() ? "" : " " + film.id
-        return Text(((lutInUse?.name ?? film.name + stock) + " · " + camera.name).uppercased())
-            .font(.system(size: 10, weight: .semibold, design: .monospaced)).kerning(0.6)
-            .foregroundStyle(.white.opacity(0.7))
-            .lineLimit(1).minimumScaleFactor(0.7)
-            .shadow(color: .black.opacity(0.9), radius: 1.2).shadow(color: .black.opacity(0.5), radius: 4)
-            .frame(maxWidth: 230)
-            .contentShape(Rectangle())
-            .onLongPressGesture(minimumDuration: 0.8) { makeTestSheet() }
-            .accessibilityLabel("\(film.name), \(camera.name)")
-    }
     /// frames a second, ISO, shutter, colour of the light, exposure: read once a second, spread across the picture's width
     private func readoutNumbers(pad: CGFloat) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -2036,32 +2016,6 @@ struct ContentView: View {
             .padding(.horizontal, pad)
             .frame(height: 14)
         }
-        .accessibilityElement(children: .combine)
-    }
-    private var proReadout: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
-            let r = cam.readout
-            let ev = look.ev
-            let evText = abs(ev) < 0.05 ? "±0EV" : String(format: "%+.1fEV", ev)
-            let shutter = r.map { $0.shutter > 0 ? "1/\(Int((1 / $0.shutter).rounded()))" : "" } ?? ""
-            let line2 = ["\(fps)FPS", r.map { "ISO \($0.iso)" } ?? "", shutter, r.map { "\($0.kelvin)K" } ?? "", evText]
-                .filter { !$0.isEmpty }.joined(separator: " ")
-            let stock = film.id.lowercased() == film.name.lowercased() ? "" : " " + film.id
-            VStack(alignment: .leading, spacing: 3) {
-                Text(((lutInUse?.name ?? film.name + stock) + " · " + camera.name).uppercased())
-                    .foregroundStyle(.white.opacity(0.85))
-                Text(line2.uppercased()).foregroundStyle(R8.accent)
-            }
-            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-            .lineLimit(1).minimumScaleFactor(0.8)
-            // (6 Dec, seen in the Simulator: the orange line was lost on a bright window) a tight dark edge, twice, and a soft one
-            .shadow(color: .black.opacity(0.95), radius: 1.2)
-            .shadow(color: .black.opacity(0.7), radius: 2.5)
-            .shadow(color: .black.opacity(0.45), radius: 8)
-            .frame(maxWidth: 200, alignment: .leading)
-        }
-        .contentShape(Rectangle())
-        .onLongPressGesture(minimumDuration: 0.8) { makeTestSheet() }
         .accessibilityElement(children: .combine)
     }
 
@@ -2212,15 +2166,6 @@ struct ContentView: View {
             Image(systemName: "lock.iphone").font(R8.iconFont).foregroundStyle(R8.text)
         }
     }
-    private var quickControls: some View {
-        VStack(alignment: .trailing, spacing: 8) {
-            if !recording { fpsButton; lightButton }
-            aeLockButton
-            if !recording { timerButton; frameButton }
-            if qolOn { qolButtons }
-        }
-        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: recording)
-    }
     @ViewBuilder private var qolButtons: some View {
         focusButton
         if !recording { steadyButton }
@@ -2248,36 +2193,6 @@ struct ContentView: View {
         .accessibilityValue(value)
     }
 
-    /// (7 Dec, Pulkit: "the icons also look nice, flash ones") a tap on the flash stretches it into off, auto and on, Apple's
-    /// filled signs, the chosen one bright; picking one draws it back into a circle. While filming it stays a plain switch.
-    @ViewBuilder private var torchButton: some View {
-        if flashOpen && !recording && cam.hasLight {
-            // (7 Dec, Pulkit: "flash extension card clashes with the zoom slider") the three choices stand upward, in the
-            // side buttons' own column, so nothing reaches across to the zoom
-            HStack(spacing: 0) {                     // (10 Dec) along the row: in the grid, upward would cover the buttons above
-                ForEach(0..<3, id: \.self) { m in
-                    let on = flashMode == m
-                    Button {
-                        flashMode = m; cam.setTorch(m == 2); tick()
-                        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { flashOpen = false }
-                    } label: {
-                        Image(systemName: ["bolt.slash.fill", "bolt.badge.automatic.fill", "bolt.fill"][m]).font(R8.iconFont)
-                            .foregroundStyle(on ? (m == 2 ? R8.accent : R8.text) : R8.text.opacity(0.35))
-                            .rotationEffect(turnAngle)
-                            .frame(width: R8.round, height: R8.round)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(GlassPress())
-                    .accessibilityLabel(["Flash off", "Flash auto", "Flash on"][m])
-                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-                }
-            }
-            .barGlass(Capsule())
-            .transition(.opacity)
-        } else {
-            torchSingle
-        }
-    }
     private var torchSingle: some View {
         Button {
             // (5 Dec, audit) the front camera has no light: say so, where the button used to claim "Flash on" with nothing lit
@@ -2515,23 +2430,6 @@ struct ContentView: View {
     }
     /// the two columns' full width: two round buttons and the gap between them
     private static let sideWide: CGFloat = 2 * R8.round + 8
-    private var screenLockPill: some View {
-        Button {
-            screenLocked = true; lockHint = true; tick()
-            say("Screen locked. Hold the screen to open it")
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "lock.iphone").font(R8.iconFont)
-                Text("Lock").font(.subheadline.weight(.semibold))
-            }
-            .foregroundStyle(R8.text)
-            .frame(width: Self.sideWide, height: R8.round)
-            .barGlass(Capsule())
-            .contentShape(Capsule())
-        }
-        .buttonStyle(GlassPress())
-        .accessibilityLabel("Lock the screen")
-    }
     private var sideFolded: some View {
         // (10 Dec, Pulkit: "i have to double tap the icon to get it to work") it only opens now. As an open-and-close
         // switch, one tap reached it twice (the button and the group's own tap), opening and closing in the same touch.
@@ -2546,7 +2444,6 @@ struct ContentView: View {
         .accessibilityLabel("Camera settings")
         .accessibilityHint("Shows picture shape, film speed, light colour, exposure lock and flash")
     }
-    private func touchSeen(_ began: Bool) { if !began || !sideOpen { sideWake() } }
     /// the ways to shoot (right column): opened and kept awake by its own touches only, apart from the camera settings
     private func waysWake() {
         if !waysOpen { tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { waysOpen = true } }
@@ -2832,11 +2729,6 @@ struct ContentView: View {
         let sz = CGSize(width: (im.size.width * k).rounded(), height: (im.size.height * k).rounded())
         return UIGraphicsImageRenderer(size: sz).image { _ in im.draw(in: CGRect(origin: .zero, size: sz)) }
     }
-    private var developHint: some View {
-        Text("Swipe for another film. Sliders to edit. Tick to save.")
-            .font(.footnote).foregroundStyle(R8.text.opacity(0.55))
-            .frame(maxWidth: .infinity).frame(height: 44)
-    }
     private var developRow: some View {
         HStack(spacing: 40) {
             Button {
@@ -2915,7 +2807,6 @@ struct ContentView: View {
     }
     // (6 Dec, Pulkit: "B lens and easy pro toggle") Easy: the lenses round the shutter. Pro: the film row, camera and every setting.
     @AppStorage("proMode") private var proMode = false
-    @Namespace private var modeNS
     /// (6 Dec, Pulkit: "build this mode") one camera, no easy / pro switch: Easy's screen, plus Pro's camera button on the
     /// picture, its films (and the plus) at the top of the look's panel, its readout and test sheet in All settings (Lab)
     static let oneMode = true
@@ -3323,20 +3214,6 @@ struct ContentView: View {
     @State private var undoShot: Shot?                  // (7 Dec, quality of life) the shot just taken, for a few seconds: Undo
     @State private var shareURL: URL?                   // (6 Dec) the shot just saved, offered for sharing for a few seconds
     @State private var shareToken = 0
-    private func offerShare(_ shot: Shot?) {
-        guard let shot, shot.date > Date().addingTimeInterval(-6) else { return }
-        shareToken += 1
-        let t = shareToken
-        let gif = Burst.gifURL(for: shot.url)
-        let url = !shot.isPhoto && FileManager.default.fileExists(atPath: gif.path) ? gif : shot.url
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {          // the photo is written to disk just after it is listed
-            guard t == shareToken else { return }
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) { shareURL = url }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) {
-                if t == shareToken { withAnimation(.easeOut(duration: 0.25)) { shareURL = nil } }
-            }
-        }
-    }
 
     /// one frame: the scene through the look (or its name). (6 Dec, Pulkit: "weird white outline. We should follow our
     /// guidelines") the middle one wears the selected pill: its brown and lit rim, the name in orange; the others the back
@@ -3528,15 +3405,6 @@ struct ContentView: View {
     @State private var gearChanges = 0
     @State private var gearAsk = false
 
-    private var mainRow: some View {
-        // the panel takes this row's place while it is open, so the question waits for the row to come back
-        mainRowBody
-            .onAppear {
-                if gearChanges >= 3 && !gearAsked && mainShows == "looks" {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { gearAsk = true } }
-                }
-            }
-    }
     @ViewBuilder private var mainRowBody: some View {
         if mainShows == "gear" {
             VStack(spacing: 8) {
@@ -3549,10 +3417,6 @@ struct ContentView: View {
         }
     }
     private var filmCapsule: some View { filmCapsuleBody().containerGlass(Capsule()) }
-    /// (7 Dec, Pulkit: "i wanted this to be darker") the rows in the card sit on near-black, not glass
-    private var darkRow: some View {
-        Capsule().fill(Color.black.opacity(0.7)).overlay(Capsule().strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
-    }
     /// (7 Dec, Pulkit: "similar fade ... as filter row as well") in the card the films fade at both ends, as the cameras do;
     /// the plus stays whole
     static let edgeFade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
@@ -3580,19 +3444,6 @@ struct ContentView: View {
         }
         .padding(.horizontal, 4)
         .frame(height: R8.round)
-    }
-    /// the gallery, the swap, the shutter, the look's settings, the flip: five round things, the shutter in the middle
-    private var shutterRow: some View {
-        HStack(spacing: 14) {
-            Spacer(minLength: 0)
-            shotsButton
-            swapButton
-            shutter
-            adjustButton
-            flipButton
-            Spacer(minLength: 0)
-        }
-        .frame(height: 80)
     }
     private var swapButton: some View {
         Button {
@@ -4139,24 +3990,6 @@ struct ContentView: View {
         guard !recording else { say("Stop recording to edit."); return }
         tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { openFullSettings() }
     }
-    /// (7 Dec, Pulkit: "the edit option is missing") the sliders for whatever is on: the look, or the camera and film
-    private var editButton: some View {
-        Button {
-            guard !recording else { say("Stop recording to edit."); return }
-            tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { openFullSettings() }
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "slider.horizontal.3").foregroundStyle(R8.accent)
-                Text("Edit").foregroundStyle(R8.text)
-            }
-            .font(R8.small)
-            .padding(.horizontal, 12).frame(height: 30)
-            .background(Capsule().fill(Color.white.opacity(0.08)))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(GlassPress())
-        .accessibilityLabel("Edit \(lookNowName)")
-    }
     private func lookTitleCard(_ n: String) -> some View {
         VStack(spacing: 10) {
             Text(n).font(.title2.weight(.semibold)).foregroundStyle(.white)
@@ -4426,94 +4259,6 @@ struct ContentView: View {
     }
     /// (7 Dec) the card's two tabs: our type, the chosen one orange with a short orange line under it that slides across
     @Namespace private var tabNS
-    private var cardTabs: some View {
-        HStack(spacing: 22) {
-            ForEach(0..<2, id: \.self) { i in
-                let on = cardPage == i
-                VStack(spacing: 5) {
-                    Text(i == 0 ? "Camera" : "Looks").font(R8.body).kerning(R8.bodyKern)
-                        .foregroundStyle(on ? R8.accent : R8.text.opacity(0.55))
-                    ZStack {
-                        if on { Capsule().fill(R8.accent).frame(height: 2).matchedGeometryEffect(id: "tabline", in: tabNS) }
-                        else { Capsule().fill(.clear).frame(height: 2) }
-                    }
-                }
-                .fixedSize()
-                .padding(.top, 4)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    guard !on else { return }
-                    guard !recording else { say("Stop recording to change this."); return }
-                    tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = i }
-                }
-                .accessibilityElement().accessibilityLabel(i == 0 ? "Camera and film" : "Looks")
-                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 10)
-        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: cardPage)
-    }
-    private var pageSwitch: some View {
-        // (7 Dec, Pulkit: "these should be in our theme") built as the zoom row: a glass capsule 44 high, our type, and the
-        // selected lens sliding under the page that shows, its name in orange
-        // (7 Dec, Pulkit: "camera, looks can turn into icons after some time") after a few seconds untouched the words fold
-        // into signs and the capsule narrows; a tap, or the page changing, brings the words back for a while
-        let w: CGFloat = switchWords ? 84 : 52
-        return ZStack(alignment: .leading) {
-            LensBody(press: 0).frame(width: w, height: 36).offset(x: 4 + CGFloat(cardPage) * w)
-            HStack(spacing: 0) {
-                ForEach(0..<2, id: \.self) { i in
-                    let on = cardPage == i
-                    ZStack {
-                        if switchWords {
-                            Text(i == 0 ? "Camera" : "Looks").font(R8.body).kerning(R8.bodyKern).transition(.opacity)
-                        } else {
-                            Image(systemName: i == 0 ? "camera" : "swatchpalette").font(R8.iconSmall).transition(.opacity)
-                        }
-                    }
-                        .foregroundStyle(on ? R8.accent : R8.text)
-                        .frame(width: w, height: R8.round)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            guard !on else { return }
-                            guard !recording else { say("Stop recording to change this."); return }
-                            tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { cardPage = i }
-                        }
-                        .accessibilityElement().accessibilityLabel(i == 0 ? "Camera and film" : "Looks")
-                        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-                }
-            }
-            .padding(.horizontal, 4)
-        }
-        .frame(width: 2 * w + 8, height: R8.round)
-        .containerGlass(Capsule())
-        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: cardPage)
-        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: switchWords)
-        .simultaneousGesture(TapGesture().onEnded { switchWords = true })
-        .task(id: "\(cardPage) \(switchWords)") {
-            guard switchWords else { return }
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
-            guard !Task.isCancelled else { return }
-            switchWords = false
-        }
-    }
-    private func pageDots(_ page: Int) -> some View {
-        HStack(spacing: 6) {
-            Text(page == 0 ? "Looks" : "Camera").font(R8.small).foregroundStyle(R8.text.opacity(0.6))   // (7 Dec, UI/UX) names the other page
-                .contentTransition(.opacity)
-            ForEach(0..<2, id: \.self) { i in
-                Capsule().fill(R8.text.opacity(page == i ? 0.8 : 0.3))       // each window shows its own place
-                    .frame(width: page == i ? 22 : 8, height: 8)
-            }
-        }
-        .padding(8)
-        .contentShape(Rectangle())
-        .onTapGesture { tick(); withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { cardPage = cardPage == 0 ? 1 : 0 } }
-        .accessibilityElement()
-        .accessibilityLabel(cardPage == 0 ? "Camera and film. Show looks" : "Looks. Show camera and film")
-        .accessibilityAddTraits(.isButton)
-    }
 
     /// counts camera and film changes made in the panel while the looks are on the main screen
     private func noteGearChange() {
@@ -4637,7 +4382,6 @@ struct ContentView: View {
     /// (6 Dec, Pulkit's B) the cameras, by name, at the top of the look's panel: the one place a camera is chosen
     // (7 Dec, Pulkit: "scrubbing doesn't work while shifting from reel 8 <> super 8 <> 16mm <> Plastic cam") the cameras
     // as the same strip as the films: drag along it and it ticks through them, tap one, settles on the nearest
-    private var camPos: (i: Int, n: Int) { let c = Cameras.usable; return (c.firstIndex { $0.id == camID } ?? 0, c.count) }
     // (10 Dec, Pulkit: "i would ideally like them clubbed under film, once pressed they split into three. if i then press on
     // instant, then they collapse again") 8mm, 16mm and 35mm stand on the camera row as one name, Film, while another
     // camera is in use. Picking Film goes to the film camera used last (8mm the first time) and the three open out;
@@ -4963,25 +4707,6 @@ struct ContentView: View {
     private func saverCheck() {
         let d = UIDevice.current, b = d.batteryLevel, charging = d.batteryState == .charging || d.batteryState == .full
         FilmRenderer.saver = ProcessInfo.processInfo.isLowPowerModeEnabled || (b >= 0 && b < 0.2 && !charging)
-    }
-    /// (7 Dec, quality of life) "Undo" over the gallery button for four seconds after a shot: it goes to Recently deleted
-    @ViewBuilder private var undoPill: some View {
-        if let u = undoShot, !recording {
-            Button {
-                tick(); shots.delete(u)
-                withAnimation(.easeOut(duration: 0.2)) { undoShot = nil }
-                say("Moved to Recently deleted")
-            } label: {
-                Text("Undo").font(R8.small).foregroundStyle(R8.accent)
-                    .padding(.horizontal, 10).frame(height: 26)
-                    .background(Capsule().fill(R8.selectedPillColour))
-            }
-            .buttonStyle(GlassPress())
-            .fixedSize()
-            .offset(y: -40)
-            .transition(.scale(scale: 0.7).combined(with: .opacity))
-            .accessibilityLabel("Undo the last shot")
-        }
     }
     /// (7 Dec, quality of life) hold the gallery button: the last shot, big, without opening the gallery
     private func peekImage(_ s: Shot) -> UIImage? {
@@ -5560,16 +5285,6 @@ struct ContentView: View {
         // (6 Dec) Easy / Pro: the picture follows the finger; toward the mode already on, it only gives a little
         let toward = Self.lookRing && !Self.oneMode && ((proMode && dx < 0) || (!proMode && dx > 0))
         if ended { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { slide.x = 0 } } else { slide.x = toward ? dx * 0.18 : dx }
-    }
-    /// A sideways swipe: the viewfinder slides off and the next camera's card slides into its place, in one movement.
-    private func stepCamera(_ d: Int) {
-        guard canSwitchCamera else { if recording { say("Stop recording to change camera.") }; return }
-        let next = Cameras.next(after: camID, by: d)
-        let cardW = UIScreen.main.bounds.width - 24
-        switching = true
-        withAnimation(.easeOut(duration: 0.24)) { slide.x = -CGFloat(d) * (cardW + Self.camGap) }
-        tick()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) { switchTo(next, landed: true) }
     }
     /// The card is already over the picture (or is put there now): the camera changes underneath, out of sight, and
     /// when its picture is ready the card clears. No black frame, and the pause of setting the camera up is hidden.

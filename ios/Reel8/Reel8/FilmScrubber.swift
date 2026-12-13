@@ -47,10 +47,6 @@ struct FilmScrubber: View {
     /// (10 Dec, Pulkit's sketch: two pills, film cameras and the others) nothing chosen on this strip: no lens, every name
     /// plain; a tap or a scrub still picks one
     var none = false
-    /// the width a strip needs to show all its names with one of them in the lens
-    static func fitWidth(_ names: [String]) -> CGFloat {
-        names.map(width).reduce(0, +) + gap * CGFloat(max(0, names.count - 1)) + 2 * pillPad + 28
-    }
     /// (10 Dec, Pulkit: "scrubbing between 8mm to 35 mm isn't as per our guidelines. too much space on the right side") a
     /// short row that always fits, built as the zoom selector under the picture: every name in a cell of the same width,
     /// the lens exactly one cell, nothing shifting as it moves, and the lens follows the finger
@@ -60,7 +56,6 @@ struct FilmScrubber: View {
     static func plainWidth(_ names: [String]) -> CGFloat {
         names.map(width).reduce(0, +) + gap * CGFloat(max(0, names.count - 1)) + iconW + 14 + 15   // (12 Dec 09:16) 14 before, 15 after: with the line's 4, the same 19 as between names
     }
-    static func evenWidth(_ names: [String]) -> CGFloat { ((names.map(width).max() ?? 0) + 2 * cellPad) * CGFloat(names.count) }
     var groupN = 0
     var groupName = "Film"
     var fold: CGFloat = 0

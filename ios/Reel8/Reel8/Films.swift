@@ -217,11 +217,8 @@ struct Look: Equatable, Codable {
     /// the Lens tab (4 Dec): an optional for the same reason
     var lensOpt: Lens? = nil
     var lens: Lens { get { lensOpt ?? Lens() } set { lensOpt = newValue } }
-    static let effectKeys: [WritableKeyPath<Look, Float>] = [\.cyan, \.magenta, \.yellow, \.diffusion, \.bloom, \.halation, \.grain, \.filter, \.corners, \.flicker, \.wobble, \.dust, \.smudge]
     /// The effects back to where they start (exposure and contrast stay).
     func resetEffects() -> Look { var l = Look(); l.ev = ev; l.contrast = contrast; l.leak = leak; l.autoExposure = autoExposure; return l }
-    /// The pad moves five wear effects together.
-    mutating func setWear(_ w: Float) { wear = w; let v = (w - 0.5) * 2; grain = v; dust = v; flicker = v; wobble = v; corners = v }
 }
 
 /// The Lab tab (3 Dec, Pulkit: "simple point and shoot, but it can do serious stuff too"). Everything here starts off.
@@ -254,7 +251,6 @@ struct Lab: Equatable, Codable {
     // (13 Dec, Pulkit: "yes") flashing: an even dose of light given to the film before the scene, 0...1 = 0...18% of middle grey
     // (real film tables only). Lifts and muddies the shadows as the film and its print really do.
     var flash: Float = 0
-    var isOff: Bool { self == Lab() }
     init() {}
     /// reads older saved looks too: anything missing keeps its starting value
     init(from d: Decoder) throws {

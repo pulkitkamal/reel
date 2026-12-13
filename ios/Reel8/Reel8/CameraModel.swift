@@ -640,9 +640,6 @@ final class CameraModel: NSObject, ObservableObject,
     static let labColourOn = false
     static var lastWB = ""
     static var lastDiag = ""      // (12 Dec) the light step's last reading, for the development pairs (DevPair)
-    /// how much of the light's cast a film keeps, as a lab scan leaves it (0 none, 1 all of it)
-    static let greenKeep: Float = 0.5   // (12 Dec 19:02) green/magenta (tube lights) kept half
-    static let labKeep: Float = 0.15   // (12 Dec 18:41, Pulkit: "yeah") 0.3 left his warm room 1.5 times as warm as the iPhone
     private func applyWhiteBalance() {
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         defer { dev.unlockForConfiguration() }
@@ -694,26 +691,9 @@ final class CameraModel: NSObject, ObservableObject,
     }
 
     func stopRecording(_ done: @escaping (URL?) -> Void) { recorder.stop(done) }
-    /// (12 Dec, shutter-freeze hunt: the first clip after opening froze the screen ~1 s and the picture ~0.7 s; the second
-    /// clip ~40 ms) the first clip pays for setting up the video encoder and the clip-sized pictures. A short clip nobody sees,
-    /// thrown away, pays it once the camera has settled, so the first real press is as quick as the second.
+    /// (12 Dec) the hidden warm-up clip was taken out (it made opening choppy); 13 Dec night: the spare movie writer
+    /// (Recorder.prepareSpare) does its job without filming anything. Always false now.
     private(set) var warming = false
-    private var warmed = false
-    func warmUpRecording(fps: Int) {
-        guard !warmed, !warming, !recorder.isRecording, renderer != nil else { return }
-        warming = true; warmed = true
-        HitchWatch.shared.tag = "warm-up clip"
-        startRecording(fps: fps) { [weak self] ok in
-            guard let self else { return }
-            guard ok else { self.warming = false; return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                self.stopRecording { url in
-                    if let url { try? FileManager.default.removeItem(at: url) }
-                    DispatchQueue.main.async { self.warming = false; print("Reel8 recording warmed up") }
-                }
-            }
-        }
-    }
     var clipWasTooShort: Bool { recorder.tooShort }
 
     // (4 Dec) My films: one camera picture is held and shown through every film, so the small pictures all match

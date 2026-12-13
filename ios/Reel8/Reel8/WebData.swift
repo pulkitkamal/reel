@@ -85,5 +85,4 @@ enum WebData {
     static let s8Halo: Float = 2.1
     static let s8Dsz: Float = 1.0
     static let s8Dmg: Float = 1.0
-    static let s8Stocks: [String] = ["50D", "100D", "200T", "250D", "500T", "K64", "VELVIA", "400H", "P400", "GOLD", "EKTAR", "MOCHA", "CHAI", "MATCHA", "ESPRESSO", "CORTADO", "B&W", "CINDRA", "SOLANE", "LAGRA", "ROSEL", "NOCTAR", "UMBRIN", "RUBRA", "NOIRA"]
 }

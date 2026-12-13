@@ -212,7 +212,6 @@ struct MoreSheet: View {
         guard l.count < stackMax else { return .full }
         l.append(id); favs = l.joined(separator: ","); return .added
     }
-    @State private var pickFilms = false
 
     static let back = Color(red: 0x12 / 255.0, green: 0x12 / 255.0, blue: 0x12 / 255.0)     // the back pills' colour
     static let chosen = Color(red: 0x3F / 255.0, green: 0x26 / 255.0, blue: 0x08 / 255.0)   // the selected pill's colour
@@ -1423,9 +1422,6 @@ struct GlassChoices: View {
 }
 
 extension View {
-    @ViewBuilder func floatingBarIf<B: View>(_ on: Bool, @ViewBuilder _ bar: () -> B) -> some View {
-        if on { self.floatingBar(bar) } else { self }
-    }
 }
 
 /// (8 Dec, as Claude's app) iOS 26's soft scroll edge at the top, under a thin clear bar; older phones keep the plain fade
