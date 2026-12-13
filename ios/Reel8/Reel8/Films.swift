@@ -77,7 +77,17 @@ enum Films {
     /// (12 Dec 09:29, Pulkit: "our target is realism"; "yes" to greying it) the real films (Vision3, Portra, Ektar, Kodachrome)
     /// have a layer that stops halation, so off 16mm the renderer draws none for them (FilmRenderer, uHal) and the Halation
     /// slider is greyed out with a line saying so, instead of moving and doing nothing
-    static func stopsHalation(_ id: String) -> Bool { pairB[id] != nil && UserDefaults.standard.string(forKey: "cam") != "16mm" }
+    static func stopsHalation(_ id: String) -> Bool {
+        let cam = UserDefaults.standard.string(forKey: "cam") ?? ""
+        return cam != "16mm" && (pairB[id] != nil || (isReal(id) && ["super8", "reel"].contains(cam)))
+    }
+    /// (13 Dec night) a real film shown by its own name (Portra 400, Vision3 250D/500T/200T, Velvia, Superia): not hidden behind
+    /// another, and made from its own real-film table
+    static func isReal(_ id: String) -> Bool { realIDs.contains(id) }
+    private static let realIDs: Set<String> = Set(realName.keys.filter { id in       // worked out once, safely from any thread
+        replacedBy[id] == nil && pairB[id] == nil
+            && Bundle.main.url(forResource: "sf_r16_" + FilmRenderer.r16Name(id), withExtension: "png") != nil
+    })
     static let pairB: [String: String] = ["V50D": "V50D", "500T_B": "500T", "200T_B": "200T", "50D_B": "50D", "EKTAR_B": "EKTAR", "K64_B": "K64", "P400_B": "P400"]
     static let realName: [String: String] = [
         "200T": "Vision3 200T", "500T": "Vision3 500T", "V50D": "Vision3 50D", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",

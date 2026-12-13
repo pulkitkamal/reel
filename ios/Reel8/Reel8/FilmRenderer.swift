@@ -853,7 +853,11 @@ final class FilmRenderer {
         // (13 Dec) Cinema has its own table where the film is not already made on the 2383 (Portra: made on Portra Endura);
         // where there is none (Vision3, made on 2383) the plain table is that print
         let bTag = s.lab.print > 0 && s.lab.print < Lab.prints.count ? Lab.prints[s.lab.print].tag : ""
-        if let aFilm = Films.pairB[s.stock], let t = (bTag.isEmpty ? nil : table("r16\(bTag)_\(Self.r16Name(aFilm))")) ?? table("r16_\(Self.r16Name(aFilm))") {
+        // (13 Dec night, audit: since the 12 Dec rebuild the real films are shown by their own name, 500T, not as "500T_B", so on
+        // 8mm and 35mm they fell back to the old hand-made looks) a real film shown by its own name is worked as its B was:
+        // its real-film table on every camera, at that camera's frame size. 16mm keeps its own branch below.
+        let realOff16 = ["super8", "reel"].contains(UserDefaults.standard.string(forKey: "cam") ?? "") && Films.isReal(s.stock)   // the other cameras (plastic, instant, tape) keep their own looks
+        if let aFilm = Films.pairB[s.stock] ?? (realOff16 ? s.stock : nil), let t = (bTag.isEmpty ? nil : table("r16\(bTag)_\(Self.r16Name(aFilm))")) ?? table("r16_\(Self.r16Name(aFilm))") {
             // (11 Dec) a B film: its A's real-film table on any camera and whatever print is chosen in the Lab (a B film is
             // the real film on its own print, or as scanned for a slide film); worked as Super 8 unless the camera is 16mm
             ref16On = true; let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""; ref8On = camNow == "super8"; ref35On = camNow != "super8" && camNow != "16mm"
