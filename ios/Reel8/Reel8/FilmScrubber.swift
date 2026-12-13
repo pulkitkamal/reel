@@ -206,11 +206,13 @@ struct FilmScrubber: View {
             .animation(Self.snap, value: fold)
             .frame(width: g.size.width, height: g.size.height)        // not clipped: a pressed lens may swell past the strip
             // the icons-only strip clears a little more at an end where its arrow sits, so the arrow has its own room
+            // (14 Dec, Pulkit's screenshot: "ion3 500T", "Superia X-T" cut hard at the edge) the names row went from clear to
+            // full in 0.1% of its width, a hard cut: it now fades over the outer sixth, so a name waiting there melts away
             .mask(LinearGradient(stops: [.init(color: moreLeft ? .clear : .black, location: 0),
-                                         .init(color: moreLeft && iconsOnly ? .clear : .black, location: iconsOnly ? 0.07 : 0.001),
-                                         .init(color: .black, location: iconsOnly ? 0.2 : 0.12),
-                                         .init(color: .black, location: iconsOnly ? 0.8 : 0.88),
-                                         .init(color: moreRight && iconsOnly ? .clear : .black, location: iconsOnly ? 0.93 : 0.999),
+                                         .init(color: moreLeft ? .clear : .black, location: iconsOnly ? 0.07 : 0.001),
+                                         .init(color: .black, location: iconsOnly ? 0.2 : 0.16),
+                                         .init(color: .black, location: iconsOnly ? 0.8 : 0.84),
+                                         .init(color: moreRight ? .clear : .black, location: iconsOnly ? 0.93 : 0.999),
                                          .init(color: moreRight ? .clear : .black, location: 1)],
                                  startPoint: .leading, endPoint: .trailing)
                 .padding(.vertical, -16)                              // taller than the row: the lens swells when pressed
