@@ -454,7 +454,15 @@ final class FilmRenderer {
         // (12 Dec 23:32, his crates under white LEDs went orange: the camera's picture was cool, -0.23, and the fit, made on
         // pictures from 0.15 up, gave it +0.4 of warmth) a lab balances a cool frame toward neutral, never on to orange:
         // the warmth given is held at most 0.15, where the fit's coolest pictures sat.
-        let d = Float(min(0.15, max(-1.2, 0.3 - 1.15 * Self.camWarm)) - u)
+        // (13 Dec 07:41, Pulkit: "yes") the fit above was made on bulb-lit rooms and night streets, where real Portra keeps an
+        // orange cast (0.28 indoors). In daylight a lab balances the frame close to neutral: six unedited Portra 400 lab scans
+        // of daylight (A. Gibson, Berlin and Stockholm) measured casts of 0.02 to 0.19, none warm, while his sunny morning
+        // came out orange 0.20 to 0.34. So from 4,000 K (bulbs, dusk) to 5,000 K (daylight) the warmth aim goes to 0: the
+        // film's own colour and the scene's own light, nothing added.
+        var aim = min(0.15, max(-1.2, 0.3 - 1.15 * Self.camWarm))
+        let k = Self.sceneK
+        if k > 0 { let t = min(1, max(0, (k - 4000) / 1000)); aim *= 1 - t * t * (3 - 2 * t) }
+        let d = Float(aim - u)
         return SIMD3<Float>(expf(d * 0.507), 1, expf(-d * 0.862))
     }
     static var camWarm: Double = .nan     // (12 Dec 20:41) how warm the camera's own picture is (see the AE read)

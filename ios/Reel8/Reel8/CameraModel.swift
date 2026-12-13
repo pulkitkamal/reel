@@ -504,6 +504,7 @@ final class CameraModel: NSObject, ObservableObject,
         var now = dev.deviceWhiteBalanceGains
         guard top >= 1, now.redGain.isFinite, now.greenGain > 0, now.blueGain.isFinite else { return }
         now.redGain = min(max(1, now.redGain), top); now.greenGain = min(max(1, now.greenGain), top); now.blueGain = min(max(1, now.blueGain), top)
+        FilmRenderer.sceneK = Double(dev.temperatureAndTintValues(for: now).temperature)   // (13 Dec) for the lab's daylight aim
         let kelvin: Float = mode == 1 ? 5500 : mode == 2 ? 6500 : 3200
         var want = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: kelvin, tint: 0))
         guard want.redGain.isFinite, want.greenGain > 0, want.blueGain.isFinite else { return }
