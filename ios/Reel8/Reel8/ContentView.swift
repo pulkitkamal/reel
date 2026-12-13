@@ -5262,8 +5262,8 @@ struct ContentView: View {
             let wasBright = UIScreen.main.brightness
             if sflash { screenFlashOn = true; UIScreen.main.brightness = 1 }
             DispatchQueue.main.asyncAfter(deadline: .now() + (lit || sflash ? 0.35 : 0)) {
-                cam.renderer?.takePhoto { img in
-                    let orig = img == nil ? nil : cam.original()           // (7 Dec) the untouched picture, for "Change look" later
+                // (13 Dec, Pulkit: "yes") a full-detail still where the camera can (CameraModel.takeFullPhoto); else the live picture
+                let got: (UIImage?, UIImage?) -> Void = { img, orig in
                     DispatchQueue.main.async {
                         if lit { cam.setTorch(false) }
                         if sflash { screenFlashOn = false; UIScreen.main.brightness = wasBright }
@@ -5276,6 +5276,9 @@ struct ContentView: View {
                             Recorder.saveToPhotos(image: pair) { _ in }
                         }
                     }
+                }
+                if !cam.takeFullPhoto(got) {
+                    cam.renderer?.takePhoto { img in got(img, img == nil ? nil : cam.original()) }   // (7 Dec) the untouched picture, for "Change look" later
                 }
             }
             return

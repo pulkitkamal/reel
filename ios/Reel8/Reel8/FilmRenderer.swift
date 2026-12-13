@@ -203,6 +203,7 @@ final class FilmRenderer {
     func beat() { fxLock.lock(); beatAt = CACurrentMediaTime(); fxLock.unlock() }
     /// (6 Dec) burn: the frame sticks and melts, then the film runs on
     func burn() { fxLock.lock(); if burnAt == nil { burnAt = CACurrentMediaTime(); burnFresh = true }; fxLock.unlock() }
+    var stillIn = false                               // (13 Dec) a full-detail still is being worked (CameraModel.filmStill)
     var scaleTo: (Int, Int)?                          // Safari scales a bigger camera mode down to this size
 
     private struct ScreenP { var shot: SIMD4<Float>; var fill: SIMD4<Float>; var frame: SIMD4<Float> }
@@ -525,7 +526,8 @@ final class FilmRenderer {
             if !developed { let keep = (yRef, cRef), used = yRef != nil; cb.addCompletedHandler { [weak self] c in _ = keep; if used { self?.perfIn += (c.gpuEndTime - c.gpuStartTime) * 1000; self?.perfInN += 1 } }; cb.commit() }
         }
         // the camera picture, as the browser hands it to WebGL
-        let srcW = scaleTo?.0 ?? CVPixelBufferGetWidth(pb), srcH = scaleTo?.1 ?? CVPixelBufferGetHeight(pb)
+        // (13 Dec) a full-detail still is read at its own size, never scaled down to the camera picture's
+        let srcW = (stillIn ? nil : scaleTo?.0) ?? CVPixelBufferGetWidth(pb), srcH = (stillIn ? nil : scaleTo?.1) ?? CVPixelBufferGetHeight(pb)
         // (8 Dec, HDR test) full: 1 full range, 0 video range, 2 the 10-bit HDR (HLG) picture
         let pf = CVPixelBufferGetPixelFormatType(pb), ten = pf == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
         // (11 Dec) 3: the HDR picture for a real-film stock, its light above white kept whole (Shaders.metal)

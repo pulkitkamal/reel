@@ -171,6 +171,8 @@ final class CameraModel: NSObject, ObservableObject,
         if session.canAddOutput(videoOut) { session.addOutput(videoOut) }
         audioOut.setSampleBufferDelegate(self, queue: audioQueue)
         if session.canAddOutput(audioOut) { session.addOutput(audioOut) }
+        // (13 Dec, Pulkit: "yes") full-detail photos: a real still from the camera, as well as the live picture
+        if Self.fullPhotoOn, session.canAddOutput(photoOut) { session.addOutput(photoOut) }
 
         let pick = pickFormat(dev).map { withHDR($0, dev) }
         if let pick, (try? dev.lockForConfiguration()) != nil {
@@ -181,6 +183,11 @@ final class CameraModel: NSObject, ObservableObject,
             dev.unlockForConfiguration()
         }
         applyWhiteBalance()
+        if session.outputs.contains(photoOut), let big = dev.activeFormat.supportedMaxPhotoDimensions.max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) {
+            photoOut.maxPhotoDimensions = big
+            if let c = photoOut.connection(with: .video), c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
+            print("Reel8 still photos: up to \(big.width)x\(big.height), raw \(photoOut.availableRawPhotoPixelFormatTypes.contains { !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0) })")
+        }
         let ten = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, eight = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange   // as Safari on iPhone
         let canTen = videoOut.availableVideoPixelFormatTypes.contains(ten)
         hlg = (pick?.hlg ?? false) && canTen
@@ -810,6 +817,115 @@ final class CameraModel: NSObject, ObservableObject,
     /// stays there, so it can be seen through any film and edited with every slider, until endDevelop.
     /// Gives back the photo's shape (height over width), nil if it could not be opened.
     private var developWas: (mirror: Bool, step: Int, fx: Int)?
+
+    // MARK: - (13 Dec, Pulkit: "how do we give our images more texture", "yes") full-detail photos
+    // A photo was a copy of the live picture: 1152 dots across, already smoothed by the phone. Now the shutter also takes
+    // a real still. Where the camera offers its raw picture (the sensor's own, before the phone smooths it), that is
+    // developed here with no noise smoothing and no sharpening, so pores, grit and leaves keep their texture. It is cut to
+    // the picture's shape, set to the live picture's brightness (the same exposure), and the film is run on it at twice the
+    // size, 2304 dots across, for that one picture. The back camera only (the front has no raw picture); on any failure the
+    // photo is taken the old way.
+    private let photoOut = AVCapturePhotoOutput()
+    static let fullPhotoOn = true
+    static let fullPhotoW = 2304
+    static var lastPhotoKind = "live"
+    private var photoDone: ((UIImage?, UIImage?) -> Void)?
+    private static let stillCI = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!])
+    /// takes a full-detail photo; false if it cannot (the caller takes the old one)
+    func takeFullPhoto(_ done: @escaping (UIImage?, UIImage?) -> Void) -> Bool {
+        holdLock.lock(); let busy = holding; holdLock.unlock()
+        guard Self.fullPhotoOn, !facingFront, !busy, session.outputs.contains(photoOut), renderer != nil, developWas == nil,
+              !recorder.isRecording, photoDone == nil else { return false }
+        let st: AVCapturePhotoSettings
+        if let raw = photoOut.availableRawPhotoPixelFormatTypes.first(where: { !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0) }) {
+            st = AVCapturePhotoSettings(rawPixelFormatType: raw); Self.lastPhotoKind = "raw"
+        } else {
+            st = AVCapturePhotoSettings(); st.photoQualityPrioritization = .speed; Self.lastPhotoKind = "still"
+        }
+        st.maxPhotoDimensions = photoOut.maxPhotoDimensions
+        photoDone = done
+        photoOut.capturePhoto(with: st, delegate: self)
+        return true
+    }
+    /// the old photo: the live picture through the film, and the camera's own live picture beside it
+    private func oldPhoto(_ done: @escaping (UIImage?, UIImage?) -> Void) {
+        Self.lastPhotoKind = "live"
+        guard let r = renderer else { done(nil, nil); return }
+        r.takePhoto { img in done(img, img == nil ? nil : self.original()) }
+    }
+    /// the still, developed: upright, cut to the picture's shape, at the live picture's brightness
+    private func developStill(_ data: Data, raw: Bool) -> CIImage? {
+        var img: CIImage?
+        if raw, let f = CIRAWFilter(imageData: data, identifierHint: nil) {
+            f.luminanceNoiseReductionAmount = 0       // the sensor's own grain stays: no smoothing
+            f.colorNoiseReductionAmount = 0.2         // only the coloured speckle a raw picture always has
+            f.sharpnessAmount = 0                     // no edge sharpening
+            img = f.outputImage
+        } else {
+            img = CIImage(data: data, options: [.applyOrientationProperty: true])
+        }
+        guard var ci = img else { return nil }
+        holdLock.lock(); let live = lastPB; holdLock.unlock()
+        let liveTall = live.map { CVPixelBufferGetHeight($0) >= CVPixelBufferGetWidth($0) } ?? true
+        if (ci.extent.height >= ci.extent.width) != liveTall { ci = ci.oriented(.right) }
+        ci = ci.transformed(by: CGAffineTransform(translationX: -ci.extent.minX, y: -ci.extent.minY))
+        let e = ci.extent
+        var aspect: CGFloat = 3.0 / 4.0
+        if let r = renderer { aspect = CGFloat(r.fullSize.0) / CGFloat(max(r.fullSize.1, 1)) }
+        var cut = e
+        if e.width / e.height > aspect { cut.size.width = e.height * aspect; cut.origin.x += (e.width - cut.width) / 2 }
+        else { cut.size.height = e.width / aspect; cut.origin.y += (e.height - cut.height) / 2 }
+        ci = ci.cropped(to: cut).transformed(by: CGAffineTransform(translationX: -cut.minX, y: -cut.minY))
+        let k = CGFloat(Self.fullPhotoW) / ci.extent.width
+        ci = ci.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: k, kCIInputAspectRatioKey: 1.0])
+        ci = ci.transformed(by: CGAffineTransform(translationX: -ci.extent.minX, y: -ci.extent.minY))
+        // the same exposure as the live picture: the still's average light brought to the live picture's (linear light)
+        if let liveCI = uprightCI(), let a = linMean(liveCI), let b = linMean(ci), b > 1e-5 {
+            let ev = max(-2, min(2, log2(a / b)))
+            if abs(ev) > 0.02 { ci = ci.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) }
+        }
+        return ci
+    }
+    private func linMean(_ ci: CIImage) -> Double? {
+        let avg = ci.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: ci.extent)])
+        var px = [Float](repeating: 0, count: 4)
+        Self.stillCI.render(avg, toBitmap: &px, rowBytes: 16, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
+        let y = Double(px[0]) * 0.2126 + Double(px[1]) * 0.7152 + Double(px[2]) * 0.0722
+        return y.isFinite ? y : nil
+    }
+    /// the film run on the still, at its full size, for one picture; then back to the live picture at its own size
+    private func filmStill(_ ci: CIImage, _ done: @escaping (UIImage?, UIImage?) -> Void) {
+        guard let r = renderer else { done(nil, nil); return }
+        let w = Self.fullPhotoW, h = max(2, Int((ci.extent.height / 2).rounded()) * 2)
+        var out: CVPixelBuffer?
+        let attrs: [CFString: Any] = [kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
+        CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, attrs as CFDictionary, &out)
+        guard let pb = out, let srgb = CGColorSpace(name: CGColorSpace.sRGB),
+              let cg = Self.stillCI.createCGImage(ci, from: CGRect(x: 0, y: 0, width: w, height: h), format: .RGBA8, colorSpace: srgb) else { oldPhoto(done); return }
+        // written as PhotoImport writes a photo for the film: BT.709 colour, the screen's (sRGB) brightness curve
+        CVBufferSetAttachment(pb, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(pb, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(pb, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB, .shouldPropagate)
+        CIContext().render(CIImage(cgImage: cg), to: pb)
+        let orig = UIImage(cgImage: cg)
+        let was = r.fullSize
+        r.stillIn = true
+        r.setShape(width: w, height: h)
+        holdLock.lock(); holding = true; held = pb; holdLock.unlock()
+        func take(_ n: Int) {
+            if r.fullSize == (w, h) || n > 40 {
+                let full = r.fullSize == (w, h)
+                r.takePhoto { img in
+                    self.holdPicture(false)
+                    r.stillIn = false
+                    r.setShape(width: was.0, height: was.1)
+                    if !full { Self.lastPhotoKind += " (not full size)" }
+                    done(img, orig)
+                }
+            } else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { take(n + 1) } }
+        }
+        DispatchQueue.main.async { take(0) }
+    }
     func beginDevelop(_ image: UIImage) -> CGFloat? {
         guard let r = renderer, !recorder.isRecording, let pb = PhotoImport.pixelBuffer(from: image) else { return nil }
         let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
@@ -924,7 +1040,7 @@ enum DevPair {
         s += "\nISO \(r?.iso ?? 0) · 1/\(r.map { $0.shutter > 0 ? Int((1 / $0.shutter).rounded()) : 0 } ?? 0) s · light \(r?.kelvin ?? 0) K"
         let lb = FilmRenderer.lastLab
         s += String(format: " · colour x %.2f %.2f %.2f · frame %.3f · cam warm %.2f · lab %.2f/%.2f %+.1f stop", w.x, w.y, w.z, FilmRenderer.frameMean, FilmRenderer.camWarm, lb.x, lb.z, FilmRenderer.lastLabEv)
-        s += "\n" + CameraModel.lastDiag + " · " + df.string(from: Date())
+        s += "\n" + CameraModel.lastDiag + " · photo \(CameraModel.lastPhotoKind) · " + df.string(from: Date())
         return s
     }
 
@@ -959,5 +1075,19 @@ extension UIImage {
     func upright() -> UIImage {
         let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
         return UIGraphicsImageRenderer(size: size, format: fmt).image { _ in draw(in: CGRect(origin: .zero, size: size)) }
+    }
+}
+
+
+// (13 Dec) the full-detail still (see takeFullPhoto)
+extension CameraModel: AVCapturePhotoCaptureDelegate {
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        guard let done = photoDone else { return }
+        photoDone = nil
+        guard error == nil, let data = photo.fileDataRepresentation(), let ci = developStill(data, raw: photo.isRawPhoto) else {
+            print("Reel8 still photo failed: \(String(describing: error)); the live picture is used")
+            oldPhoto(done); return
+        }
+        filmStill(ci, done)
     }
 }
