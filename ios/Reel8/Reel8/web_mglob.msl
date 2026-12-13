@@ -1,0 +1,45 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (13 Dec, motion blur rebuilt) how the whole picture moved between two frames: the hand's shake or a pan.
+// 256 looks at the move picture; the sure ones are averaged, then averaged again leaving out those far from the
+// first answer (a passing car or waving leaves must not count as the hand moving). Out: x, y = the move, in parts
+// of the picture; z = how much of the picture agreed (0 to 1). Drawn into a picture one dot big.
+struct UB
+{
+    float2 uPx;      // one small dot of the move picture, as a part of the picture
+};
+
+struct fs_mglob_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_mglob_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_mglob_out fs_mglob(fs_mglob_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uF [[texture(1)]], sampler uFSmplr [[sampler(1)]])
+{
+    fs_mglob_out out = {};
+    float2 s1 = float2(0.0); float w1 = 0.0;
+    for (int j = 0; j < 16; j++) { for (int i = 0; i < 16; i++) {
+        float4 f = uF.sample(uFSmplr, (float2(float(i), float(j)) + 0.5) / 16.0);
+        s1 += f.xy * f.z; w1 += f.z;
+    } }
+    if (w1 < 4.0) { out.oColor = float4(0.0, 0.0, 0.0, 1.0); return out; }
+    float2 m1 = s1 / w1;
+    float2 s2 = float2(0.0); float w2 = 0.0;
+    for (int j = 0; j < 16; j++) { for (int i = 0; i < 16; i++) {
+        float4 f = uF.sample(uFSmplr, (float2(float(i), float(j)) + 0.5) / 16.0);
+        float2 d = (f.xy - m1) / v.uPx;
+        float w = f.z * exp(-dot(d, d) / 4.0);               // within about two small dots of the first answer
+        s2 += f.xy * w; w2 += w;
+    } }
+    float2 m = w2 > 2.0 ? s2 / w2 : m1;
+    out.oColor = float4(m, min(1.0, w2 / 256.0), 1.0);
+    return out;
+}

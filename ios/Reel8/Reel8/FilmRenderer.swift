@@ -87,7 +87,7 @@ final class FilmRenderer {
     static var motionBlur = UserDefaults.standard.bool(forKey: "motionBlur")
     /// the phone's own shutter time for the newest camera picture, in seconds (set by the camera)
     static var camShutter: Double = 0
-    private var mbPrevT = 0.0, mbFlip = false, mbHave = false
+    private var mbPrevT = 0.0, mbFlip = false, mbHave = false, mgHave = false
     static var lastBlur = ""
     private var recSmallNow = false, recWas = false
     static var rawProbe = false, lastRaw = ""
@@ -777,9 +777,10 @@ final class FilmRenderer {
     /// frame is found; each dot is then spread along its move by the share of the frame time the shutter was open
     /// (180 degrees: half) beyond what the phone's own shutter already smeared. Things standing still stay sharp.
     private func motionSmear(_ fg: inout (pw: Int, ph: Int, Pt: WebGPU.Target), s: S) {
-        guard gpu.has("mlum"), gpu.has("mflow"), gpu.has("mblur") else { return }
+        guard gpu.has("mlum"), gpu.has("mflow"), gpu.has("mglob"), gpu.has("mblur") else { return }
         let now = CACurrentMediaTime()
-        let short = 128, fw = fg.pw >= fg.ph ? Int(Float(short) * Float(fg.pw) / Float(fg.ph)) : short
+        // (13 Dec, rebuilt) the move picture: 160 dots on the short side (128 was too coarse: every move came in steps of 9 film dots)
+        let short = 160, fw = fg.pw >= fg.ph ? Int(Float(short) * Float(fg.pw) / Float(fg.ph)) : short
         let fh = fg.pw >= fg.ph ? short : Int(Float(short) * Float(fg.ph) / Float(fg.pw))
         mbFlip.toggle()
         let cur = gpu.target(mbFlip ? "MLA" : "MLB", fw, fh), prev = gpu.target(mbFlip ? "MLB" : "MLA", fw, fh)
@@ -787,21 +788,27 @@ final class FilmRenderer {
         gpu.bind(0, fg.Pt.tex); _ = gpu.use("mlum", ["uTex": .tex(0), "uPx": .v(fpx)]); gpu.draw(cur)
         let dt = now - mbPrevT; mbPrevT = now
         let had = mbHave; mbHave = true
-        guard had, dt > 0.01, dt < 0.2 else { return }                       // the first frame, or after a pause: nothing to compare
+        guard had, dt > 0.01, dt < 0.2 else { mgHave = false; return }    // the first frame, or after a pause: nothing to compare
         // the shutter is open for half of each film frame (1/48 at 24, 1/36 at 18); the phone's shutter already smeared some
         let open = 0.5 / Double(max(1, s.fps))
         let k = Float(max(0, min(1.5, (open - Self.camShutter) / dt)))
         Self.lastBlur = String(format: "blur: frame %.0f ms, shutter 1/%.0f, phone 1/%.0f, smear %.2f of each move", dt * 1000, 1 / open, Self.camShutter > 0 ? 1 / Self.camShutter : 0, k)
-        // (12 Dec, heat: Pulkit "yes") the smear amount is known before the moves are worked out: when the phone's own shutter
-        // already smeared as much as film would (indoors, at 1/50), the moves were worked out and thrown away, 11% of the chip's
-        // work. Now they are only worked out when they are used. The picture is the same.
-        guard k > 0.02 else { return }
-        let flow = gpu.target("MFLOW", fw, fh, true)
-        gpu.bind(0, cur.tex); gpu.bind(1, prev.tex)
-        _ = gpu.use("mflow", ["uA": .tex(0), "uB": .tex(1), "uPx": .v(fpx), "uR": .f(6)]); gpu.draw(flow)
+        guard k > 0.02 else { mgHave = false; return }
+        // where each patch went (this frame against the last), and the same going back, as a check
+        let gPrev = gpu.target(mbFlip ? "MGB" : "MGA", 1, 1, true), gCur = gpu.target(mbFlip ? "MGA" : "MGB", 1, 1, true)
+        let useG: Float = mgHave ? 1 : 0
+        let flow = gpu.target("MFLOW", fw, fh, true), back = gpu.target("MFLOWB", fw, fh, true)
+        gpu.bind(0, cur.tex); gpu.bind(1, prev.tex); gpu.bind(2, gPrev.tex)
+        _ = gpu.use("mflow", ["uA": .tex(0), "uB": .tex(1), "uG": .tex(2), "uPx": .v(fpx), "uR": .f(4), "uSign": .f(1), "uUseG": .f(useG)]); gpu.draw(flow)
+        gpu.bind(0, prev.tex); gpu.bind(1, cur.tex); gpu.bind(2, gPrev.tex)
+        _ = gpu.use("mflow", ["uA": .tex(0), "uB": .tex(1), "uG": .tex(2), "uPx": .v(fpx), "uR": .f(4), "uSign": .f(-1), "uUseG": .f(useG)]); gpu.draw(back)
+        // how the whole picture moved: the hand's shake or a pan
+        gpu.bind(0, flow.tex); _ = gpu.use("mglob", ["uF": .tex(0), "uPx": .v(fpx)]); gpu.draw(gCur)
+        mgHave = true
         let out = gpu.target(fg.Pt === gpu.existing("P") ? "P2" : "P", fg.pw, fg.ph)
-        gpu.bind(0, fg.Pt.tex); gpu.bind(1, flow.tex)
-        _ = gpu.use("mblur", ["uTex": .tex(0), "uFlow": .tex(1), "uFpx": .v(fpx), "uPx": .v([1 / Float(fg.pw), 1 / Float(fg.ph)]), "uK": .f(k)])
+        gpu.bind(0, fg.Pt.tex); gpu.bind(1, flow.tex); gpu.bind(2, back.tex); gpu.bind(3, gCur.tex)
+        _ = gpu.use("mblur", ["uTex": .tex(0), "uFlow": .tex(1), "uBack": .tex(2), "uGlob": .tex(3), "uFpx": .v(fpx),
+                              "uPx": .v([1 / Float(fg.pw), 1 / Float(fg.ph)]), "uK": .f(k), "uDead": .f(1.0)])
         gpu.draw(out)
         fg.Pt = out; FG = fg
     }

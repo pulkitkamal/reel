@@ -3,13 +3,22 @@
 
 using namespace metal;
 
-// (11 Dec, motion blur) where each small patch of this frame was in the last one: every shift up to uR small dots
-// each way is tried, and the closest match wins. Out: the shift in parts of the picture (x, y), and 1 if it is
-// trusted (a match clearly better than standing still), else 0 (flat or noisy parts are left sharp).
+// (13 Dec, rebuilt: the 11 Dec version smeared still grass into brush strokes and doubled window grilles)
+// Where each small patch of this frame was in the other one. Rebuilt so that it only reports a move it is sure of:
+//  - it looks first where the whole picture moved last time (the hand's shake), then up to uR small dots around it,
+//    so the hand's move is not mistaken for things moving;
+//  - each patch is compared with its own brightness taken away, so flicker and shade do not count as moves;
+//  - a match must be clearly better than every other far-off match: repeating things (grilles, railings, tiles)
+//    match in many places and are not trusted;
+//  - a best match on the edge of the search is a move too big to know, and is not trusted;
+//  - the move is found to a part of a small dot (no steps of whole dots).
+// Out: x, y = the patch's whole move (the hand's and its own), in parts of the picture; z = how sure (0 to 1).
 struct UB
 {
     float2 uPx;      // one small dot, as a part of the picture
-    float uR;        // how far to look, in small dots
+    float uR;        // how far around to look, in small dots (at most 4)
+    float uSign;     // 1: this frame against the last; -1: the last against this (the check going back)
+    float uUseG;     // 1: start from where the whole picture moved last time; 0: from standing still
 };
 
 struct fs_mflow_out
@@ -22,30 +31,60 @@ struct fs_mflow_in
     float2 vUv [[user(locn0)]];
 };
 
-fragment fs_mflow_out fs_mflow(fs_mflow_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uB [[texture(2)]], sampler uASmplr [[sampler(1)]], sampler uBSmplr [[sampler(2)]])
+fragment fs_mflow_out fs_mflow(fs_mflow_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uB [[texture(2)]], texture2d<float> uG [[texture(3)]], sampler uASmplr [[sampler(1)]], sampler uBSmplr [[sampler(2)]], sampler uGSmplr [[sampler(3)]])
 {
     fs_mflow_out out = {};
+    float2 g = v.uUseG > 0.5 ? uG.sample(uGSmplr, float2(0.5)).xy * v.uSign : float2(0.0);
+    // the patch: nine looks two small dots apart (a 5 by 5 area), its own brightness taken away
     float a[9];
     int k = 0;
-    for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { a[k] = uA.sample(uASmplr, in.vUv + float2(float(i), float(j)) * v.uPx).x; k++; } }
+    for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { a[k] = uA.sample(uASmplr, in.vUv + float2(float(i), float(j)) * 2.0 * v.uPx).x; k++; } }
     float am = 0.0; for (int n = 0; n < 9; n++) { am += a[n]; } am /= 9.0;
-    float tex = 0.0; for (int n = 0; n < 9; n++) { tex += abs(a[n] - am); }
-    int R = int(v.uR + 0.5);
-    float best = 1e9; float2 bd = float2(0.0); float c0 = 0.0;
-    for (int dy = -R; dy <= R; dy++)
+    float tex = 0.0; for (int n = 0; n < 9; n++) { a[n] -= am; tex += abs(a[n]); }
+    const int R = 4;
+    int r = min(R, int(v.uR + 0.5));
+    float cost[81];
+    for (int n = 0; n < 81; n++) { cost[n] = 1e9; }
+    float best = 1e9; int bx = 0; int by = 0;
+    for (int dy = -r; dy <= r; dy++)
     {
-        for (int dx = -R; dx <= R; dx++)
+        for (int dx = -r; dx <= r; dx++)
         {
-            float2 q = in.vUv + float2(float(dx), float(dy)) * v.uPx;
-            float c = 0.0; k = 0;
-            for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { c += abs(a[k] - uB.sample(uBSmplr, q + float2(float(i), float(j)) * v.uPx).x); k++; } }
-            c += 0.0015 * float(dx * dx + dy * dy);          // a small pull toward short moves, so ties go to the nearest
-            if (dx == 0 && dy == 0) { c0 = c; }
-            if (c < best) { best = c; bd = float2(float(dx), float(dy)); }
+            float2 q = in.vUv + g + float2(float(dx), float(dy)) * v.uPx;
+            float b[9]; float bm = 0.0; k = 0;
+            for (int j = -1; j <= 1; j++) { for (int i = -1; i <= 1; i++) { b[k] = uB.sample(uBSmplr, q + float2(float(i), float(j)) * 2.0 * v.uPx).x; bm += b[k]; k++; } }
+            bm /= 9.0;
+            float c = 0.0;
+            for (int n = 0; n < 9; n++) { c += abs(a[n] - (b[n] - bm)); }
+            c += 0.002 * float(dx * dx + dy * dy);           // ties go to the shorter move
+            cost[(dy + R) * 9 + (dx + R)] = c;
+            if (c < best) { best = c; bx = dx; by = dy; }
         }
     }
-    // trusted only where there is detail to follow and the match is clearly better than standing still
-    float ok = smoothstep(0.06, 0.15, tex) * smoothstep(0.04, 0.12, c0 - best);
-    out.oColor = float4(bd * v.uPx, ok, 1.0);
+    // the best match two or more dots away from the winner: if it is nearly as good, the patch repeats and is not trusted
+    float second = 1e9;
+    for (int dy = -r; dy <= r; dy++)
+    {
+        for (int dx = -r; dx <= r; dx++)
+        {
+            if (abs(dx - bx) < 2 && abs(dy - by) < 2) { continue; }
+            second = min(second, cost[(dy + R) * 9 + (dx + R)]);
+        }
+    }
+    // a part of a dot: the low point of a curve through the winner and its two neighbours, each way
+    float2 sub = float2(0.0);
+    if (abs(bx) < r)
+    {
+        float cl = cost[(by + R) * 9 + (bx - 1 + R)], cr = cost[(by + R) * 9 + (bx + 1 + R)], d = cl - 2.0 * best + cr;
+        if (d > 1e-5) { sub.x = clamp(0.5 * (cl - cr) / d, -0.5, 0.5); }
+    }
+    if (abs(by) < r)
+    {
+        float cu = cost[(by - 1 + R) * 9 + (bx + R)], cd = cost[(by + 1 + R) * 9 + (bx + R)], d = cu - 2.0 * best + cd;
+        if (d > 1e-5) { sub.y = clamp(0.5 * (cu - cd) / d, -0.5, 0.5); }
+    }
+    float sure = smoothstep(0.06, 0.15, tex) * smoothstep(0.03, 0.09, second - best);
+    if (abs(bx) >= r || abs(by) >= r) { sure = 0.0; }
+    out.oColor = float4(g + (float2(float(bx), float(by)) + sub) * v.uPx, sure, 1.0);
     return out;
 }

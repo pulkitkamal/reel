@@ -5,12 +5,18 @@ using namespace metal;
 
 // (11 Dec, Pulkit: "movement is too crisp") the film's own shutter smear: each dot is spread along the way it moved,
 // over the share of the frame the shutter stood open (half at 180 degrees), less what the phone's shutter already
-// smeared. The moves are read softly (five looks at the small move picture) so edges of moving things do not step.
+// smeared.
+// (13 Dec, rebuilt) Two kinds of move, smeared together, as on a real film camera:
+//  - the whole picture's move (the hand's shake, a pan), from uGlob: everything smears with it, sky included;
+//  - a thing's own move on top of that, only where it is sure: the patch was trusted, the check going back agrees
+//    (the move there and back comes to nothing), and the move is more than uDead small dots (still grass and leaves
+//    that only tremble stay sharp).
 struct UB
 {
     float2 uFpx;     // one dot of the move picture, as a part of the picture
     float2 uPx;      // one film dot, as a part of the picture
     float uK;        // how much of each move to smear: 0 none
+    float uDead;     // a thing's own move below this many small dots is not smeared
 };
 
 struct fs_mblur_out
@@ -23,23 +29,36 @@ struct fs_mblur_in
     float2 vUv [[user(locn0)]];
 };
 
-fragment fs_mblur_out fs_mblur(fs_mblur_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uTex [[texture(1)]], texture2d<float> uFlow [[texture(2)]], sampler uTexSmplr [[sampler(1)]], sampler uFlowSmplr [[sampler(2)]])
+fragment fs_mblur_out fs_mblur(fs_mblur_in in [[stage_in]], constant UB& v [[buffer(0)]], texture2d<float> uTex [[texture(1)]], texture2d<float> uFlow [[texture(2)]], texture2d<float> uBack [[texture(3)]], texture2d<float> uGlob [[texture(4)]], sampler uTexSmplr [[sampler(1)]], sampler uFlowSmplr [[sampler(2)]], sampler uBackSmplr [[sampler(3)]], sampler uGlobSmplr [[sampler(4)]])
 {
     fs_mblur_out out = {};
-    float4 f = uFlow.sample(uFlowSmplr, in.vUv) * 2.0
-             + uFlow.sample(uFlowSmplr, in.vUv + float2(v.uFpx.x, 0.0)) + uFlow.sample(uFlowSmplr, in.vUv - float2(v.uFpx.x, 0.0))
-             + uFlow.sample(uFlowSmplr, in.vUv + float2(0.0, v.uFpx.y)) + uFlow.sample(uFlowSmplr, in.vUv - float2(0.0, v.uFpx.y));
-    f /= 6.0;
-    float2 m = f.xy * f.z * v.uK;
+    float2 G = uGlob.sample(uGlobSmplr, float2(0.5)).xy;
+    // the move here: five looks, each counted by how sure it is
+    float4 f0 = uFlow.sample(uFlowSmplr, in.vUv);
+    float4 f1 = uFlow.sample(uFlowSmplr, in.vUv + float2(v.uFpx.x, 0.0)), f2 = uFlow.sample(uFlowSmplr, in.vUv - float2(v.uFpx.x, 0.0));
+    float4 f3 = uFlow.sample(uFlowSmplr, in.vUv + float2(0.0, v.uFpx.y)), f4 = uFlow.sample(uFlowSmplr, in.vUv - float2(0.0, v.uFpx.y));
+    float ws = 2.0 * f0.z + f1.z + f2.z + f3.z + f4.z;
+    float2 own = float2(0.0);
+    if (ws > 0.05)
+    {
+        float2 f = (2.0 * f0.z * f0.xy + f1.z * f1.xy + f2.z * f2.xy + f3.z * f3.xy + f4.z * f4.xy) / ws;
+        float sure = ws / 6.0;
+        float2 b = uBack.sample(uBackSmplr, in.vUv + f).xy;               // where it went, looked at going back
+        float agree = 1.0 - smoothstep(1.0, 2.0, length((f + b) / v.uFpx));
+        float2 r = f - G;                                                // its own move, the hand's taken away
+        float big = smoothstep(v.uDead, v.uDead * 2.0, length(r / v.uFpx));
+        own = r * sure * agree * big;
+    }
+    float2 m = (G + own) * v.uK;
     float3 c0 = uTex.sample(uTexSmplr, in.vUv).xyz;
     if (length(m / v.uPx) < 0.75) { out.oColor = float4(c0, 1.0); return out; }
     float3 acc = float3(0.0);
-    for (int i = 0; i < 12; i++)
+    for (int i = 0; i < 16; i++)
     {
-        float t = (float(i) + 0.5) / 12.0 - 0.5;
+        float t = (float(i) + 0.5) / 16.0 - 0.5;
         float3 c = uTex.sample(uTexSmplr, in.vUv + m * t).xyz;
         acc += c * c;
     }
-    out.oColor = float4(sqrt(acc / 12.0), 1.0);
+    out.oColor = float4(sqrt(acc / 16.0), 1.0);
     return out;
 }
