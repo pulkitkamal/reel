@@ -418,6 +418,10 @@ struct ShotsGallery: View {
         .interactiveDismissDisabled(open != nil || selecting)     // an open shot has its own pull-down; choosing shots should not close by accident
         .onChange(of: pickedMany) { _, items in
             guard !items.isEmpty, let go = developMany else { return }
+            // (13 Dec, Pulkit: "as soon as I import an image, it previews and closes by itself, it is there in the gallery
+            // but I have to click again") one photo through the many-photos picker was developed, saved and closed at once.
+            // One photo now opens in the develop screen, as the single picker does; only two or more are developed in a batch.
+            if items.count == 1 { pickedMany = []; picked1 = items[0]; return }
             pickedMany = []; importing = true
             Task {
                 var ims: [UIImage] = []

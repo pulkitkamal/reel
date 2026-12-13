@@ -210,6 +210,7 @@ final class Recorder {
         let long = firstT.isValid && lastT.isValid ? CMTimeGetSeconds(lastT - firstT) : 0
         let hadFrames = started && long >= 0.3
         Self.lastStats = String(format: "in %d written %d busy-dropped %d order-dropped %d over %.1f s = %.1f/s, longest gap %.0f ms", nIn, nOK, nBusy, nOrder, long, long > 0 ? Double(max(0, nOK - 1)) / long : 0, maxGap * 1000)
+        print("Reel8 clip: \(Self.lastStats) | heat \(ProcessInfo.processInfo.thermalState.rawValue)")   // (13 Dec, Pulkit: clips stutter up to 5 s) every clip's own numbers in the log
         tooShort = !hadFrames
         appendGate.lock(); vIn?.markAsFinished(); aIn?.markAsFinished(); appendGate.unlock()
         writer = nil; vIn = nil; aIn = nil; adaptor = nil
