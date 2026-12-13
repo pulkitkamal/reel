@@ -154,6 +154,7 @@ final class CameraModel: NSObject, ObservableObject,
         try? audio.setActive(true)
         session.sessionPreset = .inputPriority
         let isFront = facingFront
+        physical = false; physUltra = false        // set again by backCamera() when a slide film locks the camera
         // (7 Dec, quality of life) Settings > Lab > "Mirror selfies": off, the front camera's pictures come out as others see you
         renderer?.mirror = isFront && (UserDefaults.standard.object(forKey: "mirrorFront") as? Bool ?? true)
         guard let dev = isFront ? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) : backCamera(),
@@ -211,6 +212,11 @@ final class CameraModel: NSObject, ObservableObject,
             lens.sort()
             if lens.count < 4 { lens.append((lens.last ?? 2) * 2) }                        // a last stop past the longest lens
             stops = Array(lens.prefix(5))
+        }
+        if physical {      // (13 Dec) one lens at a time: the 0.5x lens's own zoom 1 is 0.5x on the screen
+            let hasUltra = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) != nil
+            base = physUltra ? 2 : 1
+            stops = hasUltra ? [0.5, 1, 2, 4] : [1, 2, 3, 4]
         }
         print("Reel8 lenses: \(dev.deviceType.rawValue) parts=\(dev.constituentDevices.map { $0.deviceType.rawValue }) switch=\(dev.virtualDeviceSwitchOverVideoZoomFactors) stops=\(stops)")
         // (audit 4) left to itself the phone also changes lens when something comes close or the light drops, so the
@@ -362,6 +368,9 @@ final class CameraModel: NSObject, ObservableObject,
     private var lastZoom: CGFloat = 1, autoExp = true        // what the screen shows, kept to be put back after a set-up
     func setZoom(_ z: CGFloat) {
         lastZoom = z
+        // (13 Dec) a slide film locked to daylight uses one lens at a time: passing 1x changes lens (hysteresis 0.98/1.02)
+        if physical, !recorder.isRecording, physUltra ? z > 1.02 : z < 0.98,
+           AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) != nil { relens(); return }
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         // (12 Dec 13:34, Pulkit: "the zooming in feels a bit jerky and unnatural") the zoom was set in a jump at every touch
         // event, which arrive unevenly. Now the camera glides to it (Apple's own ramp, which the next call takes over), as
@@ -383,6 +392,12 @@ final class CameraModel: NSObject, ObservableObject,
     /// The back camera: all the lenses as one where the phone has them (the phone changes lens by itself as the zoom
     /// passes each one), and the main lens alone where it has not, or where the joined one lacks the picture size the film needs.
     private func backCamera() -> AVCaptureDevice? {
+        if wantsLock() {      // (13 Dec) slide film: a single lens, so the colour can be locked to daylight
+            if lastZoom < 0.99, let u = AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back),
+               u.isLockingWhiteBalanceWithCustomDeviceGainsSupported, pickFormat(u) != nil { physical = true; physUltra = true; return u }
+            if let w = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+               w.isLockingWhiteBalanceWithCustomDeviceGainsSupported, pickFormat(w) != nil { physical = true; return w }
+        }
         let kinds: [AVCaptureDevice.DeviceType] = [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera]
         for k in kinds { if let d = AVCaptureDevice.default(k, for: .video, position: .back), pickFormat(d) != nil { return d } }
         return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
@@ -467,6 +482,25 @@ final class CameraModel: NSObject, ObservableObject,
         return o
     }
     private var wbSoft = false, wbN = 0, wbLogN = 0, heldM = 0.0, heldAway = 0
+    /// (13 Dec, Pulkit: "let's try") a slide film's colour is fixed in the factory and gets no lab correction, so on a slide
+    /// film the camera is locked to daylight, as the film is, instead of running on the phone's auto colour and being
+    /// shifted back by the phone's guess of the light (beige walls fooled it: the same 1 pm sun read 4,760 to 5,230 K).
+    /// The joined 0.5x/1x camera cannot be locked, so the single lens is used: the 1x lens, or the 0.5x lens below 1x.
+    /// Changing between them sets the camera up again (a short blink), as turning a film camera's lens turret does.
+    private var physical = false, physUltra = false, lensSwitching = false
+    private func wantsLock() -> Bool {
+        guard !facingFront, wbMode == 0, filmLight() == 1, let id = renderer?.film.id else { return false }
+        return FilmRenderer.slides16.contains(Films.pairB[id] ?? id)
+    }
+    private func relens() {
+        guard !lensSwitching, !recorder.isRecording else { return }
+        lensSwitching = true
+        videoQueue.async {
+            self.configure()
+            if !self.session.isRunning { self.session.startRunning() }
+            self.lensSwitching = false
+        }
+    }
     /// (11 Dec, Pulkit picked "B") a real-film (B) stock sees the light as that film would: the camera is held to the light
     /// the film is made for (daylight film 5500 K; lamp film 3200 K, or 5500 K with the 85 filter on) instead of the phone
     /// correcting every light to white. Only while the light choice is on Auto; a chosen light still wins.
@@ -499,6 +533,7 @@ final class CameraModel: NSObject, ObservableObject,
         if ((renderer?.step ?? 0) > 0) != stepWas { let f = fps; DispatchQueue.main.async { self.setFPS(f) } }   // step printing turned on or off: the camera's rate follows
         let fm = Self.filmHold ? filmLight() : 0
         if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
+        if wantsLock() != physical { relens(); return }     // (13 Dec) changed to or from a slide film: the camera is set up again
         guard wbSoft, let dev = device else { return }
         let top = dev.maxWhiteBalanceGain
         var now = dev.deviceWhiteBalanceGains
@@ -586,7 +621,7 @@ final class CameraModel: NSObject, ObservableObject,
         // 0.5x/1x camera cannot be locked to a light, so the choice did nothing. Where it cannot, the camera stays on auto
         // and the app shifts the colour itself (wbFollow below), as a film loaded for that light would.
         FilmRenderer.filmLightOn = mode != 0
-        wbSoft = mode != 0 && (wbMode == 0 || !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported)   // a film's own light is always done softly, so only part of its cast is kept
+        wbSoft = mode != 0 && !(physical && wantsLock()) && (wbMode == 0 || !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported)   // a film's own light is always done softly, so only part of its cast is kept
         if mode == 0 || wbSoft {
             if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
             if mode == 0 { renderer?.wbMul = SIMD3<Float>(1, 1, 1) }
@@ -598,6 +633,11 @@ final class CameraModel: NSObject, ObservableObject,
         let top = dev.maxWhiteBalanceGain
         g.redGain = min(max(1, g.redGain), top); g.greenGain = min(max(1, g.greenGain), top); g.blueGain = min(max(1, g.blueGain), top)
         dev.setWhiteBalanceModeLocked(with: g, completionHandler: nil)
+        if physical {
+            renderer?.labOK = false      // a slide: no lab balance
+            Self.lastDiag = String(format: "camera locked to %.0f K on the %@ lens · gains %.2f/%.2f/%.2f", kelvin, physUltra ? "0.5x" : "1x", g.redGain, g.greenGain, g.blueGain)
+            print("Reel8 WBLOCK \(Self.lastDiag)")
+        }
     }
 
 
