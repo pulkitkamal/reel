@@ -449,7 +449,7 @@ final class FilmRenderer {
     /// 0.28): the total warmth given = 0.3 - 1.15 x the camera picture's own warmth (camWarm). Green/magenta untouched,
     /// so tubes stay as Kodak's sheet says film sees them.
     func labGains() -> SIMD3<Float> {
-        guard labOK, Self.labScanOn, !Self.camWarm.isNaN else { return SIMD3<Float>(1, 1, 1) }
+        guard labOK, Self.labScanOn, !Self.camWarm.isNaN, Self.camGreyFound else { return SIMD3<Float>(1, 1, 1) }
         let w = wbMul
         let u = Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862
         // (12 Dec 23:32, his crates under white LEDs went orange: the camera's picture was cool, -0.23, and the fit, made on
@@ -466,6 +466,7 @@ final class FilmRenderer {
         let d = Float(aim - u)
         return SIMD3<Float>(expf(d * 0.507), 1, expf(-d * 0.862))
     }
+    static var camGreyFound = true        // (13 Dec) the last frame had enough near-grey to balance by (see the AE read)
     static var camWarm: Double = .nan     // (12 Dec 20:41) how warm the camera's own picture is (see the AE read)
     static var frameMean: Double = 0.05  // (12 Dec) the frame's mean light, before the film
     private var lastCheck = 0.0
@@ -1150,17 +1151,34 @@ final class FilmRenderer {
                 // the camera's own picture is, along the warm-cool line, from its middle tones (lamps and black left out), with the
                 // colour step this picture already got taken back off. Eased over about two seconds and only moved by a clear
                 // change, so a lamp coming into the frame does not swing it.
-                var lr = 0.0, lb = 0.0, nW = 0.0
+                // (13 Dec, Pulkit: "yes", his son's red cot, yellow shirt and orange pillow read as a very warm room and the lab
+                // turned the skin purple: red x0.59, blue x2.46) as a lab scanner does, the light is read from the things that
+                // should be grey, not from every colour: starting where a grey object would sit (the colour step this picture
+                // already got), only middle tones within 0.5 (log red/green, blue/green) of the current grey are kept, four
+                // rounds. Strong colours fall out; a room's real cast is kept. If under 15% of the frame is near grey there is
+                // nothing to balance by, and the lab leaves the film's own colour (as a lab with no grey in the frame would).
+                var xs: [Double] = [], zs: [Double] = []
+                xs.reserveCapacity(256); zs.reserveCapacity(256)
                 for i in stride(from: 0, to: 1024, by: 4) {
                     let r = pow(Double(px[i]) / 255, 2.2), g = pow(Double(px[i + 1]) / 255, 2.2), b = pow(Double(px[i + 2]) / 255, 2.2)
                     let y = r * 0.2126 + g * 0.7152 + b * 0.0722
-                    if y > 0.03 && y < 0.6 { lr += log((r + 1e-4) / (g + 1e-4)); lb += log((b + 1e-4) / (g + 1e-4)); nW += 1 }
+                    if y > 0.03 && y < 0.6 { xs.append(log((r + 1e-4) / (g + 1e-4))); zs.append(log((b + 1e-4) / (g + 1e-4))) }
                 }
-                if nW > 20 {
+                if xs.count > 20 {
                     let w = wbMul * scanGain
-                    let seen = (lr / nW) * 0.507 - (lb / nW) * 0.862 - (Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862)
-                    if Self.camWarm.isNaN { Self.camWarm = seen }
-                    else if abs(seen - Self.camWarm) > 0.06 { Self.camWarm += (seen - Self.camWarm) * (1 - exp(-dt / 2)) }
+                    var cx = Double(logf(w.x)), cz = Double(logf(w.z)), found = true
+                    for _ in 0..<4 {
+                        var sx = 0.0, sz = 0.0, n = 0.0
+                        for j in 0..<xs.count where (xs[j] - cx) * (xs[j] - cx) + (zs[j] - cz) * (zs[j] - cz) < 0.25 { sx += xs[j]; sz += zs[j]; n += 1 }
+                        if n < max(20, 0.15 * Double(xs.count)) { found = false; break }
+                        cx = sx / n; cz = sz / n
+                    }
+                    Self.camGreyFound = found
+                    if found {
+                        let seen = cx * 0.507 - cz * 0.862 - (Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862)
+                        if Self.camWarm.isNaN { Self.camWarm = seen }
+                        else if abs(seen - Self.camWarm) > 0.06 { Self.camWarm += (seen - Self.camWarm) * (1 - exp(-dt / 2)) }
+                    }
                 }
                 scanGainAim = SIMD3<Float>(1, 1, 1)
                 }
