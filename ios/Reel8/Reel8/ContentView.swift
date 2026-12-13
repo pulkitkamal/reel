@@ -4931,8 +4931,14 @@ struct ContentView: View {
                         // (12 Dec) development: the film shot and the camera's own picture side by side, with the settings
                         // (13 Dec, his sideways pairs: held sideways, the saved photo is turned but the pair was not) turned as the shot is
                         let turn = UserDefaults.standard.integer(forKey: "shootTurn")
-                        if DevPair.on, let orig, let pair = DevPair.compose(film: Shots.upright(img, turn: turn), original: Shots.upright(orig, turn: turn), info: DevPair.info(film: film, cam: cam, renderer: cam.renderer)) {
-                            Recorder.saveToPhotos(image: pair) { _ in }
+                        // (14 Dec, the photo lag) the side-by-side pair is drawn off the screen's thread; only its words are read here
+                        if DevPair.on, let orig {
+                            let info = DevPair.info(film: film, cam: cam, renderer: cam.renderer)
+                            DispatchQueue.global(qos: .utility).async {
+                                if let pair = DevPair.compose(film: Shots.upright(img, turn: turn), original: Shots.upright(orig, turn: turn), info: info) {
+                                    Recorder.saveToPhotos(image: pair) { _ in }
+                                }
+                            }
                         }
                     }
                 }

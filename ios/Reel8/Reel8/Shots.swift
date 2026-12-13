@@ -174,7 +174,8 @@ final class Shots: ObservableObject {
 
     static func small(_ im: UIImage) -> UIImage {
         let w: CGFloat = 480, h = w * im.size.height / max(im.size.width, 1)
-        return UIGraphicsImageRenderer(size: CGSize(width: w, height: h)).image { _ in im.draw(in: CGRect(x: 0, y: 0, width: w, height: h)) }
+        let f = UIGraphicsImageRendererFormat(); f.scale = 2        // (14 Dec) was the screen's 3x: 1440 wide for a small picture
+        return UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: f).image { _ in im.draw(in: CGRect(x: 0, y: 0, width: w, height: h)) }
     }
 
     private func makeThumb(_ s: Shot, atLaunch: Bool = false) {
@@ -278,7 +279,6 @@ final class Shots: ObservableObject {
     }
     func addPhoto(_ im0: UIImage, film: String, original: UIImage? = nil) {
         let turn = UserDefaults.standard.integer(forKey: "shootTurn")
-        let im = Self.upright(im0, turn: turn)
         // (5 Dec, audit small) hundredths of a second and never a name already taken: two quick photos shared one name, and the second replaced the first
         var u = Self.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 100)).jpg")
         var n = 1
@@ -289,12 +289,16 @@ final class Shots: ObservableObject {
         var s = Shot(url: u, isPhoto: true, secs: 0, film: film, fps: 0, date: now)
         s.tag = Self.nowTag; s.recipe = Self.nowRecipe
         list.insert(s, at: 0)
-        setThumb(Self.small(im), s)
         saveInfo()
         // (audit 9, 13) the file is written off to the side, so a photo no longer hitches the screen, and it carries
         // when it was taken, the app and the film, as a camera's photo should
-        let orig = original.map { Self.upright($0, turn: turn) }
+        // (14 Dec, Pulkit: "clicking the photo lags the screen"; the press watch: screen froze 305 ms) turning the full-detail
+        // photo upright and drawing its small picture were still done on the screen's thread: now off to the side as well
         DispatchQueue.global(qos: .userInitiated).async {
+            let im = Self.upright(im0, turn: turn)
+            let t = Self.small(im)
+            DispatchQueue.main.async { self.setThumb(t, s) }
+            let orig = original.map { Self.upright($0, turn: turn) }
             if !Self.writeJPEG(im, to: u, date: now, film: film), let data = im.jpegData(compressionQuality: 0.92) { try? data.write(to: u) }
             if let orig, let d = orig.jpegData(compressionQuality: 0.9) { try? d.write(to: Self.originalURL(u)) }
             DispatchQueue.main.async { self.autoSave(s) }                  // once the file is on disk
