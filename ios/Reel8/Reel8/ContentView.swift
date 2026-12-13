@@ -3397,13 +3397,14 @@ struct ContentView: View {
         return (i, vis.count + ls.count + (showsAllFilms ? 0 : 1) + (Self.lutsOn ? 1 : 0))     // (9 Dec) "More films" is one more place on the row
     }
     private func filmCapsuleBody(fadeEnds: Bool = false) -> some View {
-        let fp = filmPos
         return HStack(spacing: 0) {
             filmStrip.tipAnchor("strip")
                 .padding(.trailing, 10)          // (7 Dec, Pulkit's screenshot: kiwi's pill cut flat at the divider) room for the last pill
                 // (14 Dec, Pulkit's screenshot: "sion3 250D" and "Vision3 20(" cut hard at the screen's edge) the fade reached 16
                 // past the row, so its soft part fell off the screen: it now ends at the screen's edge, over a wider stretch
-                .mask(Group { if fadeEnds { Self.rowFade(left: fp.i > 0, right: fp.i < fp.n - 1) } else { Color.black } }.padding(.vertical, -16))   // (9 Dec) the fade reaches past the row so the end pill is never cut
+                // (14 Dec, Pulkit: "Velvia pill goes dark") this outer fade counted a place past the last film that is not on the
+                // row, so the last film's pill faded at the edge. The strip fades its own ends (FilmScrubber), only where a name
+                // really waits past the edge: that one is enough.   // (9 Dec) the fade reaches past the row so the end pill is never cut
             // (8 Dec, Pulkit: "lay all of them here") every film is in the row; the plus that opened the film tray is gone
         }
         .padding(.horizontal, 4)
