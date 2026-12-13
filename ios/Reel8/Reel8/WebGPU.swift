@@ -162,7 +162,13 @@ final class WebGPU {
         let t = Target(tex: tex, w: w, h: h, half: half)
         register(t.tex, .clamp)
         list.insert(t, at: 0)
-        while list.count > 2 { let old = list.removeLast(); samplerFor[ObjectIdentifier(old.tex)] = nil }
+        // only screen and clip sizes are kept as spares: a full-detail photo's pictures are let go as soon as another size is used
+        let bigPx = 3_000_000
+        list = list.enumerated().filter { i, o in
+            let keep = i == 0 || (o.w * o.h <= bigPx && i < 2)
+            if !keep { samplerFor[ObjectIdentifier(o.tex)] = nil }
+            return keep
+        }.map { $0.element }
         T[name] = list
         return t
     }

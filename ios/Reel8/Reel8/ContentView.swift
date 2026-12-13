@@ -5540,7 +5540,8 @@ final class LevelReader: ObservableObject {
         m.deviceMotionUpdateInterval = 1.0 / 30
         m.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in
             guard let self, let g = d?.gravity else { return }
-            self.flat = abs(g.z) > 0.9
+            let f = abs(g.z) > 0.9
+            if f != self.flat { self.flat = f }       // (13 Dec night, slowness) it was set 30 times a second, redrawing each time
             let a = atan2(g.x, -g.y)
             if abs(a - self.angle) > 0.002 { self.angle = a }
         }

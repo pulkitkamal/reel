@@ -28,7 +28,7 @@ final class HitchWatch: NSObject {
     private func startWatch(_ name: String) {
         guard Self.on || Self.pressWatch else { return }
         watchName = name; pressAt = CACurrentMediaTime(); watchUntil = pressAt + 2.5; worstScreen = 0; Self.worstPicture = 0
-        steps = []; readyMs = -1
+        steps = []; readyMs = -1; rebuilt0 = ScreenMeter.main
         if link == nil {
             last = pressAt
             let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
@@ -42,12 +42,14 @@ final class HitchWatch: NSObject {
             var line = String(format: "%@: screen froze %.0f ms, picture stopped %.0f ms", what, worstScreen, Self.worstPicture)
             if readyMs >= 0 { line += String(format: ", ready %.1f s", readyMs / 1000) }
             if let slow, slow.1 >= 5 { line += String(format: " · slowest: %@ %.0f ms", slow.0, slow.1) }
+            line += " · screen redrawn \(ScreenMeter.main - rebuilt0)x"     // (13 Dec night) whole camera-screen rebuilds in the 2.5 s
             Self.shutterLines.append(line)
             print("SHUTTER SUMMARY ----"); for l in Self.shutterLines { print(l) }
             Self.show?(line)
         }
     }
     private var pressLink = false
+    private var rebuilt0 = 0
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
     private var tagAt: CFTimeInterval = 0
