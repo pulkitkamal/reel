@@ -155,10 +155,10 @@ final class WebGPU {
         d.usage = [.renderTarget, .shaderRead]; d.storageMode = .private
         // (13 Dec night, audit) out of picture memory: the spare sizes are let go and it is tried again; if even that fails, a
         // one-pixel picture stands in for a frame instead of the app closing
-        var tex = device.makeTexture(descriptor: d)
-        if tex == nil { dropSpares(); tex = device.makeTexture(descriptor: d) }
-        if tex == nil { let o = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: d.pixelFormat, width: 1, height: 1, mipmapped: false); o.usage = d.usage; tex = device.makeTexture(descriptor: o) }
-        guard let tex = tex ?? list.first?.tex ?? screen else { fatalError("Reel8: no picture memory at all") }
+        var made = device.makeTexture(descriptor: d)
+        if made == nil { dropSpares(); made = device.makeTexture(descriptor: d) }
+        if made == nil { let o = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: d.pixelFormat, width: 1, height: 1, mipmapped: false); o.usage = d.usage; made = device.makeTexture(descriptor: o) }
+        guard let tex = made ?? list.first?.tex ?? screen else { fatalError("Reel8: no picture memory at all") }
         let t = Target(tex: tex, w: w, h: h, half: half)
         register(t.tex, .clamp)
         list.insert(t, at: 0)
