@@ -28,6 +28,7 @@ final class CameraModel: NSObject, ObservableObject,
     /// on the screen's: changing them waits for the camera, and while the camera is busy (settling its exposure, starting up)
     /// that wait froze the whole screen. One line, so the changes still happen in the order they were asked for.
     private let camQueue = DispatchQueue(label: "reel8.camera.settings", qos: .userInitiated)
+    static let stillQueue = DispatchQueue(label: "reel8.still", qos: .userInitiated)
     @Published var hdr = false
     @Published var ready = false
     @Published var denied = false
@@ -860,7 +861,8 @@ final class CameraModel: NSObject, ObservableObject,
         }
         st.maxPhotoDimensions = photoOut.maxPhotoDimensions
         photoDone = done; photoT0 = ProcessInfo.processInfo.systemUptime
-        photoOut.capturePhoto(with: st, delegate: self)
+        let out = photoOut
+        camQueue.async { out.capturePhoto(with: st, delegate: self) }     // (14 Dec) asking for the still can take a while: off the screen's thread
         return true
     }
     /// the old photo: the live picture through the film, and the camera's own live picture beside it
@@ -1106,10 +1108,16 @@ extension CameraModel: AVCapturePhotoCaptureDelegate {
                          tGot - t0, ProcessInfo.processInfo.systemUptime - t0, CameraModel.lastPhotoKind))
             first(a, b)
         }
-        guard error == nil, let data = photo.fileDataRepresentation(), let ci = developStill(data, raw: photo.isRawPhoto) else {
-            print("Reel8 still photo failed: \(String(describing: error)); the live picture is used")
-            oldPhoto(done); return
+        // (14 Dec, Pulkit: "clicking the photo lags the screen"; the press watch: screen froze 320 ms with the saving already
+        // moved off) developing the full-detail still (raw decode, cut, brightness match) is done on its own line, never on
+        // the screen's, whichever thread the camera calls back on
+        let raw = photo.isRawPhoto
+        Self.stillQueue.async { [self] in
+            guard error == nil, let data = photo.fileDataRepresentation(), let ci = developStill(data, raw: raw) else {
+                print("Reel8 still photo failed: \(String(describing: error)); the live picture is used")
+                oldPhoto(done); return
+            }
+            filmStill(ci, done)
         }
-        filmStill(ci, done)
     }
 }

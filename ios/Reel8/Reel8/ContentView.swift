@@ -4903,6 +4903,8 @@ struct ContentView: View {
         if switching { return }                               // (5 Dec, audit) mid camera change: the shot would be taken with the camera half set up
         if photoMode {
             HitchWatch.shared.tag = "shutter: photo"
+            let tp = CACurrentMediaTime()
+            defer { HitchWatch.step("press", (CACurrentMediaTime() - tp) * 1000) }
             // (13 Dec, his upright photos saved on their side) the turn was only written when it changed: after the app was
             // reopened, held upright, nothing changed, and the "sideways" from his last session stayed. Written at every shot now.
             UserDefaults.standard.set(phoneTurn.value, forKey: "shootTurn")
@@ -4927,7 +4929,9 @@ struct ContentView: View {
                         if lit { cam.setTorch(false) }
                         if sflash { screenFlashOn = false; UIScreen.main.brightness = wasBright }
                         guard let img else { say("Could not take the photo."); return }
+                        let t0 = CACurrentMediaTime()
                         shots.addPhoto(img, film: name, original: orig)
+                        HitchWatch.step("saving", (CACurrentMediaTime() - t0) * 1000)
                         // (12 Dec) development: the film shot and the camera's own picture side by side, with the settings
                         // (13 Dec, his sideways pairs: held sideways, the saved photo is turned but the pair was not) turned as the shot is
                         let turn = UserDefaults.standard.integer(forKey: "shootTurn")
@@ -4942,6 +4946,8 @@ struct ContentView: View {
                         }
                     }
                 }
+                let t1 = CACurrentMediaTime()
+                defer { HitchWatch.step("asking camera", (CACurrentMediaTime() - t1) * 1000) }
                 if !cam.takeFullPhoto(got) {
                     cam.renderer?.takePhoto { img in got(img, img == nil ? nil : cam.original()) }   // (7 Dec) the untouched picture, for "Change look" later
                 }
