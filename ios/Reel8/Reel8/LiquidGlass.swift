@@ -304,15 +304,6 @@ extension View {
             if R8.realGlass { self.background { R8GlassBase(shape: shape) } } else { self.background(BackPill(shape: shape)) }
         }
     }
-    /// A bar floating at the foot of a scrolling list. On iOS 26, Apple's own bar: the list runs under it and softens there.
-    @ViewBuilder func floatingBar<B: View>(@ViewBuilder _ bar: () -> B) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) { self.safeAreaBar(edge: .bottom, spacing: 0) { bar() } }
-        else { self.safeAreaInset(edge: .bottom, spacing: 0) { bar() } }
-        #else
-        self.safeAreaInset(edge: .bottom, spacing: 0) { bar() }
-        #endif
-    }
 }
 
 extension R8 {
@@ -416,13 +407,6 @@ extension EnvironmentValues {
 extension View {
     /// gives the glass drawn inside this view (R8GlassBase) an identity, so it morphs with the glass it replaces
     func morph(_ id: String, _ ns: Namespace.ID) -> some View { environment(\.r8Morph, R8Morph(id: id, ns: ns)) }
-    @ViewBuilder func r8MorphID(_ m: R8Morph?) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *), let m { self.glassEffectID(m.id, in: m.ns) } else { self }
-        #else
-        self
-        #endif
-    }
 }
 extension R8 {
     /// (10 Dec, Pulkit: "i want visual consistency... why are other pills lighter... keep them light on viewfinder. all

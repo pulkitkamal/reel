@@ -2166,11 +2166,6 @@ struct ContentView: View {
             Image(systemName: "lock.iphone").font(R8.iconFont).foregroundStyle(R8.text)
         }
     }
-    @ViewBuilder private var qolButtons: some View {
-        focusButton
-        if !recording { steadyButton }
-        screenLockButton
-    }
     private func quick<C: View>(_ i: Int, label: String, value: String, action: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
         Button {
             withAnimation(.spring(response: 0.32, dampingFraction: 0.6)) { action() }
@@ -2193,32 +2188,6 @@ struct ContentView: View {
         .accessibilityValue(value)
     }
 
-    private var torchSingle: some View {
-        Button {
-            // (5 Dec, audit) the front camera has no light: say so, where the button used to claim "Flash on" with nothing lit
-            guard cam.hasLight else { say("No flash on the front camera"); return }
-            // while filming, the button is a plain switch for the light, as it always was; Auto is for before the shot
-            if recording {
-                let on = !cam.torch
-                autoLit = false; flashMode = on ? 2 : 0
-                cam.setTorch(on); tick(); return
-            }
-            tick(); withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) { flashOpen = true }   // (7 Dec) open the three choices
-        } label: {
-            Image(systemName: flashMode == 0 ? "bolt.slash.fill" : flashMode == 1 ? "bolt.badge.automatic.fill" : "bolt.fill").font(R8.iconFont)   // off, auto, on: orange while the light is lit
-                .foregroundStyle(cam.torch ? R8.accent : R8.text)
-                .rotationEffect(turnAngle).animation(.spring(response: 0.4, dampingFraction: 0.8), value: phoneTurn.value)
-                .contentTransition(.symbolEffect(.replace))
-                .symbolEffect(.bounce, value: cam.torch)
-                .shadow(color: R8.accent.opacity(cam.torch ? 0.8 : 0), radius: 6)        // the bolt lights up
-                .frame(width: R8.round, height: R8.round)        // a true circle, the same size as every round button
-                .barGlass(Circle())                              // on the picture: the floating glass
-                .contentShape(Circle())
-        }
-        .buttonStyle(GlassPress())
-        .accessibilityLabel("Flash")
-        .accessibilityValue(flashMode == 0 ? "Off" : flashMode == 1 ? "Auto" : "On")
-    }
 
     private var controlRow: some View {
         HStack(spacing: 8) {
@@ -3405,18 +3374,6 @@ struct ContentView: View {
     @State private var gearChanges = 0
     @State private var gearAsk = false
 
-    @ViewBuilder private var mainRowBody: some View {
-        if mainShows == "gear" {
-            VStack(spacing: 8) {
-                cameraRow.frame(height: R8.round)   // (10 Dec) the row is two glass pills of its own now
-                filmCapsule
-            }
-            .transition(.opacity.combined(with: .scale(scale: 0.96)))
-        } else {
-            lookFramesRow.transition(.opacity.combined(with: .scale(scale: 0.96)))
-        }
-    }
-    private var filmCapsule: some View { filmCapsuleBody().containerGlass(Capsule()) }
     /// (7 Dec, Pulkit: "similar fade ... as filter row as well") in the card the films fade at both ends, as the cameras do;
     /// the plus stays whole
     static let edgeFade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12),
@@ -3444,32 +3401,6 @@ struct ContentView: View {
         }
         .padding(.horizontal, 4)
         .frame(height: R8.round)
-    }
-    private var swapButton: some View {
-        Button {
-            guard !recording else { say("Stop recording to switch."); return }
-            tick()
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.86)) { mainShows = mainShows == "gear" ? "looks" : "gear" }
-            say(mainShows == "gear" ? "Camera and film" : "Looks")
-        } label: {
-            Image(systemName: mainShows == "gear" ? "sparkles" : "film").font(R8.iconFont).foregroundStyle(R8.text)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 44, height: 44).containerGlass(Circle())
-        }
-        .buttonStyle(GlassPress())
-        .accessibilityLabel(mainShows == "gear" ? "Show looks" : "Show camera and film")
-    }
-    private var adjustButton: some View {
-        Button {
-            guard !recording else { return }
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { openFullSettings() }; tick()
-        } label: {
-            Image(systemName: "slider.horizontal.3").font(R8.iconFont).foregroundStyle(R8.text)
-                .frame(width: 44, height: 44).containerGlass(Circle())
-        }
-        .buttonStyle(GlassPress())
-        .tipAnchor("wmore")
-        .accessibilityLabel("Adjust \(ringNowName)")
     }
     // MARK: - (7 Dec, Pulkit: "build it", the Pro layout made breezy) One strip for looks, films and cameras. A two-part
     // switch at its left: Looks | the camera's name. Looks: the ready-made recipes, each with its colours. The camera's

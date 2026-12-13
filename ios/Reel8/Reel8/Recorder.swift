@@ -44,7 +44,6 @@ final class Recorder {
     // uses the same thing for the moment the camera needs (held).
     private var userPaused = false, held = false, waitVideo = false
     private var offset = CMTime.zero, lastRaw = CMTime.invalid, audioEnd = CMTime.invalid
-    var isPaused: Bool { lock.lock(); defer { lock.unlock() }; return userPaused }
     func pause(_ on: Bool) { lock.lock(); let was = userPaused || held; userPaused = on; if was && !(userPaused || held) { waitVideo = true }; lock.unlock() }
     func hold(_ on: Bool) { lock.lock(); let was = userPaused || held; held = on; if was && !(userPaused || held) { waitVideo = true }; lock.unlock() }
     /// (5 Dec, Pulkit: "the app stutters / freezes when you press video shutter after app restart") Asking the phone how
