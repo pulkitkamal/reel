@@ -496,10 +496,13 @@ final class FilmRenderer {
     func process(_ pb: CVPixelBuffer, time: CMTime, hlg: Bool, gain: Double? = nil, lift: Float = 0) {
         liftNow = hlg ? 0 : lift
         // (12 Dec, shutter-freeze hunt) a camera picture that comes late: the picture on screen stops while the rest moves on
-        if HitchWatch.on {
+        // (13 Dec night) also during the press watch; the time of the last picture is always kept, so the first gap is true
+        do {
             let now = CACurrentMediaTime()
-            if lastIn > 0 { HitchWatch.worstPicture = max(HitchWatch.worstPicture, (now - lastIn) * 1000) }
-            if lastIn > 0, now - lastIn > 0.12 { print(String(format: "[picture] %.0f ms without a camera picture  last: %@", (now - lastIn) * 1000, HitchWatch.shared.tag)) }
+            if HitchWatch.on || HitchWatch.watching {
+                if lastIn > 0 { HitchWatch.worstPicture = max(HitchWatch.worstPicture, (now - lastIn) * 1000) }
+                if lastIn > 0, now - lastIn > 0.12 { print(String(format: "[picture] %.0f ms without a camera picture  last: %@", (now - lastIn) * 1000, HitchWatch.shared.tag)) }
+            }
             lastIn = now
         }
         let now = CACurrentMediaTime() * 1000
@@ -884,7 +887,10 @@ final class FilmRenderer {
         // longer, from Kodak's measured Portra 800 push curves, printed back to normal grey by the lab (tools/sf/push). Push 1
         // only: any push in the Lab uses it; two stops wait for real Vision3 push data.
         realPush = false
-        if ref16On, bTag.isEmpty, s.lab.push > 0.2, let tp = table("r16p1_\(Self.r16Name(Films.pairB[s.stock] ?? s.stock))") { lt = tp; realPush = true }
+        // (13 Dec night, audit) push tables for Vision3 500T, 250D and Portra 400 too, each also on every print choice
+        // (tools/sf/push/mkall.py; each film's own print timed back to its normal grey). Superia waits: the borrowed Kodak push
+        // data turned its shadows deep blue-cyan. Velvia is a slide film (a different process): no push data.
+        if ref16On, s.lab.push > 0.2, let tp = table("r16\(bTag)p1_\(Self.r16Name(Films.pairB[s.stock] ?? s.stock))") { lt = tp; realPush = true }
         if lutAlone { lt = table("plain"); ch = PhoneFilms.plain; ref16On = false; realPush = false }
         let fpw = Float(pw), fph = Float(ph)
         func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
