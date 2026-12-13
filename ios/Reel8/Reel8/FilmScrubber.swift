@@ -242,9 +242,17 @@ struct FilmScrubber: View {
                 let se = edited(showEdit && editIcon != nil ? 1 : 0)
                 let ce = se.centres(t, fp, g.size.width), sh = se.place(ce, t, fp, g.size.width).shift
                 let x = pt.x - sh
-                if !none, ce.indices.contains(index), abs(x - ce[index]) <= se.pillWidth(t, CGFloat(index)) / 2 + 4 { onTapCurrent(); return }
+                // (14 Dec, Pulkit: "found myself accidentally pressing the selected filter instead of the shutter") where the
+                // pill has a settings sign, only the sign opens settings (a 44 wide spot at the pill's right end); the rest of
+                // the pill does nothing, so a thumb that misses the shutter loses nothing
+                if !none, ce.indices.contains(index), abs(x - ce[index]) <= se.pillWidth(t, CGFloat(index)) / 2 + 4 {
+                    if editIcon == nil { onTapCurrent(); return }
+                    let right = ce[index] + se.pillWidth(t, CGFloat(index)) / 2
+                    if showEdit, x >= right - 44 { onTapCurrent() }
+                    return
+                }
                 let i = ce.indices.min { abs(ce[$0] - x) < abs(ce[$1] - x) } ?? index
-                if !none, i == index { onTapCurrent(); return }
+                if !none, i == index { if editIcon == nil { onTapCurrent() }; return }
                 guard !locked else { onLocked(); return }
                 Haptics.tick()
                 index = i

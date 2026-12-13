@@ -1998,10 +1998,10 @@ struct ContentView: View {
     private func readoutNumbers(pad: CGFloat) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let r = cam.readout
-            let ev = look.ev
-            let evText = abs(ev) < 0.05 ? "±0EV" : String(format: "%+.1fEV", ev)
             let shutter = r.map { $0.shutter > 0 ? "1/\(Int((1 / $0.shutter).rounded()))" : "" } ?? ""
-            let items = ["\(fps)FPS", r.map { "ISO \($0.iso)" } ?? "", shutter, r.map { "\($0.kelvin)K" } ?? "", evText].filter { !$0.isEmpty }
+            // (14 Dec, Pulkit: all three UI suggestions) the brightness was said twice: here as "+1.4EV" and in the corner as
+            // "E1.4", on the side you slide. The corner one stays.
+            let items = ["\(fps)FPS", r.map { "ISO \($0.iso)" } ?? "", shutter, r.map { "\($0.kelvin)K" } ?? ""].filter { !$0.isEmpty }
             HStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { i, t in
                     if i > 0 { Spacer(minLength: 4) }
@@ -3386,6 +3386,11 @@ struct ContentView: View {
                                .init(color: .black, location: 0.88), .init(color: right ? .clear : .black, location: 1)],
                        startPoint: .leading, endPoint: .trailing)
     }
+    static func rowFade(left: Bool, right: Bool) -> LinearGradient {
+        LinearGradient(stops: [.init(color: left ? .clear : .black, location: 0), .init(color: .black, location: 0.2),
+                               .init(color: .black, location: 0.8), .init(color: right ? .clear : .black, location: 1)],
+                       startPoint: .leading, endPoint: .trailing)
+    }
     private var filmPos: (i: Int, n: Int) {
         let vis = visibleFilms, ls = Self.lutsOn ? luts : []
         let i = ls.firstIndex(where: { $0.id == lutNow }).map { vis.count + $0 } ?? (vis.firstIndex(of: filmIndex) ?? 0)
@@ -3396,7 +3401,9 @@ struct ContentView: View {
         return HStack(spacing: 0) {
             filmStrip.tipAnchor("strip")
                 .padding(.trailing, 10)          // (7 Dec, Pulkit's screenshot: kiwi's pill cut flat at the divider) room for the last pill
-                .mask(Group { if fadeEnds { Self.edgeFade(left: fp.i > 0, right: fp.i < fp.n - 1) } else { Color.black } }.padding(.vertical, -16).padding(.horizontal, -16))   // (9 Dec) the fade reaches past the row so the end pill is never cut
+                // (14 Dec, Pulkit's screenshot: "sion3 250D" and "Vision3 20(" cut hard at the screen's edge) the fade reached 16
+                // past the row, so its soft part fell off the screen: it now ends at the screen's edge, over a wider stretch
+                .mask(Group { if fadeEnds { Self.rowFade(left: fp.i > 0, right: fp.i < fp.n - 1) } else { Color.black } }.padding(.vertical, -16))   // (9 Dec) the fade reaches past the row so the end pill is never cut
             // (8 Dec, Pulkit: "lay all of them here") every film is in the row; the plus that opened the film tray is gone
         }
         .padding(.horizontal, 4)
@@ -4743,12 +4750,13 @@ struct ContentView: View {
     }
 
     private var bottomRow: some View {
-        HStack(spacing: 40) {
+        HStack(spacing: 30) {             // was 40 with an 80 wide shutter: the side buttons stay where they were
             shotsButton
             shutter
             flipButton
         }
         .frame(height: 80)
+        .padding(.top, 12)               // (14 Dec) more room between the film pill and the shutter (was about 22)
         .frame(maxWidth: .infinity)
     }
 
@@ -4775,6 +4783,9 @@ struct ContentView: View {
                     }
                     .containerGlass(Circle())
             }
+            // (14 Dec, Pulkit: all three suggestions) the touch reaches 10 past the ring all round, so a thumb a little off
+            // still shoots; the button looks the same
+            .frame(width: 100, height: 100)
             .contentShape(Circle())
         }
         .buttonStyle(GlassPress())
