@@ -52,13 +52,16 @@ fragment fs_mblur_out fs_mblur(fs_mblur_in in [[stage_in]], constant UB& v [[buf
     float2 m = (G + own) * v.uK;
     float3 c0 = uTex.sample(uTexSmplr, in.vUv).xyz;
     if (length(m / v.uPx) < 0.75) { out.oColor = float4(c0, 1.0); return out; }
+    // light adds up in light, not in the picture's stored numbers: each look is turned back into light (the exact sRGB
+    // curve), averaged over the time the shutter stood open (evenly: the shutter is fully open or shut), and turned back
     float3 acc = float3(0.0);
     for (int i = 0; i < 16; i++)
     {
         float t = (float(i) + 0.5) / 16.0 - 0.5;
-        float3 c = uTex.sample(uTexSmplr, in.vUv + m * t).xyz;
-        acc += c * c;
+        float3 c = clamp(uTex.sample(uTexSmplr, in.vUv + m * t).xyz, 0.0, 1.0);
+        acc += mix(c / 12.92, pow((c + 0.055) / 1.055, float3(2.4)), step(float3(0.04045), c));
     }
-    out.oColor = float4(sqrt(acc / 16.0), 1.0);
+    float3 l = acc / 16.0;
+    out.oColor = float4(mix(l * 12.92, 1.055 * pow(l, float3(1.0 / 2.4)) - 0.055, step(float3(0.0031308), l)), 1.0);
     return out;
 }
