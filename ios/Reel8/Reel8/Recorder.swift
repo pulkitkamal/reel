@@ -70,10 +70,47 @@ final class Recorder {
     func start(width: Int, height: Int, fps: Int, done: @escaping (Bool) -> Void) {
         setup.async { let ok = self.build(width: width, height: height, fps: fps); DispatchQueue.main.async { done(ok) } }
     }
-    private func build(width: Int, height: Int, fps: Int) -> Bool {
-        let u = Shots.folder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 10)).mov")
+    /// (13 Dec night, the record-button hang; the first clip after opening took about a second to start) a spare movie writer,
+    /// made ahead at a quiet moment and waiting, so pressing record only has to hand it over. It is written in Shots/Spare and
+    /// moved into Shots when the clip is finished, so Gallery never sees an empty one. A new spare is made after every clip.
+    private struct Made { let w: AVAssetWriter; let v: AVAssetWriterInput; let a: AVAssetWriterInput; let ad: AVAssetWriterInputPixelBufferAdaptor; let u: URL; let key: String }
+    private var spare: Made?                              // only touched on the setup queue
+    static let spareFolder: URL = {
+        let u = Shots.folder.appendingPathComponent("Spare", isDirectory: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }()
+    private static func key(_ width: Int, _ height: Int, _ fps: Int) -> String {
+        "\(width)x\(height)@\(fps) turn \(UserDefaults.standard.integer(forKey: "shootTurn"))"
+    }
+    /// get a spare ready (at a quiet moment: after the camera starts, after each clip)
+    func prepareSpare(width: Int, height: Int, fps: Int) {
+        setup.async(qos: .utility) {
+            let k = Self.key(width, height, fps)
+            if let sp = self.spare, sp.key == k { return }
+            self.dropSpare()
+            self.spare = self.make(width: width, height: height, fps: fps)
+            if HitchWatch.on { print("Reel8 spare recorder ready: \(k)") }
+        }
+    }
+    private func dropSpare() {
+        guard let sp = spare else { return }
+        spare = nil
+        sp.w.cancelWriting(); try? FileManager.default.removeItem(at: sp.u)
+    }
+    /// (launch) a clip left in Spare by a crash mid-clip goes into Shots; an unused spare is thrown away
+    static func tidySpares() {
+        let fm = FileManager.default
+        for f in (try? fm.contentsOfDirectory(at: spareFolder, includingPropertiesForKeys: [.fileSizeKey])) ?? [] {
+            let n = (try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            if n > 200_000 { try? fm.moveItem(at: f, to: Shots.folder.appendingPathComponent(f.lastPathComponent)) }
+            else { try? fm.removeItem(at: f) }
+        }
+    }
+    private func make(width: Int, height: Int, fps: Int) -> Made? {
+        let u = Self.spareFolder.appendingPathComponent("reel8-\(Int(Date().timeIntervalSince1970 * 10)).mov")
         try? FileManager.default.removeItem(at: u)
-        guard let w = try? AVAssetWriter(outputURL: u, fileType: .mov) else { return false }
+        guard let w = try? AVAssetWriter(outputURL: u, fileType: .mov) else { return nil }
         let v = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: Self.codecTest ? AVVideoCodecType.h264 : AVVideoCodecType.hevc,
             AVVideoWidthKey: width, AVVideoHeightKey: height,
@@ -100,20 +137,40 @@ final class Recorder {
         // (11 Dec, audit; Pulkit: "turn on crash safe recording") the movie is written in pieces of a second each, so a clip cut
         // off by a crash or a dead battery still plays up to its last second. Before, such a clip could not be opened at all.
         if Recorder.fragments && !Self.fragTest { w.movieFragmentInterval = CMTime(value: 1, timescale: 1) }
-        guard w.canAdd(v) else { return false }
+        guard w.canAdd(v) else { return nil }
         w.add(v); if w.canAdd(a) { w.add(a) }
-        if HitchWatch.on { print(String(format: "REC %.3f setup: writer made", CACurrentMediaTime())) }
-        guard w.startWriting() else { return false }
+        guard w.startWriting() else { return nil }
+        return Made(w: w, v: v, a: a, ad: ad, u: u, key: Self.key(width, height, fps))
+    }
+    private func build(width: Int, height: Int, fps: Int) -> Bool {
+        let k = Self.key(width, height, fps)
+        let m: Made
+        if let sp = spare, sp.key == k, sp.w.status == .writing { m = sp; spare = nil; if HitchWatch.on { print("Reel8 clip: spare recorder used") } }
+        else {
+            dropSpare()
+            guard let made = make(width: width, height: height, fps: fps) else { return false }
+            m = made
+        }
         if HitchWatch.on { print(String(format: "REC %.3f setup: writing started", CACurrentMediaTime())) }
         let d = UserDefaults.standard
         let cfg = (whirr: d.bool(forKey: "whirr"), fps: fps)
         lock.lock()
-        writer = w; vIn = v; aIn = a; adaptor = ad; url = u; started = false; _rec = true
+        writer = m.w; vIn = m.v; aIn = m.a; adaptor = m.ad; url = m.u; started = false; _rec = true
         firstT = .invalid; lastT = .invalid; frames = 0; told = false; nIn = 0; nOK = 0; nBusy = 0; nOrder = 0; maxGap = 0
         userPaused = false; held = false; waitVideo = false; offset = .zero; lastRaw = .invalid; audioEnd = .invalid
         soundCfg = cfg; stripe = nil
+        spareSize = (width, height, fps)
         lock.unlock()
         return true
+    }
+    private var spareSize: (Int, Int, Int)?
+    /// the finished clip moves from Spare into Shots, dated now (the spare was made earlier)
+    private static func settle(_ u: URL) -> URL {
+        let to = Shots.folder.appendingPathComponent(u.lastPathComponent)
+        let fm = FileManager.default
+        guard (try? fm.moveItem(at: u, to: to)) != nil else { return u }
+        try? fm.setAttributes([.creationDate: Date(), .modificationDate: Date()], ofItemAtPath: to.path)
+        return to
     }
 
     /// A fresh frame to draw into, from the writer's own pool.
@@ -215,8 +272,12 @@ final class Recorder {
         appendGate.lock(); vIn?.markAsFinished(); aIn?.markAsFinished(); appendGate.unlock()
         writer = nil; vIn = nil; aIn = nil; adaptor = nil
         lock.unlock()
-        guard hadFrames else { w.cancelWriting(); try? FileManager.default.removeItem(at: u); done(nil); return }
-        w.finishWriting { done(w.status == .completed ? u : nil) }
+        let next = spareSize
+        guard hadFrames else { w.cancelWriting(); try? FileManager.default.removeItem(at: u); done(nil); if let n = next { prepareSpare(width: n.0, height: n.1, fps: n.2) }; return }
+        w.finishWriting { [weak self] in
+            done(w.status == .completed ? Self.settle(u) : nil)
+            if let n = next { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self?.prepareSpare(width: n.0, height: n.1, fps: n.2) } }
+        }
     }
 
     static func saveToPhotos(video: URL, done: @escaping (Bool) -> Void) {

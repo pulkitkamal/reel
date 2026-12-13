@@ -137,6 +137,7 @@ final class Shots: ObservableObject {
     @Published var thumbEpoch = 0
 
     private func load() {
+        Recorder.tidySpares()                   // (13 Dec night) a clip a crash left in Spare comes into Shots; unused spares go
         let fm = FileManager.default
         let info = (try? Data(contentsOf: Self.infoURL)).flatMap { try? JSONDecoder().decode([String: Info].self, from: $0) } ?? [:]
         let files = ((try? fm.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: [.creationDateKey])) ?? [])

@@ -13,14 +13,41 @@ final class HitchWatch: NSObject {
     static var worstPicture = 0.0
     /// (12 Dec) the summary said on screen too, so a test from the home screen (no Xcode) can be read off the phone
     static var show: ((String) -> Void)?
+    /// (13 Dec night, Pulkit: "the app hangs as soon as I press the record button") the press watch: only for the 2.5 s after a
+    /// shutter press does a screen clock run, so normal use pays nothing. After each press one line is said on screen: how long
+    /// the screen froze, how long the picture stopped, when the recorder was ready, and the slowest step on the screen's thread.
+    static let pressWatch = true
+    static var watching: Bool { shared.watchUntil > CACurrentMediaTime() }
+    private var steps: [(String, Double)] = []
+    private var readyMs: Double = -1
+    private var pressAt: CFTimeInterval = 0
+    /// a step on the screen's thread during a press, with how long it took
+    static func step(_ name: String, _ ms: Double) { guard watching || on else { return }; shared.steps.append((name, ms)) }
+    /// the recorder said it is ready
+    static func ready() { guard watching else { return }; shared.readyMs = (CACurrentMediaTime() - shared.pressAt) * 1000 }
     private func startWatch(_ name: String) {
-        watchName = name; watchUntil = CACurrentMediaTime() + 2; worstScreen = 0; Self.worstPicture = 0
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.05) { [self] in
-            Self.shutterLines.append(String(format: "SHUTTER %@: screen froze up to %.0f ms, picture stopped up to %.0f ms", watchName, worstScreen, Self.worstPicture))
+        guard Self.on || Self.pressWatch else { return }
+        watchName = name; pressAt = CACurrentMediaTime(); watchUntil = pressAt + 2.5; worstScreen = 0; Self.worstPicture = 0
+        steps = []; readyMs = -1
+        if link == nil {
+            last = pressAt
+            let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
+            l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+            l.add(to: .main, forMode: .common); link = l; pressLink = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.55) { [self] in
+            if pressLink { link?.invalidate(); link = nil; pressLink = false; last = 0 }
+            let slow = steps.max { $0.1 < $1.1 }
+            let what = watchName.replacingOccurrences(of: "shutter: ", with: "")
+            var line = String(format: "%@: screen froze %.0f ms, picture stopped %.0f ms", what, worstScreen, Self.worstPicture)
+            if readyMs >= 0 { line += String(format: ", ready %.1f s", readyMs / 1000) }
+            if let slow, slow.1 >= 5 { line += String(format: " · slowest: %@ %.0f ms", slow.0, slow.1) }
+            Self.shutterLines.append(line)
             print("SHUTTER SUMMARY ----"); for l in Self.shutterLines { print(l) }
-            Self.show?(String(format: "%@: screen froze %.0f ms, picture stopped %.0f ms", watchName.replacingOccurrences(of: "shutter: ", with: ""), worstScreen, Self.worstPicture))
+            Self.show?(line)
         }
     }
+    private var pressLink = false
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
     private var tagAt: CFTimeInterval = 0

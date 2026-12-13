@@ -24,6 +24,10 @@ final class CameraModel: NSObject, ObservableObject,
     private var watchingInterruptions = false
     private var filmPicker: AnyObject?
     private let controlsQueue = DispatchQueue(label: "reel8.controls")
+    /// (13 Dec night, the record-button hang) the camera's settings (its speed, the torch) are changed on their own line, never
+    /// on the screen's: changing them waits for the camera, and while the camera is busy (settling its exposure, starting up)
+    /// that wait froze the whole screen. One line, so the changes still happen in the order they were asked for.
+    private let camQueue = DispatchQueue(label: "reel8.camera.settings", qos: .userInitiated)
     @Published var hdr = false
     @Published var ready = false
     @Published var denied = false
@@ -72,7 +76,7 @@ final class CameraModel: NSObject, ObservableObject,
                 self.videoQueue.async {
                     if !self.configured { self.configure() }
                     if !self.session.isRunning { self.session.startRunning() }
-                    DispatchQueue.main.async { self.ready = true }
+                    DispatchQueue.main.async { self.ready = true; self.prepareRecorder(after: 5) }
                 }
             }
         }
@@ -257,9 +261,23 @@ final class CameraModel: NSObject, ObservableObject,
     /// the camera runs at 30 and the film takes the newest picture each time.
     static let rateFromFilm = true          // false: back to 60 a second
     private var stepWas = false
+    private var spareFps = 0
+    /// (13 Dec night) the spare movie writer made for the clip size and speed now in use, a moment from now (Recorder)
+    func prepareRecorder(after secs: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + secs) {
+            guard self.ready, let r = self.renderer, !self.recorder.isRecording else { return }
+            self.recorder.prepareSpare(width: r.fullSize.0, height: r.fullSize.1, fps: self.fps)
+        }
+    }
     func setFPS(_ fps: Int) {
         self.fps = fps
         renderer?.fps = fps
+        if fps != spareFps { spareFps = fps; prepareRecorder(after: 2) }
+        let mix = (renderer?.step ?? 0) > 0
+        stepWas = mix
+        camQueue.async { self.applyRate(fps, mix) }
+    }
+    private func applyRate(_ fps: Int, _ mix: Bool) {
         guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
         let ranges = dev.activeFormat.videoSupportedFrameRateRanges
         // (6 Dec, lag and heat) The camera ran at 60 pictures a second whatever the film's speed, and every picture costs the
@@ -268,8 +286,6 @@ final class CameraModel: NSObject, ObservableObject,
         // (12 Dec, heat: the video thread spent ~5-7 ms on every camera picture, 48 a second at 24) since 11 Dec each film
         // frame is made from one camera picture (clips too), so the second picture was thrown away. The camera now runs at
         // the film's own speed; only step printing, which keeps the shutter open over several pictures, takes twice.
-        let mix = (renderer?.step ?? 0) > 0
-        stepWas = mix
         let want = Double(fps * (mix ? 2 : 1))
         let fits = Self.rateFromFilm && ranges.contains { $0.minFrameRate <= want && want <= $0.maxFrameRate }
         let rate = fits ? Int(want) : ranges.contains { $0.maxFrameRate >= 60 } ? 60 : ranges.contains { $0.maxFrameRate >= 30 } ? 30 : fps
@@ -303,14 +319,16 @@ final class CameraModel: NSObject, ObservableObject,
         // the camera doubled its ISO mid-zoom and the picture pulsed in brightness. Now it goes to twice the film's speed
         // (48 at 24, 36 at 18): the 1/50 exposure still fits, so nothing about the exposure changes, only the smoothness
         let want = Double(fps * 2)
-        guard let dev = device, dev.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= want && want <= $0.maxFrameRate }),
-              (try? dev.lockForConfiguration()) != nil else { return }
+        guard let dev = device, dev.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= want && want <= $0.maxFrameRate }) else { return }
         smoothing = true
-        let t = CMTime(value: 1, timescale: CMTimeScale(want))
-        dev.activeVideoMinFrameDuration = t
-        dev.activeVideoMaxFrameDuration = t
-        dev.unlockForConfiguration()
         renderer?.fps = fps * 2
+        camQueue.async {
+            guard (try? dev.lockForConfiguration()) != nil else { return }
+            let t = CMTime(value: 1, timescale: CMTimeScale(want))
+            dev.activeVideoMinFrameDuration = t
+            dev.activeVideoMaxFrameDuration = t
+            dev.unlockForConfiguration()
+        }
     }
     /// mains power at 60 Hz (the Americas, Korea, Taiwan, the Philippines, Saudi Arabia, half of Japan); 50 Hz elsewhere
     private static let mains60: Bool = {
@@ -418,6 +436,7 @@ final class CameraModel: NSObject, ObservableObject,
         lastShape = shape
         if developWas != nil { return }          // a photo is being developed: it keeps its own shape; this one is used after
         renderer?.setShape(shape)
+        prepareRecorder(after: 2.5)                  // the clip size follows the shape
         let tall = shape == "Free" && FilmRenderer.freeRatio > 1.45     // Free taller than 4:3 is cut from the wide camera picture too
         let h = shape == "16:9" || shape == "1.66" || tall ? 1080 : 1440      // (11 Dec) Super 16's 1.66 is cut from the wide camera picture
         videoQueue.async {
@@ -469,10 +488,13 @@ final class CameraModel: NSObject, ObservableObject,
     var hasLight: Bool { device?.hasTorch ?? false }
 
     func setTorch(_ on: Bool) {
-        guard let dev = device, dev.hasTorch, (try? dev.lockForConfiguration()) != nil else { DispatchQueue.main.async { self.torch = false }; return }
-        dev.torchMode = on ? .on : .off
-        dev.unlockForConfiguration()
-        DispatchQueue.main.async { self.torch = on }
+        guard let dev = device, dev.hasTorch else { DispatchQueue.main.async { self.torch = false }; return }
+        camQueue.async {
+            guard (try? dev.lockForConfiguration()) != nil else { DispatchQueue.main.async { self.torch = false }; return }
+            dev.torchMode = on ? .on : .off
+            dev.unlockForConfiguration()
+            DispatchQueue.main.async { self.torch = on }
+        }
     }
 
     /// White balance (3 Dec): 0 the phone decides (as before); 1 sun, 2 cloud, 3 lamp lock the camera to that light,

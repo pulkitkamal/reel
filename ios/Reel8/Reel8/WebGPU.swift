@@ -36,7 +36,9 @@ final class WebGPU {
     let device: MTLDevice
     private let vs: MTLFunction
     private var progs: [String: Prog] = [:]
-    private var T: [String: Target] = [:]
+    /// (13 Dec night, the record-button hang) each picture kept in its last two sizes: the screen draws at three quarters and a
+    /// clip at full size, and with one size kept every clip's start and end made all of them again. The newest is first.
+    private var T: [String: [Target]] = [:]
     private var units: [Int: MTLTexture] = [:]
     private var samplerFor: [ObjectIdentifier: MTLSamplerState] = [:]
     private let clampS: MTLSamplerState, repeatS: MTLSamplerState, mipS: MTLSamplerState
@@ -144,15 +146,31 @@ final class WebGPU {
 
     /// target(name, w, h, half): a picture to draw into, made again only when its size changes
     @discardableResult func target(_ name: String, _ w: Int, _ h: Int, _ half: Bool = false) -> Target {
-        if let t = T[name], t.w == w, t.h == h, t.half == half { return t }
+        var list = T[name] ?? []
+        if let i = list.firstIndex(where: { $0.w == w && $0.h == h && $0.half == half }) {
+            let t = list.remove(at: i); list.insert(t, at: 0); T[name] = list
+            return t
+        }
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: half ? .rgba16Float : .rgba8Unorm, width: max(1, w), height: max(1, h), mipmapped: false)
         d.usage = [.renderTarget, .shaderRead]; d.storageMode = .private
-        let t = Target(tex: device.makeTexture(descriptor: d)!, w: w, h: h, half: half)
+        // (13 Dec night, audit) out of picture memory: the spare sizes are let go and it is tried again; if even that fails, a
+        // one-pixel picture stands in for a frame instead of the app closing
+        var tex = device.makeTexture(descriptor: d)
+        if tex == nil { dropSpares(); tex = device.makeTexture(descriptor: d) }
+        if tex == nil { let o = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: d.pixelFormat, width: 1, height: 1, mipmapped: false); o.usage = d.usage; tex = device.makeTexture(descriptor: o) }
+        guard let tex = tex ?? list.first?.tex ?? screen else { fatalError("Reel8: no picture memory at all") }
+        let t = Target(tex: tex, w: w, h: h, half: half)
         register(t.tex, .clamp)
-        T[name] = t
+        list.insert(t, at: 0)
+        while list.count > 2 { let old = list.removeLast(); samplerFor[ObjectIdentifier(old.tex)] = nil }
+        T[name] = list
         return t
     }
-    func existing(_ name: String) -> Target? { T[name] }
+    /// every picture's spare size let go (low memory)
+    func dropSpares() {
+        for (k, list) in T where list.count > 1 { for old in list.dropFirst() { samplerFor[ObjectIdentifier(old.tex)] = nil }; T[k] = [list[0]] }
+    }
+    func existing(_ name: String) -> Target? { T[name]?.first }
 
     func bind(_ unit: Int, _ t: MTLTexture?) { units[unit] = t }
 
