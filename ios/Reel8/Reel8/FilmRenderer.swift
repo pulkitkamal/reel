@@ -109,7 +109,7 @@ final class FilmRenderer {
     // (13 Dec, Velvia next) Velvia is a slide film: the slide itself is the picture, and a scan copies it as it is. No lab
     // balances its colour or brightens a dark frame, so a lamp-lit room on Velvia stays deep orange and a dark street
     // stays dark, as real slides do. Negatives (Portra, Vision3) keep the lab.
-    static let labScanned: Set<String> = ["P400", "50D", "500T"]
+    static let labScanned: Set<String> = ["P400", "50D", "500T", "200T"]
     static let daylightOnTungsten = SIMD3<Float>(0.576, 1, 2.215)
     /// (11 Dec, Pulkit: "calm the flash in the picture") the camera picture's average light, slow, and the darkening laid on
     /// the film while the phone's own exposure catches up after a light comes into view
@@ -125,6 +125,7 @@ final class FilmRenderer {
     /// their reference table is the film itself as scanned
     static let slides16: Set<String> = ["K64", "100D", "VELVIA", "PROVIA"]     // (11 Dec) Provia 100F added, its own 16mm table
     static var quietLog = true                        // (10 Dec) the self-test's lines are not pushed away by the light log; (12 Dec, lag) quiet by default: a line every 2 s for nobody
+    private var realPush = false                     // (13 Dec) the film's own push-1 table is in use (the shader's push curve is off)
     private var ref16On = false                       // (10 Dec) 16mm is reading a reference table (web_film.msl, uLab5.w = 3)
     private func table(_ k: String) -> MTLTexture? {
         if let t = sfLut[k] { return t }
@@ -876,7 +877,12 @@ final class FilmRenderer {
             ch = PhoneFilms.plain
             lt = t
         }
-        if lutAlone { lt = table("plain"); ch = PhoneFilms.plain; ref16On = false }
+        // (13 Dec, Pulkit: "yes") a real push for films with a push table (Vision3 200T): rated a stop faster and developed
+        // longer, from Kodak's measured Portra 800 push curves, printed back to normal grey by the lab (tools/sf/push). Push 1
+        // only: any push in the Lab uses it; two stops wait for real Vision3 push data.
+        realPush = false
+        if ref16On, bTag.isEmpty, s.lab.push > 0.2, let tp = table("r16p1_\(Self.r16Name(Films.pairB[s.stock] ?? s.stock))") { lt = tp; realPush = true }
+        if lutAlone { lt = table("plain"); ch = PhoneFilms.plain; ref16On = false; realPush = false }
         let fpw = Float(pw), fph = Float(ph)
         func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
             gpu.bind(0, src.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v(dir), "uThr": .f(thr)]); gpu.draw(dst)
@@ -1250,7 +1256,7 @@ final class FilmRenderer {
         U["uHd"] = .f(st.hd)
         U["uTone"] = .v(st.tone)
         U["uVexp"] = .f(WebData.s8Vexp)
-        let lb = s.lab, stops = lb.push * 2
+        let lb = s.lab, stops = realPush ? 1 : lb.push * 2
         // (10 Dec, Pulkit: "16mm and 35 look alike") the same film enlarged 2.13 times as much shows stronger grain, not only
         // bigger: 1.5 times 35mm's here (the full 2.13 only where every speck is smaller than a dot of the picture)
         // (10 Dec, Pulkit: "read papers online and try and bring our 16mm and 35mm looks as close to real as possible")
@@ -1275,7 +1281,7 @@ final class FilmRenderer {
             // 0.76 by each film's own grain against Portra 400's (Films.grain), and Velvia's 0.63 for the slide film
             "C200": 0.72, "P160": 0.55, "P800": 0.86, "PROVIA": 0.60, "ZEST": 0.80, "SAGE": 0.78][Films.pairB[s.stock] ?? s.stock] ?? 1) : 1)   // the six added films: mid-grey grain against their own reference (400H not yet read)
         U["uGrain"] = .f(stG * s.grainAmt * grain16 * max(0.4, 1 + 0.25 * stops) * (1 + 0.7 * lb.age))   // pushed film is grainier, pulled finer; old film grainier
-        U["uLab"] = .v([stops, lb.age, lb.cross, lb.bypass])
+        U["uLab"] = .v([realPush ? 0 : stops, lb.age, lb.cross, lb.bypass])
         U["uLab2"] = .v([lb.punch, lb.rolloff, lb.border && gateTex != nil ? 1 : 0, seed])        // the third is the film frame (4 Dec, rebuilt soft)
         // (4 Dec) on the Sharp frame the outline and the smear were measured in its smaller dots, so both came out about half
         // as wide as on Film. They now grow with the frame, and look the same on both.
@@ -1334,7 +1340,7 @@ final class FilmRenderer {
         let camGs: Float = ref35On ? 0.54 : camGrain == "reel" ? 0.35 : (is16 || ref8On) ? 0.54 : 1      // (step 6: 44% at 0.68, the reference 41%) (10 Dec, step 3: at 0.80 it read 56%) (step 2) 16mm: on the phone's chart neighbouring dots were 19% alike at 0.52, against the reference's 40%
         U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : (is16 || ref8On || ref35On) ? 0.30 : camGrain == "reel" ? 0.85 : GM.rho)
         U["uGs"] = .f(GM.gs * gpx * camGs * gSize)
-        U["uLab11"] = .v([s.lab.hi, s.lab.sh, s.lab.wh, s.lab.bl]); U["uLab12"] = .v([s.lab.sat, s.lab.vib, 0, 0])   // (13 Dec) the scan's tone and colour
+        U["uLab11"] = .v([s.lab.hi, s.lab.sh, s.lab.wh, s.lab.bl]); U["uLab12"] = .v([s.lab.sat, s.lab.vib, s.lab.flash, 0])   // (13 Dec) the scan's tone and colour
         U["uLab9"] = .v([s.lab.shHue, s.lab.shAmt, s.lab.liHue, s.lab.liAmt])     // (11 Dec) shadow colour, light colour
         // (11 Dec) Kodak VISION3 (50D, 250D, 200T, 500T): less grain in the shadows, as Kodak's data sheets say
         U["uLab10"] = .v([["V50D", "50D", "200T", "500T"].contains(Films.pairB[s.stock] ?? s.stock) ? 1 : 0, 0, 0, 0])

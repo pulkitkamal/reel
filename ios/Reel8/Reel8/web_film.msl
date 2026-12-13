@@ -521,7 +521,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         //   - the HDR picture (its real light, fract .25) and the self-test chart (fract .5) read the whole table.
         if (v_179.uLab5.w > 2.5) {
             float ltTop = (fract(v_179.uLab5.w) > 0.2) ? 8.0 : 2.0;
-            float3 lt = fast::clamp(cl * 1.41421356, float3(0.0), float3(ltTop));
+            float3 lt = fast::clamp(cl * 1.41421356 + float3(v_179.uLab12.z * 0.18), float3(0.0), float3(ltTop));   // (13 Dec) flashing: light added before the scene
             param_11 = mix(0.875 * pow(lt * 0.5, float3(0.33333334)), float3(0.875) + 0.0625 * log2(fast::max(lt, float3(2.0)) * 0.5), step(float3(2.0), lt));
         }
         float3 _1131 = lut3(param_11, uLut, uLutSmplr);

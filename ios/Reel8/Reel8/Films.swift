@@ -64,7 +64,8 @@ enum Films {
         "EKTAR_B": "P400", "GOLD": "P400", "ZEST": "P400",   // (12 Dec 18:21, Pulkit: "latte stays") latte (EKTAR) kept, under our own name
         // (13 Dec 08:45, Pulkit: "hide all the other filters, ours") our own films hidden too: only the real films stay
         // (Portra 400, Velvia 50, Vision3 250D and 500T). Hidden, not deleted: take a line out to bring a film back.
-        "200T": "P400", "EKTAR": "P400", "MOCHA": "P400", "CHAI": "P400", "MATCHA": "P400", "ESPRESSO": "P400", "CORTADO": "P400",
+        // (13 Dec, Pulkit: "yes") Vision3 200T back as a real film (Kodak data on 2383, its own table): no longer hidden
+        "EKTAR": "P400", "MOCHA": "P400", "CHAI": "P400", "MATCHA": "P400", "ESPRESSO": "P400", "CORTADO": "P400",
     ]
     /// (9 Dec, Pulkit: "keep the original names, Portra 400 etc. we'll change the names if there's an issue in future") each
     /// real film shows the name of the film it is matched to; our own names stay in the code. Set false to show ours again.
@@ -79,7 +80,7 @@ enum Films {
     static func stopsHalation(_ id: String) -> Bool { pairB[id] != nil && UserDefaults.standard.string(forKey: "cam") != "16mm" }
     static let pairB: [String: String] = ["V50D": "V50D", "500T_B": "500T", "200T_B": "200T", "50D_B": "50D", "EKTAR_B": "EKTAR", "K64_B": "K64", "P400_B": "P400"]
     static let realName: [String: String] = [
-        "200T": "1000island", "500T": "Vision3 500T", "V50D": "Vision3 50D", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
+        "200T": "Vision3 200T", "500T": "Vision3 500T", "V50D": "Vision3 50D", "50D": "Vision3 250D", "100D": "Ektachrome E100", "K64": "Kodachrome 64",
         "VELVIA": "Velvia 100", "400H": "Pro 400H", "P400": "Portra 400", "GOLD": "Gold 200",
         "BW": "HP5 Plus", "NOIRA": "Tri-X 400", "P160": "Pro 160NS", "C200": "C200", "VERITA": "Verita 200D",
         "IWIDE": "Instax Wide", "C400D": "CineStill 400D", "ETERNA": "Eterna 500", "LPURPLE": "LomoChrome Purple",
@@ -115,7 +116,7 @@ enum Films {
     }()
     static func rank(_ id: String) -> Int { ranks[id] ?? 999 }
     static let web: [Film] = [
-        Film(id: "200T", name: "islands", about: "Cool and teal. Everyday", family: "classic"),
+        Film(id: "200T", name: "islands", about: "Lamp film, fine grain. Night and indoors", family: "classic"),
         Film(id: "50D", name: "clario50", about: "Airy, pale and soft", family: "classic"),
         Film(id: "100D", name: "silvia200", about: "Cold silver-blue morning", family: "classic"),
         // (5 Dec, Pulkit: "remove velo, completely") velo (250D) is gone from the app. Its colour data stays, because dune and gulal are built on it.
@@ -240,6 +241,9 @@ struct Lab: Equatable, Codable {
     // (13 Dec, Pulkit: "make the photo editor as rich as possible") a scan's own tone and colour, set after the film, as a
     // lab's scanner operator would: highlights, shadows, whites, blacks (-1...1), saturation and vibrance (-1...1)
     var hi: Float = 0, sh: Float = 0, wh: Float = 0, bl: Float = 0, sat: Float = 0, vib: Float = 0
+    // (13 Dec, Pulkit: "yes") flashing: an even dose of light given to the film before the scene, 0...1 = 0...18% of middle grey
+    // (real film tables only). Lifts and muddies the shadows as the film and its print really do.
+    var flash: Float = 0
     var isOff: Bool { self == Lab() }
     init() {}
     /// reads older saved looks too: anything missing keeps its starting value
@@ -268,6 +272,7 @@ struct Lab: Equatable, Codable {
         bl = try c.decodeIfPresent(Float.self, forKey: .bl) ?? 0
         sat = try c.decodeIfPresent(Float.self, forKey: .sat) ?? 0
         vib = try c.decodeIfPresent(Float.self, forKey: .vib) ?? 0
+        flash = try c.decodeIfPresent(Float.self, forKey: .flash) ?? 0
     }
     /// (10 Dec) the kinds of grain
     static let grains: [(short: String, about: String)] = [
