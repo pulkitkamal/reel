@@ -339,17 +339,20 @@ final class CameraModel: NSObject, ObservableObject,
     /// (5 Dec) Tap the picture: the camera focuses there and judges its exposure there. p is a share of the picture
     /// (0...1 from its top left). The camera's own grid lies on its side, hence the turn; the front camera is mirrored.
     func focus(at p: CGPoint) {
-        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
-        let q = facingFront ? CGPoint(x: p.y, y: p.x) : CGPoint(x: p.y, y: 1 - p.x)
-        if dev.isFocusPointOfInterestSupported {
-            dev.focusPointOfInterest = q
-            if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus }
+        guard let dev = device else { return }
+        let q = facingFront ? CGPoint(x: p.y, y: p.x) : CGPoint(x: p.y, y: 1 - p.x), ae = autoExp
+        camQueue.async {                                     // (13 Dec night) off the screen's thread, as the camera's speed
+            guard (try? dev.lockForConfiguration()) != nil else { return }
+            if dev.isFocusPointOfInterestSupported {
+                dev.focusPointOfInterest = q
+                if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus }
+            }
+            if dev.isExposurePointOfInterestSupported {
+                dev.exposurePointOfInterest = q
+                if ae, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+            }
+            dev.unlockForConfiguration()
         }
-        if dev.isExposurePointOfInterestSupported {
-            dev.exposurePointOfInterest = q
-            if autoExp, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
-        }
-        dev.unlockForConfiguration()
         // (5 Dec, Pulkit: "day time exposure is crazy") A tap used to move the brightness reading to that spot and leave it
         // there for good. Tap something in shade, even by accident, and every later shot in daylight was judged from that
         // dark spot and came out far too bright. Now the reading goes back to the middle of the picture six seconds after
@@ -365,29 +368,36 @@ final class CameraModel: NSObject, ObservableObject,
     /// (8 Dec, QoL) tap the focus square again: focus and brightness are found at that spot once, then held there until
     /// the next tap elsewhere (the iPhone camera's AE/AF lock)
     func lockFocus(at p: CGPoint) {
-        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+        guard let dev = device else { return }
         focusToken += 1                                       // no going back to the middle after six seconds
-        let q = facingFront ? CGPoint(x: p.y, y: p.x) : CGPoint(x: p.y, y: 1 - p.x)
-        if dev.isFocusPointOfInterestSupported {
-            dev.focusPointOfInterest = q
-            if dev.isFocusModeSupported(.autoFocus) { dev.focusMode = .autoFocus }        // focuses once, then holds
+        let q = facingFront ? CGPoint(x: p.y, y: p.x) : CGPoint(x: p.y, y: 1 - p.x), ae = autoExp
+        camQueue.async {
+            guard (try? dev.lockForConfiguration()) != nil else { return }
+            if dev.isFocusPointOfInterestSupported {
+                dev.focusPointOfInterest = q
+                if dev.isFocusModeSupported(.autoFocus) { dev.focusMode = .autoFocus }        // focuses once, then holds
+            }
+            if dev.isExposurePointOfInterestSupported {
+                dev.exposurePointOfInterest = q
+                if ae, dev.isExposureModeSupported(.autoExpose) { dev.exposureMode = .autoExpose }   // judges once, then holds
+            }
+            dev.unlockForConfiguration()
         }
-        if dev.isExposurePointOfInterestSupported {
-            dev.exposurePointOfInterest = q
-            if autoExp, dev.isExposureModeSupported(.autoExpose) { dev.exposureMode = .autoExpose }   // judges once, then holds
-        }
-        dev.unlockForConfiguration()
     }
     /// focus and brightness are judged from the middle of the picture again
     func centreMetering() {
-        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
-        let mid = CGPoint(x: 0.5, y: 0.5)
-        if dev.isFocusPointOfInterestSupported { dev.focusPointOfInterest = mid; if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus } }
-        if dev.isExposurePointOfInterestSupported {
-            dev.exposurePointOfInterest = mid
-            if autoExp, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+        guard let dev = device else { return }
+        let ae = autoExp
+        camQueue.async {
+            guard (try? dev.lockForConfiguration()) != nil else { return }
+            let mid = CGPoint(x: 0.5, y: 0.5)
+            if dev.isFocusPointOfInterestSupported { dev.focusPointOfInterest = mid; if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus } }
+            if dev.isExposurePointOfInterestSupported {
+                dev.exposurePointOfInterest = mid
+                if ae, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
+            }
+            dev.unlockForConfiguration()
         }
-        dev.unlockForConfiguration()
     }
 
     private var lastZoom: CGFloat = 1, autoExp = true        // what the screen shows, kept to be put back after a set-up
@@ -396,14 +406,17 @@ final class CameraModel: NSObject, ObservableObject,
         // (13 Dec) a slide film locked to daylight uses one lens at a time: passing 1x changes lens (hysteresis 0.98/1.02)
         if physical, !recorder.isRecording, physUltra ? z > 1.02 : z < 0.98,
            AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back) != nil { relens(); return }
-        guard let dev = device, (try? dev.lockForConfiguration()) != nil else { return }
+        guard let dev = device else { return }
         // (12 Dec 13:34, Pulkit: "the zooming in feels a bit jerky and unnatural") the zoom was set in a jump at every touch
         // event, which arrive unevenly. Now the camera glides to it (Apple's own ramp, which the next call takes over), as
         // the iPhone Camera does: fast enough to keep up with the finger, smooth between touches
-        let f = factor(z, dev)
-        if abs(f - dev.videoZoomFactor) < 0.002 { dev.unlockForConfiguration(); return }
-        dev.ramp(toVideoZoomFactor: f, withRate: 12)
-        dev.unlockForConfiguration()
+        // (13 Dec night) set off the screen's thread: a touch never waits for a busy camera
+        camQueue.async {
+            guard (try? dev.lockForConfiguration()) != nil else { return }
+            let f = self.factor(z, dev)
+            if abs(f - dev.videoZoomFactor) >= 0.002 { dev.ramp(toVideoZoomFactor: f, withRate: 12) }
+            dev.unlockForConfiguration()
+        }
     }
     /// The zooms the screen offers, in order: where each lens begins (0.5 for the wide one, 1 for the main one, 3 or 5
     /// for the long one where the phone has it), 2, and one last stop. A phone or side with one lens has 1, 2, 3, 4.
