@@ -438,6 +438,7 @@ final class FilmRenderer {
     /// cinema lab once for each shot. So the lab's colour is set when a photo is taken, or when a clip starts and kept for
     /// the whole clip. The viewfinder is never moved by it (that was the sliding colour wash). Settings > Lab scan.
     static var labScanOn: Bool { UserDefaults.standard.object(forKey: "labScan") as? Bool ?? true }
+    private var liveLab = SIMD3<Float>(1, 1, 1), liveEv: Float = 0      // (14 Dec) the lab as the live picture shows it, eased
     var labOK = false                                  // set by CameraModel.wbFollow: light on Auto, a real film on 16mm
     private var clipLab: SIMD3<Float>? = nil
     private var clipEv: Float? = nil
@@ -665,15 +666,24 @@ final class FilmRenderer {
             guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return false }
             enc.setRenderPipelineState(ingestPSO)
             var flip: Float = -1; enc.setVertexBytes(&flip, length: 4, index: 0)
-            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1); if recNow { if clipLab == nil { clipLab = labGains() } } else { clipLab = nil }
-            let labMul = recNow ? (clipLab ?? SIMD3<Float>(1, 1, 1)) : (photoDue ? labGains() : SIMD3<Float>(1, 1, 1))   // (12 Dec) the lab, once: photo or clip
+            enc.setFragmentTexture(yT, index: 0); enc.setFragmentTexture(cT, index: 1); enc.setFragmentBytes(&full, length: 4, index: 0); enc.setFragmentBytes(&hdrGain, length: 4, index: 1); // (14 Dec, his chair photo: the saved photo cooler and brighter than the live picture) the lab's colour and night
+            // brightness were only put on the photo or clip, so the live picture never showed what would be saved. The live
+            // picture now shows them too, eased (about half a second, so it never jumps), and a photo or clip takes exactly what
+            // the screen shows at that moment: what you see is what you get.
+            if !recNow {
+                let g = labGains(), k: Float = 0.08
+                liveLab = SIMD3<Float>(expf(logf(liveLab.x) + (logf(g.x) - logf(liveLab.x)) * k), expf(logf(liveLab.y) + (logf(g.y) - logf(liveLab.y)) * k), expf(logf(liveLab.z) + (logf(g.z) - logf(liveLab.z)) * k))
+            }
+            if recNow { if clipLab == nil { clipLab = liveLab } } else { clipLab = nil }
+            let labMul = recNow ? (clipLab ?? SIMD3<Float>(1, 1, 1)) : liveLab   // (12 Dec) the lab, once: photo or clip
             if photoDue || recNow { Self.lastLab = labMul }
             // (12 Dec 23:15, Pulkit: "1", night exposure like real Portra) the lab's scanner also sets each frame's brightness
             // once: a thin night negative is printed up. Fitted on five of his night pairs (real Portra night scans sit at a
             // middle brightness of 0.13): lifted to a frame light of 0.075, at most 2.5 stops; daylight and lit rooms untouched.
             let lift0: Float = (labOK && Self.labScanOn) ? Float(min(2.5, max(0, log2(0.075 / max(Self.frameMean, 1e-4))))) : 0
-            if recNow { if clipEv == nil { clipEv = lift0 } } else { clipEv = nil }
-            labEvFrame = recNow ? (clipEv ?? 0) : (photoDue ? lift0 : 0)
+            if !recNow { liveEv += (lift0 - liveEv) * 0.08 }
+            if recNow { if clipEv == nil { clipEv = liveEv } } else { clipEv = nil }
+            labEvFrame = recNow ? (clipEv ?? 0) : liveEv
             if photoDue || recNow { Self.lastLabEv = labEvFrame }
             var wbm = wbMul * scanGain * labMul      // (12 Dec) the lab scanner's balance (see scanAim)
             if look.lab.no85, !Self.filmLightOn, Self.tungsten.contains(Films.pairB[film.id] ?? film.id) { wbm *= Self.daylightOnTungsten }   // (11 Dec, Pulkit: blown highlights on Lamp) only while the camera is not already held to a light: else it was done twice   // (11 Dec) no 85 filter
