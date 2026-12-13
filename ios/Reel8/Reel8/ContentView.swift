@@ -1520,7 +1520,7 @@ struct ContentView: View {
             }
             cam.setZoom(wasZoom); await wait(1.5)
             // film change
-            if let other = Films.index(of: film.id == "EKTAR" ? "500T" : "EKTAR") {
+            if let other = Films.index(of: film.id == "VELVIA" ? "P400" : "VELVIA") {
                 filmIndex = other; await wait(2)
                 if let s = await stats() { let d = abs(s.r - base.r) + abs(s.g - base.g) + abs(s.b - base.b); rep("Film change", d > 4 || diff(s, base) > 4, "colour moved \(f(d))") }
                 filmIndex = wasFilm; await wait(1.5)
@@ -5192,6 +5192,9 @@ struct ContentView: View {
         if switching { return }                               // (5 Dec, audit) mid camera change: the shot would be taken with the camera half set up
         if photoMode {
             HitchWatch.shared.tag = "shutter: photo"
+            // (13 Dec, his upright photos saved on their side) the turn was only written when it changed: after the app was
+            // reopened, held upright, nothing changed, and the "sideways" from his last session stayed. Written at every shot now.
+            UserDefaults.standard.set(phoneTurn.value, forKey: "shootTurn")
             Haptics.shutter()
             fxBlink += 1; fxPulse += 1
             shutterDip = true

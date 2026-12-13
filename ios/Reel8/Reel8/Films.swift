@@ -52,16 +52,19 @@ enum Films {
     /// rebuilt one by one, each checked before it comes back; until then only Portra 400 and Velvia 50 (rebuilt) stay, with
     /// our own: 1000island, latte, mocha, chai, matcha, espresso, cortado. Each entry points straight at a film that stays (one hop).
     static let replacedBy: [String: String] = [
-        "NOCTAR": "200T",     // (9 Dec, Pulkit: "yes, name it 1000island. I want my same super 8") islands is its own film again
-        "CINDRA": "P400", "SOLANE": "CHAI", "LAGRA": "P400", "UMBRIN": "P400", "RUBRA": "CHAI",
+        "NOCTAR": "P400",     // (9 Dec, Pulkit: "yes, name it 1000island. I want my same super 8") islands is its own film again
+        "CINDRA": "P400", "SOLANE": "P400", "LAGRA": "P400", "UMBRIN": "P400", "RUBRA": "P400",
         "ROSEL": "P400", "PEACH": "P400", "GULAL": "P400",
         // (12 Dec 18:20) hidden until rebuilt
-        "500T_B": "500T", "200T_B": "200T", "NEON": "500T",      // (12 Dec 19:02, Pulkit: "yes") Vision3 500T and 250D back, rebuilt
+        "500T_B": "500T", "200T_B": "P400", "NEON": "500T",      // (12 Dec 19:02, Pulkit: "yes") Vision3 500T and 250D back, rebuilt
         "50D_B": "50D", "V50D": "50D", "VERITA": "50D", "ETERNA": "500T", "C400D": "50D",
         "P160": "P400", "P800": "P400", "P400_B": "P400", "400H": "P400", "SAGE": "P400", "C200": "P400", "IWIDE": "P400",
         "LPURPLE": "P400", "BW": "P400", "NOIRA": "P400",
         "100D": "VELVIA", "PROVIA": "VELVIA", "K64": "VELVIA", "K64_B": "VELVIA",
-        "EKTAR_B": "EKTAR", "GOLD": "CHAI", "ZEST": "CHAI",   // (12 Dec 18:21, Pulkit: "latte stays") latte (EKTAR) kept, under our own name
+        "EKTAR_B": "P400", "GOLD": "P400", "ZEST": "P400",   // (12 Dec 18:21, Pulkit: "latte stays") latte (EKTAR) kept, under our own name
+        // (13 Dec 08:45, Pulkit: "hide all the other filters, ours") our own films hidden too: only the real films stay
+        // (Portra 400, Velvia 50, Vision3 250D and 500T). Hidden, not deleted: take a line out to bring a film back.
+        "200T": "P400", "EKTAR": "P400", "MOCHA": "P400", "CHAI": "P400", "MATCHA": "P400", "ESPRESSO": "P400", "CORTADO": "P400",
     ]
     /// (9 Dec, Pulkit: "keep the original names, Portra 400 etc. we'll change the names if there's an issue in future") each
     /// real film shows the name of the film it is matched to; our own names stay in the code. Set false to show ours again.
