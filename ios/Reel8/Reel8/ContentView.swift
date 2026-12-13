@@ -212,8 +212,7 @@ struct ContentView: View {
     @State private var dzBusy = false
     @State private var dzScale: CGFloat = 1
     @State private var dzBase: CGFloat = 1
-    @State private var dzOff: CGSize = .zero
-    @State private var dzOffBase: CGSize = .zero
+    @State private var dzSeenBig = false
     /// (11 Dec, Pulkit: "all" the editing ideas; idea 2) the photo being developed, small, in each film of the row: made once
     /// when the photo comes in, while a still of the picture covers the screen so the films flicking past are not seen
     @State private var devThumbs: [String: UIImage] = [:]
@@ -5044,37 +5043,28 @@ struct ContentView: View {
             let im = await r.grab()
             dzBusy = false
             guard developing, let im else { return }
-            dzScale = s; dzBase = s; dzOff = .zero; dzOffBase = .zero
+            dzScale = s; dzBase = s; dzSeenBig = false
             withAnimation(.easeOut(duration: 0.2)) { dzImg = im }
         }
     }
     private func devZoomClose() {
         withAnimation(.easeOut(duration: 0.2)) { dzImg = nil }
-        dzScale = 1; dzBase = 1; dzOff = .zero; dzOffBase = .zero
-    }
-    /// keeps a dragged picture from leaving the frame
-    private func dzClamp(_ o: CGSize, _ w: CGFloat, _ h: CGFloat) -> CGSize {
-        let mx = w * (dzScale - 1) / 2, my = h * (dzScale - 1) / 2
-        return CGSize(width: min(mx, max(-mx, o.width)), height: min(my, max(-my, o.height)))
+        dzScale = 1; dzBase = 1; dzSeenBig = false
     }
     private func devZoomView(_ z: UIImage, w: CGFloat, h: CGFloat) -> some View {
+        // (13 Dec, "can be much better") the Photos-style zoom: grows around your fingers, glides, bounces; double tap in and out
         ZStack(alignment: .topTrailing) {
-            ZStack { Color.black; Image(uiImage: z).resizable().scaledToFit().scaleEffect(dzScale).offset(dzOff) }
-                .frame(width: w, height: h).clipped()
-                .contentShape(Rectangle())
-                .gesture(MagnifyGesture()
-                    .onChanged { v in dzScale = min(8, max(1, dzBase * v.magnification)); dzOff = dzClamp(dzOff, w, h) }
-                    .onEnded { _ in dzBase = dzScale; dzOffBase = dzOff; if dzScale < 1.05 { devZoomClose() } })
-                .simultaneousGesture(DragGesture(minimumDistance: 4)
-                    .onChanged { v in dzOff = dzClamp(CGSize(width: dzOffBase.width + v.translation.width, height: dzOffBase.height + v.translation.height), w, h) }
-                    .onEnded { _ in dzOffBase = dzOff })
-                .onTapGesture(count: 2) { devZoomClose() }
+            Color.black
+            ZoomableImage(image: z, startZoom: dzBase, onZoom: { zz in
+                dzScale = zz
+                if zz > 1.05 { dzSeenBig = true } else if dzSeenBig && zz < 1.01 { devZoomClose() }   // zoomed all the way out: back to the film
+            })
             Text(String(format: "%.1f×", dzScale)).font(R8.small).foregroundStyle(R8.text)
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(Capsule().fill(Color.black.opacity(0.55)))
                 .padding(12).allowsHitTesting(false)
         }
-        .frame(width: w, height: h)
+        .frame(width: w, height: h).clipped()
         .transition(.opacity)
     }
     private func flipCam() {

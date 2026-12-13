@@ -127,7 +127,7 @@ struct ShotsGallery: View {
             Text(title).font(.system(size: 10.5))
         }
         .foregroundStyle(tint)
-        .frame(width: 64, height: 60).contentShape(Rectangle())        // (7 Dec) five fit: Share, Save, Look, Crop or Trim, Delete
+        .frame(width: 64, height: 60).contentShape(Rectangle())        // (7 Dec) five fit: Share, Save, Edit, Crop or Trim, Delete
         .accessibilityElement(children: .ignore).accessibilityLabel(title)
     }
 
@@ -463,6 +463,7 @@ struct ShotPager: View {
     @State var current: UUID
     let say: (String) -> Void
     @State private var asking = false
+    @State private var zoomed = false                    // (13 Dec) the open photo is zoomed in
     @State private var chrome = true                     // tap the shot to hide everything else, full screen
     // (5 Dec, Pulkit: as in Apple's Photos) pull the shot down and it shrinks away, back to Shots
     @State private var pull: CGFloat = 0
@@ -472,6 +473,7 @@ struct ShotPager: View {
     private var pullDown: some Gesture {
         DragGesture(minimumDistance: 14)
             .onChanged { v in
+                if zoomed { return }                     // (13 Dec) dragging around a zoomed photo is not a pull to close
                 if pulling == nil { pulling = v.translation.height > 0 && v.translation.height > abs(v.translation.width) * 1.5 }
                 if pulling == true { pull = max(0, v.translation.height) }
             }
@@ -515,7 +517,7 @@ struct ShotPager: View {
             Text(title).font(.system(size: 10.5))
         }
         .foregroundStyle(tint)
-        .frame(width: 64, height: 60).contentShape(Rectangle())        // (7 Dec) five fit: Share, Save, Look, Crop or Trim, Delete
+        .frame(width: 64, height: 60).contentShape(Rectangle())        // (7 Dec) five fit: Share, Save, Edit, Crop or Trim, Delete
         .accessibilityElement(children: .ignore).accessibilityLabel(title)
     }
 
@@ -578,8 +580,8 @@ struct ShotPager: View {
                     Button {
                         guard let im = ShotPage.screenSized(Shots.originalURL(s.url)) else { say("Could not open the picture."); return }   // (8 Dec) at a working size, not full size
                         changeLook(im)
-                    } label: { pill("Look", "camera.filters") }
-                    .accessibilityLabel("Change the look")
+                    } label: { pill("Edit", "slider.horizontal.3") }      // (13 Dec, Pulkit: name "Look" as "edit") the same sliders sign as the editor
+                    .accessibilityLabel("Edit this photo")
                 }
                 if s.isPhoto { Button { cropping = true } label: { pill("Crop", "crop") } }
                 else { Button { trimming = s } label: { pill("Trim", "timeline.selection") } }
@@ -603,7 +605,7 @@ struct ShotPager: View {
                     ForEach(pages) { s in
                         // (8 Dec, Pulkit's screenshot: the photo sat low, with a gap above it) it is centred in the space the
                         // buttons leave, not behind them
-                        ShotPage(shot: s, active: s.id == current)
+                        ShotPage(shot: s, active: s.id == current, onZoomed: { z in if s.id == current, zoomed != z { zoomed = z } })
                             .padding(.bottom, chrome ? 84 : 0)
                             .containerRelativeFrame([.horizontal, .vertical])
                             .id(s.id)
@@ -614,8 +616,9 @@ struct ShotPager: View {
             .scrollTargetBehavior(.paging)
             .scrollIndicators(.hidden)
             .scrollPosition(id: $pos)
+            .scrollDisabled(zoomed)                          // (13 Dec) a zoomed photo is dragged, not swiped away
             .onChange(of: pos) { _, n in if let n, n != current { current = n } }
-            .onChange(of: current) { _, n in if pos != n { pos = n } }
+            .onChange(of: current) { _, n in if pos != n { pos = n }; zoomed = false }
             .scaleEffect(1 - 0.4 * pullK).offset(y: pull * 0.9).opacity(pull > 600 ? 0 : 1)
             .onTapGesture { withAnimation(.easeInOut(duration: 0.25)) { chrome.toggle() } }    // tap the shot: just the shot
             .simultaneousGesture(pullDown)
@@ -661,6 +664,7 @@ struct ShotPager: View {
 struct ShotPage: View {
     let shot: Shot
     let active: Bool
+    var onZoomed: (Bool) -> Void = { _ in }              // (13 Dec) zoomed in: the row stops paging and pull-down waits
     @State private var player: AVPlayer?
     // (6 Dec, Pulkit's recording: taps missed, swiping stuck) the photo was read from disk at full size, 12+ million
     // pixels, on the main thread, every time the page was drawn, for this page and the ones beside it. Now it is read
@@ -673,8 +677,8 @@ struct ShotPage: View {
     var body: some View {
         Group {
             if shot.isPhoto, let im = big ?? shot.thumb {
-                Image(uiImage: showOrig ? (orig ?? im) : im).resizable().scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: R8.cornerBig, style: .continuous))     // the corners follow the photo itself
+                // (13 Dec, Pulkit: "zooming in should be there in the preview screen") pinch, glide, double tap, as in Photos
+                ZoomableImage(image: showOrig ? (orig ?? im) : im, corner: R8.cornerBig, onZoom: { z in onZoomed(z > 1.01) })
                     .overlay(alignment: .topLeading) {
                         if showOrig && orig != nil {
                             Text("Original").font(R8.body).foregroundStyle(R8.text)
