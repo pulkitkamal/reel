@@ -451,6 +451,15 @@ final class FilmRenderer {
     static let splitGrain = true
     /// (14 Dec, task #44) DIR couplers across the picture (tools/sf/mk_dir.py): the coupler matrix (rows: giving layer), the
     /// spread's sizes in micrometres, the tail's weight, the slope table's scale
+    /// (14 Dec, Pulkit: "keep it as real as possible"; picked a pro camera for 16mm) what the camera itself gives at the Wobble
+    /// and Flicker sliders' middle. 16mm is a pin-registered, crystal-motor pro camera (Arri 16 SR, Aaton): the old 16mm
+    /// standard lets a projector jump 0.2% and weave 0.15% of the picture's width, and SMPTE's camera test takes a pro
+    /// camera as steady within 0.0004 in (about 0.1% of a 16mm frame). The app's wobble at 1 was 0.34% sideways and 0.48% up
+    /// and down: at 0.3 it is 0.10% and 0.14%. A crystal motor under steady light gives next to no flicker: 0.1 of the old
+    /// (about 0.1% from frame to frame). Super 8 and 35mm keep theirs until they are measured.
+    static func camSteady() -> (weave: Float, flicker: Float) {
+        UserDefaults.standard.string(forKey: "cam") == "16mm" ? (0.3, 0.1) : (1, 1)
+    }
     static let splitDir = true
     /// (14 Dec, task #51) light scattering inside a split film's layers (web_scat.msl), spektrafilm's model
     static let splitScatter = true
@@ -1266,7 +1275,7 @@ final class FilmRenderer {
         // film movement, flare and damage that carry from frame to frame
         dyn.breath += (R() - 0.5) * 0.006; dyn.breath *= 0.94
         damage.roll(WebData.s8Dmg * s.dmgAmt); rollFilmFlare()
-        let wv = WebData.s8Weave * s.weaveAmt; weaveStep()
+        let wv = WebData.s8Weave * s.weaveAmt * Self.camSteady().weave; weaveStep()   // (14 Dec) the camera's own steadiness at the slider's middle
         // aeStep: how bright the camera's picture is against what it has been lately (read back every third frame)
         if !s.ae { dyn.ae = 0; dyn.aeY = 0; dyn.aeX = 0; dyn.aeRef = 0; scanAim = 0; scanLift = 0; scanGainAim = SIMD3<Float>(1, 1, 1); scanGain = scanGainAim } else {
             if dyn.aeN % 3 == 0 {
@@ -1529,7 +1538,7 @@ final class FilmRenderer {
         // exposure differs a little: on 8mm each frame now varies by up to about 4% (was 1.5%, measured at 0.012 of a stop,
         // too steady to see). The Flicker slider still scales it; other cameras are as they were.
         let perFrame: Float = 0.03   // (11 Dec 19:15, Pulkit: 8mm bright parts "pulse or flicker") back to 0.03 on 8mm too
-        U["uFlicker"] = .f(1 + ((R() - 0.5) * perFrame + dyn.breath) * s.breathAmt)
+        U["uFlicker"] = .f(1 + ((R() - 0.5) * perFrame + dyn.breath) * s.breathAmt * Self.camSteady().flicker)
         // the film frame sits a hair differently on each frame, as film does in its gate; still while the wobble is right down
         let shake: Float = lb.border && s.weaveAmt > 0 ? 0.0012 : 0
         // x: the time, for the frame's hair and fluff to stir slowly; y: which way round the frame's picture sits
