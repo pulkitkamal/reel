@@ -609,13 +609,18 @@ struct MoreSheet: View {
     // MARK: - sister settings in one card (14 Dec, Pulkit: "sister settings can be clubbed")
     private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.caption).foregroundStyle(R8.text.opacity(0.45)).padding(.top, 12)
-            content()
+            // (14 Dec, Pulkit: "no breathing room"; "'tones' can be inside the card") the group's name sits inside its card,
+            // 16 from the top; each slider row brings its own 18 of air above its name (rows are 68 tall, drawn from the
+            // bottom) and none below its ruler, so the card adds the same 20 under the last one: even top and bottom
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.caption).foregroundStyle(R8.text.opacity(0.45)).padding(.top, 16)
+                content()
+            }
+            .padding(.horizontal, 14).padding(.bottom, 20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(R8.text.opacity(0.04)))
         }
-        .padding(.horizontal, 14).padding(.bottom, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(R8.text.opacity(0.05)))
-        .padding(.bottom, 10)
+        .padding(.bottom, 16)
     }
     /// the named sliders of a tab, in the order given
     private func rows(_ t: Tab, _ ns: [String]) -> some View {
