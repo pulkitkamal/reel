@@ -413,7 +413,14 @@ struct MoreSheet: View {
         case .lab: labRows
         case .wear: VStack(spacing: 0) { sliders(Self.effects[.wear] ?? []); wearSwitches }
         case .lens: VStack(spacing: 0) { picturePick; divider; desqueezePick; divider; sliders(Self.effects[.lens] ?? []) }
-        case .look: VStack(spacing: 0) { sliders(Self.effects[.look] ?? []); grainPick; mistPick; stepPick }
+        case .look:
+            // (14 Dec, Pulkit: "yea") Mist type sits right under the Mist slider it belongs to
+            let all = Self.effects[.look] ?? [], cut = (all.firstIndex { $0.name == "Mist" }).map { $0 + 1 } ?? all.count
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) { ForEach(Array(all[..<cut])) { e in sliderRow(e) } }
+                mistPick
+                sliders(Array(all[cut...])); grainPick; stepPick
+            }
         default: sliders(Self.effects[tab] ?? [])
         }
     }
