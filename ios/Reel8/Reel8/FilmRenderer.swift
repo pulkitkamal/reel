@@ -442,6 +442,8 @@ final class FilmRenderer {
     static let sfHalation = true
     /// each real film's halation, from spektrafilm's presets by use and anti-halation layer (runtime/params_builder.py):
     /// the first bounce's spread on the film (cine base 50 micrometres, still 65) and the strength per colour
+    /// (14 Dec, test only) shows the halation's glow map instead of the picture, to see what light reaches it
+    static let halShow = true
     static let sfHalInfo: [String: (sigma: Float, strength: SIMD3<Float>)] = [
         "500T": (50, SIMD3(0.015, 0.005, 0)), "200T": (50, SIMD3(0.015, 0.005, 0)), "250D": (50, SIMD3(0.015, 0.005, 0)),
         "V50D": (50, SIMD3(0.015, 0.005, 0)),
@@ -1116,7 +1118,7 @@ final class FilmRenderer {
             let ladder: [SIMD3<Float>] = [SIMD3(0.015, 0.005, 0), SIMD3(0.08, 0.02, 0), SIMD3(0.30, 0.10, 0.015)]
             let p0: Float = info.strength.x > 0.05 ? 1 : 0, p = p0 + max(0, min(1, s.halAmt)) * (2 - p0)
             let i0 = min(1, Int(p)), f = p - Float(i0), strength = ladder[i0] + (ladder[i0 + 1] - ladder[i0]) * f
-            sfHalNow = SIMD4<Float>(1, strength.x, strength.y, strength.z)
+            sfHalNow = SIMD4<Float>(Self.halShow ? 2 : 1, strength.x, strength.y, strength.z)
             #if DEBUG
             if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, backing worn %.2f, hdr %ld, strength %.3f/%.3f/%.3f", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, s.halAmt, hdrIn ? 1 : 0, strength.x, strength.y, strength.z)) }
             #endif

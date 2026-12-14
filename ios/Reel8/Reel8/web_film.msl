@@ -1060,6 +1060,8 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         outc = outc * gate + (float3(0.012, 0.011, 0.010) + gspill) * (float3(1.0) - gate);
     }
     out.oColor = float4(fast::clamp(outc, float3(0.0), float3(1.0)), 1.0);
+    // (14 Dec, test) halation check: uLab13.x of 2 shows the glow map itself (the light the halation is made from), nothing else
+    if (v_179.uLab13.x > 1.5) { out.oColor = float4(pow(hh / (hh + float3(1.0)), float3(0.4545)), 1.0); }
     return out;
 }
 
