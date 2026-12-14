@@ -131,6 +131,12 @@ struct MoreSheet: View {
     // you want. Lens: what the glass does. Wear: faults and age (it replaces Camera, whose settings went to the picture's
     // own buttons). Lab: how the film is developed and printed.
     static let shown: [Tab] = [.look, .colour, .lens, .wear, .lab]
+    /// (14 Dec, Pulkit picked "b") print timing: the lab's printer lights in plain words. One printer point is 1/12 of a stop
+    static let printEffects: [Effect] = [
+        Effect(name: "Print brightness", key: \.lab.prBright, lo: -1, left: "Darker", right: "Lighter", hint: "The lab's printer light, up to 12 points (1 stop)", paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
+        Effect(name: "Print warmth", key: \.lab.prWarm, lo: -1, left: "Cool", right: "Warm", hint: "Blue and red printer light, up to 6 points", paint: [[0.31, 0.55, 1], [0.85, 0.83, 0.80], [1, 0.56, 0.02]]),
+        Effect(name: "Print tint", key: \.lab.prTint, lo: -1, left: "Green", right: "Magenta", hint: "Green printer light, up to 8 points", paint: [[0.25, 0.76, 0.35], [0.85, 0.83, 0.80], [0.88, 0.25, 0.78]]),
+    ]
     static let effects: [Tab: [Effect]] = [
         // (10 Dec, Pulkit: settings "should be understood by a 8 year old to 80 year old") the first tab is Basics: the
         // sliders most people need, in plain words, then the rest of Look below them. Warmth came here from Colour.
@@ -374,7 +380,7 @@ struct MoreSheet: View {
         guard !presetKey.isEmpty, let f = freshLook?() else { return false }
         if (Self.effects[t] ?? []).contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 }) { return true }
         switch t {
-        case .lab: return look.lab.print != f.lab.print
+        case .lab: return look.lab.print != f.lab.print || Self.printEffects.contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 })
         case .look: return look.lab.grainKind != f.lab.grainKind || look.lab.mistKind != f.lab.mistKind
         default: return false
         }
@@ -551,6 +557,10 @@ struct MoreSheet: View {
                     GlassChoices(items: shown.map { Lab.prints[$0].short }, selected: shown.firstIndex(of: pr) ?? 0) { i in look.lab.print = shown[i] }
                 }
                 .padding(.top, 14).padding(.bottom, 6)
+                // (14 Dec, Pulkit picked "b") the print's timing, as the lab's printer lights: real (split) films only
+                if FilmRenderer.splitInfo[FilmRenderer.r16Name(Films.pairB[film.id] ?? film.id)] != nil {
+                    ForEach(Self.printEffects) { e in sliderRow(e) }
+                }
             }
             ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
             // (10 Dec, Pulkit: "I want setting revamped with separate icon") the app's own switches (saving, grid, sound,

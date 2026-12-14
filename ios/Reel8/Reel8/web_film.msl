@@ -94,7 +94,8 @@ struct UB
     float4 uLab12;   // (13 Dec) the scan: saturation, vibrance (-1...1); unused x2
     float4 uLab13;   // (14 Dec) spektrafilm halation: x on, yzw its strength per colour (red, green, blue), already times the amount
     float4 uLab14;   // (14 Dec) split film: x on, y the negative's density at the top of the tables (mk_split.py dmax); z grain on x amount; w grain scale / pixel size (um)
-    float4 uLab15;   // (14 Dec) DIR couplers across the picture: x on, y the slope table's scale over dmax; unused x2
+    float4 uLab15;   // (14 Dec) DIR couplers across the picture: x on, y the slope table's scale over dmax; z the grain size
+    float4 uLab16;   // (14 Dec) print timing: the printer lights as negative density / dmax, per layer (FilmRenderer printShift)
 };
 
 struct fs_film_out
@@ -608,6 +609,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
                                    uGrainV.sample(uGrainVSmplr, float2(neg.z * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).z);
                 neg += grainSized(P, uint(v_179.uSeed * 7919.0) + 17u, fast::max(v_179.uLab15.z, 0.25)) * sv * (v_179.uLab14.w * v_179.uLab14.z / v_179.uLab14.y);
             }
+            neg += v_179.uLab16.xyz;      // (14 Dec, Pulkit picked "b") the lab's printer lights, before the print
             _1131 = lut3(neg, uLut, uLutSmplr);
         }
         else { _1131 = lut3(param_11, uLut, uLutSmplr); }

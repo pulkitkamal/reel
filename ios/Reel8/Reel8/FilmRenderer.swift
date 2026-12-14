@@ -448,7 +448,7 @@ final class FilmRenderer {
     static let splitFilms = true
     /// (14 Dec, task #54) every split film's numbers, made with its tables (tools/sf/mk_rollout.py, sf_split.json): keyed by
     /// the film's table name, with "p1" after it for its push-1 tables
-    struct SplitInfo { let dmax: Float, grainScale: Float, m: [[Float]], sigma: Float, tail: Float, tw: Float, ss: Float }
+    struct SplitInfo { let dmax: Float, grainScale: Float, m: [[Float]], sigma: Float, tail: Float, tw: Float, ss: Float; var lightInv: [String: [[Float]]] = [:] }
     static let splitInfo: [String: SplitInfo] = {
         guard let u = Bundle.main.url(forResource: "sf_split", withExtension: "json"), let d = try? Data(contentsOf: u),
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: [String: Any]] else { return [:] }
@@ -457,7 +457,11 @@ final class FilmRenderer {
             func f(_ n: String) -> Float { (v[n] as? NSNumber)?.floatValue ?? 0 }
             let m = ((v["dir_M"] as? [[NSNumber]]) ?? []).map { $0.map { $0.floatValue } }
             guard m.count == 3, m.allSatisfy({ $0.count == 3 }) else { continue }
-            out[k] = SplitInfo(dmax: f("dmax"), grainScale: f("grain_scale"), m: m, sigma: f("dir_sigma_um"), tail: f("dir_tail_um"), tw: f("dir_tail_w"), ss: f("slope_scale"))
+            var si = SplitInfo(dmax: f("dmax"), grainScale: f("grain_scale"), m: m, sigma: f("dir_sigma_um"), tail: f("dir_tail_um"), tw: f("dir_tail_w"), ss: f("slope_scale"))
+            for (t, pv) in (v["prints"] as? [String: [String: Any]]) ?? [:] {      // (14 Dec) print timing, tools/sf/mk_printlights.py
+                if let li = (pv["light_inv"] as? [[NSNumber]])?.map({ $0.map { $0.floatValue } }), li.count == 3, li.allSatisfy({ $0.count == 3 }) { si.lightInv[t] = li }
+            }
+            out[k] = si
         }
         return out
     }()
@@ -987,11 +991,22 @@ final class FilmRenderer {
         // A print without its own table falls back to the film's own print, as the one-step tables do (Cinema on Vision3 is
         // the 2383 it is made on).
         var splitNow = SIMD4<Float>(0, 0, 0, 0), filmTex: MTLTexture? = nil, grainVTex: MTLTexture? = nil, splitName = ""
+        var printShift: [Float] = [0, 0, 0, 0]          // (14 Dec) the print timing, as negative density / dmax
         if Self.splitFilms, ref16On, !lutAlone {
             let nm = Self.r16Name(Films.pairB[s.stock] ?? s.stock), key = nm + (realPush ? "p1" : "")
             if let info = Self.splitInfo[key], let ft = table("s16f_\(key)"),
                let pt = (bTag.isEmpty ? nil : table("s16p\(bTag)_\(key)")) ?? table("s16p_\(key)") {
                 lt = pt; filmTex = ft; splitNow = SIMD4<Float>(1, info.dmax, 0, 0); splitName = key
+                // (14 Dec, Pulkit picked "b") print timing: the printer lights in points (1/12 stop, 0.025 log exposure each), red,
+                // green and blue; more light makes a darker print. Given to the print table as the negative density that makes
+                // that light, through the dyes' overlap (tools/sf/mk_printlights.py: within a level of spektrafilm's own printer)
+                let usedTag = (!bTag.isEmpty && table("s16p\(bTag)_\(key)") != nil) ? bTag : "own"
+                if let li = info.lightInv[usedTag] ?? info.lightInv["own"] {
+                    let b = max(-1, min(1, s.lab.prBright)), w = max(-1, min(1, s.lab.prWarm)), tn = max(-1, min(1, s.lab.prTint))
+                    let pts: [Float] = [-12 * b - 6 * w, -12 * b + 8 * tn, -12 * b + 6 * w]
+                    let dl = pts.map { $0 * 0.025 }
+                    for r in 0..<3 { printShift[r] = (li[r][0] * dl[0] + li[r][1] * dl[1] + li[r][2] * dl[2]) / info.dmax }
+                }
                 // (14 Dec, task #49) the negative's own grain (tools/sf/mk_grain.py), its size fixed on the film: one pixel of the
                 // picture is the camera's frame width over the picture's long side. The slider's middle is the film as made.
                 if Self.splitGrain, let gv = table("s16g_\(key)") {
@@ -1471,7 +1486,7 @@ final class FilmRenderer {
         U["uLkWb"] = .v(lt != nil ? f : st.wb)
         U["uFlash"] = .f(FLR.mul)
         U["uLut"] = .tex(5)
-        U["uFilmT"] = .tex(11); U["uGrainV"] = .tex(12); U["uLab14"] = .v([splitNow.x, splitNow.y, splitNow.z, splitNow.w])   // (14 Dec) split film
+        U["uFilmT"] = .tex(11); U["uGrainV"] = .tex(12); U["uLab14"] = .v([splitNow.x, splitNow.y, splitNow.z, splitNow.w]); U["uLab16"] = .v(printShift)   // (14 Dec) split film
         U["uLutOn"] = .f(lt != nil ? 1 : 0)
         U["uGrainTex"] = .tex(6)
         U["uGm"] = .f(2)

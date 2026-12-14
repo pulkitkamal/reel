@@ -236,6 +236,9 @@ struct Lab: Equatable, Codable {
     var grainSize: Float = 0    // -1...1 fine ... chunky (10 Dec)
     var grainKind = 0           // 0 the film's own, 1 fine, 2 chunky, 3 16mm scan (10 Dec, Lab.grains)
     var mistKind = 1            // (14 Dec) the mist filter's type, Lab.mists; Mist (Look.diffusion) is its strength
+    // (14 Dec, Pulkit picked "b") the lab's print timing, -1...1 each: brightness (all three printer lights, 12 points, one
+    // stop, either way), warmth (blue light up and red down, 6 points each) and tint (green light, 8 points); real films only
+    var prBright: Float = 0, prWarm: Float = 0, prTint: Float = 0
     // (11 Dec, Pulkit: "none of the tubelights give off green colour, what am I missing?") colour for the dark parts and
     // for the bright parts separately, as film and a colourist do: green shade, cream lights. Colour: -1...1 round the
     // colour circle (0 green, left warm, right cool); strength 0...1, 0 is off.
@@ -269,6 +272,9 @@ struct Lab: Equatable, Codable {
         grainSize = try c.decodeIfPresent(Float.self, forKey: .grainSize) ?? 0
         grainKind = try c.decodeIfPresent(Int.self, forKey: .grainKind) ?? 0
         mistKind = try c.decodeIfPresent(Int.self, forKey: .mistKind) ?? 1
+        prBright = try c.decodeIfPresent(Float.self, forKey: .prBright) ?? 0
+        prWarm = try c.decodeIfPresent(Float.self, forKey: .prWarm) ?? 0
+        prTint = try c.decodeIfPresent(Float.self, forKey: .prTint) ?? 0
         shHue = try c.decodeIfPresent(Float.self, forKey: .shHue) ?? 0
         shAmt = try c.decodeIfPresent(Float.self, forKey: .shAmt) ?? 0
         liHue = try c.decodeIfPresent(Float.self, forKey: .liHue) ?? 0
