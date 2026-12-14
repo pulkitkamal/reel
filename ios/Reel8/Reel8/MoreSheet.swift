@@ -519,9 +519,9 @@ struct MoreSheet: View {
     @ViewBuilder private func groupHead(_ title: String) -> some View {
         if let g = Self.groupInfo[title] {
             HStack(spacing: 10) {
-                Image(systemName: g.icon).font(.footnote.weight(.semibold)).foregroundStyle(R8.text.opacity(0.85))
+                // (22:20, Pulkit: "remove fill from the icons and make them bigger") bare icon, 20 pt
+                Image(systemName: g.icon).font(.system(size: 20, weight: .medium)).foregroundStyle(R8.text.opacity(0.85))
                     .frame(width: 28, height: 28)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(R8.text.opacity(0.08)))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.footnote.weight(.semibold)).foregroundStyle(R8.text.opacity(0.85))
@@ -1450,7 +1450,7 @@ struct GlassChoices: View {
     let items: [String]
     var icons: [String]? = nil          // (4 Dec, Pulkit) pictures in place of words, e.g. white balance
     let selected: Int
-    var height: CGFloat = 36
+    var height: CGFloat = R8.round   // (14 Dec 22:17, Pulkit: "the switches have to be as per our guidelines") every key 44 (his 30 Nov rule), as the presets pill, Undo/Redo and the tick
     var pick: (Int) -> Void
     // (10 Dec, Pulkit: "don't like the treatment of print sliders - weak points wherever this slider has come... can we
     // harmonise them?") every row of choices in the app is this one control now, made as the Presets pill: the app's glass
@@ -1467,7 +1467,7 @@ struct GlassChoices: View {
             .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
             .lineLimit(1).fixedSize()
             .padding(.horizontal, 16)
-            .frame(maxWidth: wide ? .infinity : nil).frame(height: height - 6)
+            .frame(maxWidth: wide ? .infinity : nil).frame(height: height - 8)   // the lit lens 36 tall in a 44 pill, exactly as A/B/C
             .background { if on { LensOnly() } }
             .contentShape(Rectangle())
         }
@@ -1475,19 +1475,23 @@ struct GlassChoices: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
     var body: some View {
+        // (14 Dec 22:19, Pulkit: "they aren't magnetic") every row of choices is now the app's magnetic strip, whatever its
+        // length: the names slide under one glass lens and settle on the nearest, with a tick as each passes (the 6 Dec rule
+        // that made the photo / video switch magnetic). The tap-only row of up to four is gone.
         Group {
-            if items.count > 4 {
+            if items.count > 0 {
                 // (10 Dec, Pulkit, of a plain sliding row: "not our standard... not how we have made our sliders... not as per
                 // our liquid glass guidelines") a long row is the app's own strip, the one the films, cameras and looks use:
                 // the names slide under one glass lens and settle on the nearest, with a tick as each passes
-                FilmScrubber(names: items, index: Binding(get: { selected }, set: { i in if i != selected { pick(i) } }), label: "Choice")
+                FilmScrubber(names: items, icons: icons ?? [], index: Binding(get: { selected }, set: { i in if i != selected { pick(i) } }),
+                             iconsOnly: icons != nil, label: "Choice")
                     .padding(.horizontal, 4)
             } else {
                 HStack(spacing: 2) { ForEach(items.indices, id: \.self) { i in cell(i, wide: true) } }
-                    .padding(.horizontal, 3)
+                    .padding(.horizontal, 4)
             }
         }
-        .frame(height: items.count > 4 ? R8.round : height)
+        .frame(height: R8.round)
         .containerGlass(Capsule())
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: selected)
     }
