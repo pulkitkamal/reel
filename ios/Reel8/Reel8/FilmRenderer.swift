@@ -120,6 +120,7 @@ final class FilmRenderer {
     private var probeN = 0
     static var cpuWas = 0.0                           // (12 Dec, heat) for the cores reading
     static var lastSpeed = ""                         // (10 Dec) the newest speed reading, for the self-test
+    static var lastSplit = ""                         // (14 Dec) the split film now in use ("" none), for the button check
     static var testOff = ""                           // (10 Dec) self-test: letters of things held off (v corners, d mist, b bloom, m dust, w wobble, s the 16mm light pass)
     /// (10 Dec, Pulkit: "add more most used colourful and beautiful stocks") slide films on 16mm: no negative and no print,
     /// their reference table is the film itself as scanned
@@ -976,6 +977,7 @@ final class FilmRenderer {
                 }
             }
         }
+        Self.lastSplit = splitName.isEmpty ? "" : splitName + "@" + bTag
         let fpw = Float(pw), fph = Float(ph)
         func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
             gpu.bind(0, src.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v(dir), "uThr": .f(thr)]); gpu.draw(dst)
