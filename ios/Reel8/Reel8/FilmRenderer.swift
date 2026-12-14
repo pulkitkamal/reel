@@ -444,6 +444,9 @@ final class FilmRenderer {
     /// the first bounce's spread on the film (cine base 50 micrometres, still 65) and the strength per colour
     /// (14 Dec, test only) shows the halation's glow map instead of the picture, to see what light reaches it
     static let halShow = false
+    /// (14 Dec) films made as two tables, film and print (tools/sf/mk_split.py): the negative's density at the top of the tables
+    static let splitFilms = true
+    static let splitDmax: [String: Float] = ["500T": 2.1]
     static let sfHalInfo: [String: (sigma: Float, strength: SIMD3<Float>)] = [
         "500T": (50, SIMD3(0.015, 0.005, 0)), "200T": (50, SIMD3(0.015, 0.005, 0)), "250D": (50, SIMD3(0.015, 0.005, 0)),
         "V50D": (50, SIMD3(0.015, 0.005, 0)),
@@ -919,6 +922,14 @@ final class FilmRenderer {
         // data turned its shadows deep blue-cyan. Velvia is a slide film (a different process): no push data.
         if ref16On, s.lab.push > 0.2, let tp = table("r16\(bTag)p1_\(Self.r16Name(Films.pairB[s.stock] ?? s.stock))") { lt = tp; realPush = true }
         if lutAlone { lt = table("plain"); ch = PhoneFilms.plain; ref16On = false; realPush = false }
+        // (14 Dec, Pulkit: "no hacks") a split film: its film table makes the negative and its print table the picture
+        // (tools/sf/mk_split.py), so grain and the DIR couplers' spread can work on the negative, as on real film. For now
+        // only where its tables exist: 500T on its own 2383 print (Original and Cinema), not pushed.
+        var splitNow = SIMD4<Float>(0, 0, 0, 0), filmTex: MTLTexture? = nil
+        if Self.splitFilms, ref16On, !realPush, !lutAlone, bTag.isEmpty || bTag == "c" {
+            let nm = Self.r16Name(Films.pairB[s.stock] ?? s.stock)
+            if let dmax = Self.splitDmax[nm], let ft = table("s16f_\(nm)"), let pt = table("s16p_\(nm)") { lt = pt; filmTex = ft; splitNow = SIMD4<Float>(1, dmax, 0, 0) }
+        }
         let fpw = Float(pw), fph = Float(ph)
         func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
             gpu.bind(0, src.tex); _ = gpu.use("blur", ["uTex": .tex(0), "uDir": .v(dir), "uThr": .f(thr)]); gpu.draw(dst)
@@ -1120,7 +1131,7 @@ final class FilmRenderer {
             let i0 = min(1, Int(p)), f = p - Float(i0), strength = ladder[i0] + (ladder[i0 + 1] - ladder[i0]) * f
             sfHalNow = SIMD4<Float>(Self.halShow ? 2 : 1, strength.x, strength.y, strength.z)
             #if DEBUG
-            if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, backing worn %.2f, hdr %ld, strength %.3f/%.3f/%.3f", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, s.halAmt, hdrIn ? 1 : 0, strength.x, strength.y, strength.z)) }
+            if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, backing worn %.2f, hdr %ld, strength %.3f/%.3f/%.3f, split %.0f (film table format %ld)", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, s.halAmt, hdrIn ? 1 : 0, strength.x, strength.y, strength.z, splitNow.x, Int(filmTex?.pixelFormat.rawValue ?? 0))) }
             #endif
             if camGain > 0 && Self.realDay {                     // the film's eased exposure, as the other branches keep it
                 let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
@@ -1297,6 +1308,7 @@ final class FilmRenderer {
         cb = nb; gpu.cb = nb
         // the film itself
         gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(7, HB2.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex); gpu.bind(4, noiseTex)
+        gpu.bind(11, filmTex ?? noiseTex)   // (14 Dec) the split film's film table
         gpu.bind(5, lt ?? noiseTex); gpu.bind(6, grainTex); gpu.bind(8, gateTex ?? noiseTex); gpu.bind(9, starTex ?? noiseTex); gpu.bind(10, grain16Tex ?? noiseTex)
         let GM = Self.GM, gpx = Float(min(W, H)) / 1080
         let stG = st.grain * WebData.s8GrainMul
@@ -1321,6 +1333,7 @@ final class FilmRenderer {
         U["uLkWb"] = .v(lt != nil ? f : st.wb)
         U["uFlash"] = .f(FLR.mul)
         U["uLut"] = .tex(5)
+        U["uFilmT"] = .tex(11); U["uLab14"] = .v([splitNow.x, splitNow.y, splitNow.z, splitNow.w])   // (14 Dec) split film
         U["uLutOn"] = .f(lt != nil ? 1 : 0)
         U["uGrainTex"] = .tex(6)
         U["uGm"] = .f(2)

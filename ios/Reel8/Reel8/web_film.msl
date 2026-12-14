@@ -93,6 +93,7 @@ struct UB
     float4 uLab11;   // (13 Dec) the scan: highlights, shadows, whites, blacks (-1...1)
     float4 uLab12;   // (13 Dec) the scan: saturation, vibrance (-1...1); unused x2
     float4 uLab13;   // (14 Dec) spektrafilm halation: x on, yzw its strength per colour (red, green, blue), already times the amount
+    float4 uLab14;   // (14 Dec) split film: x on, y the negative's density at the top of the tables (mk_split.py dmax); unused x2
 };
 
 struct fs_film_out
@@ -229,7 +230,7 @@ float3 labFx(float3 g, float4 A, float4 B)
     return g;
 }
 
-fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[buffer(0)]], texture2d<float> uP [[texture(1)]], texture2d<float> uGlow [[texture(2)]], texture2d<float> uHalo [[texture(3)]], texture2d<float> uNoise [[texture(4)]], texture2d<float> uDustTex [[texture(5)]], texture2d<float> uFlare [[texture(6)]], texture2d<float> uLut [[texture(7)]], texture2d<float> uGrainTex [[texture(8)]], texture2d<float> uGate [[texture(9)]], texture2d<float> uStar [[texture(10)]], texture2d<float> uGrain16 [[texture(11)]], sampler uPSmplr [[sampler(1)]], sampler uGlowSmplr [[sampler(2)]], sampler uHaloSmplr [[sampler(3)]], sampler uNoiseSmplr [[sampler(4)]], sampler uDustTexSmplr [[sampler(5)]], sampler uFlareSmplr [[sampler(6)]], sampler uLutSmplr [[sampler(7)]], sampler uGrainTexSmplr [[sampler(8)]], sampler uGateSmplr [[sampler(9)]], sampler uStarSmplr [[sampler(10)]], sampler uGrain16Smplr [[sampler(11)]])
+fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[buffer(0)]], texture2d<float> uP [[texture(1)]], texture2d<float> uGlow [[texture(2)]], texture2d<float> uHalo [[texture(3)]], texture2d<float> uNoise [[texture(4)]], texture2d<float> uDustTex [[texture(5)]], texture2d<float> uFlare [[texture(6)]], texture2d<float> uLut [[texture(7)]], texture2d<float> uGrainTex [[texture(8)]], texture2d<float> uGate [[texture(9)]], texture2d<float> uStar [[texture(10)]], texture2d<float> uGrain16 [[texture(11)]], texture2d<float> uFilmT [[texture(12)]], sampler uPSmplr [[sampler(1)]], sampler uGlowSmplr [[sampler(2)]], sampler uHaloSmplr [[sampler(3)]], sampler uNoiseSmplr [[sampler(4)]], sampler uDustTexSmplr [[sampler(5)]], sampler uFlareSmplr [[sampler(6)]], sampler uLutSmplr [[sampler(7)]], sampler uGrainTexSmplr [[sampler(8)]], sampler uGateSmplr [[sampler(9)]], sampler uStarSmplr [[sampler(10)]], sampler uGrain16Smplr [[sampler(11)]], sampler uFilmTSmplr [[sampler(12)]])
 {
     fs_film_out out = {};
     float W = v_179.uOut.x;
@@ -535,7 +536,16 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
             float3 lt = fast::clamp(cl * 1.41421356 + float3(v_179.uLab12.z * 0.18), float3(0.0), float3(ltTop));   // (13 Dec) flashing: light added before the scene
             param_11 = mix(0.875 * pow(lt * 0.5, float3(0.33333334)), float3(0.875) + 0.0625 * log2(fast::max(lt, float3(2.0)) * 0.5), step(float3(2.0), lt));
         }
-        float3 _1131 = lut3(param_11, uLut, uLutSmplr);
+        // (14 Dec, Pulkit: "no hacks", grain and DIR couplers need the negative) a split film (uLab14.x): its film table turns the
+        // light into the negative's density (tools/sf/mk_split.py; stored as density / uLab14.y, 16 bit), and its print table,
+        // here in uLut, turns that negative into the picture. Grain and the couplers' spread work on the negative in between.
+        float3 _1131;
+        if (v_179.uLab14.x > 0.5)
+        {
+            float3 neg = lut3(param_11, uFilmT, uFilmTSmplr);
+            _1131 = lut3(neg, uLut, uLutSmplr);
+        }
+        else { _1131 = lut3(param_11, uLut, uLutSmplr); }
         // (3 Dec) the tables stop near 80% grey: let the brightest parts reach close to white. (7 Dec) on brightness, all colours
         // together: done colour by colour it pushed red past white first and turned bright skies and lamps orange
         float ty = dot(_1131, float3(0.299, 0.587, 0.114));
