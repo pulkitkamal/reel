@@ -168,6 +168,23 @@ static inline float3 grainNoise(float2 P, uint s)
     n += 0.0938 * (gauss3(q + int2(1, 1), s) + gauss3(q - int2(1, 1), s) + gauss3(q + int2(1, -1), s) + gauss3(q + int2(-1, 1), s));
     return n * (0.980 / 2.6004);
 }
+// (14 Dec, the Grain size slider on the real films) grain of a coarser or finer emulsion, size g times the film's own: the
+// clumps g times as wide (the noise read on a grid g dots apart, blended between its corners, its spread put back to the
+// same: neighbouring corners share 0.516 of their noise, diagonal ones 0.266, from the 3 x 3 softening) and each dot's
+// swing g times as big. Finer than the film's own, the clumps are already below a dot: only the swing gets smaller.
+static inline float3 grainSized(float2 P, uint s, float g)
+{
+    if (g <= 1.0) return grainNoise(P, s) * g;
+    float2 Q = P / g - 0.5;
+    float2 f = Q - floor(Q);
+    float2 b = floor(Q);
+    float w00 = (1.0 - f.x) * (1.0 - f.y), w10 = f.x * (1.0 - f.y), w01 = (1.0 - f.x) * f.y, w11 = f.x * f.y;
+    float3 n = w00 * grainNoise(b, s) + w10 * grainNoise(b + float2(1.0, 0.0), s) + w01 * grainNoise(b + float2(0.0, 1.0), s) + w11 * grainNoise(b + float2(1.0, 1.0), s);
+    float v = w00 * w00 + w10 * w10 + w01 * w01 + w11 * w11
+            + 2.0 * 0.5158 * (w00 * w10 + w01 * w11 + w00 * w01 + w10 * w11)
+            + 2.0 * 0.2660 * (w00 * w11 + w10 * w01);
+    return n * (g / sqrt(v));
+}
 
 static inline __attribute__((always_inline))
 float3 lut3(thread float3& c, texture2d<float> uLut, sampler uLutSmplr)
@@ -589,7 +606,7 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
                 float3 sv = float3(uGrainV.sample(uGrainVSmplr, float2(neg.x * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).x,
                                    uGrainV.sample(uGrainVSmplr, float2(neg.y * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).y,
                                    uGrainV.sample(uGrainVSmplr, float2(neg.z * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).z);
-                neg += grainNoise(P, uint(v_179.uSeed * 7919.0) + 17u) * sv * (v_179.uLab14.w * v_179.uLab14.z / v_179.uLab14.y);
+                neg += grainSized(P, uint(v_179.uSeed * 7919.0) + 17u, fast::max(v_179.uLab15.z, 0.25)) * sv * (v_179.uLab14.w * v_179.uLab14.z / v_179.uLab14.y);
             }
             _1131 = lut3(neg, uLut, uLutSmplr);
         }

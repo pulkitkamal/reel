@@ -486,6 +486,14 @@ final class FilmRenderer {
         "P400": (65, SIMD3(0.015, 0.005, 0)), "VELVIA": (65, SIMD3(0.015, 0.005, 0)),
         "X400": (65, SIMD3(0.08, 0.02, 0)),                 // Superia: a weak anti-halation layer
     ]
+    /// (14 Dec, Pulkit: "keep it", the Grain size slider on the real films) a coarser or finer emulsion of the same film: the
+    /// silver grains' size times this. Bigger grains are fewer for the same density, so each dot's grain swings more (its
+    /// spread grows with the grains' width, the square root of their area) and the clumps grow as wide. Half as big ...
+    /// twice as big; the grain type's fine and chunky are the same idea.
+    private func splitGrainSize(_ s: S) -> Float {
+        let k = Lab.grains.indices.contains(s.lab.grainKind) ? s.lab.grainKind : 0
+        return exp2(max(-1, min(1, s.lab.grainSize))) * (k == 1 ? 0.65 : k == 2 ? 1.6 : 1)
+    }
     private var sfHalNow = SIMD4<Float>(0, 0, 0, 0)
     private var sfLogT: Double = 0
     private var fxLogT: Double = 0
@@ -1617,7 +1625,7 @@ final class FilmRenderer {
             // the film step's own pictures back in their places
             gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
         } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
-        U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, 0, 0])
+        U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, splitGrainSize(s), 0])
         #if DEBUG
         // (14 Dec, task #53, test) what each older effect is set to on this film now, to list them for Pulkit
         if Self.fxAudit, now - fxLogT > 3000 {
