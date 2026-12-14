@@ -1111,6 +1111,7 @@ final class FilmRenderer {
         let uHalNow: Float = sfHal || (ref16On && (ref8On || ref35On)) ? 0 : st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1)
         let uShoulderNow: Float = ref16On ? 0 : WebData.lookShoulder
         let HU2 = gpu.target("HU2", gpw, gph, true)
+        var sfHalTex: MTLTexture? = nil                  // (14 Dec, speed) the spektrafilm halation's own, half-size glow map
         sfHalNow = SIMD4<Float>(0, 0, 0, 0)
         if sfHal, gpu.has("hlin"), let info = sfInfo {
             // spektrafilm (model/diffusion.py, apply_halation_um; strengths from runtime/params_builder.py by the film's use
@@ -1119,10 +1120,14 @@ final class FilmRenderer {
             // the same light glows wider on Super 8 than on 35mm. G(sigma sqrt 2) is G(sigma) twice, G(sigma sqrt 3) three times.
             haloClear = false
             let frameMM: Float = ref8On ? 5.79 : ref35On ? 21.95 : 10.26
-            let umPerPx = frameMM * 1000 / Float(max(gpw, gph))
+            // (14 Dec, speed) worked at half the glow map's size: on his tube picture with the backing fully worn this moved the
+            // light by under 2% anywhere (99% of the picture), a twentieth of that at the film's own backing; a fifth of the work
+            let hw = max(16, gpw >> 1), hh2 = max(16, gph >> 1)
+            let umPerPx = frameMM * 1000 / Float(max(hw, hh2))
             let d = info.sigma / umPerPx / 1.69                 // the blur pass's 9 taps give a spread of 1.69 steps
-            let L0 = gpu.target("HL0", gpw, gph, true), L1 = gpu.target("HL1", gpw, gph, true), Lt = gpu.target("HLt", gpw, gph, true)
-            let B1 = gpu.target("HB1", gpw, gph, true), B2 = gpu.target("HB2", gpw, gph, true), B3 = gpu.target("HB3", gpw, gph, true)
+            let L0 = gpu.target("HL0", hw, hh2, true), Lt = gpu.target("HLt", hw, hh2, true)
+            let B1 = gpu.target("HB1", hw, hh2, true), B2 = gpu.target("HB2", hw, hh2, true), B3 = gpu.target("HB3", hw, hh2, true)
+            let HU2 = gpu.target("HU2h", hw, hh2, true)
             // (14 Dec, Pulkit: "couldn't see any halation"; "sure" to the boost) spektrafilm's highlight boost on the light that
             // makes the glow: white is read as having been boost stops brighter (the phone clipped it). The slider sets how
             // many: 0 is 5 stops (a lamp in a room), the top 8. Range 0.3 as spektrafilm's; it starts just below white (x0
@@ -1136,11 +1141,11 @@ final class FilmRenderer {
             // slider, the picture 1.4%); with no boost it moves 0.3%. So no boost, as spektrafilm's own default (boost_ev 0): the
             // glow is made from the light the camera actually recorded, nothing guessed
             let boostEv: Float = 0
-            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([0, hdrIn && !Self.chartClean ? 1 : 0, 1, 0]), "uPx": .v([1 / Float(gpw), 1 / Float(gph)])]); gpu.draw(L0)
-            func g1(_ a: WebGPU.Target, _ b: WebGPU.Target) { blur(a, Lt, [d / Float(gpw), 0]); blur(Lt, b, [0, d / Float(gph)]) }
+            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([0, hdrIn && !Self.chartClean ? 1 : 0, 1, 0]), "uPx": .v([1 / Float(hw), 1 / Float(hh2)])]); gpu.draw(L0)
+            func g1(_ a: WebGPU.Target, _ b: WebGPU.Target) { blur(a, Lt, [d / Float(hw), 0]); blur(Lt, b, [0, d / Float(hh2)]) }
             g1(L0, B1); g1(B1, B2); g1(B2, B3)
-            gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(1.0 / 3.0)]); gpu.draw(L1)
-            gpu.bind(0, L1.tex); gpu.bind(1, B3.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(1.0 / 7.0)]); gpu.draw(HU2)
+            gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); gpu.bind(2, B3.tex); _ = gpu.use("hmix3", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2)]); gpu.draw(HU2)
+            sfHalTex = HU2.tex
             // the glow's strength is the film's own (its anti-halation layer); the slider sets the boost above
             // (14 Dec) the slider is the anti-halation backing worn away: at 0 the film as Kodak or Fuji made it, at the top the
             // backing gone (as CineStill washes off Vision3's rem-jet). It walks spektrafilm's three backing classes
@@ -1326,7 +1331,7 @@ final class FilmRenderer {
         guard let nb = queue.makeCommandBuffer() else { return }
         cb = nb; gpu.cb = nb
         // the film itself
-        gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(7, HB2.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex); gpu.bind(4, noiseTex)
+        gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(7, sfHalTex ?? HB2.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex); gpu.bind(4, noiseTex)
         gpu.bind(11, filmTex ?? noiseTex)   // (14 Dec) the split film's film table
         gpu.bind(12, grainVTex ?? noiseTex)   // (14 Dec) the split film's grain table
         gpu.bind(5, lt ?? noiseTex); gpu.bind(6, grainTex); gpu.bind(8, gateTex ?? noiseTex); gpu.bind(9, starTex ?? noiseTex); gpu.bind(10, grain16Tex ?? noiseTex)
