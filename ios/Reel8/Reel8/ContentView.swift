@@ -772,16 +772,18 @@ struct ContentView: View {
                                 .padding(.bottom, 12).transition(.opacity)
                         }
                     }
-                    .overlay(alignment: .bottom) {                       // (4 Dec, Pulkit) the film's name sits on the foot of the picture while settings are open
+                    .overlay(alignment: .top) {                          // (4 Dec, Pulkit) the film's name on the picture while settings are open
+                        // (14 Dec 21:50, Pulkit's drawing: arrows swapping them) the name moved to the top left; the presets took its place at the foot
                         if showMore {
-                            FilmHeader(film: film, camera: camera.name, roomRight: lookRecipeNow == nil ? 170 : 224, lut: lutInUse?.name)
+                            FilmHeader(film: film, camera: camera.name, roomRight: 18, lut: lutInUse?.name)
                                 .shadow(color: .black.opacity(0.35), radius: 6)
-                                .padding(.top, 72)
-                                .background(                                // (4 Dec) one gentle, eased fade: no visible band where it starts
+                                .padding(.top, 16)
+                                .padding(.bottom, 56)
+                                .background(                                // (4 Dec) one gentle, eased fade: no visible band where it starts (now from the top)
                                     LinearGradient(stops: [.init(color: .black.opacity(0), location: 0), .init(color: .black.opacity(0.04), location: 0.2),
                                                            .init(color: .black.opacity(0.14), location: 0.45), .init(color: .black.opacity(0.3), location: 0.7),
                                                            .init(color: .black.opacity(0.48), location: 1)],
-                                                   startPoint: .top, endPoint: .bottom)
+                                                   startPoint: .bottom, endPoint: .top)
                                         .allowsHitTesting(false))
                                 .transition(.opacity)
                         }
@@ -832,14 +834,17 @@ struct ContentView: View {
                                     .buttonStyle(GlassPress()).accessibilityLabel("Films")
                                 }
                                 if Self.starOn { FinderStar(film: film, say: say) }      // (10 Dec, Pulkit: "Hide the star for now") until favourites have a job
-                                // (14 Dec 21:38, Pulkit's drawing) the presets moved here from the settings card
-                                if lookRecipeNow == nil {
-                                    PresetPill(look: $look, presetKey: "\(camID).\(film.id)",
-                                               freshLook: { camera.vals == nil ? look.resetEffects() : CameraStore.fresh(camera, base: look, films: favs, film: film.id).look },
-                                               say: { say($0) })
-                                }
                             }
                             .padding(12).transition(.opacity)
+                        }
+                    }
+                    .overlay(alignment: .bottomLeading) {                // (14 Dec 21:50, Pulkit's drawing) the presets at the foot, on the left
+                        if showMore && lookRecipeNow == nil {
+                            PresetPill(look: $look, presetKey: "\(camID).\(film.id)",
+                                       freshLook: { camera.vals == nil ? look.resetEffects() : CameraStore.fresh(camera, base: look, films: favs, film: film.id).look },
+                                       say: { say($0) })
+                                .padding(.leading, 14).padding(.bottom, 16)
+                                .transition(.opacity)
                         }
                     }
                     .overlay(alignment: .bottomTrailing) {               // favourite, reset, done up the right side (4 Dec)

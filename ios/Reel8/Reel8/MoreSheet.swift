@@ -1791,7 +1791,7 @@ struct PresetPill: View {
         let letter = PresetStore.letters[min(presetOn, PresetStore.letters.count - 1)]
         return Button { presetResetAsk = true } label: {
             Image(systemName: "arrow.counterclockwise").font(R8.iconSmall).foregroundStyle(R8.text.opacity(0.7))   // (10 Dec, Pulkit) as A, B and C
-                .frame(width: 36, height: 30).contentShape(Rectangle())
+                .frame(width: 36, height: 36).contentShape(Rectangle())
         }
         .buttonStyle(GlassPress())
         .accessibilityLabel("Reset preset \(letter)")
@@ -1819,7 +1819,7 @@ struct PresetPill: View {
                 Button { usePreset(i) } label: {
                     Text(letter).font(.subheadline.weight(.semibold))
                         .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
-                        .frame(width: 34, height: 30)
+                        .frame(width: 36, height: 36)
                         // (10 Dec, Pulkit: "Liquid glass please, i don't want to repeat this again") the app's own glass lens
                         // marks the lit letter, as on the films, the zoom and the ways to shoot; it was a flat fill
                         .background { if on { LensOnly() } }
@@ -1831,11 +1831,11 @@ struct PresetPill: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
             if presetTweaked {
-                Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 18).padding(.horizontal, 2)
+                Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 22).padding(.horizontal, 2)
                 presetReset
             }
         }
-        .padding(.horizontal, 3).frame(height: 36).containerGlass(Capsule())
+        .padding(.horizontal, 4).frame(height: R8.round).containerGlass(Capsule())   // (14 Dec) 44 tall, as Undo/Redo and the tick beside it
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetTweaked)
     }
 
