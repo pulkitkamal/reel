@@ -11,7 +11,7 @@ using namespace metal;
 // (along the radius, across it) and whether it got through. Light is worked as light, before the film.
 struct UB
 {
-    float4 uK;     // x: micrometres per pixel on this film frame; y: the table's top height (mm); z: its offset range (um); w: rays through on axis
+    float4 uK;     // x: micrometres per pixel; y: the table's top height (mm); z: its offset range (um); w: the taps' group size range (um, 0: points)
     float4 uC;     // x: 1 each colour its own rays (photos), 0 the green rays for all three (live); y: 1 the packed HDR picture; z: focal length (mm)
     float4 uS;     // xy: the picture's size in pixels
 };
@@ -33,21 +33,28 @@ fragment fs_olens_out fs_olens(fs_olens_in in [[stage_in]], constant UB& u [[buf
     float v = (fast::clamp(hmm / u.uK.y, 0.0, 1.0) * 32.0 + 0.5) / 33.0;
     float lim = u.uK.z, hdr = u.uC.y;
     float3 acc = float3(0.0), wsum = float3(0.0);
-    float vig = uG.sample(uGSmplr, float2(0.5 / 48.0, v)).w;      // the light through at this height (dense trace, iris + rims + cos^4)
+    // the light through at this height (dense trace, iris + rims + cos^4): the red table's fourth channel (the old Helios
+    // tables hold it in all three); the green and blue tables' fourth is each tap's group size (house lenses)
+    float vig = uR.sample(uRSmplr, float2(0.5 / 48.0, v)).w;
+    float grp = u.uK.w;
     // (14 Dec, speed test: the lens cost 17% of the chip) the live picture takes every other ray (24, still spread over the
     // whole pupil, the sunflower's order); photos take all 48. Each spot is averaged by its own rays, so the light is the same
     int kstep = u.uC.x > 0.5 ? 1 : 2;
     for (int k = 0; k < 48; k += kstep) {
         float2 q = float2((float(k) + 0.5) / 48.0, v);
-        float3 g = uG.sample(uGSmplr, q).xyz;
+        float4 g = uG.sample(uGSmplr, q);
         float2 og = ((g.x - 0.5) * ur + (g.y - 0.5) * ut) * (2.0 * lim / u.uK.x);
-        float3 cg = uA.sample(uASmplr, (pix + og) / sz).xyz;
+        // a tap that stands for a group of rays reads the picture blurred by the same amount as that group's own spread: its
+        // rms radius r (two directions, so r / sqrt 2 each way). Mip level L averages a 2^L box, whose spread is 2^L / sqrt 12,
+        // so the matching level is log2(r / sqrt 2 * sqrt 12) = log2(2.449 r)
+        float lodg = grp > 0.0 ? log2(fast::max(g.w * grp / u.uK.x * 2.449, 1.0)) : 0.0;
+        float3 cg = uA.sample(uASmplr, (pix + og) / sz, level(lodg)).xyz;
         cg = hdr > 0.5 ? unpackHdr(cg) : pow(fast::max(cg, float3(0.0)), float3(2.2));
         if (u.uC.x > 0.5) {
             float3 r = uR.sample(uRSmplr, q).xyz, b = uB.sample(uBSmplr, q).xyz;
             float2 orr = ((r.x - 0.5) * ur + (r.y - 0.5) * ut) * (2.0 * lim / u.uK.x);
             float2 ob = ((b.x - 0.5) * ur + (b.y - 0.5) * ut) * (2.0 * lim / u.uK.x);
-            float3 cr = uA.sample(uASmplr, (pix + orr) / sz).xyz, cb = uA.sample(uASmplr, (pix + ob) / sz).xyz;
+            float3 cr = uA.sample(uASmplr, (pix + orr) / sz, level(lodg)).xyz, cb = uA.sample(uASmplr, (pix + ob) / sz, level(lodg)).xyz;
             cr = hdr > 0.5 ? unpackHdr(cr) : pow(fast::max(cr, float3(0.0)), float3(2.2));
             cb = hdr > 0.5 ? unpackHdr(cb) : pow(fast::max(cb, float3(0.0)), float3(2.2));
             acc += float3(r.z * cr.x, g.z * cg.y, b.z * cb.z); wsum += float3(r.z, g.z, b.z);

@@ -183,8 +183,13 @@ struct Lens: Equatable, Codable {
     /// (14 Dec, Pulkit: "vintage lenses with a lot of character", "behave exactly like a real lens") the lens itself, ray traced
     /// from its real recipe (tools/lens, Lens.kinds): 0 the camera's own clean lens. An optional, so saved looks still load
     var kindOpt: Int? = nil
-    var kind: Int { get { kindOpt ?? 0 } set { kindOpt = newValue } }
+    // a choice no longer offered (Edge, Glow, parked 14 Dec) reads as Clean everywhere, in the picker and in the picture
+    var kind: Int { get { let k = kindOpt ?? 0; return k < Lens.kinds.count ? k : 0 } set { kindOpt = newValue } }
+    // (14 Dec, Pulkit: "we can build the glass ourselves") the house lenses, designed and traced from real glass (tools/lens)
     static let kinds: [(short: String, table: String)] = [("Clean", ""), ("Helios 44", "helios44")]
+    // (14 Dec, Pulkit: "let's go with your suggestion") the house lenses Edge and Glow are parked: on a phone, whose lens keeps
+    // nearly everything in focus, their few-dot differences can't be seen. Their tables (sf_lens_edge*, sf_lens_glow*) and the
+    // 1.5x view stay in place; adding ("Edge", "edge"), ("Glow", "glow") back here brings them back
     var glass: Float {
         get { glassOpt ?? (UserDefaults.standard.string(forKey: "cam") == "reel" ? 0.5 : 0) }
         set { glassOpt = newValue }

@@ -145,6 +145,23 @@ final class WebGPU {
     func register(_ t: MTLTexture, _ k: Kind) { samplerFor[ObjectIdentifier(t)] = k == .wrap ? repeatS : k == .mip ? mipS : clampS }
 
     /// target(name, w, h, half): a picture to draw into, made again only when its size changes
+    /// (14 Dec, the house lenses) a copy of a picture with all its smaller sizes (mip levels), made on the chip this frame:
+    /// a lens tap that stands for a whole group of rays reads the picture at that group's own size
+    private var mipCopies: [String: MTLTexture] = [:]
+    func mipCopy(_ name: String, _ src: Target) -> MTLTexture? {
+        guard let cb else { return nil }
+        var t = mipCopies[name]
+        if t == nil || t!.width != src.tex.width || t!.height != src.tex.height || t!.pixelFormat != src.tex.pixelFormat {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: src.tex.pixelFormat, width: src.tex.width, height: src.tex.height, mipmapped: true)
+            d.usage = [.shaderRead, .renderTarget]; d.storageMode = .private
+            t = device.makeTexture(descriptor: d); mipCopies[name] = t
+            if let t { register(t, .mip) }
+        }
+        guard let t, let bl = cb.makeBlitCommandEncoder() else { return nil }
+        bl.copy(from: src.tex, sourceSlice: 0, sourceLevel: 0, to: t, destinationSlice: 0, destinationLevel: 0, sliceCount: 1, levelCount: 1)
+        bl.generateMipmaps(for: t); bl.endEncoding()
+        return t
+    }
     @discardableResult func target(_ name: String, _ w: Int, _ h: Int, _ half: Bool = false) -> Target {
         var list = T[name] ?? []
         if let i = list.firstIndex(where: { $0.w == w && $0.h == h && $0.half == half }) {

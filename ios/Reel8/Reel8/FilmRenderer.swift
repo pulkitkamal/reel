@@ -484,12 +484,25 @@ final class FilmRenderer {
         return MistInfo(sigma: sg.map { $0.floatValue }, core: core, w: w, strengths: st, ps: ps)
     }()
     /// (14 Dec, Pulkit: "behave exactly like a real lens") a ray-traced lens's numbers (tools/lens/mk_lens_table.py)
-    struct LensInfo { let hMax: Float, offset: Float, nAxis: Float, efl: Float }
+    struct LensInfo { let hMax: Float, offset: Float, nAxis: Float, efl: Float, group: Float, picture: Bool, zoom: Float }
+    private static var lensCache: [String: LensInfo] = [:]
     static func lensInfo(_ name: String) -> LensInfo? {
+        if let c = lensCache[name] { return c }
+        let li = readLensInfo(name); if let li { lensCache[name] = li }
+        return li
+    }
+    private static func readLensInfo(_ name: String) -> LensInfo? {
         guard let u = Bundle.main.url(forResource: "sf_lens_\(name)", withExtension: "json"), let d = try? Data(contentsOf: u),
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
         func f(_ k: String) -> Float { (j[k] as? NSNumber)?.floatValue ?? 0 }
-        return LensInfo(hMax: f("h_max_mm"), offset: f("offset_um"), nAxis: f("n_axis"), efl: f("efl_mm"))
+        return LensInfo(hMax: f("h_max_mm"), offset: f("offset_um"), nAxis: f("n_axis"), efl: f("efl_mm"), group: f("group_um"),
+                        picture: (j["field"] as? String) == "picture", zoom: max(1, f("zoom")))
+    }
+    /// (14 Dec, Pulkit picked "a") a house lens shows a narrower view than the phone's (1.5x): the camera picture is taken in by
+    /// that much before anything else (the live picture keeps its detail: 1280 camera dots still fill its 864)
+    fileprivate static func lensZoom(_ s: S) -> Float {
+        guard s.lens.kind > 0, s.lens.kind < Lens.kinds.count, !chartClean, let li = lensInfo(Lens.kinds[s.lens.kind].table) else { return 1 }
+        return li.zoom
     }
     /// (14 Dec, task #49) the negative's grain, spektrafilm's model; the scale of each film's grain table (mk_grain.py)
     static let splitGrain = true
@@ -883,7 +896,7 @@ final class FilmRenderer {
         let to = mixIn ? gpu.target("PB", fg.pw, fg.ph) : fg.Pt
         let out: WebGPU.Target? = mixIn ? gpu.target(fg.Pt === P ? "P2" : "P", fg.pw, fg.ph) : nil
         gpu.bind(0, src.tex)
-        let cz: Float = 1                                   // the phone's own zoom does all of it (as the web with the camera's zoom)
+        let cz: Float = Self.lensZoom(s)                    // the phone's own zoom does the rest (as the web with the camera's zoom); a house lens its narrower view
         let C = (from: Float(1.1), span: Float(0.7), px0: Float(1.45), pxk: Float(0.45), k: Float(140))   // CLEAN
         let sw = Float(src.w), sh = Float(src.h)
         _ = gpu.use("prep", ["uTex": .tex(0), "uSrcA": .f(srcAspect / Self.desqueeze), "uPicA": .f(geo(s).a), "uZoom": .f(cz), "uMirror": .f(mirror ? 1 : 0),
@@ -1119,11 +1132,14 @@ final class FilmRenderer {
             if let li = Self.lensInfo(nm), let tr = table("lens_\(nm)_r"), let tg = table("lens_\(nm)_g"), let tb = table("lens_\(nm)_b") {
                 let camL = UserDefaults.standard.string(forKey: "cam") ?? ""
                 let frameL: Float = camL == "super8" ? 5.79 : (camL == "16mm" ? 10.26 : 21.95)
-                let umPx = frameL * 1000 / Float(max(pw, ph))
+                // a house lens is laid out over the picture itself (its half diagonal is the lens's 21.63 mm); a real one by the film frame
+                let umPx = li.picture ? li.hMax * 1000 / (0.5 * Float(pw * pw + ph * ph).squareRoot()) : frameL * 1000 / Float(max(pw, ph))
                 let OL = gpu.target("OL", pw, ph)
-                gpu.bind(0, Ps.tex); gpu.bind(1, tr); gpu.bind(2, tg); gpu.bind(3, tb)
+                // each tap stands for a group of rays: it reads the picture at that group's size, from the picture's mip levels
+                let srcL = li.group > 0 ? (gpu.mipCopy("OLmip", Ps) ?? Ps.tex) : Ps.tex
+                gpu.bind(0, srcL); gpu.bind(1, tr); gpu.bind(2, tg); gpu.bind(3, tb)
                 _ = gpu.use("olens", ["uA": .tex(0), "uR": .tex(1), "uG": .tex(2), "uB": .tex(3),
-                                      "uK": .v([umPx, li.hMax, li.offset, li.nAxis]), "uC": .v([stillIn ? 1 : 0, hdrIn && !Self.chartClean ? 1 : 0, li.efl, 0]),
+                                      "uK": .v([umPx, li.hMax, li.offset, li.group]), "uC": .v([stillIn ? 1 : 0, hdrIn && !Self.chartClean ? 1 : 0, li.efl, 0]),
                                       "uS": .v([Float(pw), Float(ph), 0, 0])])
                 gpu.draw(OL); Ps = OL
             }
