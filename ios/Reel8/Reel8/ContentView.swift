@@ -288,7 +288,7 @@ struct ContentView: View {
             // Pulkit's Figma (3 Dec): 8 around and between; top 54, the picture, then the footer (strip 44, row 44, shutter row 76, 8 apart)
             // Spacing (Pulkit, 3 Dec 14:06): 12 at the sides, 0 top and bottom, 12 picture to controls, 16 to the shutter row, 12 inside the picture
             VStack(spacing: 12) {
-                VStack(spacing: 10) { numbersRow; viewfinder.frame(height: snugPicture ? snugPictureH : nil) }   // (12 Dec 09:20, Pulkit: "some breathing room") was 4
+                VStack(spacing: 10) { numbersRow; viewfinder }   // (12 Dec 09:20, Pulkit: "some breathing room") was 4
                 // (10 Dec, Pulkit's second layout) the live numbers in one row under the picture, off the picture itself
                 // (10 Dec, Pulkit: "the text on screen and both the camera and filter rows can be closer... bring the camera and
                 // filter rows closer to the shutter") the numbers, the cameras, the films and the shutter sit closer together;
@@ -298,19 +298,9 @@ struct ContentView: View {
                 Group {
                     if showMore {
                         // settings take the place of the buttons; the picture moves up and stays whole (3 Dec, Pulkit's idea)
-                        // (14 Dec 22:30, Pulkit: "lot of empty space up top and bottom, ie black space", said yes) with settings open the
-                        // picture is exactly its shape's height, right under the clock, and the settings card takes every point left,
-                        // down to the screen's bottom edge (under the home bar line). Free shape and a photo being developed keep the old way.
-                        if snugPicture {
-                            moreSheet
-                                .frame(maxHeight: .infinity)
-                                .ignoresSafeArea(.container, edges: .bottom)
-                                .transition(.move(edge: .bottom).combined(with: .opacity))
-                        } else {
                         moreSheet
                             .fixedSize(horizontal: false, vertical: true)    // settings take what they need; the picture takes the rest
                             .transition(.move(edge: .bottom).combined(with: .opacity))
-                        }
                     } else {
                         Group {
                         if easy && Self.oneMode && Self.pagedCard && !developing && !showTweak {
@@ -634,14 +624,6 @@ struct ContentView: View {
     }
 
     // MARK: - the picture
-    /// (14 Dec 22:30) settings open on a fixed shape: the picture is sized to its shape and the card takes the rest
-    private var snugPicture: Bool { showMore && !developing && shape != "Free" }
-    private var snugPictureH: CGFloat {
-        let scr = UIScreen.main.bounds
-        let top = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.safeAreaInsets.top ?? 59
-        let room = scr.height - top - 10 - 12 - MoreSheet.inlineMinH        // under the clock, less the card's least height
-        return max(200, min((scr.width - 24) * ratio(shape), room))
-    }
     private var viewfinder: some View {
         GeometryReader { g in
             // (12 Dec 13:55, Pulkit: "view finder aspect ratio should change while shooting + free form shooting what we have

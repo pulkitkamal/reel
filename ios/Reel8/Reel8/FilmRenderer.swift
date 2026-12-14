@@ -17,7 +17,12 @@ final class FilmRenderer {
     /// any size, for a photo brought in from the library (its own shape, not one of the camera's three)
     /// the full viewfinder's height over its width, set by the camera screen: the shape a "Free" clip takes
     static var freeRatio: CGFloat = 1.6
-    func setShape(width: Int, height: Int) { lock.lock(); wantShape = (width, height); lock.unlock() }
+    func setShape(width: Int, height: Int) {
+        // (14 Dec 22:38, the app froze: Metal stopped on "Texture Descriptor Validation: height of zero") a size of zero is
+        // never asked for: the picture keeps the size it has
+        guard width > 0, height > 0 else { print("Reel8: setShape ignored \(width)x\(height)"); return }
+        lock.lock(); wantShape = (width, height); lock.unlock()
+    }
     func setShape(_ shape: String) {
         // (12 Dec 13:55, Pulkit: "free form shooting what we have now") Free: the clip takes the viewfinder's own shape
         let free = Int((1152 * Self.freeRatio / 16).rounded()) * 16
@@ -641,7 +646,7 @@ final class FilmRenderer {
         if let g = gain, g > 0 { camGain = g } else { camGain = 0 }      // a photo being developed has no exposure of its own
         let s = settings()
         lock.lock(); let fw = flareWanted; flareWanted = false; let ws = wantShape; wantShape = nil; lock.unlock()
-        if let ws, ws.0 != W || ws.1 != H, !(recorder?.isRecording ?? false) {
+        if let ws, ws.0 > 0, ws.1 > 0, ws.0 != W || ws.1 != H, !(recorder?.isRecording ?? false) {   // never a texture of zero size
             let sd = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: ws.0, height: ws.1, mipmapped: false)
             sd.usage = [.renderTarget, .shaderRead]; sd.storageMode = .private
             if let t = device.makeTexture(descriptor: sd) { fullScreen = t; screen = t; gpu.register(t, .clamp); gpu.screen = t; W = ws.0; H = ws.1; fullW = ws.0; fullH = ws.1; smallScreen = nil; MV.curF = -1; MV.done = true }
