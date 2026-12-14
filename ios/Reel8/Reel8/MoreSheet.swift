@@ -438,17 +438,16 @@ struct MoreSheet: View {
             // Camera: the body. Edge outline and colour smear are video tape's faults, so only the tape cameras show them
             let tape = ["minidv", "vhs"].contains(UserDefaults.standard.string(forKey: "cam") ?? "")
             VStack(spacing: 0) {
-                group("Movement") { rows(.wear, ["Wobble", "Flicker"]); motionPick }
-                group("Shooting") { stepPick }
+                group("Movement") { rows(.wear, ["Wobble", "Flicker"]); motionPick; stepPick }
                 group("Wear") { rows(.wear, ["Dust and hairs"]); wearSwitches }
                 if tape { group("Tape") { rows(.wear, ["Edge outline", "Colour smear"]) } }
             }
         case .lens:
             // Lens: the glass, the filters screwed on it (85, mist, star) and its flaws. Mist type sits under the Mist slider
             VStack(spacing: 0) {
-                group("Lens") { lensKindPick; divider; picturePick; divider; desqueezePick }
+                group("Lens") { lensKindPick; picturePick; desqueezePick }
                 group("Filters") {
-                    if FilmRenderer.tungsten.contains(Films.pairB[film.id] ?? film.id) { filter85Pick; divider }
+                    if FilmRenderer.tungsten.contains(Films.pairB[film.id] ?? film.id) { filter85Pick }
                     rows(.lens, ["Mist"]); mistPick; rows(.lens, ["Bloom", "Star filter"])
                 }
                 group("Flaws") { rows(.lens, ["Colour fringing", "Purple fringing", "Old glass", "Soft edges", "Lens smudge", "Lens bend", "Dark corners"]) }
@@ -546,7 +545,7 @@ struct MoreSheet: View {
         let k = Lab.grains.indices.contains(look.lab.grainKind) ? look.lab.grainKind : 0
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                named("Grain type")
+                named("Type")
                 Spacer()
                 Text(Lab.grains[k].about).font(.caption).foregroundStyle(R8.accent).lineLimit(1)
             }
@@ -623,6 +622,8 @@ struct MoreSheet: View {
         }
         .padding(.top, 12).padding(.bottom, 14)
     }
+    /// (14 Dec) inside a group named for them, sliders drop the repeated word: Grain > Amount, Size (Grain type > Type)
+    static let shortName: [String: String] = ["Grain": "Amount", "Grain size": "Size"]
     /// the named sliders of a tab, in the order given
     private func rows(_ t: Tab, _ ns: [String]) -> some View {
         let all = Self.effects[t] ?? [], list = ns.compactMap { n in all.first { $0.name == n } }
@@ -645,7 +646,7 @@ struct MoreSheet: View {
         let dead = e.name == "Halation" && Films.stopsHalation(film.id)     // (12 Dec) this film stops halation: greyed, says so
         return VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                named(e.name)
+                named(Self.shortName[e.name] ?? e.name)
                 if let h = e.hint, touched == e.name { Text(h).font(.caption).foregroundStyle(R8.text.opacity(0.45)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
                 Spacer()
                 if dead { Text("Not on this film").font(.footnote).foregroundStyle(R8.text.opacity(0.45)) } else {
@@ -793,14 +794,14 @@ struct MoreSheet: View {
     private var divider: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
 
     private func pillRow(_ name: String, _ items: [String], icons: [String]? = nil, selected: Int, pick: @escaping (Int) -> Void) -> some View {
-        HStack(spacing: 8) {
+        // (14 Dec, Pulkit: "not a great execution", names cut to "Motion...") the name above, the choices the full width
+        // under it, as Grain type and Mist type are laid out: one way for every choice row
+        VStack(alignment: .leading, spacing: 10) {
             named(name)
-            Spacer(minLength: 12)
             GlassChoices(items: items, icons: icons, selected: selected, pick: pick)
-                .frame(width: 216)
                 .opacity(recording ? 0.5 : 1)
         }
-        .frame(height: inline ? 60 : Self.rowH)
+        .padding(.top, 14).padding(.bottom, 6)
     }
 
     private func tick() { Haptics.tick() }
