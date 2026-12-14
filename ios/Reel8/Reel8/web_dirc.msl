@@ -41,6 +41,9 @@ fragment fs_dirc_out fs_dirc(fs_dirc_in in [[stage_in]], constant UB& u [[buffer
     float3 lt = fast::clamp(c * 1.41421356 + float3(u.uK.y), float3(0.0), float3(u.uK.x));
     float3 q = mix(0.875 * pow(lt * 0.5, float3(0.33333334)), float3(0.875) + 0.0625 * log2(fast::max(lt, float3(2.0)) * 0.5), step(float3(2.0), lt));
     float3 d0 = lut3(q, uD0, uD0Smplr) * u.uK.z;
+    // (14 Dec) a slide film (uK.w): the inhibitor comes from the first developer's silver, its top density less the dye
+    // (spektrafilm couplers.py, positive); the tops per layer are in uM0..2.w
+    if (u.uK.w > 0.5) { d0 = float3(u.uM0.w, u.uM1.w, u.uM2.w) - d0; }
     out.oColor = float4(dot(d0, u.uM0.xyz), dot(d0, u.uM1.xyz), dot(d0, u.uM2.xyz), 1.0);
     return out;
 }

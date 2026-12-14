@@ -34,7 +34,11 @@ FILMS = {   # name: film profile, its own print, levels
     '200T': ('kodak_vision3_200t', 'kodak_2383', 4, 242),
     'P400': ('kodak_portra_400', 'kodak_portra_endura', 10, 245),
     'X400': ('fujifilm_xtra_400', 'fujifilm_crystal_archive_typeii', 10, 245),
+    # (14 Dec, Pulkit: "yes", Velvia rebuilt as pure spektrafilm) a slide film: no print, the slide itself is scanned
+    # (spektrafilm io.scan_film). Its old table carried hand tweaks (+0.9 EV, chroma x1.2); none here. Levels as before.
+    'VELVIA': ('fujifilm_velvia_100', 'kodak_portra_endura', 2, 245),
 }
+SCAN = {'fujifilm_velvia_100'}      # slide films: scanned, not printed
 
 
 def params(film, prt, push=0, pe=None, y=None, m=None, glare=False):
@@ -50,7 +54,7 @@ def params(film, prt, push=0, pe=None, y=None, m=None, glare=False):
     if pe is not None: p.enlarger.print_exposure = pe
     if y is not None: p.enlarger.y_filter_shift = y; p.enlarger.m_filter_shift = m
     p.scanner.unsharp_mask = (0.0, 0.0); p.scanner.lens_blur = 0.0; p.camera.lens_blur_um = 0.0; p.enlarger.lens_blur = 0.0
-    p.camera.film_format_mm = 10.26; p.io.scan_film = False
+    p.camera.film_format_mm = 10.26; p.io.scan_film = film in SCAN
     return digest_params(p)
 
 
@@ -108,9 +112,11 @@ def film_side(name, push, out):
     d0 = interpolate_exposure_to_density(lr, D, le, g)
     w16(f'{out}/sf_s16d_{name}{sfx}.png', np.clip(d0, 0, dmax) / dmax)
     dd = np.arange(256) / 255 * dmax; S = np.zeros((256, 3))
+    pos = f._film.info.type == 'positive'
     for c in range(3):
         ok = ~np.isnan(D0[:, c]); x = le[ok] / g[c]; yv = D0[ok, c]; gr = np.gradient(yv, x); o = np.argsort(yv)
-        S[:, c] = np.maximum(np.interp(dd, yv[o], gr[o]), 0)
+        # (14 Dec) a slide film's density falls as light rises: its slope is stored as a size, the app takes the sign (positive)
+        S[:, c] = np.maximum(np.interp(dd, yv[o], np.abs(gr[o]) if pos else gr[o]), 0)
     ss = float(np.ceil(S.max() * 1.02 * 100) / 100)
     w16(f'{out}/sf_s16k_{name}{sfx}.png', (S / ss)[None])
     # grain (mk_grain.py): its curves are the film's own, unpushed, as spektrafilm's grain step reads them
@@ -119,7 +125,9 @@ def film_side(name, push, out):
     w16(f'{out}/sf_s16g_{name}{sfx}.png', (sd / gs)[None])
     real = digest_params(init_params(film_profile=film, print_profile=own)).film_render.dir_couplers
     return cmy, dmax, {'dmax': dmax, 'grain_scale': gs, 'dir_M': M.round(5).tolist(), 'dir_sigma_um': real.diffusion_size_um,
-                       'dir_tail_um': real.diffusion_tail_um, 'dir_tail_w': real.diffusion_tail_weight, 'slope_scale': ss}
+                       'dir_tail_um': real.diffusion_tail_um, 'dir_tail_w': real.diffusion_tail_weight, 'slope_scale': ss,
+                       # (14 Dec) slide film: its couplers come from the silver of the first developer, top density less the dye
+                       'positive': bool(pos), 'dmax_c': np.nanmax(D, axis=0).round(4).tolist()}
 
 
 def print_side(name, push, tag, dmax, cmy, out, tim):

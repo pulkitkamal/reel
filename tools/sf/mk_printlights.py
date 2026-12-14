@@ -20,6 +20,7 @@ info = json.load(open(J))
 rng = np.random.default_rng(1)
 for key, v in info.items():
     name = key[:-2] if key.endswith('p1') else key
+    if v.get('positive'): continue                 # a slide film is not printed
     film, own, _, _ = FILMS[name]
     for tag in v['prints']:
         prt = own if tag == 'own' else PAP[tag]

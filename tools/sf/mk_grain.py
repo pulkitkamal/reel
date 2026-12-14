@@ -37,7 +37,9 @@ def grain_v(film, dmax, n=256):
     for ch in range(3):
         ok = ~np.isnan(dc[:, ch])
         for sl in range(3):
-            dl = np.interp(d, dc[ok, ch], dcl[ok, sl, ch]) + dmin_l[sl, ch]
+            # (14 Dec) a slide film's density falls as light rises: read the curves backwards, as spektrafilm does
+            if pipe._filming_stage._film.info.type == 'positive': dl = np.interp(-d, -dc[ok, ch], dcl[ok, sl, ch]) + dmin_l[sl, ch]
+            else: dl = np.interp(d, dc[ok, ch], dcl[ok, sl, ch]) + dmin_l[sl, ch]
             u = g.uniformity[ch]
             V[:, ch] += dl * dmax_l[sl, ch] * (1 - u * dl / dmax_l[sl, ch]) / nper[sl, ch]
     return d, V, g

@@ -448,7 +448,7 @@ final class FilmRenderer {
     static let splitFilms = true
     /// (14 Dec, task #54) every split film's numbers, made with its tables (tools/sf/mk_rollout.py, sf_split.json): keyed by
     /// the film's table name, with "p1" after it for its push-1 tables
-    struct SplitInfo { let dmax: Float, grainScale: Float, m: [[Float]], sigma: Float, tail: Float, tw: Float, ss: Float; var lightInv: [String: [[Float]]] = [:] }
+    struct SplitInfo { let dmax: Float, grainScale: Float, m: [[Float]], sigma: Float, tail: Float, tw: Float, ss: Float; var lightInv: [String: [[Float]]] = [:]; var positive = false; var dmaxC: [Float] = [0, 0, 0] }
     static let splitInfo: [String: SplitInfo] = {
         guard let u = Bundle.main.url(forResource: "sf_split", withExtension: "json"), let d = try? Data(contentsOf: u),
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: [String: Any]] else { return [:] }
@@ -458,6 +458,8 @@ final class FilmRenderer {
             let m = ((v["dir_M"] as? [[NSNumber]]) ?? []).map { $0.map { $0.floatValue } }
             guard m.count == 3, m.allSatisfy({ $0.count == 3 }) else { continue }
             var si = SplitInfo(dmax: f("dmax"), grainScale: f("grain_scale"), m: m, sigma: f("dir_sigma_um"), tail: f("dir_tail_um"), tw: f("dir_tail_w"), ss: f("slope_scale"))
+            si.positive = (v["positive"] as? Bool) ?? false          // (14 Dec) a slide film (Velvia): no print, couplers from its silver
+            if let dc = (v["dmax_c"] as? [NSNumber])?.map({ $0.floatValue }), dc.count == 3 { si.dmaxC = dc }
             for (t, pv) in (v["prints"] as? [String: [String: Any]]) ?? [:] {      // (14 Dec) print timing, tools/sf/mk_printlights.py
                 if let li = (pv["light_inv"] as? [[NSNumber]])?.map({ $0.map { $0.floatValue } }), li.count == 3, li.allSatisfy({ $0.count == 3 }) { si.lightInv[t] = li }
             }
@@ -1670,8 +1672,8 @@ final class FilmRenderer {
             let DC = gpu.target("DIRc", pw, ph, true), DT = gpu.target("DIRt", pw, ph, true), DG = gpu.target("DIRg", pw, ph, true)
             gpu.bind(0, PB.tex); gpu.bind(1, d0T)
             _ = gpu.use("dirc", ["uTex": .tex(0), "uD0": .tex(1), "uG": .v([gk * wbv[0], gk * wbv[1], gk * wbv[2], hdrIn && !Self.chartClean ? 1 : 0]),
-                                 "uK": .v([ltTop, (l12.count > 2 ? l12[2] : 0) * 0.18, splitNow.y, 0]),
-                                 "uM0": .v([M[0][0], M[1][0], M[2][0], 0]), "uM1": .v([M[0][1], M[1][1], M[2][1], 0]), "uM2": .v([M[0][2], M[1][2], M[2][2], 0])])
+                                 "uK": .v([ltTop, (l12.count > 2 ? l12[2] : 0) * 0.18, splitNow.y, dd.positive ? 1 : 0]),
+                                 "uM0": .v([M[0][0], M[1][0], M[2][0], dd.dmaxC[0]]), "uM1": .v([M[0][1], M[1][1], M[2][1], dd.dmaxC[1]]), "uM2": .v([M[0][2], M[1][2], M[2][2], dd.dmaxC[2]])])
             gpu.draw(DC)
             let st1 = dd.sigma / pxP / 1.69                                   // the blur pass's 9 taps spread 1.69 steps
             blur(DC, DT, [st1 / Float(pw), 0]); blur(DT, DG, [0, st1 / Float(ph)])
@@ -1690,7 +1692,7 @@ final class FilmRenderer {
             _ = gpu.use("dirx", ["uC": .tex(0), "uG": .tex(1), "uT1": .tex(2), "uT2": .tex(3), "uW": .f(dd.tw)])
             gpu.draw(DX)
             gpu.bind(13, DX.tex); gpu.bind(14, slT)
-            dirOn = 1; dirK = dd.ss / splitNow.y
+            dirOn = 1; dirK = dd.ss / splitNow.y * (dd.positive ? -1 : 1)   // (14 Dec) a slide film's density falls as light rises
             // the film step's own pictures back in their places
             gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
         } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }

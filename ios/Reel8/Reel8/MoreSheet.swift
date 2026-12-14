@@ -558,7 +558,7 @@ struct MoreSheet: View {
                 }
                 .padding(.top, 14).padding(.bottom, 6)
                 // (14 Dec, Pulkit picked "b") the print's timing, as the lab's printer lights: real (split) films only
-                if FilmRenderer.splitInfo[FilmRenderer.r16Name(Films.pairB[film.id] ?? film.id)] != nil {
+                if let si = FilmRenderer.splitInfo[FilmRenderer.r16Name(Films.pairB[film.id] ?? film.id)], !si.positive {
                     ForEach(Self.printEffects) { e in sliderRow(e) }
                 }
             }
