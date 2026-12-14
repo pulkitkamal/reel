@@ -345,7 +345,7 @@ struct MoreSheet: View {
         case .lens:
             // Lens: the glass, the filters screwed on it (85, mist, star) and its flaws. Mist type sits under the Mist slider
             VStack(spacing: 0) {
-                group("Lens") { lensKindPick; picturePick; desqueezePick }
+                group("Lens") { if Lens.kinds.count > 1 { lensKindPick }; picturePick; desqueezePick }   // (14 Dec) one lens left: no row to pick from
                 group("Filters") {
                     if FilmRenderer.tungsten.contains(Films.pairB[film.id] ?? film.id) { filter85Pick }
                     rows(.lens, ["Mist"]); mistPick; rows(.lens, ["Bloom", "Star filter"])

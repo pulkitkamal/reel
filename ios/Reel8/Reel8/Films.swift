@@ -186,7 +186,7 @@ struct Lens: Equatable, Codable {
     // a choice no longer offered (Edge, Glow, parked 14 Dec) reads as Clean everywhere, in the picker and in the picture
     var kind: Int { get { let k = kindOpt ?? 0; return k < Lens.kinds.count ? k : 0 } set { kindOpt = newValue } }
     // (14 Dec, Pulkit: "we can build the glass ourselves") the house lenses, designed and traced from real glass (tools/lens)
-    static let kinds: [(short: String, table: String)] = [("Clean", ""), ("Helios 44", "helios44")]
+    static let kinds: [(short: String, table: String)] = [("Clean", "")]   // (14 Dec 23:01, Pulkit: "remove Helios") Helios 44 out; its table stays on disk. A saved Helios choice falls back to Clean (the kind getter clamps)
     // (14 Dec, Pulkit: "let's go with your suggestion") the house lenses Edge and Glow are parked: on a phone, whose lens keeps
     // nearly everything in focus, their few-dot differences can't be seen. Their tables (sf_lens_edge*, sf_lens_glow*) and the
     // 1.5x view stay in place; adding ("Edge", "edge"), ("Glow", "glow") back here brings them back
