@@ -613,12 +613,14 @@ struct MoreSheet: View {
         // round buttons on 5 Dec. Inside, sliders sit closer (rows 58 tall)
         VStack(alignment: .leading, spacing: 0) {
             Text(title).font(.footnote.weight(.semibold)).foregroundStyle(R8.text.opacity(0.6))
-                .padding(.leading, 14).padding(.bottom, 8)
+                .padding(.leading, 20).padding(.bottom, 8)
+            // (14 Dec 20:42, Pulkit's iPhone contact card as "good padding": text 20 in from the box edge, ~19 above
+            // and below, round corners ~26) rows already carry ~14 of air on top, so 6 more on top and 20 below
             VStack(alignment: .leading, spacing: 0) { content() }
-                .padding(.horizontal, 14).padding(.bottom, 14)
+                .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 20)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(R8.text.opacity(0.035)))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(R8.text.opacity(0.1), lineWidth: 0.75))
+                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(R8.text.opacity(0.035)))
+                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(R8.text.opacity(0.1), lineWidth: 0.75))
         }
         .padding(.top, 12).padding(.bottom, 14)
     }
