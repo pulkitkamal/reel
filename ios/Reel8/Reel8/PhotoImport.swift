@@ -104,7 +104,7 @@ enum TestChart {
 enum ChartMeter {
     /// (10 Dec) the self-test runs by itself only in a build where this is true. It is false in every build left on the
     /// phone for use: a test that starts while Pulkit is filming would change films under him.
-    static let runOnLaunch = true      // (14 Dec) TEST build: the button check (buttonMode) runs once at launch; false again after
+    static let runOnLaunch = false
     static let stocks = ["500T", "50D", "V50D", "200T", "VERITA", "EKTAR", "P400", "GOLD", "400H", "K64", "100D", "VELVIA", "P160", "P800", "C200", "PROVIA", "ZEST", "SAGE"]
     /// (11 Dec, Pulkit: the same measuring for Super 8) which camera a test build reads, and that camera's films
     static let testCam = "16mm"
@@ -117,7 +117,7 @@ enum ChartMeter {
     static let speedBlur = true         // (11 Dec) the speed test runs with motion blur on
     static let speedList: [(String, String)] = [("super8", "500T"), ("16mm", "500T")]
     /// (11 Dec, Pulkit agreed: "a quick button check") a test build that switches every camera control and measures it
-    static let buttonMode = true
+    static let buttonMode = false
     static let showMode = false         // (11 Dec) a test build that only holds the charts on the screen to be looked at
     static func stocksFor(_ cam: String) -> [String] { cam == "16mm" ? stocks : ["500T_B", "200T_B", "50D_B", "V50D", "EKTAR_B", "K64_B", "P400_B", "500T_B"] }      // "50D" is the film shown as Vision3 250D
     /// what each of the 24 colours should come out as (red, green, blue in thousandths): 500T from the reference's own

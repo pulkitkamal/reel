@@ -898,11 +898,52 @@ final class CameraModel: NSObject, ObservableObject,
         ci = ci.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: k, kCIInputAspectRatioKey: 1.0])
         ci = ci.transformed(by: CGAffineTransform(translationX: -ci.extent.minX, y: -ci.extent.minY))
         // the same exposure as the live picture: the still's average light brought to the live picture's (linear light)
-        if let liveCI = uprightCI(), let a = linMean(liveCI), let b = linMean(ci), b > 1e-5 {
-            let ev = max(-2, min(2, log2(a / b)))
+        // (14 Dec, Pulkit: HDR photos came out about 3 stops dark, ISO 49 1/466) with HDR on, the live picture is the 10-bit HLG
+        // picture, taken 2 stops under for the lamps' sake, and the film never sees it as it is: the conversion (Shaders.metal,
+        // web_ingest) lifts it onto the plain picture's own curve (5 times in the middle, 20-40 in the shade). The still was
+        // matched to the HLG picture's raw light, so it kept the 2 stops under and missed the lift. Its target is now the
+        // live picture as the film gets it: the same conversion, read on a sparse grid (hdrLiveMean).
+        let liveHDR = live.map { CVPixelBufferGetPixelFormatType($0) == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange } ?? false
+        let liveA: Double? = liveHDR ? live.flatMap { Self.hdrLiveMean($0) } : uprightCI().flatMap { linMean($0) }
+        if let a = liveA, let b = linMean(ci), b > 1e-5 {
+            let ev = max(-4, min(4, log2(a / b)))
+            print(String(format: "Reel8 still exposure: live %.4f, still %.4f, %+.2f stops%@", a, b, ev, liveHDR ? " (HDR)" : ""))
             if abs(ev) > 0.02 { ci = ci.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) }
         }
         return ci
+    }
+    /// (14 Dec) the HDR (HLG) live picture's average brightness as the film gets it: web_ingest's conversion (HLG back to
+    /// light, the 0.234 scale, BT.2020 to 709, each colour on the plain picture's measured curve, the matching gain), on a
+    /// grid of every 16th dot
+    static func hdrLiveMean(_ pb: CVPixelBuffer) -> Double? {
+        guard CVPixelBufferLockBaseAddress(pb, .readOnly) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+        guard let yb = CVPixelBufferGetBaseAddressOfPlane(pb, 0), let cb = CVPixelBufferGetBaseAddressOfPlane(pb, 1) else { return nil }
+        let w = CVPixelBufferGetWidthOfPlane(pb, 0), h = CVPixelBufferGetHeightOfPlane(pb, 0)
+        let ybpr = CVPixelBufferGetBytesPerRowOfPlane(pb, 0), cbpr = CVPixelBufferGetBytesPerRowOfPlane(pb, 1)
+        func hlg(_ e: Double) -> Double { let a = 0.17883277, b = 0.28466892, c = 0.55991073
+            return e <= 0.5 ? (e < 0 ? -1 : 1) * e * e / 3 : (exp((e - c) / a) + b) / 12 }
+        let xs: [Double] = [3.1e-4, 2.1e-3, 0.0134, 0.0318, 0.0556, 0.1096, 0.384, 1.0, 4.27]
+        let ysP: [Double] = [0.0116, 0.0395, 0.1095, 0.1746, 0.2705, 0.3613, 0.497, 0.971, 4.15]
+        func toPlain(_ x0: Double) -> Double { let x = max(x0, 1e-7)
+            if x <= xs[0] { return ysP[0] * x / xs[0] }
+            for i in 0..<8 where x <= xs[i + 1] { let t = log(x / xs[i]) / log(xs[i + 1] / xs[i]); return ysP[i] * pow(ysP[i + 1] / ysP[i], t) }
+            return ysP[8] * x / xs[8] }
+        let gain = Double(FilmRenderer.lastHdrGain)
+        var sum = 0.0, n = 0
+        for y in stride(from: 8, to: h, by: 16) {
+            let yr = yb.advanced(by: y * ybpr).assumingMemoryBound(to: UInt16.self)
+            let cr = cb.advanced(by: (y / 2) * cbpr).assumingMemoryBound(to: UInt16.self)
+            for x in stride(from: 8, to: w, by: 16) {
+                let yy = (Double(yr[x] >> 6) - 64) / 876
+                let u = (Double(cr[(x / 2) * 2] >> 6) - 512) / 896, v = (Double(cr[(x / 2) * 2 + 1] >> 6) - 512) / 896
+                let r0 = hlg(min(yy + 1.4746 * v, 1)) / 0.234, g0 = hlg(min(yy - 0.16455 * u - 0.57135 * v, 1)) / 0.234, b0 = hlg(min(yy + 1.8814 * u, 1)) / 0.234
+                let r = max(0, 1.6605 * r0 - 0.5876 * g0 - 0.0728 * b0), g = max(0, -0.1246 * r0 + 1.1329 * g0 - 0.0083 * b0), b = max(0, -0.0182 * r0 - 0.1006 * g0 + 1.1187 * b0)
+                let Y = 0.2126 * toPlain(r) + 0.7152 * toPlain(g) + 0.0722 * toPlain(b)
+                sum += min(Y * gain + 0.0025, 4.3); n += 1
+            }
+        }
+        return n > 0 ? sum / Double(n) : nil
     }
     private func linMean(_ ci: CIImage) -> Double? {
         let avg = ci.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: ci.extent)])

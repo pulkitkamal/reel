@@ -117,6 +117,7 @@ final class FilmRenderer {
     static var lastCalm = ""
     private var hdrGainStops: Float = 0
     static var lastHdrMatch = ""
+    static var lastHdrGain: Float = 1                 // (14 Dec) the HDR picture's matching gain now, for the full-detail still
     private var probeN = 0
     static var cpuWas = 0.0                           // (12 Dec, heat) for the cores reading
     static var lastSpeed = ""                         // (10 Dec) the newest speed reading, for the self-test
@@ -610,6 +611,7 @@ final class FilmRenderer {
             }
         }
         var hdrGain: Float = (hdrIn && !Self.chartClean) ? exp2(hdrGainStops) : 1
+        if hdrIn { Self.lastHdrGain = hdrGain }
         // (11 Dec, Pulkit: "calm the flash in the picture") swinging onto a light, the phone's own exposure takes about a
         // third of a second to come down, and in that time the picture is several stops too bright: a white flash. Each
         // camera picture's average light is read here (a sparse grid of its brightness plane) against a slow average of

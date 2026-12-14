@@ -1496,8 +1496,11 @@ struct ContentView: View {
             look.ev = 1; await wait(1.8)
             if let s = await stats() { rep("Brightness slider", s.l > base.l * 1.08, "middle \(f(base.l)) -> \(f(s.l))") }
             look = wasLook; await wait(1.5)
+            // (14 Dec) measured against a fresh picture just before: the first run's base was taken while the camera was still
+            // settling (colour 4747 K -> 3202 K), and the scene's own change read as the slider failing
+            let cBase = await stats() ?? base
             look.contrast = 1; await wait(1.5)
-            if let s = await stats() { rep("Contrast slider", s.sd > base.sd * 1.06, "spread \(f(base.sd)) -> \(f(s.sd))") }
+            if let s = await stats() { rep("Contrast slider", s.sd > cBase.sd * 1.06, "spread \(f(cBase.sd)) -> \(f(s.sd))") }
             look = wasLook; await wait(1.2)
             look.filter = 1; await wait(1.5)
             if let s = await stats() { rep("Warmth slider", (s.r - s.b) > (base.r - base.b) + 4, "red-blue \(f(base.r - base.b)) -> \(f(s.r - s.b))") }
@@ -1541,18 +1544,20 @@ struct ContentView: View {
             }
             // (14 Dec, task #54) every real negative film runs as a split film (its film, print, grain and edge tables), push 1
             // switches to its pushed tables, and another print changes the picture
+            // (14 Dec) from the plain film (no push, Original print): his own look had push 1 and the Deep print on
+            look.lab.push = 0; look.lab.print = 0; await wait(1.2)
             for id in ["500T", "50D", "200T", "P400", "X400"] {
                 guard let i = Films.index(of: id) else { rep("Real film \(id)", false, "not in the film list"); continue }
                 filmIndex = i; await wait(2)
                 let want = FilmRenderer.r16Name(id), got = FilmRenderer.lastSplit
-                rep("Real film \(id)", got.hasPrefix(want + "@"), "split tables \(got.isEmpty ? "none" : got)")
+                rep("Real film \(id)", got == want + "@", "split tables \(got.isEmpty ? "none" : got)")
             }
             if let i = Films.index(of: "500T") {
                 filmIndex = i; await wait(1.5)
                 let p0 = await stats()
-                look.lab.push = 0.5; await wait(2)
+                look.lab.push = 1; await wait(2)
                 rep("Push 1 (500T)", FilmRenderer.lastSplit.hasPrefix("500Tp1@"), "split tables \(FilmRenderer.lastSplit)")
-                look = wasLook; await wait(1.2)
+                look.lab.push = 0; await wait(1.2)
                 if let pi = Lab.prints.firstIndex(where: { $0.tag == "ue" }) {
                     look.lab.print = pi; await wait(2)
                     if let s = await stats(), let b = p0 { rep("Print Deep (500T)", FilmRenderer.lastSplit == "500T@ue" && diff(s, b) > 1.5, "split tables \(FilmRenderer.lastSplit), picture changed \(f(diff(s, b)))") }
@@ -1601,7 +1606,7 @@ struct ContentView: View {
             let sum = "BTN SUMMARY \(out.count - fails.count) pass, \(fails.count) fail" + (fails.isEmpty ? "" : ": " + fails.map { $0.components(separatedBy: ":")[0].replacingOccurrences(of: "BTN FAIL ", with: "") }.joined(separator: ", "))
             FilmRenderer.quietLog = true     // only the results from here, so they can be read
             print(sum)
-            for turn in 0..<80 { await wait(4); let all = [sum] + out; print("\(turn % all.count + 1)/\(all.count) " + all[turn % all.count]) }
+            for turn in 0..<80 { await wait(4); print(sum); print("\(turn % out.count + 1)/\(out.count) " + out[turn % out.count]) }   // (14 Dec) the summary every turn, so it can always be read
         }
     }
     /// (12 Dec 14:30) the film fingerprint measurement (FingerprintTest), once, when launched from Xcode
