@@ -432,11 +432,13 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     // things, 3 bounces each wider (sqrt 2, sqrt 3) and half as strong; red most, green a little, blue none; then
     // renormalised. uHalo holds that blurred light (FilmRenderer, pass 3b); the strength is the film's own, from its
     // anti-halation layer. Real films only; the old hot-light glow (uHal) is off for them.
+    float3 cPreHal = c;   // (14 Dec, test) the light before halation, to show what halation changed
     if (v_179.uLab13.x > 0.5)
     {
         float3 a = v_179.uLab13.yzw;
         c = (c + a * hh) / (float3(1.0) + a);
     }
+    float3 halGain = c / fast::max(cPreHal, float3(0.02));   // (14 Dec, test) how much halation changed each colour here
     float hv = hh.x * v_179.uHalE;
     c += ((((mix(float3(0.016, 0.004, 0.0) * hv /* (3 Dec, Pulkit picked E) deep red, as on cinema film. (5 Dec) a quarter as much green, as light bouncing back through film has: close to the light the glow turns orange, further out it stays red. It was pure red all the way */, float3(0.00850000046193599700927734375) * hv, float3(v_179.uBw)) * v_179.uHal) * hm) * 0.3499999940395355224609375) + (gw * v_179.uBloom));
     // (8 Dec) the star filter's rays (web_star.msl), on top of the light like the glow
@@ -1061,7 +1063,8 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     }
     out.oColor = float4(fast::clamp(outc, float3(0.0), float3(1.0)), 1.0);
     // (14 Dec, test) halation check: uLab13.x of 2 shows the glow map itself (the light the halation is made from), nothing else
-    if (v_179.uLab13.x > 1.5) { out.oColor = float4(pow(hh / (hh + float3(1.0)), float3(0.4545)), 1.0); }
+    // shows only what halation changed: brighter in a colour = that much light added there (times 4, so a faint rim shows)
+    if (v_179.uLab13.x > 1.5) { float3 dH = fast::max(halGain - float3(1.0), float3(0.0)) * 4.0; out.oColor = float4(fast::clamp(dH, float3(0.0), float3(1.0)), 1.0); }
     return out;
 }
 
