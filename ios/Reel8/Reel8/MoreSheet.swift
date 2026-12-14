@@ -68,8 +68,8 @@ struct MoreSheet: View {
     @AppStorage("stepStrength") private var stepStrength = 2
     /// how tall the settings part is when shown under the picture: four settings, the rest scrolls
     static let inlineBodyH: CGFloat = 4 * 60 + 22         // (4 Dec) four settings, and the top of a fifth peeking when there is more
-    static let tabIcons: [Tab: String] = [.look: "sparkles", .colour: "circle.lefthalf.filled", .lens: "camera.aperture",
-                                          .wear: "scribble.variable", .lab: "flask"]
+    static let tabIcons: [Tab: String] = [.look: "circle.lefthalf.filled", .colour: "circle.lefthalf.filled", .lens: "camera.aperture",
+                                          .wear: "camera", .lab: "film"]
     static let icons: [String: String] = [
         "Grain": "circle.dotted", "Glow": "sun.max", "Halation": "sun.max", "Bloom": "sun.haze", "Diffusion": "circle.circle",
         "Warmth": "thermometer.medium", "Highlights": "sun.max", "Shadows": "moon", "Whites": "circle", "Blacks": "circle.fill", "Saturation": "drop.halffull", "Vibrance": "paintpalette", "Shadow colour": "circle.bottomhalf.filled", "Shadow strength": "circle.bottomhalf.filled",
@@ -123,21 +123,37 @@ struct MoreSheet: View {
         var glow = false
         var id: String { name }
     }
-    enum Tab: String, CaseIterable { case look = "Basics", colour = "Colour", lens = "Lens", wear = "Wear", lab = "Lab" }
+    enum Tab: String, CaseIterable { case look = "Picture", colour = "Colour", lens = "Lens", wear = "Camera", lab = "Film" }
     /// (4 Dec, Pulkit: "the previous menu was better in terms of control") every slider one tap away again, in five
     /// tabs. Wear's sliders sit in Look. Film sound, roll countdown and photo frame were taken out of the app (4 Dec);
     /// they are in the project's history if they come back.
     // (5 Dec, Pulkit agreed the layout) each tab answers one question. Look: how light behaves on the film. Colour: the colours
     // you want. Lens: what the glass does. Wear: faults and age (it replaces Camera, whose settings went to the picture's
     // own buttons). Lab: how the film is developed and printed.
-    static let shown: [Tab] = [.look, .colour, .lens, .wear, .lab]
+    // (14 Dec, Pulkit with the DOP and colourist: "jumping between them is crazy") four tabs, each setting where it happens
+    // on a real camera: Picture (light and colour), Film (the film and the lab), Lens (the glass and what is on it),
+    // Camera (the body). The old Colour tab's sliders are in Picture; the case stays only so old code keeps compiling.
+    static let shown: [Tab] = [.look, .lab, .lens, .wear]
     /// (14 Dec, Pulkit picked "b") print timing: the lab's printer lights in plain words. One printer point is 1/12 of a stop
     static let printEffects: [Effect] = [
         Effect(name: "Print brightness", key: \.lab.prBright, lo: -1, left: "Darker", right: "Lighter", hint: "The lab's printer light, up to 12 points (1 stop)", paint: [[0.30, 0.28, 0.26], [1, 0.97, 0.90]]),
         Effect(name: "Print warmth", key: \.lab.prWarm, lo: -1, left: "Cool", right: "Warm", hint: "Blue and red printer light, up to 6 points", paint: [[0.31, 0.55, 1], [0.85, 0.83, 0.80], [1, 0.56, 0.02]]),
         Effect(name: "Print tint", key: \.lab.prTint, lo: -1, left: "Green", right: "Magenta", hint: "Green printer light, up to 8 points", paint: [[0.25, 0.76, 0.35], [0.85, 0.83, 0.80], [0.88, 0.25, 0.78]]),
     ]
-    static let effects: [Tab: [Effect]] = [
+    static let effects: [Tab: [Effect]] = {
+        let all = Array(effectsByOld.values.joined()), find = { (n: String) in all.first { $0.name == n } }
+        let pick = { (ns: [String]) in ns.compactMap(find) }
+        return [.look: pick(["Brightness", "Contrast", "Highlights", "Shadows", "Whites", "Blacks", "Soft highlights", "Warmth", "Tint",
+                             "Saturation", "Vibrance", "Red or cyan", "Blue or yellow", "Shadow colour", "Shadow strength",
+                             "Light colour", "Light strength", "Colour punch"]),
+                .lab: pick(["Grain", "Grain size", "Halation", "Fade", "Push / pull", "Flash", "Bleach bypass", "Cross process"]),
+                .lens: pick(["Mist", "Bloom", "Star filter", "Colour fringing", "Purple fringing", "Old glass", "Soft edges",
+                             "Lens smudge", "Lens bend", "Dark corners"]),
+                .wear: pick(["Wobble", "Flicker", "Dust and hairs", "Edge outline", "Colour smear"])]
+    }()
+    /// the sliders by name, for the tabs above (names must match the list above exactly)
+    static func named(_ t: Tab, _ ns: [String]) -> [Effect] { (effects[t] ?? []).filter { ns.contains($0.name) } }
+    static let effectsByOld: [Tab: [Effect]] = [
         // (10 Dec, Pulkit: settings "should be understood by a 8 year old to 80 year old") the first tab is Basics: the
         // sliders most people need, in plain words, then the rest of Look below them. Warmth came here from Colour.
         // Fade is the Lab's "Expired film" (the same setting), so it is here only.
@@ -227,7 +243,7 @@ struct MoreSheet: View {
     private static let top: CGFloat = 28, side: CGFloat = 20, headH: CGFloat = 40, tabsH: CGFloat = 34, settingH: CGFloat = 66, hintH: CGFloat = 44
     /// the sheet fits the tab that is open, so there is never empty space at the bottom
     static func height(_ t: Tab) -> CGFloat {
-        let body: CGFloat = t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH + (t == .look ? 84 : 0)     // (10 Dec) Basics also holds the grain type row
+        let body: CGFloat = t == .lab ? labH + 8 : CGFloat(effects[t]?.count ?? 4) * settingH + hintH + (t == .lens ? 84 : 0)     // (10 Dec) Basics also holds the grain type row
         return top + headH + 28 + tabsH + 8 + body + 12
     }
     static let height: CGFloat = height(.look)
@@ -380,9 +396,9 @@ struct MoreSheet: View {
         guard !presetKey.isEmpty, let f = freshLook?() else { return false }
         if (Self.effects[t] ?? []).contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 }) { return true }
         switch t {
-        case .lens: return look.lens.kind != f.lens.kind
-        case .lab: return look.lab.print != f.lab.print || Self.printEffects.contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 })
-        case .look: return look.lab.grainKind != f.lab.grainKind || look.lab.mistKind != f.lab.mistKind
+        case .lens: return look.lens.kind != f.lens.kind || look.lab.mistKind != f.lab.mistKind
+        case .lab: return look.lab.print != f.lab.print || look.lab.grainKind != f.lab.grainKind
+            || Self.printEffects.contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 })
         default: return false
         }
     }
@@ -418,17 +434,25 @@ struct MoreSheet: View {
     @ViewBuilder private var tabContent: some View {
         switch tab {
         case .lab: labRows
-        case .wear: VStack(spacing: 0) { sliders(Self.effects[.wear] ?? []); wearSwitches }
-        case .lens: VStack(spacing: 0) { lensKindPick; divider; picturePick; divider; desqueezePick; divider; sliders(Self.effects[.lens] ?? []) }
-        case .look:
-            // (14 Dec, Pulkit: "yea") Mist type sits right under the Mist slider it belongs to
-            let all = Self.effects[.look] ?? [], cut = (all.firstIndex { $0.name == "Mist" }).map { $0 + 1 } ?? all.count
+        case .wear:
+            // Camera: the body. Edge outline and colour smear are video tape's faults, so only the tape cameras show them
+            let tape = ["minidv", "vhs"].contains(UserDefaults.standard.string(forKey: "cam") ?? "")
             VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 0) { ForEach(Array(all[..<cut])) { e in sliderRow(e) } }
-                mistPick
-                sliders(Array(all[cut...])); grainPick; stepPick
+                sliders(Self.named(.wear, ["Wobble", "Flicker"])); motionPick; divider; stepPick
+                sliders(Self.named(.wear, ["Dust and hairs"]))
+                if tape { sliders(Self.named(.wear, ["Edge outline", "Colour smear"])) }
+                wearSwitches
             }
-        default: sliders(Self.effects[tab] ?? [])
+        case .lens:
+            // Lens: the glass, the filter screwed on it (85, mist, star) and its flaws. Mist type sits under the Mist slider
+            VStack(spacing: 0) {
+                lensKindPick; divider; picturePick; divider; desqueezePick; divider
+                if FilmRenderer.tungsten.contains(Films.pairB[film.id] ?? film.id) { filter85Pick; divider }
+                VStack(alignment: .leading, spacing: 0) { ForEach(Self.named(.lens, ["Mist"])) { e in sliderRow(e) } }
+                mistPick
+                sliders((Self.effects[.lens] ?? []).filter { $0.name != "Mist" })
+            }
+        default: sliders(Self.effects[.look] ?? [])
         }
     }
     private var fade: some View {
@@ -544,8 +568,10 @@ struct MoreSheet: View {
             && Bundle.main.url(forResource: "sf_r16_" + FilmRenderer.r16Name(film.id), withExtension: "png") != nil
         let can = own16 || Lab.negative[film.id] != nil || (Films.pairB[film.id] != nil && !FilmRenderer.slides16.contains(Films.pairB[film.id] ?? "")), pr = look.lab.print   // (11 Dec) real-film stocks too
         return VStack(alignment: .leading, spacing: 0) {
-            motionPick; divider
-            if FilmRenderer.tungsten.contains(Films.pairB[film.id] ?? film.id) { filter85Pick; divider }
+            // Film: the film itself (grain, halation, age), how the lab develops it, then how it is printed
+            VStack(alignment: .leading, spacing: 0) { ForEach(Self.named(.lab, ["Grain", "Grain size"])) { e in sliderRow(e) } }
+            grainPick
+            VStack(alignment: .leading, spacing: 0) { ForEach(Self.named(.lab, ["Halation", "Fade", "Push / pull", "Flash"])) { e in sliderRow(e) } }
             if can {                                        // a film with no print choice shows no Print row
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
@@ -563,7 +589,7 @@ struct MoreSheet: View {
                     ForEach(Self.printEffects) { e in sliderRow(e) }
                 }
             }
-            ForEach(Self.effects[.lab] ?? []) { e in sliderRow(e) }
+            ForEach(Self.named(.lab, ["Bleach bypass", "Cross process"])) { e in sliderRow(e) }
             // (10 Dec, Pulkit: "I want setting revamped with separate icon") the app's own switches (saving, grid, sound,
             // selfies, test tools) left the Lab for Settings, behind its own button on the camera screen (AppSettings.swift)
             // (10 Dec, Pulkit: "no need to have credits in the lab section since it's there in setting section") the credit
