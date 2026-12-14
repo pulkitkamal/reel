@@ -1091,9 +1091,11 @@ final class FilmRenderer {
             // makes the glow: white is read as having been boost stops brighter (the phone clipped it). The slider sets how
             // many: 0 is 5 stops (a lamp in a room), the top 8. Range 0.3 as spektrafilm's; it starts just below white (x0
             // 0.9 in light), so a lit wall is left as it is and only what the phone clipped gets back its brightness.
-            let boostEv = 5 + 3 * max(0, min(1, s.halAmt)), x0: Float = 0.9, aB = powf(28, 1 - 0.3)
+            // (14 Dec, "flickers/jumps") it started at 0.9, so 5% of brightness changed the glow up to 5 times and the camera's
+            // noise showed: it now starts at 0.55 (about 1.5 stops under white) and climbs gently
+            let boostEv = 5 + 3 * max(0, min(1, s.halAmt)), x0: Float = 0.55, aB = powf(28, 1 - 0.3)
             let kB = (powf(2, boostEv) - 1) / (expf(aB * (1 - x0)) - aB * (1 - x0) - 1)
-            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([kB, aB, x0, 1])]); gpu.draw(L0)
+            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([kB, aB, x0, 1]), "uPx": .v([1 / Float(gpw), 1 / Float(gph)])]); gpu.draw(L0)
             func g1(_ a: WebGPU.Target, _ b: WebGPU.Target) { blur(a, Lt, [d / Float(gpw), 0]); blur(Lt, b, [0, d / Float(gph)]) }
             g1(L0, B1); g1(B1, B2); g1(B2, B3)
             gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(1.0 / 3.0)]); gpu.draw(L1)

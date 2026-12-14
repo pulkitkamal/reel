@@ -11,7 +11,9 @@ using namespace metal;
 struct UB
 {
     float4 uBoost;   // x: k, y: a, z: x0 (where the boost starts), w: on
+    float2 uPx;      // one pixel of this picture
 };
+static inline float3 lin(float3 c) { c = fast::max(c, float3(0.0)); return mix(c / 12.92, pow((c + float3(0.055)) / 1.055, float3(2.4)), step(float3(0.04045), c)); }
 
 struct fs_hlin_out
 {
@@ -26,12 +28,18 @@ struct fs_hlin_in
 fragment fs_hlin_out fs_hlin(fs_hlin_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
 {
     fs_hlin_out out = {};
-    float3 c = fast::max(uTex.sample(uTexSmplr, in.vUv).xyz, float3(0.0));
-    c = mix(c / 12.92, pow((c + float3(0.055)) / 1.055, float3(2.4)), step(float3(0.04045), c));
+    // (14 Dec, Pulkit: "the halation flickers/jumps") the camera's frame-to-frame noise, near white, was blown up by the
+    // steep boost: the light is first averaged over the pixel and its four neighbours (camera noise, not film detail: the
+    // glow is wider than this by far), and the boost is worked out on the spot's brightness and given to its colour as is
+    float3 c = lin(uTex.sample(uTexSmplr, in.vUv).xyz) * 0.4;
+    c += (lin(uTex.sample(uTexSmplr, in.vUv + float2(u.uPx.x, 0))) + lin(uTex.sample(uTexSmplr, in.vUv - float2(u.uPx.x, 0)))
+        + lin(uTex.sample(uTexSmplr, in.vUv + float2(0, u.uPx.y))) + lin(uTex.sample(uTexSmplr, in.vUv - float2(0, u.uPx.y)))) * 0.15;
     if (u.uBoost.w > 0.5)
     {
-        float3 dx = fast::max(c - float3(u.uBoost.z), float3(0.0));
-        c += u.uBoost.x * (exp(u.uBoost.y * dx) - u.uBoost.y * dx - float3(1.0));
+        float y = dot(c, float3(0.2126, 0.7152, 0.0722));
+        float dx = fast::max(fast::min(y, 1.0) - u.uBoost.z, 0.0);
+        float yb = y + u.uBoost.x * (exp(u.uBoost.y * dx) - u.uBoost.y * dx - 1.0);
+        c *= yb / fast::max(y, 1e-4);
     }
     out.oColor = float4(c, 1.0);
     return out;
