@@ -660,7 +660,7 @@ struct MoreSheet: View {
                         reset: { withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look[keyPath: e.key] = 0 }; tick() })   // double-tap the row to put it back
                 .frame(height: 22)
                 .opacity(dead ? 0.3 : 1).allowsHitTesting(!dead)
-                .padding(.horizontal, inline ? -11 : 0)        // the knob's room hangs into the margin, so the ticks start under the label
+                .padding(.horizontal, inline ? -19 : 0)        // the knob's room hangs into the margin, so the ticks start exactly under the label and end under the value (14 Dec, Pulkit: "padding feels off": they sat 8 in from both)
                 .accessibilityElement()
                 .accessibilityLabel(e.name)
                 .accessibilityValue(label(e, v))
