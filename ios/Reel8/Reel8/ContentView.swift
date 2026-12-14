@@ -842,7 +842,9 @@ struct ContentView: View {
                                           fresh: { camera.vals == nil ? look.resetEffects() : CameraStore.fresh(camera, base: look, films: favs, film: film.id).look },
                                           onReset: { developSaved = false; say("Settings reset") },
                                           onDone: { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } },
-                                          showReset: lookRecipeNow != nil)
+                                          showReset: lookRecipeNow != nil,
+                                          canUndo: !lookUndo.isEmpty, onUndo: { undoSetting() },
+                                          canRedo: !lookRedo.isEmpty, onRedo: { redoSetting() })
                                 .padding(.trailing, 14).padding(.bottom, 16)
                                 .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
                         }

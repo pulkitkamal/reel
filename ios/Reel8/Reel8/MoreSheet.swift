@@ -261,32 +261,9 @@ struct MoreSheet: View {
                     Text("Presets").font(.subheadline).lineLimit(1).fixedSize().padding(.trailing, 4)
                     presetPill
                 }
-                Spacer(minLength: 8)
-                if let onUndo {
-                    // (10 Dec) Undo and Redo share one glass capsule, as the films and the zoom numbers do
-                    HStack(spacing: 0) {
-                        Button { onUndo() } label: {
-                            Image(systemName: "arrow.uturn.backward").font(R8.iconSmall)
-                                .foregroundStyle(canUndo ? R8.accent : R8.text.opacity(0.3))
-                                .frame(width: 40, height: 36).contentShape(Rectangle())
-                        }
-                        .buttonStyle(GlassPress()).disabled(!canUndo)
-                        .accessibilityLabel("Undo the last change")
-                        if let onRedo {
-                            Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 18)
-                            Button { onRedo() } label: {
-                                Image(systemName: "arrow.uturn.forward").font(R8.iconSmall)
-                                    .foregroundStyle(canRedo ? R8.accent : R8.text.opacity(0.3))
-                                    .frame(width: 40, height: 36).contentShape(Rectangle())
-                            }
-                            .buttonStyle(GlassPress()).disabled(!canRedo)
-                            .accessibilityLabel("Redo the change you undid")
-                        }
-                    }
-                    .padding(.horizontal, 2).containerGlass(Capsule())
-                }
+                Spacer(minLength: 0)
             }
-            .frame(height: Self.titleH).padding(.top, 10)
+            .frame(height: Self.titleH)
             .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetTweaked)
     }
 
@@ -301,14 +278,22 @@ struct MoreSheet: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             // (10 Dec, Pulkit, of the row standing between the cards: "i don't like this. revert to it being inside")
-            if inline && !recipeTitle.isEmpty { presetRow }
+            // (14 Dec 21:28, Pulkit: "cramped with the preset up top", picked B) the presets row is no longer pinned: it is
+            // the first thing in the list and scrolls away; Undo and Redo moved up beside the tick on the picture
+            Spacer().frame(height: 10)
             if !inline {
                 header
                 Spacer().frame(height: 28)
             }
             if !inline { tabs; Spacer().frame(height: 8) }
             if inline {
-                ScrollView(.vertical) { tabContent.padding(.horizontal, 11).padding(.bottom, 14) }
+                ScrollView(.vertical) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !recipeTitle.isEmpty && !presetKey.isEmpty { presetRow }
+                        tabContent
+                    }
+                    .padding(.horizontal, 11).padding(.bottom, 14)
+                }
                     // (8 Dec, Pulkit's recording of Claude's app; "bad execution" of a frosted band, which showed as a grey box)
                     // ("still not right" with rows blurring one by one) Apple's own soft scroll edge, the one Claude's app uses
                     // under its top bar: a short bar of air at the top, and what scrolls under it blurs and dims progressively
@@ -318,7 +303,7 @@ struct MoreSheet: View {
                     // (5 Dec, Pulkit: "the entire sliders can be merged with the bottom pane, making it one section") the
                     // settings and their tabs are one glass card now: the settings scroll inside it, above a thin line
                     // and the row of tabs. Before, the settings lay loose on black and the tabs floated in a bar of their own.
-                    .frame(height: bodyH - Self.barH - 1 - (recipeTitle.isEmpty ? 0 : Self.titleH + 10))
+                    .frame(height: bodyH - Self.barH - 1 - 10)
                     .scrollBounceBehavior(.basedOnSize)
                     // (4 Dec, Pulkit: "scroll comes over the nos.") no scroll bar: it sat on top of the values. The fade at the
                     // foot and the row peeking through it say there is more below
@@ -1005,6 +990,10 @@ struct FinderActions: View {
     var onReset: () -> Void = {}       // (10 Dec, Pulkit: "pressing reset should have a toast of confirmation")
     var onDone: () -> Void
     var showReset = true                // (10 Dec) false where Reset stands by the presets instead
+    var canUndo = false
+    var onUndo: (() -> Void)? = nil
+    var canRedo = false
+    var onRedo: (() -> Void)? = nil
     @State private var ask = false      // (10 Dec, Pulkit: "reset should have a pop of yes or no, no accidental damage")
 
     var body: some View {
@@ -1022,6 +1011,29 @@ struct FinderActions: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("The sliders go back to how this camera starts.") }
+            }
+            // (14 Dec 21:28, Pulkit picked B) Undo and Redo beside the tick, in the same glass capsule they had in the card
+            if let onUndo {
+                HStack(spacing: 0) {
+                    Button { onUndo() } label: {
+                        Image(systemName: "arrow.uturn.backward").font(R8.iconSmall)
+                            .foregroundStyle(canUndo ? R8.accent : R8.text.opacity(0.3))
+                            .frame(width: 40, height: 36).contentShape(Rectangle())
+                    }
+                    .buttonStyle(GlassPress()).disabled(!canUndo)
+                    .accessibilityLabel("Undo the last change")
+                    if let onRedo {
+                        Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 18)
+                        Button { onRedo() } label: {
+                            Image(systemName: "arrow.uturn.forward").font(R8.iconSmall)
+                                .foregroundStyle(canRedo ? R8.accent : R8.text.opacity(0.3))
+                                .frame(width: 40, height: 36).contentShape(Rectangle())
+                        }
+                        .buttonStyle(GlassPress()).disabled(!canRedo)
+                        .accessibilityLabel("Redo the change you undid")
+                    }
+                }
+                .padding(.horizontal, 2).containerGlass(Capsule())
             }
             Button(action: onDone) {
                 Image(systemName: "checkmark").foregroundStyle(Color(red: 0.1, green: 0.06, blue: 0.02))
