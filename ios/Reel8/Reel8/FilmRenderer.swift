@@ -438,6 +438,17 @@ final class FilmRenderer {
     /// cinema lab once for each shot. So the lab's colour is set when a photo is taken, or when a clip starts and kept for
     /// the whole clip. The viewfinder is never moved by it (that was the sliding colour wash). Settings > Lab scan.
     static var labScanOn: Bool { UserDefaults.standard.object(forKey: "labScan") as? Bool ?? true }
+    /// (14 Dec) halation as spektrafilm models it, for the real films (false: the old hot-light glow, as before)
+    static let sfHalation = true
+    /// each real film's halation, from spektrafilm's presets by use and anti-halation layer (runtime/params_builder.py):
+    /// the first bounce's spread on the film (cine base 50 micrometres, still 65) and the strength per colour
+    static let sfHalInfo: [String: (sigma: Float, strength: SIMD3<Float>)] = [
+        "500T": (50, SIMD3(0.015, 0.005, 0)), "200T": (50, SIMD3(0.015, 0.005, 0)), "250D": (50, SIMD3(0.015, 0.005, 0)),
+        "V50D": (50, SIMD3(0.015, 0.005, 0)),
+        "P400": (65, SIMD3(0.015, 0.005, 0)), "VELVIA": (65, SIMD3(0.015, 0.005, 0)),
+        "X400": (65, SIMD3(0.08, 0.02, 0)),                 // Superia: a weak anti-halation layer
+    ]
+    private var sfHalNow = SIMD4<Float>(0, 0, 0, 0)
     private var liveLab = SIMD3<Float>(1, 1, 1), liveEv: Float = 0      // (14 Dec) the lab as the live picture shows it, eased
     var labOK = false                                  // set by CameraModel.wbFollow: light on Auto, a real film on 16mm
     private var clipLab: SIMD3<Float>? = nil
@@ -1058,10 +1069,38 @@ final class FilmRenderer {
         // uHal) and the highlight shoulder (uShoulder). With both at 0 (every real film on 16mm with Halation at 0, the default)
         // the map was worked out every frame (about 30 blur steps, a third of the chip's work) and multiplied by nothing.
         // It is now skipped then, and the map is left clear; the picture is the same.
-        let uHalNow: Float = ref16On && (ref8On || ref35On) ? 0 : st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1)
+        // (14 Dec, Pulkit: "we need to execute these today") real films: halation as spektrafilm models it (below), and the
+        // old hot-light glow is off for them
+        let sfHal = Self.sfHalation && ref16On && !lutAlone, sfInfo = Self.sfHalInfo[Self.r16Name(Films.pairB[s.stock] ?? s.stock)]
+        let uHalNow: Float = sfHal || (ref16On && (ref8On || ref35On)) ? 0 : st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1)
         let uShoulderNow: Float = ref16On ? 0 : WebData.lookShoulder
         let HU2 = gpu.target("HU2", gpw, gph, true)
-        if uHalNow > 0 || uShoulderNow > 0 || !Self.haloSkip {
+        sfHalNow = SIMD4<Float>(0, 0, 0, 0)
+        if sfHal, gpu.has("hlin"), let info = sfInfo {
+            // spektrafilm (model/diffusion.py, apply_halation_um; strengths from runtime/params_builder.py by the film's use
+            // and anti-halation layer): E2 = (E + a * sum_k w_k G(sigma*sqrt k) E) / (1 + a), 3 bounces, w = 4/7, 2/7, 1/7.
+            // The blur's width is fixed on the film itself (micrometres), so it is worked out from the camera's frame width:
+            // the same light glows wider on Super 8 than on 35mm. G(sigma sqrt 2) is G(sigma) twice, G(sigma sqrt 3) three times.
+            haloClear = false
+            let frameMM: Float = ref8On ? 5.79 : ref35On ? 21.95 : 10.26
+            let umPerPx = frameMM * 1000 / Float(max(gpw, gph))
+            let d = info.sigma / umPerPx / 1.69                 // the blur pass's 9 taps give a spread of 1.69 steps
+            let L0 = gpu.target("HL0", gpw, gph, true), L1 = gpu.target("HL1", gpw, gph, true), Lt = gpu.target("HLt", gpw, gph, true)
+            let B1 = gpu.target("HB1", gpw, gph, true), B2 = gpu.target("HB2", gpw, gph, true), B3 = gpu.target("HB3", gpw, gph, true)
+            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0)]); gpu.draw(L0)
+            func g1(_ a: WebGPU.Target, _ b: WebGPU.Target) { blur(a, Lt, [d / Float(gpw), 0]); blur(Lt, b, [0, d / Float(gph)]) }
+            g1(L0, B1); g1(B1, B2); g1(B2, B3)
+            gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(1.0 / 3.0)]); gpu.draw(L1)
+            gpu.bind(0, L1.tex); gpu.bind(1, B3.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(1.0 / 7.0)]); gpu.draw(HU2)
+            // the Halation slider: 0 is the film as made; up to 200 is as if its anti-halation layer were thinner, to 20 times
+            // the glow at 200 (spektrafilm's "no anti-halation" is 20 times the "strong" one: rem-jet removed, CineStill)
+            let amount = powf(20, max(0, min(2, s.halAmt)) / 2)
+            sfHalNow = SIMD4<Float>(1, info.strength.x * amount, info.strength.y * amount, info.strength.z * amount)
+            if camGain > 0 && Self.realDay {                     // the film's eased exposure, as the other branches keep it
+                let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
+                filmLog = filmLog == 0 ? lc : filmLog + (lc - filmLog) * (1 - exp(-dtf / 1.5))
+            }
+        } else if uHalNow > 0 || uShoulderNow > 0 || !Self.haloSkip {
             haloClear = false
             let HS = gpu.target("HS", gw, gh), HA = gpu.target("HA", gw, gh, true), HB = gpu.target("HB", gw, gh, true), HC = gpu.target("HC", gw, gh, true)
             let HD = gpu.target("HD", gw, gh, true), HF2 = gpu.target("HF", gw, gh, true)
@@ -1379,7 +1418,8 @@ final class FilmRenderer {
         let camGs: Float = ref35On ? 0.54 : camGrain == "reel" ? 0.35 : (is16 || ref8On) ? 0.54 : 1      // (step 6: 44% at 0.68, the reference 41%) (10 Dec, step 3: at 0.80 it read 56%) (step 2) 16mm: on the phone's chart neighbouring dots were 19% alike at 0.52, against the reference's 40%
         U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : (is16 || ref8On || ref35On) ? 0.30 : camGrain == "reel" ? 0.85 : GM.rho)
         U["uGs"] = .f(GM.gs * gpx * camGs * gSize)
-        U["uLab11"] = .v([s.lab.hi, s.lab.sh, s.lab.wh, s.lab.bl]); U["uLab12"] = .v([s.lab.sat, s.lab.vib, s.lab.flash, 0])   // (13 Dec) the scan's tone and colour
+        U["uLab11"] = .v([s.lab.hi, s.lab.sh, s.lab.wh, s.lab.bl]); U["uLab12"] = .v([s.lab.sat, s.lab.vib, s.lab.flash, 0])
+        U["uLab13"] = .v([sfHalNow.x, sfHalNow.y, sfHalNow.z, sfHalNow.w])   // (14 Dec) spektrafilm halation (pass 3b)   // (13 Dec) the scan's tone and colour
         U["uLab9"] = .v([s.lab.shHue, s.lab.shAmt, s.lab.liHue, s.lab.liAmt])     // (11 Dec) shadow colour, light colour
         // (11 Dec) Kodak VISION3 (50D, 250D, 200T, 500T): less grain in the shadows, as Kodak's data sheets say
         U["uLab10"] = .v([["V50D", "50D", "200T", "500T"].contains(Films.pairB[s.stock] ?? s.stock) ? 1 : 0, 0, 0, 0])

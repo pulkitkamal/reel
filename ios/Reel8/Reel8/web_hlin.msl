@@ -1,0 +1,25 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (14 Dec, spektrafilm's halation) the picture as light: the screen standard's curve taken off, so the glow is worked
+// out on light as it reached the film, as spektrafilm does (apply_halation_um works on the film's exposure, linear)
+struct fs_hlin_out
+{
+    float4 oColor [[color(0)]];
+};
+
+struct fs_hlin_in
+{
+    float2 vUv [[user(locn0)]];
+};
+
+fragment fs_hlin_out fs_hlin(fs_hlin_in in [[stage_in]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
+{
+    fs_hlin_out out = {};
+    float3 c = fast::max(uTex.sample(uTexSmplr, in.vUv).xyz, float3(0.0));
+    c = mix(c / 12.92, pow((c + float3(0.055)) / 1.055, float3(2.4)), step(float3(0.04045), c));
+    out.oColor = float4(c, 1.0);
+    return out;
+}
