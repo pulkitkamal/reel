@@ -1104,7 +1104,7 @@ final class FilmRenderer {
             // slider, the picture 1.4%); with no boost it moves 0.3%. So no boost, as spektrafilm's own default (boost_ev 0): the
             // glow is made from the light the camera actually recorded, nothing guessed
             let boostEv: Float = 0
-            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([0, 0, 1, 0]), "uPx": .v([1 / Float(gpw), 1 / Float(gph)])]); gpu.draw(L0)
+            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([0, hdrIn && !Self.chartClean ? 1 : 0, 1, 0]), "uPx": .v([1 / Float(gpw), 1 / Float(gph)])]); gpu.draw(L0)
             func g1(_ a: WebGPU.Target, _ b: WebGPU.Target) { blur(a, Lt, [d / Float(gpw), 0]); blur(Lt, b, [0, d / Float(gph)]) }
             g1(L0, B1); g1(B1, B2); g1(B2, B3)
             gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(1.0 / 3.0)]); gpu.draw(L1)
@@ -1118,7 +1118,7 @@ final class FilmRenderer {
             let i0 = min(1, Int(p)), f = p - Float(i0), strength = ladder[i0] + (ladder[i0 + 1] - ladder[i0]) * f
             sfHalNow = SIMD4<Float>(1, strength.x, strength.y, strength.z)
             #if DEBUG
-            if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, backing worn %.2f, strength %.3f/%.3f/%.3f", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, s.halAmt, strength.x, strength.y, strength.z)) }
+            if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, backing worn %.2f, hdr %d, strength %.3f/%.3f/%.3f", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, s.halAmt, hdrIn ? 1 : 0, strength.x, strength.y, strength.z)) }
             #endif
             if camGain > 0 && Self.realDay {                     // the film's eased exposure, as the other branches keep it
                 let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now

@@ -10,10 +10,15 @@ using namespace metal;
 // gives back what was clipped, y = x + k (exp(a dx) - a dx - 1) above x0, so white reads uBoost.w stops brighter.
 struct UB
 {
-    float4 uBoost;   // x: k, y: a, z: x0 (where the boost starts), w: on
+    float4 uBoost;   // x: k, z: x0 (where the boost starts), w: on (14 Dec: always off, it made the glow flicker); y: 1 for the HDR picture
     float2 uPx;      // one pixel of this picture
 };
 static inline float3 lin(float3 c) { c = fast::max(c, float3(0.0)); return mix(c / 12.92, pow((c + float3(0.055)) / 1.055, float3(2.4)), step(float3(0.04045), c)); }
+// (14 Dec, Pulkit's tube light with HDR on: no difference at halation 100) the HDR picture packed for real film holds the light
+// above white in its top half (up to 4.3 times white). The glow was read as a plain picture, so the tube counted as white and its
+// real brightness never reached the halation. Unpacked here exactly as web_film.msl unpacks the picture itself.
+static inline float3 linHdr(float3 c) { c = fast::max(c, float3(0.0)); float3 gy = mix(c, float3(0.5) + (exp((c - float3(0.5)) * 3.98125) - float3(1.0)) * 0.25, step(float3(0.5), c)); return pow(fast::max(gy, float3(0.0)), float3(2.2)); }
+static inline float3 lit(float3 c, float hdr) { return hdr > 0.5 ? linHdr(c) : lin(c); }
 
 struct fs_hlin_out
 {
@@ -31,9 +36,9 @@ fragment fs_hlin_out fs_hlin(fs_hlin_in in [[stage_in]], constant UB& u [[buffer
     // (14 Dec, Pulkit: "the halation flickers/jumps") the camera's frame-to-frame noise, near white, was blown up by the
     // steep boost: the light is first averaged over the pixel and its four neighbours (camera noise, not film detail: the
     // glow is wider than this by far), and the boost is worked out on the spot's brightness and given to its colour as is
-    float3 c = lin(uTex.sample(uTexSmplr, in.vUv).xyz) * 0.4f;
-    c += (lin(uTex.sample(uTexSmplr, in.vUv + float2(u.uPx.x, 0.0f)).xyz) + lin(uTex.sample(uTexSmplr, in.vUv - float2(u.uPx.x, 0.0f)).xyz)
-        + lin(uTex.sample(uTexSmplr, in.vUv + float2(0.0f, u.uPx.y)).xyz) + lin(uTex.sample(uTexSmplr, in.vUv - float2(0.0f, u.uPx.y)).xyz)) * 0.15f;
+    float3 c = lit(uTex.sample(uTexSmplr, in.vUv).xyz, u.uBoost.y) * 0.4f;
+    c += (lit(uTex.sample(uTexSmplr, in.vUv + float2(u.uPx.x, 0.0f)).xyz, u.uBoost.y) + lit(uTex.sample(uTexSmplr, in.vUv - float2(u.uPx.x, 0.0f)).xyz, u.uBoost.y)
+        + lit(uTex.sample(uTexSmplr, in.vUv + float2(0.0f, u.uPx.y)).xyz, u.uBoost.y) + lit(uTex.sample(uTexSmplr, in.vUv - float2(0.0f, u.uPx.y)).xyz, u.uBoost.y)) * 0.15f;
     if (u.uBoost.w > 0.5f)
     {
         float y = dot(c, float3(0.2126, 0.7152, 0.0722));
