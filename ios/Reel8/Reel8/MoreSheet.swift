@@ -32,8 +32,6 @@ struct MoreSheet: View {
     /// (10 Dec, Pulkit's presets) the camera and film pair the presets belong to ("" for none), and a way to say a word
     var presetKey: String = ""
     var say: (String) -> Void = { _ in }
-    @State private var presets: [Look?] = PresetStore.letters.map { _ in nil }
-    @State private var presetOn = 0
     /// what a version starts as before it has been touched: the camera as it comes
     var freshLook: (() -> Look)? = nil
     @AppStorage("showNumbersV2") private var showNumbers = false    // (6 Dec) off by default, a choice in Lab
@@ -249,24 +247,6 @@ struct MoreSheet: View {
     static let height: CGFloat = height(.look)
     private static let labH: CGFloat = 5 * settingH + 8          // the Lab scrolls: it has more than fits
 
-    /// the card's first row: "Presets" in plain words, the letters and Reset in one glass pill, Undo and Redo in another
-    private var presetRow: some View {
-                HStack(spacing: 6) {      // (10 Dec) the presets, Reset, Undo and Redo share this row: kept close so all fit on a 393-wide phone
-                // (10 Dec, Pulkit: "let go of super 8 since it's there on the picture frame, and the letters interchange
-                // the position") the pair's name is on the picture; its presets stand here
-                if presetKey.isEmpty { Text(recipeTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8) } else {
-                    // (10 Dec, Pulkit: "can the preset be outside the glass pill?") the word stands by itself, as the names
-                    // of the rows under it do; the pill holds the three letters, and Reset behind a thin line while the
-                    // lit one has changes (it was a round button of its own: two pills in the row now, not three)
-                    Text("Presets").font(.subheadline).lineLimit(1).fixedSize().padding(.trailing, 4)
-                    presetPill
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(height: Self.titleH)
-            .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetTweaked)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             card
@@ -279,7 +259,8 @@ struct MoreSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             // (10 Dec, Pulkit, of the row standing between the cards: "i don't like this. revert to it being inside")
             // (14 Dec 21:28, Pulkit: "cramped with the preset up top", picked B) the presets row is no longer pinned: it is
-            // the first thing in the list and scrolls away; Undo and Redo moved up beside the tick on the picture
+            // the first thing in the list and scrolls away; Undo and Redo moved up beside the tick on the picture.
+            // (21:38, his drawing: an arrow from the presets to the picture's top right) the presets now sit there (PresetPill)
             Spacer().frame(height: 10)
             if !inline {
                 header
@@ -289,7 +270,6 @@ struct MoreSheet: View {
             if inline {
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 0) {
-                        if !recipeTitle.isEmpty && !presetKey.isEmpty { presetRow }
                         tabContent
                     }
                     .padding(.horizontal, 11).padding(.bottom, 14)
@@ -308,8 +288,6 @@ struct MoreSheet: View {
                     // (4 Dec, Pulkit: "scroll comes over the nos.") no scroll bar: it sat on top of the values. The fade at the
                     // foot and the row peeking through it say there is more below
                     .scrollIndicators(.hidden)
-                    .onAppear { loadPresets() }
-                    .onChange(of: presetKey) { _, _ in loadPresets() }
                 Rectangle().fill(R8.text.opacity(0.1)).frame(height: 1).padding(.horizontal, -19)
                 tabBar
             } else { tabContent }
@@ -331,52 +309,8 @@ struct MoreSheet: View {
     // Save, no Update. A, B and C are three versions and one is always lit: the sliders on screen are the lit one's, and
     // stay with it. Tapping a letter only moves to that version. The lit version is the film's own look (kept as before);
     // the other two wait here.
-    private func loadPresets() {
-        presets = PresetStore.load(presetKey)
-        let i = UserDefaults.standard.integer(forKey: "presetOn." + presetKey)
-        presetOn = presets.indices.contains(i) ? i : 0
-    }
-    private func usePreset(_ j: Int) {
-        guard j != presetOn, presets.indices.contains(j), presets.indices.contains(presetOn) else { return }
-        presets[presetOn] = PresetStore.norm(look)                       // the version being left keeps its sliders
-        var n = presets[j] ?? freshLook?() ?? look.resetEffects()        // one never touched starts as the camera comes
-        n.leak = look.leak; n.autoExposure = look.autoExposure; n.compare = false
-        PresetStore.save(presets, presetKey)
-        presetOn = j; UserDefaults.standard.set(j, forKey: "presetOn." + presetKey)
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look = n }
-        Haptics.tick()
-    }
-    private var presetTweaked: Bool {
-        guard let f = freshLook?() else { return false }
-        return PresetStore.norm(f) != PresetStore.norm(look)
-    }
-    @State private var presetResetAsk = false
-    private var presetReset: some View {
-        let letter = PresetStore.letters[min(presetOn, PresetStore.letters.count - 1)]
-        return Button { presetResetAsk = true } label: {
-            Image(systemName: "arrow.counterclockwise").font(R8.iconSmall).foregroundStyle(R8.text.opacity(0.7))   // (10 Dec, Pulkit) as A, B and C
-                .frame(width: 36, height: 30).contentShape(Rectangle())
-        }
-        .buttonStyle(GlassPress())
-        .accessibilityLabel("Reset preset \(letter)")
-        .transition(.scale(scale: 0.6).combined(with: .opacity))
-        .alert("Reset preset \(letter)?", isPresented: $presetResetAsk) {
-            Button("Reset", role: .destructive) {
-                guard var f = freshLook?() else { return }
-                f.leak = look.leak; f.autoExposure = look.autoExposure; f.compare = false
-                withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = f }
-                Haptics.reset(); say("Preset \(letter) reset")
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("Its sliders go back to how this camera starts.") }
-    }
     /// (10 Dec, Pulkit: "if you made a change then - we should show that the changes have been made") an orange dot on a
     /// preset whose sliders differ from how the camera comes, and on a tab that holds one of those sliders
-    private func presetHasChanges(_ i: Int, fresh: Look?) -> Bool {
-        guard let fresh else { return false }
-        let l = i == presetOn ? look : presets[i]
-        return l.map { PresetStore.norm($0) != PresetStore.norm(fresh) } ?? false
-    }
     private func tabHasChanges(_ t: Tab) -> Bool {
         guard !presetKey.isEmpty, let f = freshLook?() else { return false }
         if (Self.effects[t] ?? []).contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 }) { return true }
@@ -388,34 +322,6 @@ struct MoreSheet: View {
         }
     }
     private var changeDot: some View { Circle().fill(R8.accent).frame(width: 6, height: 6) }
-    private var presetPill: some View {
-        let fresh = freshLook?()
-        return HStack(spacing: 2) {
-            ForEach(presets.indices, id: \.self) { i in
-                let on = presetOn == i, letter = PresetStore.letters[i]
-                Button { usePreset(i) } label: {
-                    Text(letter).font(.subheadline.weight(.semibold))
-                        .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
-                        .frame(width: 34, height: 30)
-                        // (10 Dec, Pulkit: "Liquid glass please, i don't want to repeat this again") the app's own glass lens
-                        // marks the lit letter, as on the films, the zoom and the ways to shoot; it was a flat fill
-                        .background { if on { LensOnly() } }
-                        .overlay(alignment: .topTrailing) { if presetHasChanges(i, fresh: fresh) { changeDot.offset(x: -3, y: 2) } }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(GlassPress())
-                .accessibilityLabel("Preset \(letter)")
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-            if presetTweaked {
-                Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 18).padding(.horizontal, 2)
-                presetReset
-            }
-        }
-        .padding(.horizontal, 3).frame(height: 36).containerGlass(Capsule())
-        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetTweaked)
-    }
-
     @ViewBuilder private var tabContent: some View {
         switch tab {
         case .lab: labRows
@@ -1837,4 +1743,96 @@ struct AppSettingsSheet: View {
             .frame(width: 240).frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 14)
     }
+}
+
+/// (14 Dec 21:38, Pulkit's drawing: the presets row circled, an arrow to the picture's top-right corner) A, B, C and
+/// their Reset, on the picture's top right while the settings are open. Same pill, same rules as when it sat in the card
+/// (10 Dec): three versions per camera and film pair, one always lit, tapping a letter only moves to that version.
+struct PresetPill: View {
+    @Binding var look: Look
+    let presetKey: String
+    var freshLook: (() -> Look)? = nil
+    var say: (String) -> Void = { _ in }
+    @State private var presets: [Look?] = PresetStore.letters.map { _ in nil }
+    @State private var presetOn = 0
+    private var changeDot: some View { Circle().fill(R8.accent).frame(width: 6, height: 6) }
+
+    var body: some View {
+        presetPill
+            .onAppear { loadPresets() }
+            .onChange(of: presetKey) { _, _ in loadPresets() }
+    }
+
+    private func loadPresets() {
+        presets = PresetStore.load(presetKey)
+        let i = UserDefaults.standard.integer(forKey: "presetOn." + presetKey)
+        presetOn = presets.indices.contains(i) ? i : 0
+    }
+    private func usePreset(_ j: Int) {
+        guard j != presetOn, presets.indices.contains(j), presets.indices.contains(presetOn) else { return }
+        presets[presetOn] = PresetStore.norm(look)                       // the version being left keeps its sliders
+        var n = presets[j] ?? freshLook?() ?? look.resetEffects()        // one never touched starts as the camera comes
+        n.leak = look.leak; n.autoExposure = look.autoExposure; n.compare = false
+        PresetStore.save(presets, presetKey)
+        presetOn = j; UserDefaults.standard.set(j, forKey: "presetOn." + presetKey)
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { look = n }
+        Haptics.tick()
+    }
+    private var presetTweaked: Bool {
+        guard let f = freshLook?() else { return false }
+        return PresetStore.norm(f) != PresetStore.norm(look)
+    }
+    @State private var presetResetAsk = false
+    private var presetReset: some View {
+        let letter = PresetStore.letters[min(presetOn, PresetStore.letters.count - 1)]
+        return Button { presetResetAsk = true } label: {
+            Image(systemName: "arrow.counterclockwise").font(R8.iconSmall).foregroundStyle(R8.text.opacity(0.7))   // (10 Dec, Pulkit) as A, B and C
+                .frame(width: 36, height: 30).contentShape(Rectangle())
+        }
+        .buttonStyle(GlassPress())
+        .accessibilityLabel("Reset preset \(letter)")
+        .transition(.scale(scale: 0.6).combined(with: .opacity))
+        .alert("Reset preset \(letter)?", isPresented: $presetResetAsk) {
+            Button("Reset", role: .destructive) {
+                guard var f = freshLook?() else { return }
+                f.leak = look.leak; f.autoExposure = look.autoExposure; f.compare = false
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) { look = f }
+                Haptics.reset(); say("Preset \(letter) reset")
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Its sliders go back to how this camera starts.") }
+    }
+    private func presetHasChanges(_ i: Int, fresh: Look?) -> Bool {
+        guard let fresh else { return false }
+        let l = i == presetOn ? look : presets[i]
+        return l.map { PresetStore.norm($0) != PresetStore.norm(fresh) } ?? false
+    }
+    private var presetPill: some View {
+        let fresh = freshLook?()
+        return HStack(spacing: 2) {
+            ForEach(presets.indices, id: \.self) { i in
+                let on = presetOn == i, letter = PresetStore.letters[i]
+                Button { usePreset(i) } label: {
+                    Text(letter).font(.subheadline.weight(.semibold))
+                        .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
+                        .frame(width: 34, height: 30)
+                        // (10 Dec, Pulkit: "Liquid glass please, i don't want to repeat this again") the app's own glass lens
+                        // marks the lit letter, as on the films, the zoom and the ways to shoot; it was a flat fill
+                        .background { if on { LensOnly() } }
+                        .overlay(alignment: .topTrailing) { if presetHasChanges(i, fresh: fresh) { changeDot.offset(x: -3, y: 2) } }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(GlassPress())
+                .accessibilityLabel("Preset \(letter)")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+            if presetTweaked {
+                Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 18).padding(.horizontal, 2)
+                presetReset
+            }
+        }
+        .padding(.horizontal, 3).frame(height: 36).containerGlass(Capsule())
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: presetTweaked)
+    }
+
 }

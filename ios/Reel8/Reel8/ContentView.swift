@@ -832,6 +832,12 @@ struct ContentView: View {
                                     .buttonStyle(GlassPress()).accessibilityLabel("Films")
                                 }
                                 if Self.starOn { FinderStar(film: film, say: say) }      // (10 Dec, Pulkit: "Hide the star for now") until favourites have a job
+                                // (14 Dec 21:38, Pulkit's drawing) the presets moved here from the settings card
+                                if lookRecipeNow == nil {
+                                    PresetPill(look: $look, presetKey: "\(camID).\(film.id)",
+                                               freshLook: { camera.vals == nil ? look.resetEffects() : CameraStore.fresh(camera, base: look, films: favs, film: film.id).look },
+                                               say: { say($0) })
+                                }
                             }
                             .padding(12).transition(.opacity)
                         }
