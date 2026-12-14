@@ -31,15 +31,15 @@ fragment fs_hlin_out fs_hlin(fs_hlin_in in [[stage_in]], constant UB& u [[buffer
     // (14 Dec, Pulkit: "the halation flickers/jumps") the camera's frame-to-frame noise, near white, was blown up by the
     // steep boost: the light is first averaged over the pixel and its four neighbours (camera noise, not film detail: the
     // glow is wider than this by far), and the boost is worked out on the spot's brightness and given to its colour as is
-    float3 c = lin(uTex.sample(uTexSmplr, in.vUv).xyz) * 0.4;
-    c += (lin(uTex.sample(uTexSmplr, in.vUv + float2(u.uPx.x, 0))) + lin(uTex.sample(uTexSmplr, in.vUv - float2(u.uPx.x, 0)))
-        + lin(uTex.sample(uTexSmplr, in.vUv + float2(0, u.uPx.y))) + lin(uTex.sample(uTexSmplr, in.vUv - float2(0, u.uPx.y)))) * 0.15;
-    if (u.uBoost.w > 0.5)
+    float3 c = lin(uTex.sample(uTexSmplr, in.vUv).xyz) * 0.4f;
+    c += (lin(uTex.sample(uTexSmplr, in.vUv + float2(u.uPx.x, 0.0f))) + lin(uTex.sample(uTexSmplr, in.vUv - float2(u.uPx.x, 0.0f)))
+        + lin(uTex.sample(uTexSmplr, in.vUv + float2(0.0f, u.uPx.y))) + lin(uTex.sample(uTexSmplr, in.vUv - float2(0.0f, u.uPx.y)))) * 0.15f;
+    if (u.uBoost.w > 0.5f)
     {
         float y = dot(c, float3(0.2126, 0.7152, 0.0722));
-        float dx = fast::max(fast::min(y, 1.0) - u.uBoost.z, 0.0);
-        float yb = y + u.uBoost.x * (exp(u.uBoost.y * dx) - u.uBoost.y * dx - 1.0);
-        c *= yb / fast::max(y, 1e-4);
+        float dx = fast::max(fast::min(y, 1.0f) - u.uBoost.z, 0.0f);
+        float yb = y + u.uBoost.x * (exp(u.uBoost.y * dx) - u.uBoost.y * dx - 1.0f);
+        c *= yb / fast::max(y, 1e-4f);
     }
     out.oColor = float4(c, 1.0);
     return out;
