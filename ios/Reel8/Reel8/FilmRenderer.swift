@@ -608,7 +608,7 @@ final class FilmRenderer {
                     var n = 0, over = 0
                     for y in stride(from: 4, to: h, by: 16) {
                         let row = base.advanced(by: y * bpr).assumingMemoryBound(to: UInt16.self)
-                        for x in stride(from: 4, to: w, by: 16) { n += 1; if Int(row[x]) >> 6 > 699 { over += 1 } }
+                        for x in stride(from: 4, to: w, by: 16) { n += 1; if Int(row[x]) >> 6 > 817 { over += 1 }   // (14 Dec) white at 1 stop under (was 699 at 2 under) }
                     }
                     let share = n > 0 ? Float(over) / Float(n) : 0
                     let t = max(0, min(1, (share - 0.04) / 0.06)), aim = 0.2 - 1.1 * t * t * (3 - 2 * t)

@@ -380,7 +380,7 @@ fragment float4 web_ingest(WebV in [[stage_in]], texture2d<float> yTex [[texture
         // (8 Dec, developer sessions at E0 and E-1.5) the old fold squashed white to mid-grey into one level, and the top
         // patches were already at the very top of the HDR picture: the camera now aims 2 stops under (CameraModel), and
         // this scale brings the middle back to where the plain picture puts it (fitted to his HDR-off sheets)
-        lin = lin / 0.234;
+        lin = lin / 0.468;   // (14 Dec) the camera now aims 1 stop under, not 2 (CameraModel.hdrBias, hdrScale): the stop taken back out
         const float3x3 m = float3x3(float3(1.6605, -0.1246, -0.0182), float3(-0.5876, 1.1329, -0.1006), float3(-0.0728, -0.0083, 1.1187));
         lin = m * lin;
         lin *= wbMul;                     // (11 Dec) the light chosen, where the camera could not be locked to it

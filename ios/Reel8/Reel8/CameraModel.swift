@@ -7,8 +7,15 @@ import UIKit
 /// so bright lights keep their brightness and halation can find them.
 final class CameraModel: NSObject, ObservableObject,
                          AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
-    /// (11 Dec, measured indoors: 1.5 under came out too bright and pinker) the HDR picture aims 2 stops under
-    static let hdrBias: Float = -2.0
+    /// (11 Dec, measured indoors: 1.5 under came out too bright and pinker) the HDR picture aimed 2 stops under.
+    /// (14 Dec, Pulkit's curtain video: the shade broke into hard teal / navy / black patches) at 2 under the shade sat in the
+    /// HDR picture's last few dark steps, where the camera's own noise clean-up leaves flat plateaus, and the lift back to the
+    /// plain picture (20-40 times there) turned each step into a hard jump. Now 1 under: twice the light on the sensor, more
+    /// steps in the shade. The conversion takes the stop back out (hdrScale), so the film sees the same brightness as before;
+    /// the HDR picture now holds up to about 2.1 times white above white (was 4.3).
+    static let hdrBias: Float = -1.0
+    /// the HDR picture's light that is the plain picture's white: 0.234 at 2 under (fitted, 11 Dec), times 2 per stop less under
+    static let hdrScale: Double = 0.234 * pow(2, Double(-2.0 - hdrBias) * -1)
     static var lastSpace = ""
     // (11 Dec) The Film meter (app-set exposure) was tried and removed: the joined 0.5x/1x camera takes no hand-set exposure,
     // and on a single lens 0.5x became a jump ("this isn't fun to use"). Its code is on branch good/2026-12-11-1200.
@@ -937,7 +944,7 @@ final class CameraModel: NSObject, ObservableObject,
             for x in stride(from: 8, to: w, by: 16) {
                 let yy = (Double(yr[x] >> 6) - 64) / 876
                 let u = (Double(cr[(x / 2) * 2] >> 6) - 512) / 896, v = (Double(cr[(x / 2) * 2 + 1] >> 6) - 512) / 896
-                let r0 = hlg(min(yy + 1.4746 * v, 1)) / 0.234, g0 = hlg(min(yy - 0.16455 * u - 0.57135 * v, 1)) / 0.234, b0 = hlg(min(yy + 1.8814 * u, 1)) / 0.234
+                let k = Self.hdrScale, r0 = hlg(min(yy + 1.4746 * v, 1)) / k, g0 = hlg(min(yy - 0.16455 * u - 0.57135 * v, 1)) / k, b0 = hlg(min(yy + 1.8814 * u, 1)) / k
                 let r = max(0, 1.6605 * r0 - 0.5876 * g0 - 0.0728 * b0), g = max(0, -0.1246 * r0 + 1.1329 * g0 - 0.0083 * b0), b = max(0, -0.0182 * r0 - 0.1006 * g0 + 1.1187 * b0)
                 let Y = 0.2126 * toPlain(r) + 0.7152 * toPlain(g) + 0.0722 * toPlain(b)
                 sum += min(Y * gain + 0.0025, 4.3); n += 1
