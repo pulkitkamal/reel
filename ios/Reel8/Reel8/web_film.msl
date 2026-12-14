@@ -1126,6 +1126,9 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         // (red spreads furthest), and fading within a few dots. gnear: how much open picture lies close to this spot.
         float2 gpx = float2(1.0) / float2(1024.0, 1536.0);
         float gnear = 0.0;
+        // (14 Dec, speed test: the gate cost 12% of the chip) the spill only shows where the gate covers the picture (it is laid
+        // on with 1 - gate), so the 16 looks round each dot are made there only: the same picture, at a fraction of the work
+        if (fast::min(gate.x, fast::min(gate.y, gate.z)) < 0.999)
         for (int gk = 0; gk < 8; gk++)
         {
             float ga = float(gk) * 0.78539816;
