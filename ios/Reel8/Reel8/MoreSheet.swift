@@ -539,7 +539,7 @@ struct MoreSheet: View {
         // round buttons on 5 Dec. Inside, sliders sit closer (rows 58 tall)
         VStack(alignment: .leading, spacing: 0) {
             groupHead(title)
-                .padding(.leading, 20).padding(.bottom, 10)
+                .padding(.leading, 0).padding(.bottom, 10)     // (14 Dec 22:05, Pulkit: "empty space left of the icon") the icon lines up with the box's edge
             // (14 Dec 20:42, Pulkit's iPhone contact card as "good padding": text 20 in from the box edge, ~19 above
             // and below, round corners ~26) rows already carry ~14 of air on top, so 6 more on top and 20 below
             VStack(alignment: .leading, spacing: 0) { content() }
