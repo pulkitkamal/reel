@@ -53,8 +53,13 @@ fragment fs_lens_out fs_lens(fs_lens_in in [[stage_in]], constant UB& u [[buffer
     // and light reaching the film at a slant is spread thinner.
     float cd = 0.045;
     float cm = 0.0015 * u.uBend;              // the whole picture a hair larger in one colour than another
-    float cf = (u.uFringe * 0.036) * r2;      // the slider "colour at the rims", on top, in the same way
-    bool chroma = (abs(u.uBend) > 0.001) || (u.uFringe > 0.001);
+    // (14 Dec 23:01, Pulkit: "soft edges filter should also distort the image with chromatic aberration / fringing") a lens
+    // that goes soft toward the corners is one whose off-axis rays are poorly corrected, and lateral colour is one of those
+    // same off-axis faults: it grows with the distance from the middle, as the softness does. So Soft edges brings its own
+    // colour spread, the same kind as the fringing slider's (each colour drawn a little larger or smaller), at 0.6 of its
+    // full strength; both sliders add, as two faults of one lens would.
+    float cf = ((u.uFringe * 0.036) + (u.uSoft * 0.022)) * r2;      // the slider "colour at the rims", on top, in the same way
+    bool chroma = (abs(u.uBend) > 0.001) || (u.uFringe > 0.001) || (u.uSoft > 0.001);
     float ab = abs(u.uBend);
     float rad = ((u.uSoft * 0.035) * smoothstep(0.15, 1.0, sqrt(r2))) + ((ab * 0.016) * smoothstep(0.35, 1.0, sqrt(r2)));
     int n = (rad > 0.0005) ? 13 : (chroma ? 7 : 1);
