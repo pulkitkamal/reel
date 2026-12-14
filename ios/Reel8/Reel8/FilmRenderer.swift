@@ -1550,7 +1550,7 @@ final class FilmRenderer {
             let A1 = gpu.target("DIRa", w8, h8, true), T1 = gpu.target("DIRt1", w8, h8, true), T2 = gpu.target("DIRt2", w8, h8, true), A2 = gpu.target("DIRb", w8, h8, true)
             let s1 = 0.9401 * lam8 / 1.69
             blur(D8, A1, [s1 / Float(w8), 0]); blur(A1, T1, [0, s1 / Float(h8)])
-            let s2 = 2.5177 * lam8 / 2.0.squareRoot() / 1.69                 // two passes, each a share of the width
+            let s2 = 2.5177 * lam8 / Float(2).squareRoot() / 1.69                 // two passes, each a share of the width
             blur(D8, A1, [s2 / Float(w8), 0]); blur(A1, A2, [0, s2 / Float(h8)]); blur(A2, A1, [s2 / Float(w8), 0]); blur(A1, T2, [0, s2 / Float(h8)])
             let DX = gpu.target("DIRx", pw, ph, true)
             gpu.bind(0, DC.tex); gpu.bind(1, DG.tex); gpu.bind(2, T1.tex); gpu.bind(3, T2.tex)
