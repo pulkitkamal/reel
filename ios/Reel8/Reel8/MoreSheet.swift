@@ -438,21 +438,29 @@ struct MoreSheet: View {
             // Camera: the body. Edge outline and colour smear are video tape's faults, so only the tape cameras show them
             let tape = ["minidv", "vhs"].contains(UserDefaults.standard.string(forKey: "cam") ?? "")
             VStack(spacing: 0) {
-                sliders(Self.named(.wear, ["Wobble", "Flicker"])); motionPick; divider; stepPick
-                sliders(Self.named(.wear, ["Dust and hairs"]))
-                if tape { sliders(Self.named(.wear, ["Edge outline", "Colour smear"])) }
-                wearSwitches
+                group("Movement") { rows(.wear, ["Wobble", "Flicker"]); motionPick }
+                group("Shooting") { stepPick }
+                group("Wear") { rows(.wear, ["Dust and hairs"]); wearSwitches }
+                if tape { group("Tape") { rows(.wear, ["Edge outline", "Colour smear"]) } }
             }
         case .lens:
-            // Lens: the glass, the filter screwed on it (85, mist, star) and its flaws. Mist type sits under the Mist slider
+            // Lens: the glass, the filters screwed on it (85, mist, star) and its flaws. Mist type sits under the Mist slider
             VStack(spacing: 0) {
-                lensKindPick; divider; picturePick; divider; desqueezePick; divider
-                if FilmRenderer.tungsten.contains(Films.pairB[film.id] ?? film.id) { filter85Pick; divider }
-                VStack(alignment: .leading, spacing: 0) { ForEach(Self.named(.lens, ["Mist"])) { e in sliderRow(e) } }
-                mistPick
-                sliders((Self.effects[.lens] ?? []).filter { $0.name != "Mist" })
+                group("Lens") { lensKindPick; divider; picturePick; divider; desqueezePick }
+                group("Filters") {
+                    if FilmRenderer.tungsten.contains(Films.pairB[film.id] ?? film.id) { filter85Pick; divider }
+                    rows(.lens, ["Mist"]); mistPick; rows(.lens, ["Bloom", "Star filter"])
+                }
+                group("Flaws") { rows(.lens, ["Colour fringing", "Purple fringing", "Old glass", "Soft edges", "Lens smudge", "Lens bend", "Dark corners"]) }
             }
-        default: sliders(Self.effects[.look] ?? [])
+        default:
+            VStack(spacing: 0) {
+                group("Exposure") { rows(.look, ["Brightness", "Contrast"]) }
+                group("Tones") { rows(.look, ["Highlights", "Shadows", "Whites", "Blacks", "Soft highlights"]) }
+                group("White balance") { rows(.look, ["Warmth", "Tint"]) }
+                group("Colour") { rows(.look, ["Saturation", "Vibrance", "Colour punch", "Red or cyan", "Blue or yellow"]) }
+                group("Split tone") { rows(.look, ["Shadow colour", "Shadow strength", "Light colour", "Light strength"]) }
+            }
         }
     }
     private var fade: some View {
@@ -569,10 +577,11 @@ struct MoreSheet: View {
         let can = own16 || Lab.negative[film.id] != nil || (Films.pairB[film.id] != nil && !FilmRenderer.slides16.contains(Films.pairB[film.id] ?? "")), pr = look.lab.print   // (11 Dec) real-film stocks too
         return VStack(alignment: .leading, spacing: 0) {
             // Film: the film itself (grain, halation, age), how the lab develops it, then how it is printed
-            VStack(alignment: .leading, spacing: 0) { ForEach(Self.named(.lab, ["Grain", "Grain size"])) { e in sliderRow(e) } }
-            grainPick
-            VStack(alignment: .leading, spacing: 0) { ForEach(Self.named(.lab, ["Halation", "Fade", "Push / pull", "Flash"])) { e in sliderRow(e) } }
-            if can {                                        // a film with no print choice shows no Print row
+            group("Grain") { rows(.lab, ["Grain", "Grain size"]); grainPick }
+            group("Light on the film") { rows(.lab, ["Halation", "Fade"]) }
+            group("Developing") { rows(.lab, ["Push / pull", "Flash", "Bleach bypass", "Cross process"]) }
+            if can {                                        // a film with no print choice shows no Print card
+              group("Print") {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
                         named("Print")
@@ -588,13 +597,30 @@ struct MoreSheet: View {
                 if let si = FilmRenderer.splitInfo[FilmRenderer.r16Name(Films.pairB[film.id] ?? film.id)], !si.positive {
                     ForEach(Self.printEffects) { e in sliderRow(e) }
                 }
+              }
             }
-            ForEach(Self.named(.lab, ["Bleach bypass", "Cross process"])) { e in sliderRow(e) }
             // (10 Dec, Pulkit: "I want setting revamped with separate icon") the app's own switches (saving, grid, sound,
             // selfies, test tools) left the Lab for Settings, behind its own button on the camera screen (AppSettings.swift)
             // (10 Dec, Pulkit: "no need to have credits in the lab section since it's there in setting section") the credit
             // (CC BY-SA) is in Settings, under About, where it stays in sight
         }
+    }
+
+    // MARK: - sister settings in one card (14 Dec, Pulkit: "sister settings can be clubbed")
+    private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.caption).foregroundStyle(R8.text.opacity(0.45)).padding(.top, 12)
+            content()
+        }
+        .padding(.horizontal, 14).padding(.bottom, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(R8.text.opacity(0.05)))
+        .padding(.bottom, 10)
+    }
+    /// the named sliders of a tab, in the order given
+    private func rows(_ t: Tab, _ ns: [String]) -> some View {
+        let all = Self.effects[t] ?? [], list = ns.compactMap { n in all.first { $0.name == n } }
+        return VStack(alignment: .leading, spacing: 0) { ForEach(list) { e in sliderRow(e) } }
     }
 
     // MARK: - the sliders, straight on black
