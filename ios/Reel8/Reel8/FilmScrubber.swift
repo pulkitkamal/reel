@@ -258,6 +258,10 @@ struct FilmScrubber: View {
                 guard !locked else { onLocked(); return }
                 Haptics.tick()
                 index = i
+                // (14 Dec, Pulkit: "tapping more films feels like a bug": the pill stayed on the "More films" place, which then
+                // left the row, half off the screen and empty) a place that does not become the chosen one (More films, Add a
+                // LUT) sends the pill back to the one in use
+                if index != i { withAnimation(Self.snap) { f = CGFloat(index) } }
             }
             .gesture(noDrag ? nil : DragGesture(minimumDistance: 4)
                 .updating($touching) { _, on, _ in on = true }

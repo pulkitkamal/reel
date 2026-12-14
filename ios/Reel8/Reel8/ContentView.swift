@@ -1003,6 +1003,11 @@ struct ContentView: View {
     /// "More films" at the row's end; picking that lays all the rest after them, for that camera, until the app is closed.
     @State private var allFilmsFor: Set<String> = []
     private var showsAllFilms: Bool { camID == "reel" || Cameras.named(camID).films.isEmpty || allFilmsFor.contains(camID) }
+    /// how many films "More films" would add to this camera's row
+    private var moreFilmsCount: Int {
+        let own = Set(Cameras.named(camID).films.map { Films.replacedBy[$0] ?? $0 }).union([film.id])
+        return Films.all.filter { !own.contains($0.id) }.count
+    }
     private var visibleFilms: [Int] {
         // (8 Dec, Pulkit: "remove the 10 filter capping, navigating and unlocking the filters is painful") every film is on
         // every camera's row: the camera's own films first, in its order, then all the rest in the grid's order
@@ -1135,7 +1140,8 @@ struct ContentView: View {
         // name that changed the film by the light is gone. The wand in the film tray fills the row with ten films instead.
         // (7 Dec, Pulkit: LUTs) the user's own LUTs follow the films; one goes over the film in use, a film picked takes it off
         let ls = Self.lutsOn ? luts : []
-        let more = showsAllFilms ? [String]() : ["More films"]
+        // (14 Dec, Pulkit: "it just doesn't show which films have loaded") "More films" only where it really adds films
+        let more = showsAllFilms || moreFilmsCount == 0 ? [String]() : ["More films"]
         let add = [String]()          // (12 Dec, Pulkit: "remove add luts from the main screen filter section") LUTs are added in All settings; the ones added still sit on the row
         return FilmScrubber(names: vis.map { Films.all[$0].name } + ls.map { $0.name } + more + add,
                      icons: vis.map { Films.all[$0].icon } + ls.map { _ in "camera.filters" } + more.map { _ in "plus" } + add.map { _ in "square.and.arrow.down" },
@@ -1153,7 +1159,9 @@ struct ContentView: View {
                                         else if ls.indices.contains(i - vis.count) { lutNow = ls[i - vis.count].id; recipeNow = "" }
                                         else if !more.isEmpty, i == vis.count + ls.count {
                                             // "More films": the rest join the row after this camera's own; the film stays as it was
+                                            let added = moreFilmsCount
                                             withAnimation(.easeOut(duration: 0.25)) { _ = allFilmsFor.insert(camID) }
+                                            say(added == 1 ? "1 more film added to the row" : "\(added) more films added to the row")
                                         }
                                         else if !add.isEmpty, i == vis.count + ls.count + more.count {
                                             // "Add a LUT": the Files picker; the film stays as it was
@@ -3385,16 +3393,6 @@ struct ContentView: View {
         LinearGradient(stops: [.init(color: left ? .clear : .black, location: 0), .init(color: .black, location: 0.12),
                                .init(color: .black, location: 0.88), .init(color: right ? .clear : .black, location: 1)],
                        startPoint: .leading, endPoint: .trailing)
-    }
-    static func rowFade(left: Bool, right: Bool) -> LinearGradient {
-        LinearGradient(stops: [.init(color: left ? .clear : .black, location: 0), .init(color: .black, location: 0.2),
-                               .init(color: .black, location: 0.8), .init(color: right ? .clear : .black, location: 1)],
-                       startPoint: .leading, endPoint: .trailing)
-    }
-    private var filmPos: (i: Int, n: Int) {
-        let vis = visibleFilms, ls = Self.lutsOn ? luts : []
-        let i = ls.firstIndex(where: { $0.id == lutNow }).map { vis.count + $0 } ?? (vis.firstIndex(of: filmIndex) ?? 0)
-        return (i, vis.count + ls.count + (showsAllFilms ? 0 : 1) + (Self.lutsOn ? 1 : 0))     // (9 Dec) "More films" is one more place on the row
     }
     private func filmCapsuleBody(fadeEnds: Bool = false) -> some View {
         return HStack(spacing: 0) {
