@@ -1097,17 +1097,28 @@ final class FilmRenderer {
             // 0.9 in light), so a lit wall is left as it is and only what the phone clipped gets back its brightness.
             // (14 Dec, "flickers/jumps") it started at 0.9, so 5% of brightness changed the glow up to 5 times and the camera's
             // noise showed: it now starts at 0.55 (about 1.5 stops under white) and climbs gently
-            let boostEv = 5 + 3 * max(0, min(1, s.halAmt)), x0: Float = 0.55, aB = powf(28, 1 - 0.3)
-            let kB = (powf(2, boostEv) - 1) / (expf(aB * (1 - x0)) - aB * (1 - x0) - 1)
-            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([kB, aB, x0, 1]), "uPx": .v([1 / Float(gpw), 1 / Float(gph)])]); gpu.draw(L0)
+            // (14 Dec, Pulkit: "films should act the way they were built. people can add their effect on top") the boost only
+            // gives back what the phone clipped, the same 5 stops for every film (a lamp in a room); it is no longer the slider
+            // (14 Dec, Pulkit: "no bouncy or flickering halation. we fix at the root level") measured on 12 noisy frames of his lamp
+            // picture: the boost swelled the camera's noise near white 37 times (the glow moved 52% frame to frame at the top of the
+            // slider, the picture 1.4%); with no boost it moves 0.3%. So no boost, as spektrafilm's own default (boost_ev 0): the
+            // glow is made from the light the camera actually recorded, nothing guessed
+            let boostEv: Float = 0
+            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([0, 0, 1, 0]), "uPx": .v([1 / Float(gpw), 1 / Float(gph)])]); gpu.draw(L0)
             func g1(_ a: WebGPU.Target, _ b: WebGPU.Target) { blur(a, Lt, [d / Float(gpw), 0]); blur(Lt, b, [0, d / Float(gph)]) }
             g1(L0, B1); g1(B1, B2); g1(B2, B3)
             gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(1.0 / 3.0)]); gpu.draw(L1)
             gpu.bind(0, L1.tex); gpu.bind(1, B3.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(1.0 / 7.0)]); gpu.draw(HU2)
             // the glow's strength is the film's own (its anti-halation layer); the slider sets the boost above
-            sfHalNow = SIMD4<Float>(1, info.strength.x, info.strength.y, info.strength.z)
+            // (14 Dec) the slider is the anti-halation backing worn away: at 0 the film as Kodak or Fuji made it, at the top the
+            // backing gone (as CineStill washes off Vision3's rem-jet). It walks spektrafilm's three backing classes
+            // (runtime/params_builder.py: strong, weak, no), so every step is a real film's backing, not a glow laid on top
+            let ladder: [SIMD3<Float>] = [SIMD3(0.015, 0.005, 0), SIMD3(0.08, 0.02, 0), SIMD3(0.30, 0.10, 0.015)]
+            let p0: Float = info.strength.x > 0.05 ? 1 : 0, p = p0 + max(0, min(1, s.halAmt)) * (2 - p0)
+            let i0 = min(1, Int(p)), f = p - Float(i0), strength = ladder[i0] + (ladder[i0 + 1] - ladder[i0]) * f
+            sfHalNow = SIMD4<Float>(1, strength.x, strength.y, strength.z)
             #if DEBUG
-            if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, strength %.3f/%.3f", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, info.strength.x, info.strength.y)) }
+            if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, backing worn %.2f, strength %.3f/%.3f/%.3f", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, s.halAmt, strength.x, strength.y, strength.z)) }
             #endif
             if camGain > 0 && Self.realDay {                     // the film's eased exposure, as the other branches keep it
                 let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
