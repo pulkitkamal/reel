@@ -608,15 +608,18 @@ struct MoreSheet: View {
 
     // MARK: - sister settings in one card (14 Dec, Pulkit: "sister settings can be clubbed")
     private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        // (14 Dec, Pulkit: "remove boxes and separate them with greyed out lines, it should make it more breathable") no
-        // card: the group's name, its settings, then a thin grey line before the next group. Each slider row brings its own
-        // 18 of air above its name (rows are 68 tall, drawn from the bottom), so the line sits 18 under the last ruler
+        // (14 Dec, Pulkit: "the boxes were better ... in liquid glass style") the box is back, in the glass buttons' family
+        // without being glass on glass (the panel already is): a faint fill and the thin even rim chosen for the round
+        // buttons on 5 Dec. Inside, sliders sit closer (rows 58 tall) and the name, brighter, hugs them
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.caption).foregroundStyle(R8.text.opacity(0.45)).padding(.top, 18)
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(R8.text.opacity(0.6)).padding(.top, 16)
             content()
-            Rectangle().fill(R8.text.opacity(0.1)).frame(height: 0.5).padding(.top, 18)
         }
+        .padding(.horizontal, 14).padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(R8.text.opacity(0.035)))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(R8.text.opacity(0.1), lineWidth: 0.75))
+        .padding(.bottom, 14)
     }
     /// the named sliders of a tab, in the order given
     private func rows(_ t: Tab, _ ns: [String]) -> some View {
@@ -663,7 +666,7 @@ struct MoreSheet: View {
                     look[keyPath: e.key] = toLook(min(1, max(e.half ? 0 : e.lo, ((v + step) * 100).rounded() / 100)))
                 }
         }
-        .frame(height: inline ? 68 : Self.settingH, alignment: .bottom)      // (4 Dec) 8 more between sliders: it looked crowded
+        .frame(height: inline ? 58 : Self.settingH, alignment: .bottom)      // (4 Dec) 8 more between sliders: it looked crowded
     }
 
     private func label(_ e: Effect, _ v: Float) -> String {
