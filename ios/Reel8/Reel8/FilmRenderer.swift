@@ -504,6 +504,12 @@ final class FilmRenderer {
     }
     /// (14 Dec, task #44) DIR couplers across the picture (tools/sf/mk_dir.py; each film's numbers in sf_split.json)
     static let splitDir = true
+    /// (14 Dec, Pulkit: "yes", the speed pass) TEST: every 10 seconds one part is held off and the chip's load is logged with
+    /// its name ("Reel8 AB"), so each part's cost is measured on the phone itself, on the same scene. Off for normal builds.
+    static let speedAB = true
+    static let abParts = ["all on", "no grain", "no couplers", "no dust", "no gate", "no mist", "no lens", "no halation", "no scatter", "no bloom"]
+    static var abNow = "all on"
+    static var abSum: [String: (Double, Int)] = [:], abLast = ""
     /// (14 Dec, task #51) light scattering inside a split film's layers (web_scat.msl), spektrafilm's model
     static let splitScatter = true
     /// (14 Dec, test only) log every older effect's setting every 3 s (task #53)
@@ -927,6 +933,22 @@ final class FilmRenderer {
         // camera's picture through unchanged), so the LUT further down meets a clean picture. Grain, glow, fade, the frame
         // and the sliders still work.
         var s = s0
+        var abDir = true, abScat = true
+        if Self.speedAB {
+            let part = Self.abParts[Int(CACurrentMediaTime() / 10) % Self.abParts.count]; Self.abNow = part
+            switch part {
+            case "no grain": s.grainAmt = 0
+            case "no couplers": abDir = false
+            case "no dust": s.dmgAmt = 0
+            case "no gate": s.lab.border = false
+            case "no mist": s.diffAmt = 0
+            case "no lens": s.lens.kind = 0
+            case "no halation": s.halAmt = 0
+            case "no scatter": abScat = false
+            case "no bloom": s.bloomAmt = 0
+            default: break
+            }
+        }
         let lutAlone = ContentView.lutsOn && previewRecipe == nil && !(UserDefaults.standard.string(forKey: "lutNow") ?? "").isEmpty
             && FileManager.default.fileExists(atPath: LutStore.file(UserDefaults.standard.string(forKey: "lutNow") ?? "").path) && table("plain") != nil
         if lutAlone { s.stock = "P400"; s.lab.print = 0; s.lab.cross = 0 }
@@ -1146,7 +1168,7 @@ final class FilmRenderer {
         // (10 Dec, glow round lights) the same pass now carries the glow. A spot at the very top of the camera's range is
         // taken as a light brighter than white (4 times by day, 16 in a dark room), and the light is spread a little
         // further in two faint warm tails. On the chart the lights are left at white unless the self-test asks (chartGlow).
-        if splitNow.x > 0.5, Self.splitScatter, gpu.has("s16lin"), gpu.has("scat") {
+        if splitNow.x > 0.5, Self.splitScatter, abScat, gpu.has("s16lin"), gpu.has("scat") {
             // (14 Dec, Pulkit: "yes please", task #51) a split film: light scattering inside its layers, as spektrafilm models
             // it (web_scat.msl), in place of the hand-tuned softness and the guessed lamp glow below (the real halation is
             // spektrafilm's, pass 3b). The tail's decay length is fixed on the film (9.4 micrometres, the three colours' mean
@@ -1685,7 +1707,7 @@ final class FilmRenderer {
         // (Gaussian 20 um; 6% of an exponential 200 um tail, two Gaussians, worked at an eighth of the size), less the spot's
         // own (web_dirx.msl). The film step takes it off the negative (web_film.msl, uLab15). Sizes are fixed on the film.
         var dirOn: Float = 0, dirK: Float = 0
-        if Self.splitDir, splitNow.x > 0.5, let dd = Self.splitInfo[splitName], let d0T = table("s16d_\(splitName)"),
+        if Self.splitDir, abDir, splitNow.x > 0.5, let dd = Self.splitInfo[splitName], let d0T = table("s16d_\(splitName)"),
            let slT = table("s16k_\(splitName)"), gpu.has("dirc"), gpu.has("dirx") {
             func fv(_ k: String) -> [Float] { if case .f(let x)? = U[k] { return [x] }; if case .v(let a)? = U[k] { return a }; return [] }
             let ev = fv("uEv").first ?? 0, flk = fv("uFlicker").first ?? 1, fls = fv("uFlash").first ?? 1, wb = fv("uWb"), l5 = fv("uLab5"), l12 = fv("uLab12")
@@ -2043,6 +2065,14 @@ final class FilmRenderer {
                     let cpuNow = Double(ru.ru_utime.tv_sec + ru.ru_stime.tv_sec) + Double(ru.ru_utime.tv_usec + ru.ru_stime.tv_usec) / 1e6
                     let cpuPct = FilmRenderer.cpuWas > 0 ? (cpuNow - FilmRenderer.cpuWas) / el * 100 : 0; FilmRenderer.cpuWas = cpuNow
                     print(String(format: "Reel8 cores: the app used %.0f%% of one core (all its threads together)", cpuPct))
+                    if FilmRenderer.speedAB {
+                        // a part's first reading after the switch is mixed with the one before: only later ones count
+                        let pn = FilmRenderer.abNow
+                        if pn == FilmRenderer.abLast { let v = FilmRenderer.abSum[pn] ?? (0, 0); FilmRenderer.abSum[pn] = (v.0 + busy, v.1 + 1) }
+                        FilmRenderer.abLast = pn
+                        let line = FilmRenderer.abParts.compactMap { k in FilmRenderer.abSum[k].map { String(format: "%@ %.0f%%", k, $0.0 / Double(max($0.1, 1))) } }.joined(separator: " | ")
+                        print("Reel8 AB SUMMARY " + line)
+                    }
                     print(String(format: "Reel8 speed: camera %.0f/s, film %.1f/s | chip busy %.0f%% | per film frame: extra camera pictures %.1f ms (%ld), develop %.1f ms, film pass + screen %.1f ms | %ldx%ld | video thread %.1f ms per camera picture | heat %@",
                                  Double(self.perfCam) / el, Double(self.perfN) / el, busy, self.perfIn / Double(max(1, self.perfN)), self.perfInN, self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h, self.perfCpu / Double(max(1, self.perfCam)), ["normal", "warm", "hot (slowed)", "very hot (slowed a lot)"][ProcessInfo.processInfo.thermalState.rawValue] as NSString)) }
                     if self.perfT > 0 { let el2 = t0 - self.perfT, n2 = Double(max(1, self.perfN))      // (10 Dec) kept for the self-test to read
