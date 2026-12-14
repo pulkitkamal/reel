@@ -2523,7 +2523,13 @@ struct ContentView: View {
                 let near = Int(zoomPlace(z).rounded())
                 if near != zoomTickAt { zoomTickAt = near; Haptics.tick() }
             }
-            .onEnded { _ in zoomDrag = nil })
+            .onEnded { _ in
+                zoomDrag = nil
+                // (14 Dec 22:22, Pulkit: "system wide magnetic system", agreed: keep free zoom, snap near a stop) let go close
+                // to a stop (within a fifth of the way to the next) and it pulls onto that stop
+                let p = zoomPlace(zoom), r = p.rounded()
+                if abs(p - r) < 0.2, stops.indices.contains(Int(r)) { zoomGoal = stops[Int(r)] }
+            })
     }
 
     private var zoomPills: some View {

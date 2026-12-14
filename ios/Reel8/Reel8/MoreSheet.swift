@@ -1452,14 +1452,16 @@ struct GlassChoices: View {
     let selected: Int
     var height: CGFloat = R8.round   // (14 Dec 22:17, Pulkit: "the switches have to be as per our guidelines") every key 44 (his 30 Nov rule), as the presets pill, Undo/Redo and the tick
     var pick: (Int) -> Void
+    @Namespace private var lensNS                 // (14 Dec 22:24) one lens that glides between the choices
+    @State private var hover: Int? = nil          // where a sliding finger has the lens now
     // (10 Dec, Pulkit: "don't like the treatment of print sliders - weak points wherever this slider has come... can we
     // harmonise them?") every row of choices in the app is this one control now, made as the Presets pill: the app's glass
     // capsule, and the glass lens with orange words on the one chosen. It was Apple's grey segmented control.
     // ("don't you think it looks cramped?") up to four choices share the width; more than four keep their own width with
     // air round each word, and the row slides sideways, the chosen one brought into view.
     private func cell(_ i: Int, wide: Bool) -> some View {
-        let on = selected == i
-        return Button { pick(i); Haptics.tick() } label: {
+        let on = (hover ?? selected) == i
+        return Button { withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { pick(i) }; Haptics.tick() } label: {
             Group {
                 if let icons, i < icons.count { Image(systemName: icons[i]).accessibilityLabel(items[i]) } else { Text(items[i]) }
             }
@@ -1467,19 +1469,20 @@ struct GlassChoices: View {
             .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
             .lineLimit(1).fixedSize()
             .padding(.horizontal, 16)
-            .frame(maxWidth: wide ? .infinity : nil).frame(height: height - 8)   // the lit lens 36 tall in a 44 pill, exactly as A/B/C
-            .background { if on { LensOnly() } }
+            .frame(maxWidth: .infinity).frame(height: height - 8)   // the lit lens 36 tall in a 44 pill, exactly as A/B/C
+            .background { if on { LensOnly().matchedGeometryEffect(id: "lens", in: lensNS) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
     var body: some View {
-        // (14 Dec 22:19, Pulkit: "they aren't magnetic") every row of choices is now the app's magnetic strip, whatever its
-        // length: the names slide under one glass lens and settle on the nearest, with a tick as each passes (the 6 Dec rule
-        // that made the photo / video switch magnetic). The tap-only row of up to four is gone.
+        // (14 Dec 22:19, Pulkit: "they aren't magnetic") every row of choices snaps, as the 6 Dec rule made the photo / video switch do.
+        // (14 Dec 22:24, Pulkit's screenshot "toggles aren't right": the strip left two or three names crowded at the left)
+        // up to four choices share the width equally again, now magnetic: one lens slides under the finger, snaps to each
+        // choice with a tick, and the one under the finger on letting go is picked. Five or more stay the sliding strip.
         Group {
-            if items.count > 0 {
+            if items.count > 4 {
                 // (10 Dec, Pulkit, of a plain sliding row: "not our standard... not how we have made our sliders... not as per
                 // our liquid glass guidelines") a long row is the app's own strip, the one the films, cameras and looks use:
                 // the names slide under one glass lens and settle on the nearest, with a tick as each passes
@@ -1487,8 +1490,22 @@ struct GlassChoices: View {
                              iconsOnly: icons != nil, label: "Choice")
                     .padding(.horizontal, 4)
             } else {
-                HStack(spacing: 2) { ForEach(items.indices, id: \.self) { i in cell(i, wide: true) } }
-                    .padding(.horizontal, 4)
+                GeometryReader { g in
+                    let w = (g.size.width - 8) / CGFloat(max(items.count, 1))
+                    HStack(spacing: 0) { ForEach(items.indices, id: \.self) { i in cell(i, wide: true).frame(width: w) } }
+                        .padding(.horizontal, 4)
+                        .frame(height: g.size.height)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 4)
+                            .onChanged { v in
+                                let i = min(max(Int((v.location.x - 4) / max(w, 1)), 0), items.count - 1)
+                                if hover != i { withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { hover = i }; Haptics.tick() }
+                            }
+                            .onEnded { _ in
+                                if let i = hover, i != selected { withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { pick(i) } }
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { hover = nil }
+                            })
+                }
             }
         }
         .frame(height: R8.round)
@@ -1798,6 +1815,8 @@ struct PresetPill: View {
     var say: (String) -> Void = { _ in }
     @State private var presets: [Look?] = PresetStore.letters.map { _ in nil }
     @State private var presetOn = 0
+    @Namespace private var lensNS               // the one lens glides from letter to letter
+    @State private var hover: Int? = nil        // (14 Dec 22:22) where a sliding finger has the lens now
     private var changeDot: some View { Circle().fill(R8.accent).frame(width: 6, height: 6) }
 
     var body: some View {
@@ -1853,15 +1872,16 @@ struct PresetPill: View {
     private var presetPill: some View {
         let fresh = freshLook?()
         return HStack(spacing: 2) {
+            HStack(spacing: 2) {
             ForEach(presets.indices, id: \.self) { i in
-                let on = presetOn == i, letter = PresetStore.letters[i]
-                Button { usePreset(i) } label: {
+                let on = (hover ?? presetOn) == i, letter = PresetStore.letters[i]
+                Button { withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { usePreset(i) } } label: {
                     Text(letter).font(.subheadline.weight(.semibold))
                         .foregroundStyle(on ? R8.accent : R8.text.opacity(0.7))
                         .frame(width: 36, height: 36)
                         // (10 Dec, Pulkit: "Liquid glass please, i don't want to repeat this again") the app's own glass lens
                         // marks the lit letter, as on the films, the zoom and the ways to shoot; it was a flat fill
-                        .background { if on { LensOnly() } }
+                        .background { if on { LensOnly().matchedGeometryEffect(id: "lens", in: lensNS) } }
                         .overlay(alignment: .topTrailing) { if presetHasChanges(i, fresh: fresh) { changeDot.offset(x: -3, y: 2) } }
                         .contentShape(Rectangle())
                 }
@@ -1869,6 +1889,18 @@ struct PresetPill: View {
                 .accessibilityLabel("Preset \(letter)")
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
+            }
+            // (14 Dec 22:22, Pulkit: "system wide magnetic system") slide along the letters: the lens follows the finger,
+            // snaps to each letter with a tick, and the one under the finger on letting go is picked
+            .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .local)
+                .onChanged { v in
+                    let i = min(max(Int(v.location.x / 38), 0), presets.count - 1)
+                    if hover != i { withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { hover = i }; Haptics.tick() }
+                }
+                .onEnded { _ in
+                    if let i = hover, i != presetOn { withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { usePreset(i) } }
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { hover = nil }
+                })
             if presetTweaked {
                 Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 22).padding(.horizontal, 2)
                 presetReset
