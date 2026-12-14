@@ -21,7 +21,7 @@ from mk_r16 import grid, N
 DMAX = 4.0          # set per film below: the negative's top density plus room for grain, in tenths
 
 
-def params(film, prt, space='sRGB', fmt=10.26, scan=False):   # as tools/sf/push/mkall.py (the shipped tables)
+def params(film, prt, space='sRGB', fmt=10.26, scan=False, glare=False):   # as tools/sf/push/mkall.py (the shipped tables)
     p = init_params(film_profile=film, print_profile=prt)
     p.camera.auto_exposure = False
     p.camera.exposure_compensation_ev = 0.0
@@ -32,7 +32,10 @@ def params(film, prt, space='sRGB', fmt=10.26, scan=False):   # as tools/sf/push
     fr = p.film_render
     fr.grain.active = False; fr.halation.active = False; fr.glare.active = False
     fr.dir_couplers.diffusion_size_um = 0.0; fr.dir_couplers.diffusion_tail_weight = 0.0
-    p.print_render.glare = dc.replace(p.print_render.glare, active=False)
+    # (14 Dec, task #52) print glare: light reflected off the print's surface lifts its deepest blacks (spektrafilm
+    # model/glare.py, its own amount, 0.03% of the viewing light). Its random part (0.7 of that, from spot to spot) is under
+    # one level of 255, far under the grain, so the table holds the steady part only.
+    p.print_render.glare = dc.replace(p.print_render.glare, active=glare, roughness=0.0, blur=0.0)
     p.scanner.unsharp_mask = (0.0, 0.0); p.scanner.lens_blur = 0.0
     p.camera.lens_blur_um = 0.0; p.enlarger.lens_blur = 0.0
     p.camera.film_format_mm = fmt
@@ -50,19 +53,22 @@ def density_grid(dmax):
     return img
 
 
-def make(film, prt, scan=False):
-    pipe = SimulationPipeline(params(film, prt, scan=scan))
+def make(film, prt, scan=False, glare=True):
+    pipe = SimulationPipeline(params(film, prt, scan=scan, glare=glare and not scan))
     cmy = np.asarray(pipe.process(grid(), collect=Tap.CMY_FILM))[..., :3]
     global DMAX
     DMAX = float(np.ceil((np.nanmax(cmy) + 0.3) * 10) / 10)
     out = np.asarray(pipe.process(density_grid(DMAX), inject=Tap.CMY_FILM))[..., :3]
     full = np.asarray(pipe.process(grid()))[..., :3]                      # the old one-step table, same settings
-    return pipe, cmy, out, full
+    # the levels are set from the print without glare, so the glare shows as the lift it is on a real print
+    full0 = np.asarray(SimulationPipeline(params(film, prt, scan=scan)).process(grid()))[..., :3]
+    return pipe, cmy, out, full, full0
 
 
-def levels(full, out, bo, wo):
+def levels(full, out, bo, wo, ref=None):
     """the shipped tables' black and white (tools/sf/push/mkall.py lv): the grey axis's ends set to bo and wo of 255"""
-    gd = np.array([full[i, i * N + i] for i in range(N)]) * 255; b_in = gd[0].mean(); w_in = gd[N - 1].mean()
+    ref = full if ref is None else ref
+    gd = np.array([ref[i, i * N + i] for i in range(N)]) * 255; b_in = gd[0].mean(); w_in = gd[N - 1].mean()
     f = lambda t: np.clip(bo + (t * 255 - b_in) * (wo - bo) / (w_in - b_in) + 0.5, 0, 255).astype(np.uint8)
     return f(full), f(out)
 
@@ -70,13 +76,13 @@ def levels(full, out, bo, wo):
 if __name__ == '__main__':
     film, prt, pre = sys.argv[1], sys.argv[2], sys.argv[3]
     bo, wo = (float(sys.argv[4]), float(sys.argv[5])) if len(sys.argv) > 5 else (4, 242)
-    pipe, cmy, out, full = make(film, prt)
+    pipe, cmy, out, full, full0 = make(film, prt)
     print('negative density range per colour', np.nanmin(cmy, axis=(0, 1)).round(3), np.nanmax(cmy, axis=(0, 1)).round(3))
     assert np.nanmax(cmy) < DMAX and np.nanmin(cmy) > -0.05, 'density outside the table range'
     f16 = np.clip(np.round(np.clip(cmy, 0, DMAX) / DMAX * 65535), 0, 65535).astype(np.uint16)
     import cv2
     cv2.imwrite(pre + '_film.png', f16[..., ::-1].copy())          # 16-bit RGB PNG (cv2 writes BGR)
-    full8, out8 = levels(full, out, bo, wo)
+    full8, out8 = levels(full, out, bo, wo, ref=full0)
     Image.fromarray(out8).save(pre + '_print.png')
     Image.fromarray(full8).save(pre + '_full.png')
     json.dump({'film': film, 'print': prt, 'dmax': DMAX, 'n': N, 'levels': [bo, wo]}, open(pre + '.json', 'w'))
