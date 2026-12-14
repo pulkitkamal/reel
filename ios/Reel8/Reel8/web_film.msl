@@ -1096,7 +1096,10 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     // picture it is turned on its side. It sits a hair differently each frame (uLab3.zw).
     if (v_179.uLab2.z > 0.5)
     {
-        float2 Pg = P + v_179.uLab3.zw * m;
+        // (14 Dec, Pulkit: "the black border ... should it move?") the black border is the camera's gate printed on the film
+        // with the picture, so when the film floats in the camera both move as one: it now follows the picture's own wobble
+        // (uWeave) exactly, instead of a separate shake of its own
+        float2 Pg = P + v_179.uWeave * m;
         bool wide = W > H;
         float2 gq = wide ? float2(Pg.y, Pg.x) : Pg;
         float2 gdim = wide ? float2(H, W) : float2(W, H);
