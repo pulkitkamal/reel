@@ -273,7 +273,7 @@ struct ContentView: View {
     }
     /// the whole room's shape is what a Free clip takes
     private func freeFrom(_ sz: CGSize) {
-        guard sz.width > 10 else { return }
+        guard sz.width > 10, sz.height > 10 else { return }   // (14 Dec 22:38 freeze) a squeezed room gave a Free shape of zero height
         let fr: CGFloat = sz.height / sz.width
         guard abs(fr - FilmRenderer.freeRatio) > 0.01 else { return }
         FilmRenderer.freeRatio = fr
@@ -288,7 +288,7 @@ struct ContentView: View {
             // Pulkit's Figma (3 Dec): 8 around and between; top 54, the picture, then the footer (strip 44, row 44, shutter row 76, 8 apart)
             // Spacing (Pulkit, 3 Dec 14:06): 12 at the sides, 0 top and bottom, 12 picture to controls, 16 to the shutter row, 12 inside the picture
             VStack(spacing: 12) {
-                VStack(spacing: 10) { numbersRow; viewfinder }   // (12 Dec 09:20, Pulkit: "some breathing room") was 4
+                VStack(spacing: 10) { numbersRow; viewfinder.frame(height: snugPicture ? snugSizes.pic : nil) }   // (12 Dec 09:20, Pulkit: "some breathing room") was 4
                 // (10 Dec, Pulkit's second layout) the live numbers in one row under the picture, off the picture itself
                 // (10 Dec, Pulkit: "the text on screen and both the camera and filter rows can be closer... bring the camera and
                 // filter rows closer to the shutter") the numbers, the cameras, the films and the shutter sit closer together;
@@ -300,6 +300,10 @@ struct ContentView: View {
                         // settings take the place of the buttons; the picture moves up and stays whole (3 Dec, Pulkit's idea)
                         moreSheet
                             .fixedSize(horizontal: false, vertical: true)    // settings take what they need; the picture takes the rest
+                            // (14 Dec 22:48, Pulkit: "remove the top and down black space") on a fixed shape every height is worked out
+                            // here, none left to the layout: the picture its shape's height, the card the rest, reaching into the
+                            // home-bar strip at the foot of the screen
+                            .padding(.bottom, snugPicture ? -MoreSheet.homeBar : 0)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     } else {
                         Group {
@@ -624,6 +628,16 @@ struct ContentView: View {
     }
 
     // MARK: - the picture
+    /// (14 Dec 22:48) settings open on a fixed shape: the picture is sized to its shape, right under the top row, and the card
+    /// takes exactly the rest of the screen. Every number is worked out here, so nothing is ever squeezed to nothing.
+    private var snugPicture: Bool { showMore && !developing && shape != "Free" }
+    private var snugSizes: (pic: CGFloat, card: CGFloat) {
+        let scr = UIScreen.main.bounds
+        let top = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.safeAreaInsets.top ?? 59
+        let room = scr.height - top - 22 - 10 - 12                    // the top row, its gap, the gap above the card
+        let pic = max(200, min(((scr.width - 24) * ratio(shape)).rounded(.down), room - MoreSheet.inlineMinH))
+        return (pic, room - pic)
+    }
     private var viewfinder: some View {
         GeometryReader { g in
             // (12 Dec 13:55, Pulkit: "view finder aspect ratio should change while shooting + free form shooting what we have
@@ -2848,7 +2862,7 @@ struct ContentView: View {
     private var moreSheet: some View {
         let fpsBinding = Binding<Int>(get: { fps }, set: { n in guard !recording else { return }; fps = n; cam.setFPS(n) })
         let done: () -> Void = { withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) { showMore = false } }
-        return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding,
+        return MoreSheet(developing: developing, look: $look, cam: cam, film: film, fps: fpsBinding, fillH: snugPicture ? snugSizes.card : nil,
                          shape: $shape, recording: recording, inline: true, onDone: done, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() }, onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
                          recipeTitle: "\(camera.name) + \(lutInUse?.name ?? (film.name.prefix(1).uppercased() + film.name.dropFirst()))", canUndo: !lookUndo.isEmpty, onUndo: { undoSetting() }, canRedo: !lookRedo.isEmpty, onRedo: { redoSetting() },
                          presetKey: lookRecipeNow == nil ? "\(camID).\(film.id)" : "", say: { say($0) },

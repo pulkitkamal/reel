@@ -12,6 +12,7 @@ struct MoreSheet: View {
     @ObservedObject var cam: CameraModel
     let film: Film
     @Binding var fps: Int
+    var fillH: CGFloat? = nil         // (14 Dec 22:48) the card's whole height, reaching the screen's foot (nil: as before)
     @Binding var shape: String
     var recording: Bool
     /// (3 Dec, Pulkit's idea C) shown in place of the buttons under the picture, not as a sheet
@@ -255,6 +256,14 @@ struct MoreSheet: View {
         .presentationDetents([.height(Self.height(tab))])
     }
 
+    /// (14 Dec 22:48) reaching the screen's foot, the card's bottom corners follow the phone's own (about 55, less the 12 at the sides)
+    static var homeBar: CGFloat { (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.safeAreaInsets.bottom ?? 0 }
+    private var cardShape: UnevenRoundedRectangle {
+        let b: CGFloat = fillH != nil && Self.homeBar > 0 ? 43 : 30
+        return UnevenRoundedRectangle(cornerRadii: .init(topLeading: 30, bottomLeading: b, bottomTrailing: b, topTrailing: 30), style: .continuous)
+    }
+    /// the least height of the card: four settings and a peek, the line, the tabs, and the home-bar strip
+    static var inlineMinH: CGFloat { 10 + (inlineBodyH + 14 - 11) + 1 + barH + 4 + homeBar }
     private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             // (10 Dec, Pulkit, of the row standing between the cards: "i don't like this. revert to it being inside")
@@ -283,7 +292,7 @@ struct MoreSheet: View {
                     // (5 Dec, Pulkit: "the entire sliders can be merged with the bottom pane, making it one section") the
                     // settings and their tabs are one glass card now: the settings scroll inside it, above a thin line
                     // and the row of tabs. Before, the settings lay loose on black and the tabs floated in a bar of their own.
-                    .frame(height: bodyH - Self.barH - 1 - 10)
+                    .frame(height: fillH.map { $0 - 10 - 1 - Self.barH - 4 - Self.homeBar } ?? (bodyH - Self.barH - 1 - 10))
                     .scrollBounceBehavior(.basedOnSize)
                     // (4 Dec, Pulkit: "scroll comes over the nos.") no scroll bar: it sat on top of the values. The fade at the
                     // foot and the row peeking through it say there is more below
@@ -295,12 +304,12 @@ struct MoreSheet: View {
         }
         // (4 Dec, Pulkit: "align the labels with the main text") 19 at the sides: every label now starts under the film's
         // name on the picture, and every value ends under its tick button
-        .padding(.horizontal, inline ? 19 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 4 : 0)
+        .padding(.horizontal, inline ? 19 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 4 + (fillH == nil ? 0 : Self.homeBar) : 0)
         .foregroundStyle(R8.text)
         .background {
-            if inline { Color.clear.containerGlass(RoundedRectangle(cornerRadius: 30, style: .continuous)) } else { Color.black }
+            if inline { Color.clear.containerGlass(cardShape) } else { Color.black }
         }
-        .clipShape(RoundedRectangle(cornerRadius: inline ? 30 : 0, style: .continuous))   // (8 Dec) nothing pokes past the card's rounded edge
+        .clipShape(inline ? cardShape : UnevenRoundedRectangle(cornerRadii: .init(), style: .continuous))   // (8 Dec) nothing pokes past the card's rounded edge
         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: tab)
     }
 
