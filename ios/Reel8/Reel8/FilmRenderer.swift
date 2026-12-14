@@ -507,7 +507,7 @@ final class FilmRenderer {
     /// (14 Dec, Pulkit: "yes", the speed pass) TEST: every 10 seconds one part is held off and the chip's load is logged with
     /// its name ("Reel8 AB"), so each part's cost is measured on the phone itself, on the same scene. Off for normal builds.
     static let speedAB = true
-    static let abParts = ["all on", "no grain", "no couplers", "no dust", "no gate", "no mist", "no lens", "no halation", "no scatter", "no bloom"]
+    static let abParts = ["all on", "film step empty", "film step to print", "film step to gate", "no lens", "no mist", "no halation", "no scatter"]
     static var abNow = "all on"
     static var abSum: [String: (Double, Int)] = [:], abLast = ""
     /// (14 Dec, task #51) light scattering inside a split film's layers (web_scat.msl), spektrafilm's model
@@ -933,7 +933,7 @@ final class FilmRenderer {
         // camera's picture through unchanged), so the LUT further down meets a clean picture. Grain, glow, fade, the frame
         // and the sliders still work.
         var s = s0
-        var abDir = true, abScat = true
+        var abDir = true, abScat = true; var abFilm: Float = 0
         if Self.speedAB {
             let part = Self.abParts[Int(CACurrentMediaTime() / 10) % Self.abParts.count]; Self.abNow = part
             switch part {
@@ -946,6 +946,9 @@ final class FilmRenderer {
             case "no halation": s.halAmt = 0
             case "no scatter": abScat = false
             case "no bloom": s.bloomAmt = 0
+            case "film step empty": abFilm = 1
+            case "film step to print": abFilm = 2
+            case "film step to gate": abFilm = 3
             default: break
             }
         }
@@ -1536,7 +1539,7 @@ final class FilmRenderer {
         U["uLkWb"] = .v(lt != nil ? f : st.wb)
         U["uFlash"] = .f(FLR.mul)
         U["uLut"] = .tex(5)
-        U["uFilmT"] = .tex(11); U["uGrainV"] = .tex(12); U["uLab14"] = .v([splitNow.x, splitNow.y, splitNow.z, splitNow.w]); U["uLab16"] = .v(printShift)   // (14 Dec) split film
+        U["uFilmT"] = .tex(11); U["uGrainV"] = .tex(12); U["uLab14"] = .v([splitNow.x, splitNow.y, splitNow.z, splitNow.w]); U["uLab16"] = .v([printShift[0], printShift[1], printShift[2], abFilm])   // (14 Dec) split film
         U["uLutOn"] = .f(lt != nil ? 1 : 0)
         U["uGrainTex"] = .tex(6)
         U["uGm"] = .f(2)
