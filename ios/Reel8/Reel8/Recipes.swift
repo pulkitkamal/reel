@@ -151,7 +151,7 @@ struct RecipesSheet: View {
 
     private var nowVals: [String: Int] { RecipeCode.values(look) }
     private var active: Recipe? { recipes.first { $0.id.uuidString == nowID } }
-    @AppStorage("cam") private var camID = "reel"
+    @AppStorage("cam") private var camID = "16mm"
     private func changed(_ r: Recipe) -> Bool { r.film != film.id || r.vals != nowVals || (r.cam != nil && r.cam != camID) }
 
     var body: some View {

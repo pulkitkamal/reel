@@ -43,7 +43,7 @@ struct ContentView: View {
     @State private var waysTimer: DispatchWorkItem?
     @AppStorage("fpsNow") private var fps = 18          // (5 Dec) kept between launches: each camera sets its own
     // (5 Dec) cameras: the one in use, the viewfinder's slide while swiping to the next, the shelf
-    @AppStorage("cam") private var camID = "reel"
+    @AppStorage("cam") private var camID = "16mm"
     @AppStorage("sharpPicture") private var sharpPicture = false
     // (5 Dec, Pulkit: "the transition between two styles is laggy") the slide's distance lives in its own small object.
     // Kept here as plain state, every dot of a drag made the whole screen work itself out again; now only the three
@@ -479,6 +479,8 @@ struct ContentView: View {
             let mine = MoreSheet.favList(favs).filter { id in Films.all.contains { $0.id == id } }
             if mine.isEmpty { favs = MoreSheet.starter.joined(separator: ",") }
             else if mine.count > MoreSheet.stackMax || mine.count != MoreSheet.favList(favs).count { favs = mine.prefix(MoreSheet.stackMax).joined(separator: ",") }
+            // (14 Dec, Pulkit: 35mm hidden) whoever was on it moves to 16mm; 35mm's own settings are put away, not lost
+            if Cameras.hiddenIDs.contains(camID) { setCamera(Cameras.named("16mm")) }
             // (5 Dec) the camera in use, if it was set up with older starting numbers, takes the new ones (films stay)
             if camera.vals != nil && !CameraStore.isCurrent(camID) {
                 let k = CameraStore.fresh(camera, base: look, films: favs, film: film.id)
@@ -1468,6 +1470,8 @@ struct ContentView: View {
     /// reports. Each prints PASS or FAIL with its numbers; everything is put back as it was.
     private func runButtonCheck() {
         guard !recording, !developing, !testing, cam.renderer != nil else { return }
+        // (14 Dec, Pulkit: "repair 8mm ... check everything") the camera this build's button check runs on
+        if camID != ChartMeter.buttonCam { setCamera(Cameras.named(ChartMeter.buttonCam)) }
         selfTestRan = true; testing = true
         let wasLook = look, wasFilm = filmIndex, wasFps = fps, wasWB = whiteBalance, wasSteady = steady, wasHDR = hdrPicture, wasZoom = zoom
         Task { @MainActor in
@@ -1491,7 +1495,10 @@ struct ContentView: View {
             func rep(_ name: String, _ ok: Bool, _ detail: String) { let l = "BTN \(ok ? "PASS" : "FAIL") \(name): \(detail)"; out.append(l); print(l) }
             func f(_ v: Double) -> String { String(format: "%.1f", v) }
             await wait(2)
-            guard let base = await stats() else { testing = false; print("BTN could not read the picture"); return }
+            // (14 Dec) after the switch to the check's camera the first pictures can take a moment: tried for up to 10 seconds
+            var first: St? = nil
+            for _ in 0..<10 { first = await stats(); if first != nil { break }; await wait(1) }
+            guard let base = first else { testing = false; print("BTN could not read the picture (app open and phone unlocked?)"); return }
             // the sliders
             look.ev = 1; await wait(1.8)
             if let s = await stats() { rep("Brightness slider", s.l > base.l * 1.08, "middle \(f(base.l)) -> \(f(s.l))") }

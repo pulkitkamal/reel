@@ -370,13 +370,23 @@ final class FilmRenderer {
 
     private func wvR() -> Float { WV.seed = WV.seed &* 1664525 &+ 1013904223; return Float(Double(WV.seed) / 4294967296) }
     private func wvG() -> Float { (wvR() + wvR() + wvR() - 1.5) * 2 }
+    /// (14 Dec, Pulkit: "do it") Super 8's float in its gate, measured on a real Kodachrome 40 overscan (1,800 frames, the frame
+    /// lines against the sprocket hole, so hand shake does not count): up and down 0.18% of the picture's height typically,
+    /// 0.05% from frame to frame once the scan's own measuring noise (0.06%) is taken out; mostly a slow drift. Our 8mm on a
+    /// tripod measured 0.04% and 0.03%: five times too steady, and jittery rather than drifting. The slow drift is now 6 times
+    /// and the quick part 2 times what they were (fitted in a simulation of this step). Sideways keeps its share until a
+    /// sharper scan measures it. Other cameras are as they were.
+    private static func gateFloat() -> (slow: Float, quick: Float) {
+        UserDefaults.standard.string(forKey: "cam") == "super8" ? (6, 2) : (1, 1)
+    }
     private func weaveStep() {
+        let gf = Self.gateFloat()
         for i in 0..<2 { let up: Float = i == 1 ? 1.5 : 1
-            WV.s[i] = WV.s[i] * 0.985 + wvG() * 0.000086 * up
-            WV.m[i] = WV.m[i] * 0.8 + wvG() * 0.00021 * up }
-        if wvR() < 0.012 { WV.k += wvG() * 0.0012 }
+            WV.s[i] = WV.s[i] * 0.985 + wvG() * 0.000086 * up * gf.slow
+            WV.m[i] = WV.m[i] * 0.8 + wvG() * 0.00021 * up * gf.quick }
+        if wvR() < 0.012 { WV.k += wvG() * 0.0012 * gf.quick }
         WV.k *= 0.6
-        WV.x = WV.s[0] + WV.m[0] + wvG() * 0.00022; WV.y = WV.s[1] + WV.m[1] + wvG() * 0.0003 + WV.k
+        WV.x = WV.s[0] + WV.m[0] + wvG() * 0.00022 * gf.quick; WV.y = WV.s[1] + WV.m[1] + wvG() * 0.0003 * gf.quick + WV.k
     }
     private func startFilmFlare(_ k: Float) {
         FLR.n = 0; FLR.len = Int((6 + (6 + 12 * R()) * k).rounded())

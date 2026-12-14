@@ -36,7 +36,7 @@ enum Cameras {
         // (10 Dec, Pulkit: "activate 16mm, but get the grains right") back, between 8mm and 35mm. Its grain is no longer the
         // separate scan picture (the last thing changed before the banding showed): it is the same grain as the other two
         // film cameras, made inside the film, sized for a 16mm frame (FilmRenderer, camGs).
-        ReelCamera(id: "16mm", name: "16mm", about: "Between the two: sharper and steadier than 8mm.", icon: "movieclapper",
+        ReelCamera(id: "16mm", name: "16mm", about: "Sharper and steadier than 8mm.", icon: "movieclapper",
                // (8 Dec, Pulkit's 16mm clip measured: grain a third of real 16mm's once the video was squeezed, corners down to a
                // sixth of the middle's brightness where a 16mm lens loses about half a stop) more grain, much lighter corners
                // (8 Dec, "make it 9.5") the film gate's soft rounded edge, as Super 8 has it
@@ -100,7 +100,11 @@ enum Cameras {
                sharp: false, fps: 24, films: ["200T", "CORTADO"]),
     ]
     /// the ones you can shoot with, in the order a swipe goes through them
-    static let usable: [ReelCamera] = all.filter { !$0.soon }
+    /// (14 Dec, Pulkit: "remove 35 ... hiding is easier") off the shelf and out of the swipe; its code and its saved settings stay,
+    /// so taking "reel" out of this set brings 35mm back as it was
+    static let hiddenIDs: Set<String> = ["reel"]
+    static let shelf: [ReelCamera] = all.filter { !hiddenIDs.contains($0.id) }
+    static let usable: [ReelCamera] = all.filter { !$0.soon && !hiddenIDs.contains($0.id) }
     static func named(_ id: String) -> ReelCamera { usable.first { $0.id == id } ?? usable[0] }
     static func next(after id: String, by d: Int) -> ReelCamera {
         let i = usable.firstIndex { $0.id == id } ?? 0
@@ -209,7 +213,7 @@ extension Cameras {
 /// The round "pick for me" button: fills this camera's row with its ten suggested films.
 struct PickForMe: View {
     @AppStorage("favs") private var favs = ""
-    @AppStorage("cam") private var camID = "reel"
+    @AppStorage("cam") private var camID = "16mm"
     var done: (String) -> Void = { _ in }
     @State private var working = false
     @State private var sparks = 0
@@ -293,7 +297,7 @@ struct CameraShelf: View {
                 .accessibilityLabel("Done")
             }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(Cameras.all) { c in card(c) }
+                ForEach(Cameras.shelf) { c in card(c) }
             }
         }
         .padding(.horizontal, R8.side + 4).padding(.top, 30).padding(.bottom, 24)

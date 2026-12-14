@@ -1059,7 +1059,7 @@ struct FilmPicker: View {
     @State private var tab = 0
     @Namespace private var segNS
     @State private var swatches: [String: [Color]] = [:]
-    @AppStorage("cam") private var camID = "reel"
+    @AppStorage("cam") private var camID = "16mm"
     private static let dim = R8.text.opacity(0.55)
     static let nightPack = ["NOCTAR", "NEON", "500T", "P800"]
 
