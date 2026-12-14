@@ -1087,15 +1087,19 @@ final class FilmRenderer {
             let d = info.sigma / umPerPx / 1.69                 // the blur pass's 9 taps give a spread of 1.69 steps
             let L0 = gpu.target("HL0", gpw, gph, true), L1 = gpu.target("HL1", gpw, gph, true), Lt = gpu.target("HLt", gpw, gph, true)
             let B1 = gpu.target("HB1", gpw, gph, true), B2 = gpu.target("HB2", gpw, gph, true), B3 = gpu.target("HB3", gpw, gph, true)
-            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0)]); gpu.draw(L0)
+            // (14 Dec, Pulkit: "couldn't see any halation"; "sure" to the boost) spektrafilm's highlight boost on the light that
+            // makes the glow: white is read as having been boost stops brighter (the phone clipped it). The slider sets how
+            // many: 0 is 5 stops (a lamp in a room), the top 8. Range 0.3 as spektrafilm's; it starts just below white (x0
+            // 0.9 in light), so a lit wall is left as it is and only what the phone clipped gets back its brightness.
+            let boostEv = 5 + 3 * max(0, min(1, s.halAmt)), x0: Float = 0.9, aB = powf(28, 1 - 0.3)
+            let kB = (powf(2, boostEv) - 1) / (expf(aB * (1 - x0)) - aB * (1 - x0) - 1)
+            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([kB, aB, x0, 1])]); gpu.draw(L0)
             func g1(_ a: WebGPU.Target, _ b: WebGPU.Target) { blur(a, Lt, [d / Float(gpw), 0]); blur(Lt, b, [0, d / Float(gph)]) }
             g1(L0, B1); g1(B1, B2); g1(B2, B3)
             gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(1.0 / 3.0)]); gpu.draw(L1)
             gpu.bind(0, L1.tex); gpu.bind(1, B3.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(1.0 / 7.0)]); gpu.draw(HU2)
-            // the Halation slider: 0 is the film as made; up to 200 is as if its anti-halation layer were thinner, to 20 times
-            // the glow at 200 (spektrafilm's "no anti-halation" is 20 times the "strong" one: rem-jet removed, CineStill)
-            let amount = powf(20, max(0, min(2, s.halAmt)) / 2)
-            sfHalNow = SIMD4<Float>(1, info.strength.x * amount, info.strength.y * amount, info.strength.z * amount)
+            // the glow's strength is the film's own (its anti-halation layer); the slider sets the boost above
+            sfHalNow = SIMD4<Float>(1, info.strength.x, info.strength.y, info.strength.z)
             if camGain > 0 && Self.realDay {                     // the film's eased exposure, as the other branches keep it
                 let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
                 filmLog = filmLog == 0 ? lc : filmLog + (lc - filmLog) * (1 - exp(-dtf / 1.5))
