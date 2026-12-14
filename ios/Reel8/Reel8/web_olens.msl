@@ -32,7 +32,8 @@ fragment fs_olens_out fs_olens(fs_olens_in in [[stage_in]], constant UB& u [[buf
     float hmm = rp * u.uK.x * 0.001;
     float v = (fast::clamp(hmm / u.uK.y, 0.0, 1.0) * 32.0 + 0.5) / 33.0;
     float lim = u.uK.z, hdr = u.uC.y;
-    float3 acc = float3(0.0);
+    float3 acc = float3(0.0), wsum = float3(0.0);
+    float vig = uG.sample(uGSmplr, float2(0.5 / 48.0, v)).w;      // the light through at this height (dense trace, iris + rims + cos^4)
     for (int k = 0; k < 48; k++) {
         float2 q = float2((float(k) + 0.5) / 48.0, v);
         float3 g = uG.sample(uGSmplr, q).xyz;
@@ -46,13 +47,13 @@ fragment fs_olens_out fs_olens(fs_olens_in in [[stage_in]], constant UB& u [[buf
             float3 cr = uA.sample(uASmplr, (pix + orr) / sz).xyz, cb = uA.sample(uASmplr, (pix + ob) / sz).xyz;
             cr = hdr > 0.5 ? unpackHdr(cr) : pow(fast::max(cr, float3(0.0)), float3(2.2));
             cb = hdr > 0.5 ? unpackHdr(cb) : pow(fast::max(cb, float3(0.0)), float3(2.2));
-            acc += float3(r.z * cr.x, g.z * cg.y, b.z * cb.z);
+            acc += float3(r.z * cr.x, g.z * cg.y, b.z * cb.z); wsum += float3(r.z, g.z, b.z);
         } else {
-            acc += g.z * cg;
+            acc += g.z * cg; wsum += float3(g.z);
         }
     }
-    float th = atan(hmm / u.uC.z), c2 = cos(th) * cos(th);
-    float3 all = acc / u.uK.w * (c2 * c2);
+    // the spot's shape from its 48 rays, its light from the dense trace (48 rays alone step 2-3% from row to row: faint rings)
+    float3 all = acc / fast::max(wsum, float3(1e-3)) * vig;
     if (hdr > 0.5) {
         float3 gyO = pow(fast::clamp(all, float3(0.0), float3(4.3)), float3(0.45454545));
         float3 gvO = mix(gyO, float3(0.5) + 0.48 * log(float3(1.0) + 4.0 * (gyO - float3(0.5))) / 1.9110229, step(float3(0.5), gyO));
