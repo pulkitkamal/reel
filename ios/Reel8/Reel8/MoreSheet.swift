@@ -616,7 +616,7 @@ struct MoreSheet: View {
                 Text(title).font(.caption).foregroundStyle(R8.text.opacity(0.45)).padding(.top, 16)
                 content()
             }
-            .padding(.horizontal, 14).padding(.bottom, 20)
+            .padding(.horizontal, 14).padding(.bottom, 8)     // (14 Dec, Pulkit: "lot of space at the bottom") the ruler row has its own room under it
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(R8.text.opacity(0.04)))
         }
