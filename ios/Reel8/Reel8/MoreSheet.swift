@@ -649,12 +649,13 @@ struct MoreSheet: View {
         return VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 named(Self.shortName[e.name] ?? e.name)
-                if let h = e.hint, touched == e.name { Text(h).font(.caption).foregroundStyle(R8.text.opacity(0.45)).lineLimit(1).minimumScaleFactor(0.8).transition(.opacity) }
+                if let h = e.hint, touched == e.name { Text(h).font(.caption).foregroundStyle(R8.text.opacity(0.45)).lineLimit(1).minimumScaleFactor(0.8).truncationMode(.tail).transition(.opacity) }
                 Spacer()
                 if dead { Text("Not on this film").font(.footnote).foregroundStyle(R8.text.opacity(0.45)) } else {
-                Text(label(e, v)).font(.footnote.monospaced())
-                    .contentTransition(.numericText(value: Double(v)))                 // the number rolls
-                    .animation(.snappy(duration: 0.2), value: v)
+                // (14 Dec, Pulkit: "Brighter" clips into the box's right side going +5 -> -5) the rolling-number animation was
+                // on the whole label, so the word was rolled letter by letter while its width changed. Now only the number
+                // rolls; the word swaps with a fade, and the label keeps its full width, pinned right
+                valueLabel(label(e, v), v)
                     .foregroundStyle(abs(v) < 0.005 ? R8.text.opacity(0.35) : R8.accent)
                 }
             }
@@ -672,6 +673,21 @@ struct MoreSheet: View {
                 }
         }
         .frame(height: inline ? 58 : Self.settingH, alignment: .bottom)      // (4 Dec) 8 more between sliders: it looked crowded
+    }
+
+    private func valueLabel(_ s: String, _ v: Float) -> some View {
+        // only a plain number at the end rolls ("Darker 5" -> word "Darker", number "5"); anything else ("+1 stop",
+        // "Normal") stays one piece that fades
+        let parts = s.split(separator: " ")
+        let isNum: (Substring) -> Bool = { t in !t.isEmpty && t.allSatisfy { "0123456789+-.%".contains($0) } && t.contains(where: \.isNumber) }
+        let num = parts.last.map { isNum($0) ? String($0) : "" } ?? ""
+        let word = num.isEmpty ? s : parts.dropLast().joined(separator: " ")
+        return HStack(spacing: 4) {
+            if !word.isEmpty { Text(word).id(word).transition(.opacity) }
+            if !num.isEmpty { Text(num).contentTransition(.numericText(value: Double(v))) }
+        }
+        .font(.footnote.monospaced()).lineLimit(1).fixedSize().layoutPriority(1)
+        .animation(.snappy(duration: 0.2), value: s)
     }
 
     private func label(_ e: Effect, _ v: Float) -> String {
