@@ -724,7 +724,9 @@ struct RulerSlider: View {
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width - 22, x0: CGFloat = 11        // room at each end for the round knob
+            // (14 Dec, Pulkit: "fix the clipping of the slider at the edge") 11 at each end was less than the knob's warm halo
+            // at 100 (13 wide plus its blur): 20 now, which holds the knob, its rim and the halo whole
+            let w = g.size.width - 40, x0: CGFloat = 20        // room at each end for the round knob
             let heat = glow ? CGFloat(max(0, min(1, (value - 0.5) / 0.5))) : 0
             RulerDrawing(value: CGFloat(value), lo: lo, paint: paint, heat: heat)
                 // (10 Dec, Pulkit: "glow slider clips") the halo was wider than the room beside the knob at 100 and was cut
@@ -732,7 +734,7 @@ struct RulerSlider: View {
                 .background {
                     if glow {
                         Circle().fill(Color(red: 1, green: 0.35, blue: 0.16))
-                            .frame(width: 26, height: 26).blur(radius: 4)
+                            .frame(width: 24, height: 24).blur(radius: 3)
                             .opacity(Double(heat))
                             .position(x: x0 + CGFloat((value - lo) / (1 - lo)) * w, y: g.size.height / 2)
                             .allowsHitTesting(false)
@@ -775,7 +777,7 @@ private struct RulerDrawing: View, Animatable {
 
     var body: some View {
         Canvas { ctx, size in
-            let w = size.width - 22, x0: CGFloat = 11, v = Float(value)
+            let w = size.width - 40, x0: CGFloat = 20, v = Float(value)     // (14 Dec) the same 20 at each end as the drag
             let n = 100                                               // (4 Dec) the same fine ticks on every slider, one way or two
             let a = min(v, max(lo, 0)), b = max(v, max(lo, 0))
             for i in 0...n {

@@ -449,6 +449,7 @@ final class FilmRenderer {
         "X400": (65, SIMD3(0.08, 0.02, 0)),                 // Superia: a weak anti-halation layer
     ]
     private var sfHalNow = SIMD4<Float>(0, 0, 0, 0)
+    private var sfLogT: Double = 0
     private var liveLab = SIMD3<Float>(1, 1, 1), liveEv: Float = 0      // (14 Dec) the lab as the live picture shows it, eased
     var labOK = false                                  // set by CameraModel.wbFollow: light on Auto, a real film on 16mm
     private var clipLab: SIMD3<Float>? = nil
@@ -1072,6 +1073,9 @@ final class FilmRenderer {
         // (14 Dec, Pulkit: "we need to execute these today") real films: halation as spektrafilm models it (below), and the
         // old hot-light glow is off for them
         let sfHal = Self.sfHalation && ref16On && !lutAlone, sfInfo = Self.sfHalInfo[Self.r16Name(Films.pairB[s.stock] ?? s.stock)]
+        #if DEBUG
+        if !sfHal || sfInfo == nil, now - sfLogT > 2000 { sfLogT = now; print("Reel8 halation (spektrafilm) OFF: stock \(s.stock) real \(ref16On) lutAlone \(lutAlone) info \(sfInfo != nil)") }
+        #endif
         let uHalNow: Float = sfHal || (ref16On && (ref8On || ref35On)) ? 0 : st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1)
         let uShoulderNow: Float = ref16On ? 0 : WebData.lookShoulder
         let HU2 = gpu.target("HU2", gpw, gph, true)
@@ -1102,6 +1106,9 @@ final class FilmRenderer {
             gpu.bind(0, L1.tex); gpu.bind(1, B3.tex); _ = gpu.use("lerp", ["uA": .tex(0), "uB": .tex(1), "uK": .f(1.0 / 7.0)]); gpu.draw(HU2)
             // the glow's strength is the film's own (its anti-halation layer); the slider sets the boost above
             sfHalNow = SIMD4<Float>(1, info.strength.x, info.strength.y, info.strength.z)
+            #if DEBUG
+            if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, strength %.3f/%.3f", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, info.strength.x, info.strength.y)) }
+            #endif
             if camGain > 0 && Self.realDay {                     // the film's eased exposure, as the other branches keep it
                 let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
                 filmLog = filmLog == 0 ? lc : filmLog + (lc - filmLog) * (1 - exp(-dtf / 1.5))
