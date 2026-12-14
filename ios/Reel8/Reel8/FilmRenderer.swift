@@ -447,6 +447,9 @@ final class FilmRenderer {
     /// (14 Dec) films made as two tables, film and print (tools/sf/mk_split.py): the negative's density at the top of the tables
     static let splitFilms = true
     static let splitDmax: [String: Float] = ["500T": 2.1]
+    /// (14 Dec, task #49) the negative's grain, spektrafilm's model; the scale of each film's grain table (mk_grain.py)
+    static let splitGrain = true
+    static let splitGrainScale: [String: Float] = ["500T": 0.738]
     static let sfHalInfo: [String: (sigma: Float, strength: SIMD3<Float>)] = [
         "500T": (50, SIMD3(0.015, 0.005, 0)), "200T": (50, SIMD3(0.015, 0.005, 0)), "250D": (50, SIMD3(0.015, 0.005, 0)),
         "V50D": (50, SIMD3(0.015, 0.005, 0)),
@@ -925,10 +928,21 @@ final class FilmRenderer {
         // (14 Dec, Pulkit: "no hacks") a split film: its film table makes the negative and its print table the picture
         // (tools/sf/mk_split.py), so grain and the DIR couplers' spread can work on the negative, as on real film. For now
         // only where its tables exist: 500T on its own 2383 print (Original and Cinema), not pushed.
-        var splitNow = SIMD4<Float>(0, 0, 0, 0), filmTex: MTLTexture? = nil
+        var splitNow = SIMD4<Float>(0, 0, 0, 0), filmTex: MTLTexture? = nil, grainVTex: MTLTexture? = nil
         if Self.splitFilms, ref16On, !realPush, !lutAlone, bTag.isEmpty || bTag == "c" {
             let nm = Self.r16Name(Films.pairB[s.stock] ?? s.stock)
-            if let dmax = Self.splitDmax[nm], let ft = table("s16f_\(nm)"), let pt = table("s16p_\(nm)") { lt = pt; filmTex = ft; splitNow = SIMD4<Float>(1, dmax, 0, 0) }
+            if let dmax = Self.splitDmax[nm], let ft = table("s16f_\(nm)"), let pt = table("s16p_\(nm)") {
+                lt = pt; filmTex = ft; splitNow = SIMD4<Float>(1, dmax, 0, 0)
+                // (14 Dec, task #49) the negative's own grain (tools/sf/mk_grain.py), its size fixed on the film: one pixel of the
+                // picture is the camera's frame width over the picture's long side. The slider's middle is the film as made.
+                if Self.splitGrain, let gs = Self.splitGrainScale[nm], let gv = table("s16g_\(nm)") {
+                    grainVTex = gv
+                    let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
+                    let frameMM: Float = camNow == "super8" ? 5.79 : (camNow == "16mm" ? 10.26 : 21.95)
+                    let pxUm = frameMM * 1000 / Float(max(W, H))
+                    splitNow.z = max(0, s.grainAmt); splitNow.w = gs / pxUm
+                }
+            }
         }
         let fpw = Float(pw), fph = Float(ph)
         func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
@@ -1309,6 +1323,7 @@ final class FilmRenderer {
         // the film itself
         gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(7, HB2.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex); gpu.bind(4, noiseTex)
         gpu.bind(11, filmTex ?? noiseTex)   // (14 Dec) the split film's film table
+        gpu.bind(12, grainVTex ?? noiseTex)   // (14 Dec) the split film's grain table
         gpu.bind(5, lt ?? noiseTex); gpu.bind(6, grainTex); gpu.bind(8, gateTex ?? noiseTex); gpu.bind(9, starTex ?? noiseTex); gpu.bind(10, grain16Tex ?? noiseTex)
         let GM = Self.GM, gpx = Float(min(W, H)) / 1080
         let stG = st.grain * WebData.s8GrainMul
@@ -1333,7 +1348,7 @@ final class FilmRenderer {
         U["uLkWb"] = .v(lt != nil ? f : st.wb)
         U["uFlash"] = .f(FLR.mul)
         U["uLut"] = .tex(5)
-        U["uFilmT"] = .tex(11); U["uLab14"] = .v([splitNow.x, splitNow.y, splitNow.z, splitNow.w])   // (14 Dec) split film
+        U["uFilmT"] = .tex(11); U["uGrainV"] = .tex(12); U["uLab14"] = .v([splitNow.x, splitNow.y, splitNow.z, splitNow.w])   // (14 Dec) split film
         U["uLutOn"] = .f(lt != nil ? 1 : 0)
         U["uGrainTex"] = .tex(6)
         U["uGm"] = .f(2)
@@ -1441,6 +1456,9 @@ final class FilmRenderer {
                          // (10 Dec, Pulkit's blind test) w: grain inside the film, 0 off; 5.08 gives the strength of the grain
                          // laid on top at mid grey. Which of the screen's A and B it is, is drawn once and kept ("grainABmap").
                          (UserDefaults.standard.bool(forKey: "grainInside") ? 5.08 : 0) + darkGrain])
+        // (14 Dec, task #49) a split film with its own grain: the older grains (laid on the picture, and the scanned 16mm grain)
+        // are off, so there is one grain, the negative's
+        if splitNow.z > 0 { U["uGrain"] = .f(0); U["uLab7"] = .v([0, 0, 0, 0]) }
         // (8 Dec, Pulkit's 16mm references) w: 16mm's grade (muted colour, milky blacks, soft creamy whites, web_film.msl)
         // (10 Dec, 16mm step 2, from Pulkit's test chart off the phone against the reference) the 16mm grade (w) is switched
         // off: it lifted black to 0.12 where the film on cinema print gives 0.01, tinted the darks blue-green and muted the
