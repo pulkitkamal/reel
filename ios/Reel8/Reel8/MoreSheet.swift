@@ -259,7 +259,7 @@ struct MoreSheet: View {
     /// (14 Dec 22:48) reaching the screen's foot, the card's bottom corners follow the phone's own (about 55, less the 12 at the sides)
     static var homeBar: CGFloat { (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.safeAreaInsets.bottom ?? 0 }
     private var cardShape: UnevenRoundedRectangle {
-        let b: CGFloat = fillH != nil && Self.homeBar > 0 ? 43 : 30
+        let b: CGFloat = inline && Self.homeBar > 0 ? 43 : 30
         return UnevenRoundedRectangle(cornerRadii: .init(topLeading: 30, bottomLeading: b, bottomTrailing: b, topTrailing: 30), style: .continuous)
     }
     /// the least height of the card: four settings and a peek, the line, the tabs, and the home-bar strip
@@ -304,7 +304,7 @@ struct MoreSheet: View {
         }
         // (4 Dec, Pulkit: "align the labels with the main text") 19 at the sides: every label now starts under the film's
         // name on the picture, and every value ends under its tick button
-        .padding(.horizontal, inline ? 19 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 4 + (fillH == nil ? 0 : Self.homeBar) : 0)
+        .padding(.horizontal, inline ? 19 : Self.side).padding(.top, inline ? 0 : Self.top).padding(.bottom, inline ? 4 + Self.homeBar : 0)
         .foregroundStyle(R8.text)
         .background {
             if inline { Color.clear.containerGlass(cardShape) } else { Color.black }

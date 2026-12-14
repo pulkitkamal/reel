@@ -288,7 +288,7 @@ struct ContentView: View {
             // Pulkit's Figma (3 Dec): 8 around and between; top 54, the picture, then the footer (strip 44, row 44, shutter row 76, 8 apart)
             // Spacing (Pulkit, 3 Dec 14:06): 12 at the sides, 0 top and bottom, 12 picture to controls, 16 to the shutter row, 12 inside the picture
             VStack(spacing: 12) {
-                VStack(spacing: 10) { numbersRow; viewfinder.frame(height: snugPicture ? snugSizes.pic : nil) }   // (12 Dec 09:20, Pulkit: "some breathing room") was 4
+                VStack(spacing: showMore ? 0 : 10) { if !showMore { numbersRow }; viewfinder.frame(height: snugPicture ? snugSizes.pic : nil) }   // (14 Dec 23:01) settings open: the empty top row gives its room to the picture   // (12 Dec 09:20, Pulkit: "some breathing room") was 4
                 // (10 Dec, Pulkit's second layout) the live numbers in one row under the picture, off the picture itself
                 // (10 Dec, Pulkit: "the text on screen and both the camera and filter rows can be closer... bring the camera and
                 // filter rows closer to the shutter") the numbers, the cameras, the films and the shutter sit closer together;
@@ -303,7 +303,7 @@ struct ContentView: View {
                             // (14 Dec 22:48, Pulkit: "remove the top and down black space") on a fixed shape every height is worked out
                             // here, none left to the layout: the picture its shape's height, the card the rest, reaching into the
                             // home-bar strip at the foot of the screen
-                            .padding(.bottom, snugPicture ? -MoreSheet.homeBar : 0)
+                            .padding(.bottom, -MoreSheet.homeBar)            // (23:01) every shape: the card reaches the screen's foot
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     } else {
                         Group {
@@ -634,7 +634,7 @@ struct ContentView: View {
     private var snugSizes: (pic: CGFloat, card: CGFloat) {
         let scr = UIScreen.main.bounds
         let top = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.safeAreaInsets.top ?? 59
-        let room = scr.height - top - 22 - 10 - 12                    // the top row, its gap, the gap above the card
+        let room = scr.height - top - 12                              // (23:01) the top row is gone while settings are open; the gap above the card
         let pic = max(200, min(((scr.width - 24) * ratio(shape)).rounded(.down), room - MoreSheet.inlineMinH))
         return (pic, room - pic)
     }
