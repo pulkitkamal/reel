@@ -194,6 +194,26 @@ struct Reel8App: App {
             }
             ud.set(true, forKey: "filmLightB3")
         }
+        // (14 Dec, Pulkit: "yeah", his 500T had the 85 filter on, the cause of an orange layer indoors) once more: every saved
+        // look of a lamp film starts without the 85 filter (he turns it on for daylight in the Lab)
+        if !ud.bool(forKey: "filmLightB5") {
+            let lamp = Array(FilmRenderer.tungsten) + Films.pairB.filter { FilmRenderer.tungsten.contains($0.value) }.map(\.key)
+            var keys = ud.dictionaryRepresentation().keys.filter { k in k.hasPrefix("filmLook.") && lamp.contains { k.hasSuffix("." + $0) } }
+            if let f = ud.string(forKey: "filmID"), lamp.contains(f) { keys.append("look2") }
+            for k in keys {
+                guard let d = ud.data(forKey: k), var l = try? JSONDecoder().decode(Look.self, from: d) else { continue }
+                l.lab.no85 = true
+                if let e = try? JSONEncoder().encode(l) { ud.set(e, forKey: k) }
+            }
+            // and the A/B/C presets of those films
+            for k in ud.dictionaryRepresentation().keys where k.hasPrefix("presets.") && lamp.contains(where: { k.hasSuffix("." + $0) }) {
+                guard let d = ud.data(forKey: k), var ls = try? JSONDecoder().decode([Look?].self, from: d) else { continue }
+                for i in ls.indices { ls[i]?.lab.no85 = true }
+                if let e = try? JSONEncoder().encode(ls) { ud.set(e, forKey: k) }
+            }
+            print("Reel8 film light: \(keys.count) lamp-film looks set to no 85 filter (14 Dec)")
+            ud.set(true, forKey: "filmLightB5")
+        }
         // (13 Dec night) the lamp films as shown since the 12 Dec rebuild (500T, 200T by their own name) start without the 85
         // filter, as Pulkit picked on 11 Dec; their saved looks had it on (see ContentView.swapFilmLook)
         if !ud.bool(forKey: "filmLightB4") {

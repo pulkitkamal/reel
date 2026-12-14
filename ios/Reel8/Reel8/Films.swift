@@ -253,7 +253,7 @@ struct Lab: Equatable, Codable {
     var liAmt: Float = 0
     // (11 Dec, Pulkit: "would love to see this") Kodak: 500T is rated "Daylight 320 (with KODAK WRATTEN Gelatin Filter No. 85)".
     // true: the 85 filter is left off, so daylight on lamp-balanced (tungsten) film comes out blue
-    var no85 = false
+    var no85 = true             // (14 Dec, Pulkit: "yeah") off to start: a lamp film as made, for lamp light; on for daylight
     // (13 Dec, Pulkit: "make the photo editor as rich as possible") a scan's own tone and colour, set after the film, as a
     // lab's scanner operator would: highlights, shadows, whites, blacks (-1...1), saturation and vibrance (-1...1)
     var hi: Float = 0, sh: Float = 0, wh: Float = 0, bl: Float = 0, sat: Float = 0, vib: Float = 0
@@ -284,7 +284,7 @@ struct Lab: Equatable, Codable {
         shAmt = try c.decodeIfPresent(Float.self, forKey: .shAmt) ?? 0
         liHue = try c.decodeIfPresent(Float.self, forKey: .liHue) ?? 0
         liAmt = try c.decodeIfPresent(Float.self, forKey: .liAmt) ?? 0
-        no85 = try c.decodeIfPresent(Bool.self, forKey: .no85) ?? false
+        no85 = try c.decodeIfPresent(Bool.self, forKey: .no85) ?? true
         hi = try c.decodeIfPresent(Float.self, forKey: .hi) ?? 0
         sh = try c.decodeIfPresent(Float.self, forKey: .sh) ?? 0
         wh = try c.decodeIfPresent(Float.self, forKey: .wh) ?? 0
