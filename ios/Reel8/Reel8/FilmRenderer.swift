@@ -452,6 +452,8 @@ final class FilmRenderer {
     /// (14 Dec, task #44) DIR couplers across the picture (tools/sf/mk_dir.py): the coupler matrix (rows: giving layer), the
     /// spread's sizes in micrometres, the tail's weight, the slope table's scale
     static let splitDir = true
+    /// (14 Dec, task #51) light scattering inside a split film's layers (web_scat.msl), spektrafilm's model
+    static let splitScatter = true
     static let splitDirInfo: [String: (m: [[Float]], sigma: Float, tail: Float, tw: Float, ss: Float)] = [
         "500T": ([[0.336, 0.353, 0.302], [0.154, 0.319, 0.353], [0.168, 0.226, 0.273]], 20, 200, 0.06, 1.04)]
     static let splitGrainScale: [String: Float] = ["500T": 0.738]
@@ -1010,7 +1012,27 @@ final class FilmRenderer {
         // (10 Dec, glow round lights) the same pass now carries the glow. A spot at the very top of the camera's range is
         // taken as a light brighter than white (4 times by day, 16 in a dark room), and the light is spread a little
         // further in two faint warm tails. On the chart the lights are left at white unless the self-test asks (chartGlow).
-        if ref16On, !Self.testOff.contains("s"), gpu.has("s16lin"), gpu.has("s16mix") {
+        if splitNow.x > 0.5, Self.splitScatter, gpu.has("s16lin"), gpu.has("scat") {
+            // (14 Dec, Pulkit: "yes please", task #51) a split film: light scattering inside its layers, as spektrafilm models
+            // it (web_scat.msl), in place of the hand-tuned softness and the guessed lamp glow below (the real halation is
+            // spektrafilm's, pass 3b). The tail's decay length is fixed on the film (9.4 micrometres, the three colours' mean
+            // of 9.3, 9.7, 9.1), worked at half size like the pass below. The core (1.6 to 2.2 micrometres) is under half a
+            // pixel on the live picture and about 0.8 on a 12 MP photo: left as it is.
+            let hw = max(16, pw / 2), hh = max(16, ph / 2)
+            let SA = gpu.target("S16ha", hw, hh, true), SB = gpu.target("S16hb", hw, hh, true), SC = gpu.target("S16o", pw, ph)
+            let TA = gpu.target("S16ta", hw, hh, true), TB = gpu.target("S16tb", hw, hh, true)
+            let camS = UserDefaults.standard.string(forKey: "cam") ?? ""
+            let frameS: Float = camS == "super8" ? 5.79 : (camS == "16mm" ? 10.26 : 21.95)
+            let lamPx = 9.37 / (frameS * 1000 / Float(max(hw, hh)))
+            let hdrS = hdrIn && !Self.chartClean
+            gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(hdrS ? -1 : 0)]); gpu.draw(SA)
+            let s1 = 0.9401 * lamPx / 1.69, s2 = 2.5177 * lamPx / 1.69
+            blur(SA, SB, [s1 / Float(hw), 0]); blur(SB, TA, [0, s1 / Float(hh)])
+            blur(SA, SB, [s2 / Float(hw), 0]); blur(SB, TB, [0, s2 / Float(hh)])
+            gpu.bind(0, Ps.tex); gpu.bind(1, TA.tex); gpu.bind(2, TB.tex)
+            _ = gpu.use("scat", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uW": .v([0.78, 0.65, 0.67, hdrS ? 1 : 0])]); gpu.draw(SC)
+            Ps = SC
+        } else if ref16On, !Self.testOff.contains("s"), gpu.has("s16lin"), gpu.has("s16mix") {
             // (10 Dec, speed read on the phone: this pass took the chip from 70% to 91% busy at 24 pictures a second) the
             // light and its spreading are now made at half size; only the last step, laying them on the picture, is full size
             let hw = max(16, pw / 2), hh = max(16, ph / 2)
@@ -1068,7 +1090,7 @@ final class FilmRenderer {
         // most of what Sharp had gained (Pulkit: "i am not seeing any difference"). On Sharp it is cut to under a third.
         let sharpK: Float = min(pw, ph) > 600 ? 0.3 : 1
         let sharpK2: Float = min(pw, ph) > 600 ? 0.5 : 1
-        let T1 = gpu.target("T1", pw, ph), PB = gpu.target("PB", pw, ph), so = WebData.s8Soft * fpw / 600 * sharpK
+        let T1 = gpu.target("T1", pw, ph), PB = gpu.target("PB", pw, ph), so = (splitNow.x > 0.5 && Self.splitScatter) ? 0 : WebData.s8Soft * fpw / 600 * sharpK   // (14 Dec) a split film's softness is its own scatter (web_scat.msl)
         blur(Ps, T1, [so / fpw, 0]); blur(T1, PB, [0, so / fph])
         // pass 3: glow from the bright parts only
         // (4 Dec, Pulkit: "please retune" for Sharp) Bloom and halation are soft, wide layers, tuned on the Film frame. On the

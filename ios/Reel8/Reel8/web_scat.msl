@@ -1,0 +1,38 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (14 Dec, task #51) light scattering inside the film's layers, as spektrafilm models it (model/diffusion.py,
+// apply_halation_um, step 1; runtime/params_schema.py): every bit of light that enters spreads, a share of it (the tail's
+// weight, per colour: red 0.78, green 0.65, blue 0.67) as an exponential 9.1 to 9.7 micrometres long, the rest in a 1.6 to
+// 2.2 micrometre core. Energy is kept: light is moved, not added. Done on light, before halation and before the film.
+// Replaces, for split films, the 16mm softness and the guessed lamp glow tuned by hand (web_s16mix.msl).
+struct UB
+{
+    float4 uW;     // xyz: the tail's weight per colour; w: 1 for the HDR picture packed for real film
+};
+
+struct fs_scat_out { float4 oColor [[color(0)]]; };
+struct fs_scat_in { float2 vUv [[user(locn0)]]; };
+
+static inline float3 unpackHdr(float3 c) { float3 gy = mix(c, float3(0.5) + (exp((c - float3(0.5)) * 3.98125) - float3(1.0)) * 0.25, step(float3(0.5), c)); return pow(fast::max(gy, float3(0.0)), float3(2.2)); }
+
+// uA: the picture (its core: as it is, or spread by the core where the pixels are small enough to show it); uB, uC: the
+// light spread by the exponential tail's two Gaussians (0.94 and 2.52 decay lengths; spektrafilm's two-Gaussian fit)
+fragment fs_scat_out fs_scat(fs_scat_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uA [[texture(1)]], texture2d<float> uB [[texture(2)]], texture2d<float> uC [[texture(3)]], sampler uASmplr [[sampler(1)]], sampler uBSmplr [[sampler(2)]], sampler uCSmplr [[sampler(3)]])
+{
+    fs_scat_out out = {};
+    float3 ga = uA.sample(uASmplr, in.vUv).xyz;
+    float3 a = u.uW.w > 0.5 ? unpackHdr(ga) : pow(fast::max(ga, float3(0.0)), float3(2.2));
+    float3 tail = 0.6235 * fast::max(uB.sample(uBSmplr, in.vUv).xyz, float3(0.0)) + 0.3765 * fast::max(uC.sample(uCSmplr, in.vUv).xyz, float3(0.0));
+    float3 all = (float3(1.0) - u.uW.xyz) * a + u.uW.xyz * tail;
+    if (u.uW.w > 0.5) {       // packed again as web_s16mix.msl packs it, so the light above white goes on to the film step
+        float3 gyO = pow(fast::clamp(all, float3(0.0), float3(4.3)), float3(0.45454545));
+        float3 gvO = mix(gyO, float3(0.5) + 0.48 * log(float3(1.0) + 4.0 * (gyO - float3(0.5))) / 1.9110229, step(float3(0.5), gyO));
+        out.oColor = float4(fast::clamp(gvO, float3(0.0), float3(1.0)), 1.0);
+        return out;
+    }
+    out.oColor = float4(pow(fast::min(all, float3(4.0)), float3(0.45454545)), 1.0);
+    return out;
+}
