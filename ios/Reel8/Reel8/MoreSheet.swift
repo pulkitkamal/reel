@@ -871,7 +871,10 @@ struct FilmHeader: View {
         VStack(alignment: .leading, spacing: 3) {
             // (10 Dec) the name was written "Pro 160Ns" here and "Pro 160NS" on the sheet: the film's own capitals stay now
             Text((camera.map { $0 + " + " } ?? "") + name)
-                .font(.title2.weight(.semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)   // (14 Dec, Pulkit: "can be wrapped") it ran under Undo; now it goes onto a second line, at full size
+                .font(.title2.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                // (14 Dec 21:47, Pulkit ":/" at "16mm + / Vision3 500T" broken over two lines) the name takes the picture's whole
+                // width: it sits above the buttons. Only the line(s) beside the buttons keep clear of them
+                .padding(.trailing, 18 - roomRight)
             Text(words).font(.subheadline).foregroundStyle(R8.text.opacity(0.8))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             if let stock {
