@@ -443,7 +443,7 @@ final class FilmRenderer {
     /// each real film's halation, from spektrafilm's presets by use and anti-halation layer (runtime/params_builder.py):
     /// the first bounce's spread on the film (cine base 50 micrometres, still 65) and the strength per colour
     /// (14 Dec, test only) shows the halation's glow map instead of the picture, to see what light reaches it
-    static let halShow = true
+    static let halShow = false
     static let sfHalInfo: [String: (sigma: Float, strength: SIMD3<Float>)] = [
         "500T": (50, SIMD3(0.015, 0.005, 0)), "200T": (50, SIMD3(0.015, 0.005, 0)), "250D": (50, SIMD3(0.015, 0.005, 0)),
         "V50D": (50, SIMD3(0.015, 0.005, 0)),
