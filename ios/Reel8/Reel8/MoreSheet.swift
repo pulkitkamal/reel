@@ -608,19 +608,15 @@ struct MoreSheet: View {
 
     // MARK: - sister settings in one card (14 Dec, Pulkit: "sister settings can be clubbed")
     private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
+        // (14 Dec, Pulkit: "remove boxes and separate them with greyed out lines, it should make it more breathable") no
+        // card: the group's name, its settings, then a thin grey line before the next group. Each slider row brings its own
+        // 18 of air above its name (rows are 68 tall, drawn from the bottom), so the line sits 18 under the last ruler
         VStack(alignment: .leading, spacing: 0) {
-            // (14 Dec, Pulkit: "no breathing room"; "'tones' can be inside the card") the group's name sits inside its card,
-            // 16 from the top; each slider row brings its own 18 of air above its name (rows are 68 tall, drawn from the
-            // bottom) and none below its ruler, so the card adds the same 20 under the last one: even top and bottom
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.caption).foregroundStyle(R8.text.opacity(0.45)).padding(.top, 16)
-                content()
-            }
-            .padding(.horizontal, 14).padding(.bottom, 8)     // (14 Dec, Pulkit: "lot of space at the bottom") the ruler row has its own room under it
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(R8.text.opacity(0.04)))
+            Text(title).font(.caption).foregroundStyle(R8.text.opacity(0.45)).padding(.top, 18)
+            content()
+            Rectangle().fill(R8.text.opacity(0.1)).frame(height: 0.5).padding(.top, 18)
         }
-        .padding(.bottom, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     /// the named sliders of a tab, in the order given
     private func rows(_ t: Tab, _ ns: [String]) -> some View {
