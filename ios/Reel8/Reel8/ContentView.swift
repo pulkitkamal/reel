@@ -774,7 +774,7 @@ struct ContentView: View {
                     }
                     .overlay(alignment: .bottom) {                       // (4 Dec, Pulkit) the film's name sits on the foot of the picture while settings are open
                         if showMore {
-                            FilmHeader(film: film, camera: camera.name, roomRight: lookRecipeNow == nil ? 66 : 110, lut: lutInUse?.name)
+                            FilmHeader(film: film, camera: camera.name, roomRight: lookRecipeNow == nil ? 170 : 224, lut: lutInUse?.name)
                                 .shadow(color: .black.opacity(0.35), radius: 6)
                                 .padding(.top, 72)
                                 .background(                                // (4 Dec) one gentle, eased fade: no visible band where it starts

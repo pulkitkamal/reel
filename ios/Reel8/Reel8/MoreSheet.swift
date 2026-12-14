@@ -853,7 +853,7 @@ struct FilmHeader: View {
     let film: Film
     /// (10 Dec, Pulkit picked "Super 8 + Pro 160Ns" on the picture) the camera's name goes before the film's
     var camera: String? = nil
-    var roomRight: CGFloat = 110        // the buttons at the picture's foot: reset and done, or done alone (66)
+    var roomRight: CGFloat = 224        // the buttons at the picture's foot: undo/redo (93) and done (44), plus reset (44) when shown
     /// (11 Dec, Pulkit: "imported lut shows different stock on screen") with his own LUT on, the film under it is a plain
     /// one, so the LUT's own name is shown, not the film picked before
     var lut: String? = nil
@@ -871,7 +871,7 @@ struct FilmHeader: View {
         VStack(alignment: .leading, spacing: 3) {
             // (10 Dec) the name was written "Pro 160Ns" here and "Pro 160NS" on the sheet: the film's own capitals stay now
             Text((camera.map { $0 + " + " } ?? "") + name)
-                .font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                .font(.title2.weight(.semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)   // (14 Dec, Pulkit: "can be wrapped") it ran under Undo; now it goes onto a second line, at full size
             Text(words).font(.subheadline).foregroundStyle(R8.text.opacity(0.8))
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             if let stock {
@@ -918,22 +918,23 @@ struct FinderActions: View {
                 Button("Cancel", role: .cancel) {}
             } message: { Text("The sliders go back to how this camera starts.") }
             }
-            // (14 Dec 21:28, Pulkit picked B) Undo and Redo beside the tick, in the same glass capsule they had in the card
+            // (14 Dec 21:28, Pulkit picked B) Undo and Redo beside the tick, in the same glass capsule they had in the card.
+            // (21:40, Pulkit: "consistent in size with the tick button") 44 tall, icons at the round buttons' size
             if let onUndo {
                 HStack(spacing: 0) {
                     Button { onUndo() } label: {
-                        Image(systemName: "arrow.uturn.backward").font(R8.iconSmall)
+                        Image(systemName: "arrow.uturn.backward").font(R8.iconFont)
                             .foregroundStyle(canUndo ? R8.accent : R8.text.opacity(0.3))
-                            .frame(width: 40, height: 36).contentShape(Rectangle())
+                            .frame(width: R8.round, height: R8.round).contentShape(Rectangle())
                     }
                     .buttonStyle(GlassPress()).disabled(!canUndo)
                     .accessibilityLabel("Undo the last change")
                     if let onRedo {
-                        Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 18)
+                        Rectangle().fill(R8.text.opacity(0.18)).frame(width: 1, height: 22)
                         Button { onRedo() } label: {
-                            Image(systemName: "arrow.uturn.forward").font(R8.iconSmall)
+                            Image(systemName: "arrow.uturn.forward").font(R8.iconFont)
                                 .foregroundStyle(canRedo ? R8.accent : R8.text.opacity(0.3))
-                                .frame(width: 40, height: 36).contentShape(Rectangle())
+                                .frame(width: R8.round, height: R8.round).contentShape(Rectangle())
                         }
                         .buttonStyle(GlassPress()).disabled(!canRedo)
                         .accessibilityLabel("Redo the change you undid")
