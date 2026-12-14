@@ -145,10 +145,10 @@ struct MoreSheet: View {
         return [.look: pick(["Brightness", "Contrast", "Highlights", "Shadows", "Whites", "Blacks", "Soft highlights", "Warmth", "Tint",
                              "Saturation", "Vibrance", "Red or cyan", "Blue or yellow", "Shadow colour", "Shadow strength",
                              "Light colour", "Light strength", "Colour punch"]),
-                .lab: pick(["Grain", "Grain size", "Halation", "Fade", "Push / pull", "Flash", "Bleach bypass", "Cross process"]),
+                .lab: pick(["Grain", "Grain size", "Dust and hairs", "Halation", "Fade", "Push / pull", "Flash", "Bleach bypass", "Cross process"]),
                 .lens: pick(["Mist", "Bloom", "Star filter", "Colour fringing", "Purple fringing", "Old glass", "Soft edges",
                              "Lens smudge", "Lens bend", "Dark corners"]),
-                .wear: pick(["Wobble", "Flicker", "Dust and hairs", "Edge outline", "Colour smear"])]
+                .wear: pick(["Wobble", "Flicker", "Edge outline", "Colour smear"])]   // (14 Dec 23:01) Dust and hairs moved to Film, with the grain
     }()
     /// the sliders by name, for the tabs above (names must match the list above exactly)
     static func named(_ t: Tab, _ ns: [String]) -> [Effect] { (effects[t] ?? []).filter { ns.contains($0.name) } }
@@ -339,7 +339,7 @@ struct MoreSheet: View {
             let tape = ["minidv", "vhs"].contains(UserDefaults.standard.string(forKey: "cam") ?? "")
             VStack(spacing: 0) {
                 group("Movement") { rows(.wear, ["Wobble", "Flicker"]); motionPick; stepPick }
-                group("Wear") { rows(.wear, ["Dust and hairs"]); wearSwitches }
+                group("Wear") { wearSwitches }
                 if tape { group("Tape") { rows(.wear, ["Edge outline", "Colour smear"]) } }
             }
         case .lens:
@@ -476,7 +476,7 @@ struct MoreSheet: View {
         let can = own16 || Lab.negative[film.id] != nil || (Films.pairB[film.id] != nil && !FilmRenderer.slides16.contains(Films.pairB[film.id] ?? "")), pr = look.lab.print   // (11 Dec) real-film stocks too
         return VStack(alignment: .leading, spacing: 0) {
             // Film: the film itself (grain, halation, age), how the lab develops it, then how it is printed
-            group("Grain") { rows(.lab, ["Grain", "Grain size"]); grainPick }
+            group("Grain") { rows(.lab, ["Grain", "Grain size"]); grainPick; rows(.lab, ["Dust and hairs"]) }   // (14 Dec 23:01, Pulkit: "dust, hairs and grains should be grouped")
             group("Light on the film") { rows(.lab, ["Halation", "Fade"]) }
             group("Developing") { rows(.lab, ["Push / pull", "Flash", "Bleach bypass", "Cross process"]) }
             if can {                                        // a film with no print choice shows no Print card
@@ -517,12 +517,12 @@ struct MoreSheet: View {
         "Lens": ("circle.circle", "The glass in front of the film"),
         "Filters": ("camera.filters", "What screws onto the lens"),
         "Flaws": ("drop", "Smudges, soft edges, dark corners"),
-        "Grain": ("circle.grid.3x3", "The film's texture"),
+        "Grain": ("circle.grid.3x3", "The film's texture, dust and hairs"),
         "Light on the film": ("rays", "Glow around bright lights"),
         "Developing": ("testtube.2", "How the lab treats the film"),
         "Print": ("photo", "The paper it's printed on"),
         "Movement": ("arrow.up.and.down.and.arrow.left.and.right", "How the film runs through"),
-        "Wear": ("sparkles", "Dust and hairs on the gate"),
+        "Wear": ("sparkles", "Frame, light leak and sound"),
         "Tape": ("recordingtape", "Video tape's own faults"),
     ]
     @ViewBuilder private func groupHead(_ title: String) -> some View {
@@ -746,15 +746,45 @@ struct MoreSheet: View {
 
     private var divider: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
 
+    /// (14 Dec 23:08, Pulkit: "the toggles can be inline system wide", picked B) one row, the name on the left and the
+    /// control on the right, as in Apple's Settings: an Off / On choice is the app's on/off switch (it slides and snaps, and
+    /// matches every other on/off row); two to four choices are the glass pill, sized to its words. A row whose name and
+    /// choices cannot share one line keeps the name above and the choices under it (14 Dec: names were cut to "Motion…").
+    static let inlineRoom: CGFloat = 276        // the width inside a group's box on a 393-wide phone
     private func pillRow(_ name: String, _ items: [String], icons: [String]? = nil, selected: Int, pick: @escaping (Int) -> Void) -> some View {
-        // (14 Dec, Pulkit: "not a great execution", names cut to "Motion...") the name above, the choices the full width
-        // under it, as Grain type and Mist type are laid out: one way for every choice row
-        VStack(alignment: .leading, spacing: 10) {
-            named(name)
-            GlassChoices(items: items, icons: icons, selected: selected, pick: pick)
-                .opacity(recording ? 0.5 : 1)
+        let onOff = items.count == 2 && Set(items) == ["Off", "On"]
+        let pillW: CGFloat = items.reduce(8) { $0 + CGFloat($1.count) * 8.5 + 36 }
+        let nameW: CGFloat = CGFloat(name.count) * 9 + 16
+        let fits = icons == nil && items.count <= 4 && nameW + pillW <= Self.inlineRoom
+        return Group {
+            if onOff {
+                HStack(spacing: 8) {
+                    named(name)
+                    Spacer(minLength: 8)
+                    Toggle(name, isOn: Binding(get: { items[min(max(selected, 0), 1)] == "On" },
+                                               set: { v in if let i = items.firstIndex(of: v ? "On" : "Off"), i != selected { pick(i) } }))
+                        .labelsHidden().tint(R8.accent).fixedSize()
+                        .opacity(recording ? 0.5 : 1)
+                }
+                .frame(height: 60)
+            } else if fits {
+                HStack(spacing: 8) {
+                    named(name)
+                    Spacer(minLength: 8)
+                    GlassChoices(items: items, icons: icons, selected: selected, pick: pick)
+                        .frame(width: pillW)
+                        .opacity(recording ? 0.5 : 1)
+                }
+                .frame(height: 60)
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    named(name)
+                    GlassChoices(items: items, icons: icons, selected: selected, pick: pick)
+                        .opacity(recording ? 0.5 : 1)
+                }
+                .padding(.top, 14).padding(.bottom, 6)
+            }
         }
-        .padding(.top, 14).padding(.bottom, 6)
     }
 
     private func tick() { Haptics.tick() }
