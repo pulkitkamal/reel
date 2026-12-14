@@ -454,6 +454,8 @@ final class FilmRenderer {
     static let splitDir = true
     /// (14 Dec, task #51) light scattering inside a split film's layers (web_scat.msl), spektrafilm's model
     static let splitScatter = true
+    /// (14 Dec, test only) log every older effect's setting every 3 s (task #53)
+    static let fxAudit = true
     static let splitDirInfo: [String: (m: [[Float]], sigma: Float, tail: Float, tw: Float, ss: Float)] = [
         "500T": ([[0.336, 0.353, 0.302], [0.154, 0.319, 0.353], [0.168, 0.226, 0.273]], 20, 200, 0.06, 1.04)]
     static let splitGrainScale: [String: Float] = ["500T": 0.738]
@@ -465,6 +467,7 @@ final class FilmRenderer {
     ]
     private var sfHalNow = SIMD4<Float>(0, 0, 0, 0)
     private var sfLogT: Double = 0
+    private var fxLogT: Double = 0
     private var liveLab = SIMD3<Float>(1, 1, 1), liveEv: Float = 0      // (14 Dec) the lab as the live picture shows it, eased
     var labOK = false                                  // set by CameraModel.wbFollow: light on Auto, a real film on 16mm
     private var clipLab: SIMD3<Float>? = nil
@@ -1589,6 +1592,14 @@ final class FilmRenderer {
             gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
         } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
         U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, 0, 0])
+        #if DEBUG
+        // (14 Dec, task #53, test) what each older effect is set to on this film now, to list them for Pulkit
+        if Self.fxAudit, now - fxLogT > 3000 {
+            fxLogT = now
+            func fa(_ k: String) -> String { if case .f(let x)? = U[k] { return String(format: "%.3f", x) }; if case .v(let a)? = U[k] { return a.map { String(format: "%.3f", $0) }.joined(separator: "/") }; return "-" }
+            print("Reel8 fxaudit \(s.stock) cam \(UserDefaults.standard.string(forKey: "cam") ?? "") | bloom \(fa("uBloom")) vig \(fa("uVig")) ca \(fa("uCa")) corner \(fa("uCorner")) weave \(fa("uWeave")) weaveAmt \(s.weaveAmt) flicker \(fa("uFlicker")) breath \(s.breathAmt) | dmg \(s.dmgAmt) diff \(s.diffAmt) smudge \(s.smAmt) lens bend \(s.lens.bend) fringe \(s.lens.fringe) soft \(s.lens.soft) purple \(s.lens.purple) glass \(s.lens.glass) star \(s.lens.star) | leak \(fa("uLk")) \(fa("uLk2")) flare \(fa("uFl")) gate \(fa("uLab2")) s8finish \(fa("uLab8")) shadowlight \(fa("uLab9")) | con \(fa("uCon")) lift \(fa("uLift")) shoulder \(fa("uShoulder")) hal \(fa("uHal")) m0 \(fa("uM0")) ch \(fa("uCh")) shT \(fa("uShT")) hiT \(fa("uHiT")) lab \(fa("uLab")) lab5 \(fa("uLab5")) sat \(fa("uSat")) | motionBlur \(Self.motionBlur) halAmt \(s.halAmt) grain \(fa("uGrain")) lab7 \(fa("uLab7")) lab14 \(fa("uLab14"))")
+        }
+        #endif
         // (7 Dec, Pulkit: new cameras) Instant's frame, a date stamp, VHS's tape lines: the film picture goes into a spare
         // picture first and the marks are laid over it on the way to the screen, so clips and photos carry them too
         let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
