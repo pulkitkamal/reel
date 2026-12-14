@@ -440,17 +440,27 @@ final class FilmRenderer {
     static var labScanOn: Bool { UserDefaults.standard.object(forKey: "labScan") as? Bool ?? true }
     /// (14 Dec) halation as spektrafilm models it, for the real films (false: the old hot-light glow, as before)
     static let sfHalation = true
-    /// each real film's halation, from spektrafilm's presets by use and anti-halation layer (runtime/params_builder.py):
-    /// the first bounce's spread on the film (cine base 50 micrometres, still 65) and the strength per colour
     /// (14 Dec, test only) shows the halation's glow map instead of the picture, to see what light reaches it
     static let halShow = false
     /// (14 Dec) films made as two tables, film and print (tools/sf/mk_split.py): the negative's density at the top of the tables
     static let splitFilms = true
-    static let splitDmax: [String: Float] = ["500T": 2.1]
+    /// (14 Dec, task #54) every split film's numbers, made with its tables (tools/sf/mk_rollout.py, sf_split.json): keyed by
+    /// the film's table name, with "p1" after it for its push-1 tables
+    struct SplitInfo { let dmax: Float, grainScale: Float, m: [[Float]], sigma: Float, tail: Float, tw: Float, ss: Float }
+    static let splitInfo: [String: SplitInfo] = {
+        guard let u = Bundle.main.url(forResource: "sf_split", withExtension: "json"), let d = try? Data(contentsOf: u),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: [String: Any]] else { return [:] }
+        var out: [String: SplitInfo] = [:]
+        for (k, v) in j {
+            func f(_ n: String) -> Float { (v[n] as? NSNumber)?.floatValue ?? 0 }
+            let m = ((v["dir_M"] as? [[NSNumber]]) ?? []).map { $0.map { $0.floatValue } }
+            guard m.count == 3, m.allSatisfy({ $0.count == 3 }) else { continue }
+            out[k] = SplitInfo(dmax: f("dmax"), grainScale: f("grain_scale"), m: m, sigma: f("dir_sigma_um"), tail: f("dir_tail_um"), tw: f("dir_tail_w"), ss: f("slope_scale"))
+        }
+        return out
+    }()
     /// (14 Dec, task #49) the negative's grain, spektrafilm's model; the scale of each film's grain table (mk_grain.py)
     static let splitGrain = true
-    /// (14 Dec, task #44) DIR couplers across the picture (tools/sf/mk_dir.py): the coupler matrix (rows: giving layer), the
-    /// spread's sizes in micrometres, the tail's weight, the slope table's scale
     /// (14 Dec, Pulkit: "keep it as real as possible"; picked a pro camera for 16mm) what the camera itself gives at the Wobble
     /// and Flicker sliders' middle. 16mm is a pin-registered, crystal-motor pro camera (Arri 16 SR, Aaton): the old 16mm
     /// standard lets a projector jump 0.2% and weave 0.15% of the picture's width, and SMPTE's camera test takes a pro
@@ -460,14 +470,14 @@ final class FilmRenderer {
     static func camSteady() -> (weave: Float, flicker: Float) {
         UserDefaults.standard.string(forKey: "cam") == "16mm" ? (0.3, 0.1) : (1, 1)
     }
+    /// (14 Dec, task #44) DIR couplers across the picture (tools/sf/mk_dir.py; each film's numbers in sf_split.json)
     static let splitDir = true
     /// (14 Dec, task #51) light scattering inside a split film's layers (web_scat.msl), spektrafilm's model
     static let splitScatter = true
     /// (14 Dec, test only) log every older effect's setting every 3 s (task #53)
     static let fxAudit = false
-    static let splitDirInfo: [String: (m: [[Float]], sigma: Float, tail: Float, tw: Float, ss: Float)] = [
-        "500T": ([[0.336, 0.353, 0.302], [0.154, 0.319, 0.353], [0.168, 0.226, 0.273]], 20, 200, 0.06, 1.04)]
-    static let splitGrainScale: [String: Float] = ["500T": 0.738]
+    /// each real film's halation, from spektrafilm's presets by use and anti-halation layer (runtime/params_builder.py):
+    /// the first bounce's spread on the film (cine base 50 micrometres, still 65) and the strength per colour
     static let sfHalInfo: [String: (sigma: Float, strength: SIMD3<Float>)] = [
         "500T": (50, SIMD3(0.015, 0.005, 0)), "200T": (50, SIMD3(0.015, 0.005, 0)), "250D": (50, SIMD3(0.015, 0.005, 0)),
         "V50D": (50, SIMD3(0.015, 0.005, 0)),
@@ -945,21 +955,24 @@ final class FilmRenderer {
         if ref16On, s.lab.push > 0.2, let tp = table("r16\(bTag)p1_\(Self.r16Name(Films.pairB[s.stock] ?? s.stock))") { lt = tp; realPush = true }
         if lutAlone { lt = table("plain"); ch = PhoneFilms.plain; ref16On = false; realPush = false }
         // (14 Dec, Pulkit: "no hacks") a split film: its film table makes the negative and its print table the picture
-        // (tools/sf/mk_split.py), so grain and the DIR couplers' spread can work on the negative, as on real film. For now
-        // only where its tables exist: 500T on its own 2383 print (Original and Cinema), not pushed.
+        // (tools/sf/mk_split.py), so grain and the DIR couplers' spread can work on the negative, as on real film.
+        // (14 Dec, task #54) every shown negative film, on every print it has, normal or pushed one stop (tools/sf/mk_rollout.py).
+        // A print without its own table falls back to the film's own print, as the one-step tables do (Cinema on Vision3 is
+        // the 2383 it is made on).
         var splitNow = SIMD4<Float>(0, 0, 0, 0), filmTex: MTLTexture? = nil, grainVTex: MTLTexture? = nil, splitName = ""
-        if Self.splitFilms, ref16On, !realPush, !lutAlone, bTag.isEmpty || bTag == "c" {
-            let nm = Self.r16Name(Films.pairB[s.stock] ?? s.stock)
-            if let dmax = Self.splitDmax[nm], let ft = table("s16f_\(nm)"), let pt = table("s16p_\(nm)") {
-                lt = pt; filmTex = ft; splitNow = SIMD4<Float>(1, dmax, 0, 0); splitName = nm
+        if Self.splitFilms, ref16On, !lutAlone {
+            let nm = Self.r16Name(Films.pairB[s.stock] ?? s.stock), key = nm + (realPush ? "p1" : "")
+            if let info = Self.splitInfo[key], let ft = table("s16f_\(key)"),
+               let pt = (bTag.isEmpty ? nil : table("s16p\(bTag)_\(key)")) ?? table("s16p_\(key)") {
+                lt = pt; filmTex = ft; splitNow = SIMD4<Float>(1, info.dmax, 0, 0); splitName = key
                 // (14 Dec, task #49) the negative's own grain (tools/sf/mk_grain.py), its size fixed on the film: one pixel of the
                 // picture is the camera's frame width over the picture's long side. The slider's middle is the film as made.
-                if Self.splitGrain, let gs = Self.splitGrainScale[nm], let gv = table("s16g_\(nm)") {
+                if Self.splitGrain, let gv = table("s16g_\(key)") {
                     grainVTex = gv
                     let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
                     let frameMM: Float = camNow == "super8" ? 5.79 : (camNow == "16mm" ? 10.26 : 21.95)
                     let pxUm = frameMM * 1000 / Float(max(W, H))
-                    splitNow.z = max(0, s.grainAmt); splitNow.w = gs / pxUm
+                    splitNow.z = max(0, s.grainAmt); splitNow.w = info.grainScale / pxUm
                 }
             }
         }
@@ -1563,7 +1576,7 @@ final class FilmRenderer {
         // (Gaussian 20 um; 6% of an exponential 200 um tail, two Gaussians, worked at an eighth of the size), less the spot's
         // own (web_dirx.msl). The film step takes it off the negative (web_film.msl, uLab15). Sizes are fixed on the film.
         var dirOn: Float = 0, dirK: Float = 0
-        if Self.splitDir, splitNow.x > 0.5, let dd = Self.splitDirInfo[splitName], let d0T = table("s16d_\(splitName)"),
+        if Self.splitDir, splitNow.x > 0.5, let dd = Self.splitInfo[splitName], let d0T = table("s16d_\(splitName)"),
            let slT = table("s16k_\(splitName)"), gpu.has("dirc"), gpu.has("dirx") {
             func fv(_ k: String) -> [Float] { if case .f(let x)? = U[k] { return [x] }; if case .v(let a)? = U[k] { return a }; return [] }
             let ev = fv("uEv").first ?? 0, flk = fv("uFlicker").first ?? 1, fls = fv("uFlash").first ?? 1, wb = fv("uWb"), l5 = fv("uLab5"), l12 = fv("uLab12")
