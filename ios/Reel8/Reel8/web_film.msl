@@ -94,6 +94,7 @@ struct UB
     float4 uLab12;   // (13 Dec) the scan: saturation, vibrance (-1...1); unused x2
     float4 uLab13;   // (14 Dec) spektrafilm halation: x on, yzw its strength per colour (red, green, blue), already times the amount
     float4 uLab14;   // (14 Dec) split film: x on, y the negative's density at the top of the tables (mk_split.py dmax); z grain on x amount; w grain scale / pixel size (um)
+    float4 uLab15;   // (14 Dec) DIR couplers across the picture: x on, y the slope table's scale over dmax; unused x2
 };
 
 struct fs_film_out
@@ -258,7 +259,7 @@ float3 labFx(float3 g, float4 A, float4 B)
     return g;
 }
 
-fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[buffer(0)]], texture2d<float> uP [[texture(1)]], texture2d<float> uGlow [[texture(2)]], texture2d<float> uHalo [[texture(3)]], texture2d<float> uNoise [[texture(4)]], texture2d<float> uDustTex [[texture(5)]], texture2d<float> uFlare [[texture(6)]], texture2d<float> uLut [[texture(7)]], texture2d<float> uGrainTex [[texture(8)]], texture2d<float> uGate [[texture(9)]], texture2d<float> uStar [[texture(10)]], texture2d<float> uGrain16 [[texture(11)]], texture2d<float> uFilmT [[texture(12)]], texture2d<float> uGrainV [[texture(13)]], sampler uPSmplr [[sampler(1)]], sampler uGlowSmplr [[sampler(2)]], sampler uHaloSmplr [[sampler(3)]], sampler uNoiseSmplr [[sampler(4)]], sampler uDustTexSmplr [[sampler(5)]], sampler uFlareSmplr [[sampler(6)]], sampler uLutSmplr [[sampler(7)]], sampler uGrainTexSmplr [[sampler(8)]], sampler uGateSmplr [[sampler(9)]], sampler uStarSmplr [[sampler(10)]], sampler uGrain16Smplr [[sampler(11)]], sampler uFilmTSmplr [[sampler(12)]], sampler uGrainVSmplr [[sampler(13)]])
+fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[buffer(0)]], texture2d<float> uP [[texture(1)]], texture2d<float> uGlow [[texture(2)]], texture2d<float> uHalo [[texture(3)]], texture2d<float> uNoise [[texture(4)]], texture2d<float> uDustTex [[texture(5)]], texture2d<float> uFlare [[texture(6)]], texture2d<float> uLut [[texture(7)]], texture2d<float> uGrainTex [[texture(8)]], texture2d<float> uGate [[texture(9)]], texture2d<float> uStar [[texture(10)]], texture2d<float> uGrain16 [[texture(11)]], texture2d<float> uFilmT [[texture(12)]], texture2d<float> uGrainV [[texture(13)]], texture2d<float> uDirD [[texture(14)]], texture2d<float> uSlope [[texture(15)]], sampler uPSmplr [[sampler(1)]], sampler uGlowSmplr [[sampler(2)]], sampler uHaloSmplr [[sampler(3)]], sampler uNoiseSmplr [[sampler(4)]], sampler uDustTexSmplr [[sampler(5)]], sampler uFlareSmplr [[sampler(6)]], sampler uLutSmplr [[sampler(7)]], sampler uGrainTexSmplr [[sampler(8)]], sampler uGateSmplr [[sampler(9)]], sampler uStarSmplr [[sampler(10)]], sampler uGrain16Smplr [[sampler(11)]], sampler uFilmTSmplr [[sampler(12)]], sampler uGrainVSmplr [[sampler(13)]], sampler uDirDSmplr [[sampler(14)]], sampler uSlopeSmplr [[sampler(15)]])
 {
     fs_film_out out = {};
     float W = v_179.uOut.x;
@@ -571,6 +572,17 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
         if (v_179.uLab14.x > 0.5)
         {
             float3 neg = lut3(param_11, uFilmT, uFilmTSmplr);
+            // (14 Dec, task #44) DIR couplers across the picture: the inhibitor's spread round this spot less its own
+            // (web_dirx.msl, log exposure) holds the negative back by the film's slope at this density (tools/sf/mk_dir.py):
+            // the edge effect that keeps film's edges crisp, and the colours apart at colour edges
+            if (v_179.uLab15.x > 0.5)
+            {
+                float3 dl = uDirD.sample(uDirDSmplr, uv).xyz;
+                float3 sk = float3(uSlope.sample(uSlopeSmplr, float2(neg.x * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).x,
+                                   uSlope.sample(uSlopeSmplr, float2(neg.y * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).y,
+                                   uSlope.sample(uSlopeSmplr, float2(neg.z * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).z);
+                neg = fast::max(neg - sk * dl * v_179.uLab15.y, float3(0.0));
+            }
             // grain (uLab14.z: on, times the slider; uLab14.w: the table's scale over the pixel's size in micrometres)
             if (v_179.uLab14.z > 0.0)
             {

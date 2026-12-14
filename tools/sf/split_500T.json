@@ -1,1 +1,1 @@
-{"film": "kodak_vision3_500t", "print": "kodak_2383", "dmax": 2.1, "n": 33, "levels": [4, 242], "grain_scale": 0.738, "grain_blur_px": 0.65}
+{"film": "kodak_vision3_500t", "print": "kodak_2383", "dmax": 2.1, "n": 33, "levels": [4, 242], "grain_scale": 0.738, "grain_blur_px": 0.65, "dir_M": [[0.336, 0.353, 0.302], [0.154, 0.319, 0.353], [0.168, 0.226, 0.273]], "dir_sigma_um": 20.0, "dir_tail_um": 200.0, "dir_tail_w": 0.06, "slope_scale": 1.04}

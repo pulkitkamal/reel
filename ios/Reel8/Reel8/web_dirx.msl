@@ -1,0 +1,25 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (14 Dec, task #44) the DIR couplers' spread, minus what the film table already holds: the inhibitor spread round each spot
+// (spektrafilm: Gaussian 20 um, plus 6% of an exponential 200 um tail, made of two Gaussians) less the inhibitor released on
+// the spot itself. Where the picture is even this is 0; at an edge it is what makes the edge (web_film.msl uses it).
+struct UB
+{
+    float uW;      // the tail's weight (0.06)
+};
+
+struct fs_dirx_out { float4 oColor [[color(0)]]; };
+struct fs_dirx_in { float2 vUv [[user(locn0)]]; };
+
+fragment fs_dirx_out fs_dirx(fs_dirx_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uC [[texture(1)]], texture2d<float> uG [[texture(2)]], texture2d<float> uT1 [[texture(3)]], texture2d<float> uT2 [[texture(4)]], sampler uCSmplr [[sampler(1)]], sampler uGSmplr [[sampler(2)]], sampler uT1Smplr [[sampler(3)]], sampler uT2Smplr [[sampler(4)]])
+{
+    fs_dirx_out out = {};
+    float3 c = uC.sample(uCSmplr, in.vUv).xyz;
+    float3 tail = 0.6235 * uT1.sample(uT1Smplr, in.vUv).xyz + 0.3765 * uT2.sample(uT2Smplr, in.vUv).xyz;
+    float3 cb = (1.0 - u.uW) * uG.sample(uGSmplr, in.vUv).xyz + u.uW * tail;
+    out.oColor = float4(cb - c, 1.0);
+    return out;
+}

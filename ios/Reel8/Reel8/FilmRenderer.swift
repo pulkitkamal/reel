@@ -449,6 +449,11 @@ final class FilmRenderer {
     static let splitDmax: [String: Float] = ["500T": 2.1]
     /// (14 Dec, task #49) the negative's grain, spektrafilm's model; the scale of each film's grain table (mk_grain.py)
     static let splitGrain = true
+    /// (14 Dec, task #44) DIR couplers across the picture (tools/sf/mk_dir.py): the coupler matrix (rows: giving layer), the
+    /// spread's sizes in micrometres, the tail's weight, the slope table's scale
+    static let splitDir = true
+    static let splitDirInfo: [String: (m: [[Float]], sigma: Float, tail: Float, tw: Float, ss: Float)] = [
+        "500T": ([[0.336, 0.353, 0.302], [0.154, 0.319, 0.353], [0.168, 0.226, 0.273]], 20, 200, 0.06, 1.04)]
     static let splitGrainScale: [String: Float] = ["500T": 0.738]
     static let sfHalInfo: [String: (sigma: Float, strength: SIMD3<Float>)] = [
         "500T": (50, SIMD3(0.015, 0.005, 0)), "200T": (50, SIMD3(0.015, 0.005, 0)), "250D": (50, SIMD3(0.015, 0.005, 0)),
@@ -928,11 +933,11 @@ final class FilmRenderer {
         // (14 Dec, Pulkit: "no hacks") a split film: its film table makes the negative and its print table the picture
         // (tools/sf/mk_split.py), so grain and the DIR couplers' spread can work on the negative, as on real film. For now
         // only where its tables exist: 500T on its own 2383 print (Original and Cinema), not pushed.
-        var splitNow = SIMD4<Float>(0, 0, 0, 0), filmTex: MTLTexture? = nil, grainVTex: MTLTexture? = nil
+        var splitNow = SIMD4<Float>(0, 0, 0, 0), filmTex: MTLTexture? = nil, grainVTex: MTLTexture? = nil, splitName = ""
         if Self.splitFilms, ref16On, !realPush, !lutAlone, bTag.isEmpty || bTag == "c" {
             let nm = Self.r16Name(Films.pairB[s.stock] ?? s.stock)
             if let dmax = Self.splitDmax[nm], let ft = table("s16f_\(nm)"), let pt = table("s16p_\(nm)") {
-                lt = pt; filmTex = ft; splitNow = SIMD4<Float>(1, dmax, 0, 0)
+                lt = pt; filmTex = ft; splitNow = SIMD4<Float>(1, dmax, 0, 0); splitName = nm
                 // (14 Dec, task #49) the negative's own grain (tools/sf/mk_grain.py), its size fixed on the film: one pixel of the
                 // picture is the camera's frame width over the picture's long side. The slider's middle is the film as made.
                 if Self.splitGrain, let gs = Self.splitGrainScale[nm], let gv = table("s16g_\(nm)") {
@@ -1514,6 +1519,49 @@ final class FilmRenderer {
         U["uShT"] = .v(ch.shT)
         U["uHiT"] = .v(ch.hiT)
         U["uCh"] = .v(ch.ch)
+        // (14 Dec, Pulkit: "yes please", task #44) DIR couplers across the picture, for a split film (tools/sf/mk_dir.py): the
+        // inhibitor each spot releases (web_dirc.msl, from the same light the film step reads), spread as spektrafilm spreads it
+        // (Gaussian 20 um; 6% of an exponential 200 um tail, two Gaussians, worked at an eighth of the size), less the spot's
+        // own (web_dirx.msl). The film step takes it off the negative (web_film.msl, uLab15). Sizes are fixed on the film.
+        var dirOn: Float = 0, dirK: Float = 0
+        if Self.splitDir, splitNow.x > 0.5, let dd = Self.splitDirInfo[splitName], let d0T = table("s16d_\(splitName)"),
+           let slT = table("s16k_\(splitName)"), gpu.has("dirc"), gpu.has("dirx") {
+            func fv(_ k: String) -> [Float] { if case .f(let x)? = U[k] { return [x] }; if case .v(let a)? = U[k] { return a }; return [] }
+            let ev = fv("uEv").first ?? 0, flk = fv("uFlicker").first ?? 1, fls = fv("uFlash").first ?? 1, wb = fv("uWb"), l5 = fv("uLab5"), l12 = fv("uLab12")
+            let gk = exp2(ev) * flk * fls, wbv = wb.count >= 3 ? wb : [1, 1, 1]
+            let ltTop: Float = (l5.count > 3 && (l5[3] - floor(l5[3])) > 0.2) ? 8 : 2
+            let camD = UserDefaults.standard.string(forKey: "cam") ?? ""
+            let frameD: Float = camD == "super8" ? 5.79 : (camD == "16mm" ? 10.26 : 21.95)
+            let pxP = frameD * 1000 / Float(max(pw, ph))
+            let M = dd.m
+            let DC = gpu.target("DIRc", pw, ph, true), DT = gpu.target("DIRt", pw, ph, true), DG = gpu.target("DIRg", pw, ph, true)
+            gpu.bind(0, PB.tex); gpu.bind(1, d0T)
+            _ = gpu.use("dirc", ["uTex": .tex(0), "uD0": .tex(1), "uG": .v([gk * wbv[0], gk * wbv[1], gk * wbv[2], hdrIn && !Self.chartClean ? 1 : 0]),
+                                 "uK": .v([ltTop, (l12.count > 2 ? l12[2] : 0) * 0.18, splitNow.y, 0]),
+                                 "uM0": .v([M[0][0], M[1][0], M[2][0], 0]), "uM1": .v([M[0][1], M[1][1], M[2][1], 0]), "uM2": .v([M[0][2], M[1][2], M[2][2], 0])])
+            gpu.draw(DC)
+            let st1 = dd.sigma / pxP / 1.69                                   // the blur pass's 9 taps spread 1.69 steps
+            blur(DC, DT, [st1 / Float(pw), 0]); blur(DT, DG, [0, st1 / Float(ph)])
+            // the tail at an eighth of the size: halved three times, then its two Gaussians (0.94 and 2.52 decay lengths)
+            let w2 = max(8, pw / 2), h2 = max(8, ph / 2), w4 = max(8, pw / 4), h4 = max(8, ph / 4), w8 = max(8, pw / 8), h8 = max(8, ph / 8)
+            let D2 = gpu.target("DIR2", w2, h2, true), D4 = gpu.target("DIR4", w4, h4, true), D8 = gpu.target("DIR8", w8, h8, true)
+            blur(DC, D2, [0, 0]); blur(D2, D4, [0, 0]); blur(D4, D8, [0, 0])
+            let lam8 = dd.tail / (pxP * Float(pw) / Float(w8))                // the decay length in eighth-size pixels
+            let A1 = gpu.target("DIRa", w8, h8, true), T1 = gpu.target("DIRt1", w8, h8, true), T2 = gpu.target("DIRt2", w8, h8, true), A2 = gpu.target("DIRb", w8, h8, true)
+            let s1 = 0.9401 * lam8 / 1.69
+            blur(D8, A1, [s1 / Float(w8), 0]); blur(A1, T1, [0, s1 / Float(h8)])
+            let s2 = 2.5177 * lam8 / 2.0.squareRoot() / 1.69                 // two passes, each a share of the width
+            blur(D8, A1, [s2 / Float(w8), 0]); blur(A1, A2, [0, s2 / Float(h8)]); blur(A2, A1, [s2 / Float(w8), 0]); blur(A1, T2, [0, s2 / Float(h8)])
+            let DX = gpu.target("DIRx", pw, ph, true)
+            gpu.bind(0, DC.tex); gpu.bind(1, DG.tex); gpu.bind(2, T1.tex); gpu.bind(3, T2.tex)
+            _ = gpu.use("dirx", ["uC": .tex(0), "uG": .tex(1), "uT1": .tex(2), "uT2": .tex(3), "uW": .f(dd.tw)])
+            gpu.draw(DX)
+            gpu.bind(13, DX.tex); gpu.bind(14, slT)
+            dirOn = 1; dirK = dd.ss / splitNow.y
+            // the film step's own pictures back in their places
+            gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
+        } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
+        U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, 0, 0])
         // (7 Dec, Pulkit: new cameras) Instant's frame, a date stamp, VHS's tape lines: the film picture goes into a spare
         // picture first and the marks are laid over it on the way to the screen, so clips and photos carry them too
         let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""

@@ -1,0 +1,46 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (14 Dec, task #44) DIR couplers across the picture (tools/sf/mk_dir.py, spektrafilm model/couplers.py): the inhibitor each
+// spot of the negative releases, per receiving layer, C = d0 . M, in log exposure. d0 is the film's density with no couplers,
+// from the split film's d0 table, read at the same light the film step reads (web_film.msl: the picture turned into light,
+// times the exposure and white balance, then placed in the table the same way). The spread of C is done by blur passes;
+// web_dirx.msl takes the difference.
+struct UB
+{
+    float4 uG;     // xyz: the film step's exposure times white balance (exp2(uEv) * flicker * flash * uWb); w: 1 for the HDR picture
+    float4 uK;     // x: the table's top (2 or 8 times white); y: flashing's light (uLab12.z * 0.18); z: the film's dmax
+    float4 uM0;    // the coupler matrix, by receiving layer: C.x = dot(d0, uM0.xyz) and so on
+    float4 uM1;
+    float4 uM2;
+};
+
+struct fs_dirc_out { float4 oColor [[color(0)]]; };
+struct fs_dirc_in { float2 vUv [[user(locn0)]]; };
+
+static inline float3 lut3(float3 c, texture2d<float> t, sampler s)
+{
+    c = fast::clamp(c, float3(0.0), float3(1.0));
+    float n = 33.0;
+    float b = c.z * (n - 1.0);
+    float b0 = floor(b);
+    float b1 = fast::min(b0 + 1.0, n - 1.0);
+    float2 q = float2(((c.x * (n - 1.0)) + 0.5) / n, ((c.y * (n - 1.0)) + 0.5) / n);
+    return mix(t.sample(s, float2((b0 + q.x) / n, q.y)).xyz, t.sample(s, float2((b1 + q.x) / n, q.y)).xyz, float3(b - b0));
+}
+
+fragment fs_dirc_out fs_dirc(fs_dirc_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], texture2d<float> uD0 [[texture(2)]], sampler uTexSmplr [[sampler(1)]], sampler uD0Smplr [[sampler(2)]])
+{
+    fs_dirc_out out = {};
+    float3 c = fast::max(uTex.sample(uTexSmplr, in.vUv).xyz, float3(0.0));
+    if (u.uG.w > 0.5) { float3 gy = mix(c, float3(0.5) + (exp((c - float3(0.5)) * 3.98125) - float3(1.0)) * 0.25, step(float3(0.5), c)); c = pow(fast::max(gy, float3(0.0)), float3(2.2)); }
+    else { c = mix(c / 12.92, pow((c + float3(0.055)) / 1.055, float3(2.4)), step(float3(0.04045), c)); }
+    c *= u.uG.xyz;
+    float3 lt = fast::clamp(c * 1.41421356 + float3(u.uK.y), float3(0.0), float3(u.uK.x));
+    float3 q = mix(0.875 * pow(lt * 0.5, float3(0.33333334)), float3(0.875) + 0.0625 * log2(fast::max(lt, float3(2.0)) * 0.5), step(float3(2.0), lt));
+    float3 d0 = lut3(q, uD0, uD0Smplr) * u.uK.z;
+    out.oColor = float4(dot(d0, u.uM0.xyz), dot(d0, u.uM1.xyz), dot(d0, u.uM2.xyz), 1.0);
+    return out;
+}
