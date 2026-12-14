@@ -506,7 +506,7 @@ final class FilmRenderer {
     static let splitDir = true
     /// (14 Dec, Pulkit: "yes", the speed pass) TEST: every 10 seconds one part is held off and the chip's load is logged with
     /// its name ("Reel8 AB"), so each part's cost is measured on the phone itself, on the same scene. Off for normal builds.
-    static let speedAB = true
+    static let speedAB = false
     static let abParts = ["all on", "film step empty", "film step to print", "film step to gate", "no lens", "no mist", "no halation", "no scatter", "no couplers", "no grain"]
     static var abNow = "all on"
     static var abSum: [String: (Double, Int)] = [:], abLast = ""
