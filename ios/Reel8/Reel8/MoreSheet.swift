@@ -608,18 +608,20 @@ struct MoreSheet: View {
 
     // MARK: - sister settings in one card (14 Dec, Pulkit: "sister settings can be clubbed")
     private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        // (14 Dec, Pulkit: "the boxes were better ... in liquid glass style") the box is back, in the glass buttons' family
-        // without being glass on glass (the panel already is): a faint fill and the thin even rim chosen for the round
-        // buttons on 5 Dec. Inside, sliders sit closer (rows 58 tall) and the name, brighter, hugs them
+        // (14 Dec, Pulkit: "the boxes were better ... in liquid glass style"; "'exposure' should stay out of the box, above
+        // it") the group's name sits above its box, lined up with the names inside. The box is in the glass buttons'
+        // family without being glass on glass (the panel already is): a faint fill and the thin even rim chosen for the
+        // round buttons on 5 Dec. Inside, sliders sit closer (rows 58 tall)
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(R8.text.opacity(0.6)).padding(.top, 16)
-            content()
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(R8.text.opacity(0.6))
+                .padding(.leading, 14).padding(.bottom, 8)
+            VStack(alignment: .leading, spacing: 0) { content() }
+                .padding(.horizontal, 14).padding(.bottom, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(R8.text.opacity(0.035)))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(R8.text.opacity(0.1), lineWidth: 0.75))
         }
-        .padding(.horizontal, 14).padding(.bottom, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(R8.text.opacity(0.035)))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(R8.text.opacity(0.1), lineWidth: 0.75))
-        .padding(.bottom, 14)
+        .padding(.top, 12).padding(.bottom, 14)
     }
     /// the named sliders of a tab, in the order given
     private func rows(_ t: Tab, _ ns: [String]) -> some View {
