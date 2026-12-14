@@ -507,9 +507,22 @@ final class FilmRenderer {
     /// (14 Dec, Pulkit: "yes", the speed pass) TEST: every 10 seconds one part is held off and the chip's load is logged with
     /// its name ("Reel8 AB"), so each part's cost is measured on the phone itself, on the same scene. Off for normal builds.
     static let speedAB = true
-    static let abParts = ["all on", "film step empty", "film step to print", "film step to gate", "no lens", "no mist", "no halation", "no scatter"]
+    static let abParts = ["all on", "film step empty", "film step to print", "film step to gate", "no lens", "no mist", "no halation", "no scatter", "no couplers", "no grain"]
     static var abNow = "all on"
     static var abSum: [String: (Double, Int)] = [:], abLast = ""
+    /// (14 Dec, speed test: "chip busy" read 101% with the film step empty) the picture's command lists overlap on the chip,
+    /// so adding their times counts the same moments twice. The real share: the times the chip was busy with any of them,
+    /// each moment once (the union of their spans)
+    static let spanLock = NSLock()
+    static var spans: [(Double, Double)] = []
+    static func addSpan(_ c: MTLCommandBuffer) { spanLock.lock(); spans.append((c.gpuStartTime, c.gpuEndTime)); spanLock.unlock() }
+    static func takeTrueBusy(_ el: Double) -> Double {
+        spanLock.lock(); let s = spans.sorted { $0.0 < $1.0 }; spans.removeAll(); spanLock.unlock()
+        var tot = 0.0, a = -1.0, b = -1.0
+        for (x, y) in s where y > x { if x > b { if b > a { tot += b - a }; a = x; b = y } else { b = max(b, y) } }
+        if b > a { tot += b - a }
+        return tot / max(el, 1e-3) * 100
+    }
     /// (14 Dec, task #51) light scattering inside a split film's layers (web_scat.msl), spektrafilm's model
     static let splitScatter = true
     /// (14 Dec, test only) log every older effect's setting every 3 s (task #53)
@@ -621,7 +634,7 @@ final class FilmRenderer {
         var yRef: CVMetalTexture?, cRef: CVMetalTexture?
         var developed = false
         defer {
-            if !developed { let keep = (yRef, cRef), used = yRef != nil; cb.addCompletedHandler { [weak self] c in _ = keep; if used { self?.perfIn += (c.gpuEndTime - c.gpuStartTime) * 1000; self?.perfInN += 1 } }; cb.commit() }
+            if !developed { let keep = (yRef, cRef), used = yRef != nil; cb.addCompletedHandler { [weak self] c in _ = keep; if used { self?.perfIn += (c.gpuEndTime - c.gpuStartTime) * 1000; self?.perfInN += 1; FilmRenderer.addSpan(c) } }; cb.commit() }
         }
         // the camera picture, as the browser hands it to WebGL
         // (13 Dec) a full-detail still is read at its own size, never scaled down to the camera picture's
@@ -1507,7 +1520,7 @@ final class FilmRenderer {
             }
         }
         // (timing, 3 Dec: everything before the film pass in its own batch, so the two can be measured apart)
-        cb.addCompletedHandler { [weak self] c in self?.perfPre += (c.gpuEndTime - c.gpuStartTime) * 1000 }
+        cb.addCompletedHandler { [weak self] c in self?.perfPre += (c.gpuEndTime - c.gpuStartTime) * 1000; FilmRenderer.addSpan(c) }
         cb.commit()
         guard let nb = queue.makeCommandBuffer() else { return }
         cb = nb; gpu.cb = nb
@@ -2060,7 +2073,7 @@ final class FilmRenderer {
         let t0 = CACurrentMediaTime()
         cb.addCompletedHandler { [weak self] c in
             if let self {
-                self.perfGpu += (c.gpuEndTime - c.gpuStartTime) * 1000; self.perfN += 1
+                self.perfGpu += (c.gpuEndTime - c.gpuStartTime) * 1000; self.perfN += 1; FilmRenderer.addSpan(c)
                 if t0 - self.perfT > 2 {
                     if self.perfT > 0 && FilmRenderer.speedLog { let el = t0 - self.perfT, busy = (self.perfIn + self.perfPre + self.perfGpu) / (el * 10)
                     // (12 Dec, heat) the whole app's real use of the processor cores, in percent of one core (all threads)
@@ -2068,7 +2081,10 @@ final class FilmRenderer {
                     let cpuNow = Double(ru.ru_utime.tv_sec + ru.ru_stime.tv_sec) + Double(ru.ru_utime.tv_usec + ru.ru_stime.tv_usec) / 1e6
                     let cpuPct = FilmRenderer.cpuWas > 0 ? (cpuNow - FilmRenderer.cpuWas) / el * 100 : 0; FilmRenderer.cpuWas = cpuNow
                     print(String(format: "Reel8 cores: the app used %.0f%% of one core (all its threads together)", cpuPct))
+                    let trueBusy = FilmRenderer.takeTrueBusy(el)
+                    print(String(format: "Reel8 chip truly busy %.0f%% of the time (each moment counted once)", trueBusy))
                     if FilmRenderer.speedAB {
+                        let busy = trueBusy
                         // a part's first reading after the switch is mixed with the one before: only later ones count
                         let pn = FilmRenderer.abNow
                         if pn == FilmRenderer.abLast { let v = FilmRenderer.abSum[pn] ?? (0, 0); FilmRenderer.abSum[pn] = (v.0 + busy, v.1 + 1) }
