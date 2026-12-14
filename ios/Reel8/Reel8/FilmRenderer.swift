@@ -296,7 +296,7 @@ final class FilmRenderer {
             return b
         }
         s.lens = lk.lens
-        s.diffAmt = clamp01(lk.diffusion); s.smAmt = clamp01(lk.smudge); s.bloomAmt = max(0, 1 + lk.bloom); s.halAmt = max(0, min(2, lk.halation + lk.glow + (PhoneFilms.ownGlow[fm.id] ?? 0)))
+        s.diffAmt = clamp01(lk.diffusion); s.smAmt = clamp01(lk.smudge); s.bloomAmt = max(0, lk.bloom) * 2;   /* (14 Dec, Pulkit: "keep it as real as possible, if it happens in reality then we should have it") film itself does not bloom (that is lens haze or a filter): Bloom starts at none, the slider adds it, its top twice the old built-in amount */ s.halAmt = max(0, min(2, lk.halation + lk.glow + (PhoneFilms.ownGlow[fm.id] ?? 0)))
         s.grainAmt = max(0, 1 + lk.grain); s.vigAmt = max(0, 1 + lk.corners); s.breathAmt = max(0, 1 + lk.flicker)
         s.weaveAmt = max(0, 1 + lk.wobble); s.dmgAmt = max(0, 1 + lk.dust)
         // (10 Dec, Pulkit picked "Smooth Warmth + Tint") the slider moved in nine jumps (the web's nine filters); now it glides
@@ -455,7 +455,7 @@ final class FilmRenderer {
     /// (14 Dec, task #51) light scattering inside a split film's layers (web_scat.msl), spektrafilm's model
     static let splitScatter = true
     /// (14 Dec, test only) log every older effect's setting every 3 s (task #53)
-    static let fxAudit = true
+    static let fxAudit = false
     static let splitDirInfo: [String: (m: [[Float]], sigma: Float, tail: Float, tw: Float, ss: Float)] = [
         "500T": ([[0.336, 0.353, 0.302], [0.154, 0.319, 0.353], [0.168, 0.226, 0.273]], 20, 200, 0.06, 1.04)]
     static let splitGrainScale: [String: Float] = ["500T": 0.738]
