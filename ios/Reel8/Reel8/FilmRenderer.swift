@@ -461,6 +461,22 @@ final class FilmRenderer {
         }
         return out
     }()
+    /// (14 Dec, Pulkit: "do it") the mist filters (spektrafilm model/diffusion.py, fitted by tools/sf/diffusion/mk_diffusion.py):
+    /// the Gaussian ladder (sigma as a share of the frame's long side), and per type its core share, per-colour ladder weights,
+    /// and the share of light moved at each filter strength
+    struct MistInfo { let sigma: [Float]; let core: [Float]; let w: [[[Float]]]; let strengths: [[Float]]; let ps: [[Float]] }
+    static let mistInfo: MistInfo? = {
+        guard let u = Bundle.main.url(forResource: "sf_diffusion", withExtension: "json"), let d = try? Data(contentsOf: u),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let sg = j["sigma_frac"] as? [NSNumber],
+              let fams = j["families"] as? [String: [String: Any]] else { return nil }
+        var core: [Float] = [], w: [[[Float]]] = [], st: [[Float]] = [], ps: [[Float]] = []
+        for m in Lab.mists {
+            guard let f = fams[m.key], let c = f["core"] as? NSNumber, let wr = f["weights_rgb"] as? [[NSNumber]],
+                  let s = f["strengths"] as? [NSNumber], let p = f["p_s"] as? [NSNumber], wr.count == 3, wr.allSatisfy({ $0.count == sg.count }) else { return nil }
+            core.append(c.floatValue); w.append(wr.map { $0.map { $0.floatValue } }); st.append(s.map { $0.floatValue }); ps.append(p.map { $0.floatValue })
+        }
+        return MistInfo(sigma: sg.map { $0.floatValue }, core: core, w: w, strengths: st, ps: ps)
+    }()
     /// (14 Dec, task #49) the negative's grain, spektrafilm's model; the scale of each film's grain table (mk_grain.py)
     static let splitGrain = true
     /// (14 Dec, Pulkit: "keep it as real as possible"; picked a pro camera for 16mm) what the camera itself gives at the Wobble
@@ -994,6 +1010,43 @@ final class FilmRenderer {
         }
         // pass 2: soften the picture (real small-gauge film is far softer than a phone), and the lens smudge — the web's, line for line
         var Ps = Pt
+        // (14 Dec, Pulkit: "do it", Mist becomes a real filter) the mist filter sits in front of the lens, so it works first, on
+        // light: spektrafilm's diffusion filter (web_dmix.msl). Mist is the filter's strength in filter stops (1/8 at the
+        // slider's start to 2 at its end, evenly in stops), Mist type its kind. Each kind's spread is a ladder of Gaussians,
+        // each twice as wide as the last, as a share of the frame's long side (a filter scatters by angle, and a smaller gauge
+        // frames the same view with a shorter lens, so the glow covers the same share of the picture on any gauge). Each
+        // Gaussian is made at the smallest size that still holds it (2 to 4 dots wide there). Nothing is added: the light the
+        // filter moves is taken from where it was. Replaces the old hand-made mist (the fx pass's wide soft copy).
+        var mistDone = false
+        if s.diffAmt > 0.001, let mi = Self.mistInfo, gpu.has("dmix"), gpu.has("s16lin") {
+            let kind = mi.core.indices.contains(s.lab.mistKind) ? s.lab.mistKind : 1
+            let t = clamp01(s.diffAmt), stops = log2(exp2(-3 + 4 * t)), lst = mi.strengths[kind].map { log2($0) }
+            var p = mi.ps[kind][0]
+            for i in 0..<(lst.count - 1) where stops >= lst[i] { let f = min(1, (stops - lst[i]) / (lst[i + 1] - lst[i])); p = mi.ps[kind][i] + f * (mi.ps[kind][i + 1] - mi.ps[kind][i]) }
+            p *= min(1, t / 0.05)                         // from nothing at the slider's very start to 1/8
+            let hw = max(16, pw / 2), hh = max(16, ph / 2), longSide = Float(max(hw, hh))
+            let hdrM = hdrIn && !Self.chartClean
+            let M0 = gpu.target("MI0", hw, hh, true)
+            gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(hdrM ? -1 : 0)]); gpu.draw(M0)
+            var chain = [M0]
+            for m in 1...7 { let D = gpu.target("MId\(m)", max(4, hw >> m), max(4, hh >> m), true); blur(chain[m - 1], D, [0, 0]); chain.append(D) }
+            var G: [WebGPU.Target] = []
+            for (k, sgm) in mi.sigma.enumerated() {
+                let spx = sgm * longSide                                          // on the half-size picture
+                let m = max(0, min(7, Int(floor(log2(max(spx, 1) / 2)))))
+                let src = chain[m], lw = src.tex.width, lh = src.tex.height
+                let sl = (max(spx / Float(1 << m), 0.3) * max(spx / Float(1 << m), 0.3) - (m > 0 ? 0.083 : 0)).squareRoot()   // less what the halving already spread
+                let A = gpu.target("MIa\(k)", lw, lh, true), O = gpu.target("MIg\(k)", lw, lh, true)
+                blur(src, A, [sl / 1.69 / Float(lw), 0]); blur(A, O, [0, sl / 1.69 / Float(lh)])
+                G.append(O)
+            }
+            let PM = gpu.target("MIo", pw, ph)
+            gpu.bind(0, Ps.tex); for (k, g) in G.enumerated() { gpu.bind(1 + k, g.tex) }
+            var vals: [String: WebGPU.V] = ["uA": .tex(0), "uP": .v([p, mi.core[kind], hdrM ? 1 : 0, 0])]
+            for k in 0..<G.count { vals["uG\(k)"] = .tex(1 + k); vals["uW\(k)"] = .v([mi.w[kind][0][k], mi.w[kind][1][k], mi.w[kind][2][k], 0]) }
+            _ = gpu.use("dmix", vals); gpu.draw(PM)
+            Ps = PM; mistDone = true
+        }
         // the lens first (4 Dec): bend, colour fringing and soft edges, before anything the film does
         if s.lens.bend != 0 || s.lens.fringe > 0 || s.lens.soft > 0 || s.lens.purple > 0, gpu.has("lens") {
             let LN = gpu.target("LN", pw, ph)
@@ -1003,6 +1056,7 @@ final class FilmRenderer {
             gpu.draw(LN); Ps = LN
         }
         let smOn = s.smAmt > 0 && smudgeTex != nil
+        if mistDone { s.diffAmt = 0 }                    // (14 Dec) the real filter above took the place of the old mist
         if (s.diffAmt > 0 || smOn), gpu.has("fx") {
             let PX = gpu.target("PX", pw, ph), dw = max(16, pw >> 2), dh = max(16, ph >> 2)
             let DA = gpu.target("DA", dw, dh), DB = gpu.target("DB", dw, dh), MA = gpu.target("MA", dw, dh), MB = gpu.target("MB", dw, dh)

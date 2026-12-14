@@ -150,7 +150,7 @@ struct MoreSheet: View {
                 /* (10 Dec, Pulkit: "halation isn't glow") was "Glow" */ Effect(name: "Halation", key: \.glow, lo: 0, hint: "Red halo round bright lights", paint: [[0.80, 0.74, 0.66], [1, 0.35, 0.16]], glow: true),
                 Effect(name: "Fade", key: \.lab.age, lo: 0, hint: "Like old, faded film", paint: [[1, 0.56, 0.02], [0.72, 0.69, 0.63]]),
                 Effect(name: "Bloom", key: \.bloom, lo: 0, hint: "Soft haze over bright areas, as from a hazy lens", paint: [[0.45, 0.43, 0.40], [1, 0.90, 0.70]]),
-                Effect(name: "Mist", key: \.diffusion, lo: 0, hint: "Diffusion: soft and dreamy", paint: [[0.45, 0.43, 0.40], [0.80, 0.88, 1]]),
+                Effect(name: "Mist", key: \.diffusion, lo: 0, hint: "A mist filter on the lens, 1/8 to 2", paint: [[0.45, 0.43, 0.40], [0.80, 0.88, 1]]),   // (14 Dec) a real filter now (spektrafilm); its type is the row below
                 Effect(name: "Soft highlights", key: \.lab.rolloff, lo: 0, hint: "Bright areas fade out gently", paint: [[0.45, 0.43, 0.40], [1, 0.97, 0.90]])],
         .colour: [Effect(name: "Saturation", key: \.lab.sat, lo: -1, left: "Less", right: "More", hint: "All colours", paint: [[0.54, 0.52, 0.50], [1, 0.42, 0.16]]),
                   Effect(name: "Vibrance", key: \.lab.vib, lo: -1, left: "Less", right: "More", hint: "Quiet colours most, strong ones less", paint: [[0.54, 0.52, 0.50], [0.25, 0.60, 1]]),
@@ -375,7 +375,7 @@ struct MoreSheet: View {
         if (Self.effects[t] ?? []).contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 }) { return true }
         switch t {
         case .lab: return look.lab.print != f.lab.print
-        case .look: return look.lab.grainKind != f.lab.grainKind
+        case .look: return look.lab.grainKind != f.lab.grainKind || look.lab.mistKind != f.lab.mistKind
         default: return false
         }
     }
@@ -413,7 +413,7 @@ struct MoreSheet: View {
         case .lab: labRows
         case .wear: VStack(spacing: 0) { sliders(Self.effects[.wear] ?? []); wearSwitches }
         case .lens: VStack(spacing: 0) { picturePick; divider; desqueezePick; divider; sliders(Self.effects[.lens] ?? []) }
-        case .look: VStack(spacing: 0) { sliders(Self.effects[.look] ?? []); grainPick; stepPick }
+        case .look: VStack(spacing: 0) { sliders(Self.effects[.look] ?? []); grainPick; mistPick; stepPick }
         default: sliders(Self.effects[tab] ?? [])
         }
     }
@@ -505,6 +505,20 @@ struct MoreSheet: View {
                 Text(Lab.grains[k].about).font(.caption).foregroundStyle(R8.accent).lineLimit(1)
             }
             GlassChoices(items: Lab.grains.map { $0.short }, selected: k) { i in look.lab.grainKind = i }
+        }
+        .padding(.top, 14).padding(.bottom, 6)
+    }
+
+    /// (14 Dec, Pulkit: "do it") the mist filter's type, as Grain type: its name, what it is, the pills. Mist above is its strength
+    private var mistPick: some View {
+        let k = Lab.mists.indices.contains(look.lab.mistKind) ? look.lab.mistKind : 1
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                named("Mist type")
+                Spacer()
+                Text(Lab.mists[k].about).font(.caption).foregroundStyle(R8.accent).lineLimit(1)
+            }
+            GlassChoices(items: Lab.mists.map { $0.short }, selected: k) { i in look.lab.mistKind = i }
         }
         .padding(.top, 14).padding(.bottom, 6)
     }

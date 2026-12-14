@@ -235,6 +235,7 @@ struct Lab: Equatable, Codable {
     var smear: Float = 0        // 0...1 VHS colour smear (3 Dec)
     var grainSize: Float = 0    // -1...1 fine ... chunky (10 Dec)
     var grainKind = 0           // 0 the film's own, 1 fine, 2 chunky, 3 16mm scan (10 Dec, Lab.grains)
+    var mistKind = 1            // (14 Dec) the mist filter's type, Lab.mists; Mist (Look.diffusion) is its strength
     // (11 Dec, Pulkit: "none of the tubelights give off green colour, what am I missing?") colour for the dark parts and
     // for the bright parts separately, as film and a colourist do: green shade, cream lights. Colour: -1...1 round the
     // colour circle (0 green, left warm, right cool); strength 0...1, 0 is off.
@@ -267,6 +268,7 @@ struct Lab: Equatable, Codable {
         smear = try c.decodeIfPresent(Float.self, forKey: .smear) ?? 0
         grainSize = try c.decodeIfPresent(Float.self, forKey: .grainSize) ?? 0
         grainKind = try c.decodeIfPresent(Int.self, forKey: .grainKind) ?? 0
+        mistKind = try c.decodeIfPresent(Int.self, forKey: .mistKind) ?? 1
         shHue = try c.decodeIfPresent(Float.self, forKey: .shHue) ?? 0
         shAmt = try c.decodeIfPresent(Float.self, forKey: .shAmt) ?? 0
         liHue = try c.decodeIfPresent(Float.self, forKey: .liHue) ?? 0
@@ -287,6 +289,14 @@ struct Lab: Equatable, Codable {
         ("Chunky", "Big and colourful, like fast film"),
         // (10 Dec, Pulkit: "16mm grain looks fake", "remove the 16mm pills") the 16mm scan grain is no longer a choice here;
         // the 16mm camera keeps its own
+    ]
+    /// (14 Dec, Pulkit: "do it") the four kinds of mist filter spektrafilm models (model/diffusion.py), in its order; the
+    /// families' own numbers are in sf_diffusion.json (tools/sf/diffusion/mk_diffusion.py)
+    static let mists: [(short: String, about: String, key: String)] = [
+        ("Light", "Barely there, keeps detail", "glimmerglass"),
+        ("Punchy", "Tight glow round lights, deep blacks", "black_pro_mist"),
+        ("Hazy", "Soft pastel haze, broad glow", "pro_mist"),
+        ("Dreamy", "Wide warm glow over the frame", "cinebloom"),
     ]
     /// print films and papers from spektrafilm (tables CC BY-SA 4.0, Andrea Volpato)
     static let prints: [(short: String, about: String, tag: String)] = [

@@ -1,0 +1,49 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (14 Dec, Pulkit: "do it", Mist becomes a real filter) a diffusion (mist) filter in front of the lens, spektrafilm's model
+// (model/diffusion.py; tools/sf/diffusion/mk_diffusion.py): a share p of the light is moved into the filter's wide, per-colour
+// spread, the rest goes through untouched. Nothing is added: E_out = (1 - p) E + p (core E + sum_k w_k G_k), where G_k is the
+// light spread by the k-th Gaussian of the ladder (each twice the last) and the weights, per colour, sum to 1 - core.
+// Done on light, before the lens and the film; the HDR picture packed for real film is unpacked and packed again.
+struct UB
+{
+    float4 uW0; float4 uW1; float4 uW2; float4 uW3; float4 uW4; float4 uW5; float4 uW6; float4 uW7; float4 uW8;
+    float4 uP;     // x: p, the share of light the filter moves; y: the core's share (left in place); z: 1 for the packed HDR picture
+};
+
+struct fs_dmix_out { float4 oColor [[color(0)]]; };
+struct fs_dmix_in { float2 vUv [[user(locn0)]]; };
+
+static inline float3 unpackHdr(float3 c) { float3 gy = mix(c, float3(0.5) + (exp((c - float3(0.5)) * 3.98125) - float3(1.0)) * 0.25, step(float3(0.5), c)); return pow(fast::max(gy, float3(0.0)), float3(2.2)); }
+
+fragment fs_dmix_out fs_dmix(fs_dmix_in in [[stage_in]], constant UB& u [[buffer(0)]],
+    texture2d<float> uA [[texture(1)]], texture2d<float> uG0 [[texture(2)]], texture2d<float> uG1 [[texture(3)]], texture2d<float> uG2 [[texture(4)]],
+    texture2d<float> uG3 [[texture(5)]], texture2d<float> uG4 [[texture(6)]], texture2d<float> uG5 [[texture(7)]], texture2d<float> uG6 [[texture(8)]],
+    texture2d<float> uG7 [[texture(9)]], texture2d<float> uG8 [[texture(10)]],
+    sampler uASmplr [[sampler(1)]], sampler uG0Smplr [[sampler(2)]], sampler uG1Smplr [[sampler(3)]], sampler uG2Smplr [[sampler(4)]],
+    sampler uG3Smplr [[sampler(5)]], sampler uG4Smplr [[sampler(6)]], sampler uG5Smplr [[sampler(7)]], sampler uG6Smplr [[sampler(8)]],
+    sampler uG7Smplr [[sampler(9)]], sampler uG8Smplr [[sampler(10)]])
+{
+    fs_dmix_out out = {};
+    float2 uv = in.vUv;
+    float3 ga = uA.sample(uASmplr, uv).xyz;
+    float3 a = u.uP.z > 0.5 ? unpackHdr(ga) : pow(fast::max(ga, float3(0.0)), float3(2.2));
+    float3 sp = u.uP.y * a
+        + u.uW0.xyz * fast::max(uG0.sample(uG0Smplr, uv).xyz, float3(0.0)) + u.uW1.xyz * fast::max(uG1.sample(uG1Smplr, uv).xyz, float3(0.0))
+        + u.uW2.xyz * fast::max(uG2.sample(uG2Smplr, uv).xyz, float3(0.0)) + u.uW3.xyz * fast::max(uG3.sample(uG3Smplr, uv).xyz, float3(0.0))
+        + u.uW4.xyz * fast::max(uG4.sample(uG4Smplr, uv).xyz, float3(0.0)) + u.uW5.xyz * fast::max(uG5.sample(uG5Smplr, uv).xyz, float3(0.0))
+        + u.uW6.xyz * fast::max(uG6.sample(uG6Smplr, uv).xyz, float3(0.0)) + u.uW7.xyz * fast::max(uG7.sample(uG7Smplr, uv).xyz, float3(0.0))
+        + u.uW8.xyz * fast::max(uG8.sample(uG8Smplr, uv).xyz, float3(0.0));
+    float3 all = (1.0 - u.uP.x) * a + u.uP.x * sp;
+    if (u.uP.z > 0.5) {       // packed again as web_scat.msl packs it
+        float3 gyO = pow(fast::clamp(all, float3(0.0), float3(4.3)), float3(0.45454545));
+        float3 gvO = mix(gyO, float3(0.5) + 0.48 * log(float3(1.0) + 4.0 * (gyO - float3(0.5))) / 1.9110229, step(float3(0.5), gyO));
+        out.oColor = float4(fast::clamp(gvO, float3(0.0), float3(1.0)), 1.0);
+        return out;
+    }
+    out.oColor = float4(pow(fast::min(all, float3(4.0)), float3(0.45454545)), 1.0);
+    return out;
+}
