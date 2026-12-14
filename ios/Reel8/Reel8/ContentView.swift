@@ -843,7 +843,7 @@ struct ContentView: View {
                             PresetPill(look: $look, presetKey: "\(camID).\(film.id)",
                                        freshLook: { camera.vals == nil ? look.resetEffects() : CameraStore.fresh(camera, base: look, films: favs, film: film.id).look },
                                        say: { say($0) })
-                                .padding(.leading, 14).padding(.bottom, 16)
+                                .padding(.leading, 18).padding(.bottom, 16)       // (14 Dec) 18 in, as the name above it
                                 .transition(.opacity)
                         }
                     }
@@ -856,7 +856,7 @@ struct ContentView: View {
                                           showReset: lookRecipeNow != nil,
                                           canUndo: !lookUndo.isEmpty, onUndo: { undoSetting() },
                                           canRedo: !lookRedo.isEmpty, onRedo: { redoSetting() })
-                                .padding(.trailing, 14).padding(.bottom, 16)
+                                .padding(.trailing, 18).padding(.bottom, 16)      // (14 Dec) 18 in, the same margin on every side
                                 .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
                         }
                     }

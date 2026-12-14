@@ -497,14 +497,49 @@ struct MoreSheet: View {
     }
 
     // MARK: - sister settings in one card (14 Dec, Pulkit: "sister settings can be clubbed")
+    /// (14 Dec 22:02, Pulkit: "icons along with exposure and a very small supporting copy", agreed sheet) each group's
+    /// icon (Apple's outline symbols; none repeats a tab's icon) and one short line under its name
+    static let groupInfo: [String: (icon: String, note: String)] = [
+        "Exposure": ("sun.max", "How bright, how punchy"),
+        "Tones": ("slider.vertical.3", "The bright and the dark parts"),
+        "White balance": ("thermometer.medium", "Warm or cool light"),
+        "Colour": ("paintpalette", "How rich the colours are"),
+        "Split tone": ("square.split.diagonal", "Tint the shadows and the lights"),
+        "Lens": ("circle.circle", "The glass in front of the film"),
+        "Filters": ("camera.filters", "What screws onto the lens"),
+        "Flaws": ("drop", "Smudges, soft edges, dark corners"),
+        "Grain": ("circle.grid.3x3", "The film's texture"),
+        "Light on the film": ("rays", "Glow around bright lights"),
+        "Developing": ("testtube.2", "How the lab treats the film"),
+        "Print": ("photo", "The paper it's printed on"),
+        "Movement": ("arrow.up.and.down.and.arrow.left.and.right", "How the film runs through"),
+        "Wear": ("sparkles", "Dust and hairs on the gate"),
+        "Tape": ("recordingtape", "Video tape's own faults"),
+    ]
+    @ViewBuilder private func groupHead(_ title: String) -> some View {
+        if let g = Self.groupInfo[title] {
+            HStack(spacing: 10) {
+                Image(systemName: g.icon).font(.footnote.weight(.semibold)).foregroundStyle(R8.text.opacity(0.85))
+                    .frame(width: 28, height: 28)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(R8.text.opacity(0.08)))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.footnote.weight(.semibold)).foregroundStyle(R8.text.opacity(0.85))
+                    Text(g.note).font(.caption2).foregroundStyle(R8.text.opacity(0.45)).lineLimit(1)
+                }
+            }
+        } else {
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(R8.text.opacity(0.6))
+        }
+    }
     private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
         // (14 Dec, Pulkit: "the boxes were better ... in liquid glass style"; "'exposure' should stay out of the box, above
         // it") the group's name sits above its box, lined up with the names inside. The box is in the glass buttons'
         // family without being glass on glass (the panel already is): a faint fill and the thin even rim chosen for the
         // round buttons on 5 Dec. Inside, sliders sit closer (rows 58 tall)
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(R8.text.opacity(0.6))
-                .padding(.leading, 20).padding(.bottom, 8)
+            groupHead(title)
+                .padding(.leading, 20).padding(.bottom, 10)
             // (14 Dec 20:42, Pulkit's iPhone contact card as "good padding": text 20 in from the box edge, ~19 above
             // and below, round corners ~26) rows already carry ~14 of air on top, so 6 more on top and 20 below
             VStack(alignment: .leading, spacing: 0) { content() }
