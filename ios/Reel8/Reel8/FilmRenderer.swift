@@ -483,6 +483,14 @@ final class FilmRenderer {
         }
         return MistInfo(sigma: sg.map { $0.floatValue }, core: core, w: w, strengths: st, ps: ps)
     }()
+    /// (14 Dec, Pulkit: "behave exactly like a real lens") a ray-traced lens's numbers (tools/lens/mk_lens_table.py)
+    struct LensInfo { let hMax: Float, offset: Float, nAxis: Float, efl: Float }
+    static func lensInfo(_ name: String) -> LensInfo? {
+        guard let u = Bundle.main.url(forResource: "sf_lens_\(name)", withExtension: "json"), let d = try? Data(contentsOf: u),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        func f(_ k: String) -> Float { (j[k] as? NSNumber)?.floatValue ?? 0 }
+        return LensInfo(hMax: f("h_max_mm"), offset: f("offset_um"), nAxis: f("n_axis"), efl: f("efl_mm"))
+    }
     /// (14 Dec, task #49) the negative's grain, spektrafilm's model; the scale of each film's grain table (mk_grain.py)
     static let splitGrain = true
     /// (14 Dec, Pulkit: "keep it as real as possible"; picked a pro camera for 16mm) what the camera itself gives at the Wobble
@@ -1063,6 +1071,24 @@ final class FilmRenderer {
             for k in 0..<G.count { vals["uG\(k)"] = .tex(1 + k); vals["uW\(k)"] = .v([mi.w[kind][0][k], mi.w[kind][1][k], mi.w[kind][2][k], 0]) }
             _ = gpu.use("dmix", vals); gpu.draw(PM)
             Ps = PM; mistDone = true
+        }
+        // (14 Dec, Pulkit: "the lens should behave exactly like a real lens") the lens itself, ray traced from its real recipe
+        // (web_olens.msl, tools/lens): after the filter in front of it, before the film. Sizes are real: the picture is the
+        // camera's film frame (Super 8 5.79 mm, 16mm 10.26, 35mm 21.95 across), so a 58 mm Helios on 16mm uses only the middle of
+        // its image, as it really does, and its edges show most on the bigger frame. Photos trace each colour's own rays.
+        if s.lens.kind > 0, s.lens.kind < Lens.kinds.count, !Self.chartClean, gpu.has("olens") {
+            let nm = Lens.kinds[s.lens.kind].table
+            if let li = Self.lensInfo(nm), let tr = table("lens_\(nm)_r"), let tg = table("lens_\(nm)_g"), let tb = table("lens_\(nm)_b") {
+                let camL = UserDefaults.standard.string(forKey: "cam") ?? ""
+                let frameL: Float = camL == "super8" ? 5.79 : (camL == "16mm" ? 10.26 : 21.95)
+                let umPx = frameL * 1000 / Float(max(pw, ph))
+                let OL = gpu.target("OL", pw, ph)
+                gpu.bind(0, Ps.tex); gpu.bind(1, tr); gpu.bind(2, tg); gpu.bind(3, tb)
+                _ = gpu.use("olens", ["uA": .tex(0), "uR": .tex(1), "uG": .tex(2), "uB": .tex(3),
+                                      "uK": .v([umPx, li.hMax, li.offset, li.nAxis]), "uC": .v([stillIn ? 1 : 0, hdrIn && !Self.chartClean ? 1 : 0, li.efl, 0]),
+                                      "uS": .v([Float(pw), Float(ph), 0, 0])])
+                gpu.draw(OL); Ps = OL
+            }
         }
         // the lens first (4 Dec): bend, colour fringing and soft edges, before anything the film does
         if s.lens.bend != 0 || s.lens.fringe > 0 || s.lens.soft > 0 || s.lens.purple > 0, gpu.has("lens") {

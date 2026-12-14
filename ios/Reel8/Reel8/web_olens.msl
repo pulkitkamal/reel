@@ -1,0 +1,64 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (14 Dec, Pulkit: "the lens should behave exactly like a real lens, proper refraction indexes, how the glasses are stacked")
+// a real lens, ray traced (tools/lens: the Helios-44's own recipe from the GOI catalogue, its glasses' indices in three
+// colours). Each point of the picture is the sum of where 48 real rays from that point of the scene land, through the iris
+// and the rims of the glass (the cat-eye at the edges), focused for the sharpest centre at infinity. The tables hold, for
+// 33 heights from the centre to the 35mm frame's corner and per colour, where each ray lands against the ideal image point
+// (along the radius, across it) and whether it got through. Light is worked as light, before the film.
+struct UB
+{
+    float4 uK;     // x: micrometres per pixel on this film frame; y: the table's top height (mm); z: its offset range (um); w: rays through on axis
+    float4 uC;     // x: 1 each colour its own rays (photos), 0 the green rays for all three (live); y: 1 the packed HDR picture; z: focal length (mm)
+    float4 uS;     // xy: the picture's size in pixels
+};
+
+struct fs_olens_out { float4 oColor [[color(0)]]; };
+struct fs_olens_in { float2 vUv [[user(locn0)]]; };
+
+static inline float3 unpackHdr(float3 c) { float3 gy = mix(c, float3(0.5) + (exp((c - float3(0.5)) * 3.98125) - float3(1.0)) * 0.25, step(float3(0.5), c)); return pow(fast::max(gy, float3(0.0)), float3(2.2)); }
+
+fragment fs_olens_out fs_olens(fs_olens_in in [[stage_in]], constant UB& u [[buffer(0)]],
+    texture2d<float> uA [[texture(1)]], texture2d<float> uR [[texture(2)]], texture2d<float> uG [[texture(3)]], texture2d<float> uB [[texture(4)]],
+    sampler uASmplr [[sampler(1)]], sampler uRSmplr [[sampler(2)]], sampler uGSmplr [[sampler(3)]], sampler uBSmplr [[sampler(4)]])
+{
+    fs_olens_out out = {};
+    float2 sz = u.uS.xy, pix = in.vUv * sz, d = pix - sz * 0.5;
+    float rp = length(d);
+    float2 ur = rp > 0.001 ? d / rp : float2(1.0, 0.0), ut = float2(-ur.y, ur.x);
+    float hmm = rp * u.uK.x * 0.001;
+    float v = (fast::clamp(hmm / u.uK.y, 0.0, 1.0) * 32.0 + 0.5) / 33.0;
+    float lim = u.uK.z, hdr = u.uC.y;
+    float3 acc = float3(0.0);
+    for (int k = 0; k < 48; k++) {
+        float2 q = float2((float(k) + 0.5) / 48.0, v);
+        float3 g = uG.sample(uGSmplr, q).xyz;
+        float2 og = ((g.x - 0.5) * ur + (g.y - 0.5) * ut) * (2.0 * lim / u.uK.x);
+        float3 cg = uA.sample(uASmplr, (pix + og) / sz).xyz;
+        cg = hdr > 0.5 ? unpackHdr(cg) : pow(fast::max(cg, float3(0.0)), float3(2.2));
+        if (u.uC.x > 0.5) {
+            float3 r = uR.sample(uRSmplr, q).xyz, b = uB.sample(uBSmplr, q).xyz;
+            float2 orr = ((r.x - 0.5) * ur + (r.y - 0.5) * ut) * (2.0 * lim / u.uK.x);
+            float2 ob = ((b.x - 0.5) * ur + (b.y - 0.5) * ut) * (2.0 * lim / u.uK.x);
+            float3 cr = uA.sample(uASmplr, (pix + orr) / sz).xyz, cb = uA.sample(uASmplr, (pix + ob) / sz).xyz;
+            cr = hdr > 0.5 ? unpackHdr(cr) : pow(fast::max(cr, float3(0.0)), float3(2.2));
+            cb = hdr > 0.5 ? unpackHdr(cb) : pow(fast::max(cb, float3(0.0)), float3(2.2));
+            acc += float3(r.z * cr.x, g.z * cg.y, b.z * cb.z);
+        } else {
+            acc += g.z * cg;
+        }
+    }
+    float th = atan(hmm / u.uC.z), c2 = cos(th) * cos(th);
+    float3 all = acc / u.uK.w * (c2 * c2);
+    if (hdr > 0.5) {
+        float3 gyO = pow(fast::clamp(all, float3(0.0), float3(4.3)), float3(0.45454545));
+        float3 gvO = mix(gyO, float3(0.5) + 0.48 * log(float3(1.0) + 4.0 * (gyO - float3(0.5))) / 1.9110229, step(float3(0.5), gyO));
+        out.oColor = float4(fast::clamp(gvO, float3(0.0), float3(1.0)), 1.0);
+        return out;
+    }
+    out.oColor = float4(pow(fast::min(all, float3(4.0)), float3(0.45454545)), 1.0);
+    return out;
+}

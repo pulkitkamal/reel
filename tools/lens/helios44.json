@@ -1,0 +1,116 @@
+{
+ "name": "Helios-44 (58 mm f/2, Biotar type)",
+ "source": "OPAL database (GOI), via camera-wiki.org/wiki/Helios-44, variant ST01FB06",
+ "wavelengths_um": [
+  0.5893,
+  0.43405,
+  0.65628
+ ],
+ "surfaces": [
+  {
+   "r": 38.07,
+   "t": 4.81,
+   "h": 14.75,
+   "glass": "TK14",
+   "n": [
+    1.613002,
+    1.625839,
+    1.610006
+   ]
+  },
+  {
+   "r": 136.365,
+   "t": 2.26,
+   "h": 14.75,
+   "glass": "air"
+  },
+  {
+   "r": 25.33,
+   "t": 9.07,
+   "h": 13.2,
+   "glass": "TK14",
+   "n": [
+    1.613002,
+    1.625839,
+    1.610006
+   ]
+  },
+  {
+   "r": -124.225,
+   "t": 1.31,
+   "h": 11.6,
+   "glass": "LF7",
+   "n": [
+    1.578297,
+    1.596755,
+    1.574256
+   ]
+  },
+  {
+   "r": 15.995,
+   "t": 9.33,
+   "h": 9.75,
+   "glass": "air"
+  },
+  {
+   "r": -16.62,
+   "t": 1.32,
+   "h": 9.35,
+   "glass": "LF7",
+   "n": [
+    1.578297,
+    1.596755,
+    1.574256
+   ]
+  },
+  {
+   "r": 66.085,
+   "t": 6.25,
+   "h": 10.2,
+   "glass": "TK14",
+   "n": [
+    1.613002,
+    1.625839,
+    1.610006
+   ]
+  },
+  {
+   "r": -22.21,
+   "t": 0.5,
+   "h": 10.6,
+   "glass": "air"
+  },
+  {
+   "r": 191.54,
+   "t": 4.94,
+   "h": 12.35,
+   "glass": "BF16",
+   "n": [
+    1.670899,
+    1.689317,
+    1.66679
+   ]
+  },
+  {
+   "r": -52.725,
+   "t": 0.0,
+   "h": 12.35,
+   "glass": "air"
+  }
+ ],
+ "stop": {
+  "after_surface": 5,
+  "distance_mm": 4.7,
+  "note": "ND=5, SD=4.7 mm; rear aperture sin 0.25 (f/2)",
+  "radius_mm": 9.61
+ },
+ "field_half_deg": 20.0,
+ "vignetting_rel_full_field": 0.25,
+ "entrance_pupil_radius": 14.65,
+ "rims_min": {
+  "3": 13.56,
+  "5": 10.33
+ },
+ "focus_shift_mm": -0.07,
+ "notes": "iris 9.61 mm = image-side sin 0.25 (f/2, traced); OPAL rims of surfaces 3 and 5 sit just inside the f/2 axial beam, taken as at least what it needs (catalogue: no vignetting on axis); focus at least spread on axis, green"
+}

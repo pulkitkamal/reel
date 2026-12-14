@@ -380,6 +380,7 @@ struct MoreSheet: View {
         guard !presetKey.isEmpty, let f = freshLook?() else { return false }
         if (Self.effects[t] ?? []).contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 }) { return true }
         switch t {
+        case .lens: return look.lens.kind != f.lens.kind
         case .lab: return look.lab.print != f.lab.print || Self.printEffects.contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 })
         case .look: return look.lab.grainKind != f.lab.grainKind || look.lab.mistKind != f.lab.mistKind
         default: return false
@@ -418,7 +419,7 @@ struct MoreSheet: View {
         switch tab {
         case .lab: labRows
         case .wear: VStack(spacing: 0) { sliders(Self.effects[.wear] ?? []); wearSwitches }
-        case .lens: VStack(spacing: 0) { picturePick; divider; desqueezePick; divider; sliders(Self.effects[.lens] ?? []) }
+        case .lens: VStack(spacing: 0) { lensKindPick; divider; picturePick; divider; desqueezePick; divider; sliders(Self.effects[.lens] ?? []) }
         case .look:
             // (14 Dec, Pulkit: "yea") Mist type sits right under the Mist slider it belongs to
             let all = Self.effects[.look] ?? [], cut = (all.firstIndex { $0.name == "Mist" }).map { $0 + 1 } ?? all.count
@@ -625,6 +626,10 @@ struct MoreSheet: View {
 
     // MARK: - the few settings that are not sliders, each in the tab it belongs to (5 Dec)
     /// Lens: (4 Dec, Pulkit) Film: the small, soft frame the app began with. Sharp: about four times the detail
+    /// Lens: (14 Dec, Pulkit) the lens itself, ray traced from its real glass (tools/lens)
+    private var lensKindPick: some View {
+        pillRow("Lens", Lens.kinds.map { $0.short }, selected: min(look.lens.kind, Lens.kinds.count - 1)) { i in look.lens.kind = i }
+    }
     private var picturePick: some View {
         pillRow("Picture", ["Film", "Sharp"], selected: sharpPicture ? 1 : 0) { i in guard !recording else { return }; sharpPicture = i == 1 }
     }

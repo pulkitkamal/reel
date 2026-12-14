@@ -180,6 +180,11 @@ struct Lens: Equatable, Codable {
     /// (10 Dec, Pulkit: "old glass - not needed on 8mm, can have it in 35mm") old, dirty, aged glass, 0...1 (web_glass.msl).
     /// Never set: the camera's own amount, which is half on 35mm and none on the others.
     var glassOpt: Float? = nil
+    /// (14 Dec, Pulkit: "vintage lenses with a lot of character", "behave exactly like a real lens") the lens itself, ray traced
+    /// from its real recipe (tools/lens, Lens.kinds): 0 the camera's own clean lens. An optional, so saved looks still load
+    var kindOpt: Int? = nil
+    var kind: Int { get { kindOpt ?? 0 } set { kindOpt = newValue } }
+    static let kinds: [(short: String, table: String)] = [("Clean", ""), ("Helios 44", "helios44")]
     var glass: Float {
         get { glassOpt ?? (UserDefaults.standard.string(forKey: "cam") == "reel" ? 0.5 : 0) }
         set { glassOpt = newValue }
