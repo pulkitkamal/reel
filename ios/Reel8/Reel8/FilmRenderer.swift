@@ -614,6 +614,17 @@ final class FilmRenderer {
     /// silver grains' size times this. Bigger grains are fewer for the same density, so each dot's grain swings more (its
     /// spread grows with the grains' width, the square root of their area) and the clumps grow as wide. Half as big ...
     /// twice as big; the grain type's fine and chunky are the same idea.
+    /// (15 Dec, Pulkit: "yes"; his Velvia photo had coloured speckle on a plain wall) film grain is clumps of dye clouds with
+    /// a real size on the film, not one speck per picture dot. Dye clouds are about 1 to 10 um, and grain clumps are usually
+    /// taken as 8 to 12 um (Vitale, "Film grain, resolution and fundamental film particles"); slow films finer, fast films
+    /// coarser (ESTIMATE per speed, no maker publishes it). The noise is laid in clumps that wide, and its swing set so a
+    /// 48 um reading still gives the data sheet's rms (Selwyn): clumps bigger than a dot swing by the table's value over the
+    /// clump width; clumps smaller than a dot average inside it, as before. Grain size slider: coarser emulsion, as before.
+    static let grainClumpUm: [String: Float] = ["VELVIA": 6, "50D": 6, "V50D": 6, "200T": 8, "250D": 8, "P400": 10, "X400": 10, "500T": 10]
+    private func grainClump(_ film: String, _ scale: Float, _ pxUm: Float, _ s: S) -> (g: Float, w: Float) {
+        let L = Self.grainClumpUm[film] ?? 8, u = splitGrainSize(s), g = u * L / pxUm
+        return (g, scale / L / max(g, 1))
+    }
     private func splitGrainSize(_ s: S) -> Float {
         let k = Lab.grains.indices.contains(s.lab.grainKind) ? s.lab.grainKind : 0
         return exp2(max(-1, min(1, s.lab.grainSize))) * (k == 1 ? 0.65 : k == 2 ? 1.6 : 1)
@@ -1120,6 +1131,7 @@ final class FilmRenderer {
         // the 2383 it is made on).
         var splitNow = SIMD4<Float>(0, 0, 0, 0), filmTex: MTLTexture? = nil, grainVTex: MTLTexture? = nil, splitName = ""
         var printShift: [Float] = [0, 0, 0, 0]          // (14 Dec) the print timing, as negative density / dmax
+        var grainG = splitGrainSize(s)                  // (15 Dec) the grain clump's width in picture dots (grainClump)
         if Self.splitFilms, ref16On, !lutAlone {
             let nm = Self.r16Name(Films.pairB[s.stock] ?? s.stock), key = nm + (realPush ? "p1" : "")
             if let info = Self.splitInfo[key], let ft = table("s16f_\(key)"),
@@ -1146,7 +1158,8 @@ final class FilmRenderer {
                     let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
                     let frameMM: Float = camNow == "super8" ? 5.79 : (camNow == "16mm" ? 10.26 : 21.95)
                     let pxUm = frameMM * 1000 / Float(max(W, H))
-                    splitNow.z = max(0, s.grainAmt); splitNow.w = (kodak?.1 ?? info.grainScale) / pxUm
+                    let gs = grainClump(kBase, kodak?.1 ?? info.grainScale, pxUm, s); grainG = gs.g
+                    splitNow.z = max(0, s.grainAmt); splitNow.w = gs.w
                 }
             }
         }
@@ -1159,7 +1172,8 @@ final class FilmRenderer {
             let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
             let frameMM: Float = camNow == "super8" ? 5.79 : (camNow == "16mm" ? 10.26 : 21.95)
             let pxUm = frameMM * 1000 / Float(max(W, H))
-            splitNow = SIMD4<Float>(0, 3.5, max(0, s.grainAmt), 2.299 / pxUm)
+            let gs = grainClump("VELVIA", 2.299, pxUm, s); grainG = gs.g
+            splitNow = SIMD4<Float>(0, 3.5, max(0, s.grainAmt), gs.w)
         }
         Self.lastSplit = splitName.isEmpty ? "" : splitName + "@" + bTag
         let fpw = Float(pw), fph = Float(ph)
@@ -1902,7 +1916,7 @@ final class FilmRenderer {
                 gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
             } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
         } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
-        U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, splitGrainSize(s), 0])
+        U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, grainG, 0])
         #if DEBUG
         // (14 Dec, task #53, test) what each older effect is set to on this film now, to list them for Pulkit
         if Self.fxAudit, now - fxLogT > 3000 {
