@@ -1338,24 +1338,6 @@
    "uT2"
   ]
  },
- "scat": {
-  "fn": "fs_scat",
-  "size": 16,
-  "uniforms": [
-   {
-    "name": "uW",
-    "type": "vec4",
-    "offset": 0,
-    "array": 0,
-    "stride": 0
-   }
-  ],
-  "samplers": [
-   "uA",
-   "uB",
-   "uC"
-  ]
- },
  "dmix": {
   "fn": "fs_dmix",
   "size": 160,
