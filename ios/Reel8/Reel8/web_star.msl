@@ -48,18 +48,22 @@ fragment fs_star_out fs_star(fs_star_in in [[stage_in]], constant UB& u [[buffer
     float2 px = float2(abs(dfdx(in.vUv.x)), abs(dfdy(in.vUv.y)));
     float2 d = float2(cos(u.uAng), sin(u.uAng)) * px * u.uRay.y;
     float L = fast::max(u.uAspect, 1.0);
+    // (15 Dec, sharper rays) uRay.x carries the pass's kind in its ones (0 to 4) and how many taps each side in its tens
+    // (none given: 7), so the rays, now drawn at half the picture's size, still reach their full length
+    float mode = fmod(u.uRay.x, 10.0);
+    int n = int(u.uRay.x / 10.0); n = n < 1 ? 7 : n;
     // (15 Dec) a diffraction grating sends each colour off at its own angle: the grating law puts light of wavelength l in
     // order m at a distance m * l * K from the light (K set so the first order's red ends at 0.35 of the ray). Along a ray
     // the light comes out as spectra, the first order brightest and the next two fainter and overlapping, so the colours
     // repeat outward, blue nearer the light and red farther, as on a real rainbow star filter. Nothing white is left on the
     // ray itself: the light's own point stays in the picture.
-    bool rainbow = u.uRay.x > 2.5;
+    bool rainbow = mode > 2.5;
     // (15 Dec, Pulkit: yes to "clearer colours") the first spectrum now sits farther out and wider (0.36 to 0.63 of the
     // ray, was 0.2 to 0.35, where the light's own bright middle drowned it), and the later spectra are fainter, as a
     // grating's higher orders are (they overlapped the first and mixed its colours back toward white)
     float K = 0.9 * L;
     float3 acc = float3(0.0);
-    for (int i = -7; i <= 7; i++)
+    for (int i = -n; i <= n; i++)
     {
         float t = abs(float(i)) * u.uRay.y;
         float3 w = float3(exp(-5.0 * t / L));
@@ -89,12 +93,14 @@ fragment fs_star_out fs_star(fs_star_in in [[stage_in]], constant UB& u [[buffer
             w += float3(0.7 * exp(-5.0 * t / (0.45 * L)));
         }
         float2 q = in.vUv + d * float(i);
-        acc += (u.uRay.x < 0.5 ? bright(q, uTex, uTexSmplr) : uTex.sample(uTexSmplr, q).xyz) * w;
+        acc += (mode < 0.5 ? bright(q, uTex, uTexSmplr) : uTex.sample(uTexSmplr, q).xyz) * w;
     }
-    if (u.uRay.x < 0.5) { out.oColor = float4(acc, 1.0); return out; }
+    if (mode < 0.5) { out.oColor = float4(acc, 1.0); return out; }
     // the old rays summed 16 taps L/16 pixels apart at 0.16: the same light per length of ray, now spread over every pixel
-    acc *= 0.16 * 16.0 / L;
-    if (u.uRay.x < 1.5 || (u.uRay.x > 2.5 && u.uRay.x < 3.5)) acc += uAcc.sample(uAccSmplr, in.vUv).xyz;
+    // (15 Dec) at a quarter size the first pass's 15 taps were spaced 8 apart, so each pixel was counted about 1.9 times;
+    // now 23 taps sit 23 apart, each counted once: x1.875 keeps the stars as bright as they were
+    acc *= 0.16 * 1.875 * 16.0 / L;
+    if (mode < 1.5 || (mode > 2.5 && mode < 3.5)) acc += uAcc.sample(uAccSmplr, in.vUv).xyz;
     out.oColor = float4(acc, 1.0);
     return out;
 }
