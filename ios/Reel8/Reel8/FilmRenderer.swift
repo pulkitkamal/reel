@@ -914,7 +914,11 @@ final class FilmRenderer {
         let cz: Float = Self.lensZoom(s)                    // the phone's own zoom does the rest (as the web with the camera's zoom); a house lens its narrower view
         let C = (from: Float(1.1), span: Float(0.7), px0: Float(1.45), pxk: Float(0.45), k: Float(140))   // CLEAN
         let sw = Float(src.w), sh = Float(src.h)
-        _ = gpu.use("prep", ["uTex": .tex(0), "uSrcA": .f(srcAspect / Self.desqueeze), "uPicA": .f(geo(s).a), "uZoom": .f(cz), "uMirror": .f(mirror ? 1 : 0),
+        // (15 Dec) the patch of camera picture one film dot covers, in picture units and in camera dots: the film dot averages all of it
+        let sa = srcAspect / Self.desqueeze, pa = geo(s).a
+        let fu = (1 / Float(fg.pw) / cz * (sa > pa ? pa / sa : 1), 1 / Float(fg.ph) / cz * (sa > pa ? 1 : sa / pa))
+        let foot: [Float] = [fu.0, fu.1, fu.0 * sw, fu.1 * sh]
+        _ = gpu.use("prep", ["uFoot": .v(foot), "uTex": .tex(0), "uSrcA": .f(srcAspect / Self.desqueeze), "uPicA": .f(geo(s).a), "uZoom": .f(cz), "uMirror": .f(mirror ? 1 : 0),
                              "uClean": .f(min(1, max(0, (cz - C.from) / C.span))), "uCk": .f(C.k),
                              "uPx": .v([(C.px0 + C.pxk * (cz - 1)) / sw, (C.px0 + C.pxk * (cz - 1)) / sh])])
         gpu.draw(to)

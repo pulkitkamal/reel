@@ -14,6 +14,7 @@ struct UB
     float uClean;
     float uCk;
     float2 uPx;
+    float4 uFoot;
 };
 
 struct fs_prep_out
@@ -66,7 +67,21 @@ fragment fs_prep_out fs_prep(fs_prep_in in [[stage_in]], constant UB& v_65 [[buf
     {
         q.x = 1.0 - q.x;
     }
-    float3 c = uTex.sample(uTexSmplr, q).xyz;
+    // (15 Dec, Pulkit: distant railings crawled) film takes in all the light that falls on each of its dots; one sample per
+    // dot skipped the camera dots in between, so fine detail flickered in and out with the smallest shake. Each film dot
+    // now averages the whole patch of camera picture it covers (uFoot: that patch, in camera dots and in picture units)
+    float3 c = float3(0.0);
+    int nx = clamp(int(ceil(v_65.uFoot.z - 0.01)), 1, 5), ny = clamp(int(ceil(v_65.uFoot.w - 0.01)), 1, 5);
+    float2 span = v_65.uFoot.xy;
+    for (int j = 0; j < ny; j++)
+    {
+        for (int i = 0; i < nx; i++)
+        {
+            float2 o = (float2((float(i) + 0.5) / float(nx), (float(j) + 0.5) / float(ny)) - float2(0.5)) * span;
+            c += uTex.sample(uTexSmplr, q + o).xyz;   // each tap is bilinear: with taps no more than one camera dot apart, every dot is counted
+        }
+    }
+    c /= float(nx * ny);
     if (v_65.uClean > 0.001000000047497451305389404296875)
     {
         float2 param = q;

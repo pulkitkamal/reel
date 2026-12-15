@@ -1,7 +1,7 @@
 {
  "prep": {
   "fn": "fs_prep",
-  "size": 32,
+  "size": 48,
   "uniforms": [
    {
     "name": "uSrcA",
@@ -49,6 +49,13 @@
     "name": "uPx",
     "type": "vec2",
     "offset": 24,
+    "array": 0,
+    "stride": 0
+   },
+   {
+    "name": "uFoot",
+    "type": "vec4",
+    "offset": 32,
     "array": 0,
     "stride": 0
    }
