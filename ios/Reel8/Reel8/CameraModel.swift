@@ -208,6 +208,7 @@ final class CameraModel: NSObject, ObservableObject,
         if (try? dev.lockForConfiguration()) != nil {
             let bias: Float = hlg ? CameraModel.hdrBias : (FilmRenderer.headroomOn ? -FilmRenderer.headroomStops : 0)   // (12 Dec) headroom for lamps
             dev.setExposureTargetBias(min(max(bias, dev.minExposureTargetBias), dev.maxExposureTargetBias), completionHandler: nil)
+            Self.smoothFocus(dev)                           // (15 Dec) from the start, not only after a tap
             dev.unlockForConfiguration()
         }
         let fmt: OSType = hlg ? ten : (videoOut.availableVideoPixelFormatTypes.contains(eight) ? eight : videoOut.availableVideoPixelFormatTypes.first ?? eight)
@@ -353,7 +354,7 @@ final class CameraModel: NSObject, ObservableObject,
             guard (try? dev.lockForConfiguration()) != nil else { return }
             if dev.isFocusPointOfInterestSupported {
                 dev.focusPointOfInterest = q
-                if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus }
+                if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus; Self.smoothFocus(dev) }
             }
             if dev.isExposurePointOfInterestSupported {
                 dev.exposurePointOfInterest = q
@@ -375,6 +376,14 @@ final class CameraModel: NSObject, ObservableObject,
     private var focusToken = 0
     /// (8 Dec, QoL) tap the focus square again: focus and brightness are found at that spot once, then held there until
     /// the next tap elsewhere (the iPhone camera's AE/AF lock)
+    /// (15 Dec, Pulkit's balcony clips: distant detail crawling, not in the iPhone camera or Dehancer) measured: our picture
+    /// changed size 0.084% and turned 0.044 degrees from frame to frame (iPhone camera 0.009% and 0.007). The camera was on
+    /// continuous focus without Apple's smooth autofocus, so it made small quick corrections all the time, and this lens
+    /// changes size a little as it focuses. Smooth autofocus (made for video) moves focus slowly instead, as a person
+    /// turning a focus ring would. Needs the device locked for configuration.
+    static func smoothFocus(_ dev: AVCaptureDevice) {
+        if dev.isSmoothAutoFocusSupported, !dev.isSmoothAutoFocusEnabled { dev.isSmoothAutoFocusEnabled = true }
+    }
     func lockFocus(at p: CGPoint) {
         guard let dev = device else { return }
         focusToken += 1                                       // no going back to the middle after six seconds
@@ -399,7 +408,7 @@ final class CameraModel: NSObject, ObservableObject,
         camQueue.async {
             guard (try? dev.lockForConfiguration()) != nil else { return }
             let mid = CGPoint(x: 0.5, y: 0.5)
-            if dev.isFocusPointOfInterestSupported { dev.focusPointOfInterest = mid; if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus } }
+            if dev.isFocusPointOfInterestSupported { dev.focusPointOfInterest = mid; if dev.isFocusModeSupported(.continuousAutoFocus) { dev.focusMode = .continuousAutoFocus; Self.smoothFocus(dev) } }
             if dev.isExposurePointOfInterestSupported {
                 dev.exposurePointOfInterest = mid
                 if ae, dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
@@ -780,7 +789,7 @@ final class CameraModel: NSObject, ObservableObject,
             focusToken += 1                                       // a tap's six-second return to the middle must not undo it
             dev.setFocusModeLocked(lensPosition: min(max(v, 0), 1), completionHandler: nil)
         } else if dev.isFocusModeSupported(.continuousAutoFocus) {
-            dev.focusMode = .continuousAutoFocus
+            dev.focusMode = .continuousAutoFocus; Self.smoothFocus(dev)
         }
         dev.unlockForConfiguration()
     }
