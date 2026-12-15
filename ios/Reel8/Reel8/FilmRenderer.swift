@@ -542,6 +542,20 @@ final class FilmRenderer {
     static func camSteady() -> (weave: Float, flicker: Float) {
         UserDefaults.standard.string(forKey: "cam") == "16mm" ? (0.3, 0.1) : (1, 1)
     }
+    /// (15 Dec, rebuild 4) DIR couplers across the picture from Kodak's own sharpness curves (tools/mtf/fitdir.py): the
+    /// curve's rise above 100% at low detail is the developer's edge effect. Per film the inhibitor's reach (a Gaussian, in
+    /// micrometres) and per layer its pull on itself (the edge gain over the film's slope). Kodak gives no cross-layer
+    /// figure, so each layer holds back only itself; the films' colour crossing stays in their colour tables.
+    /// 50D shows no rise, so none. Superia borrows Portra 400's reach (an estimate).
+    static let kodakDir: [String: (reach: Float, m: SIMD3<Float>)] = [
+        "500T": (reach: 75, m: SIMD3(0.170, 0.194, 0.139)),
+        "200T": (reach: 42, m: SIMD3(0.220, 0.230, 0.195)),
+        "250D": (reach: 96, m: SIMD3(0.097, 0.145, 0.117)),
+        "P400": (reach: 54, m: SIMD3(0.227, 0.260, 0.235)),
+        "X400": (reach: 54, m: SIMD3(0.203, 0.219, 0.173)),
+    ]
+    static var dirKodakNow: Bool { let ud = UserDefaults.standard; return ud.integer(forKey: "dirAB") == ud.integer(forKey: "dirABmap") }
+    private var drLogT: Double = 0
     /// (14 Dec, task #44) DIR couplers across the picture (tools/sf/mk_dir.py; each film's numbers in sf_split.json)
     static let splitDir = true
     /// (14 Dec, Pulkit: "yes", the speed pass) TEST: every 10 seconds one part is held off and the chip's load is logged with
@@ -1846,13 +1860,38 @@ final class FilmRenderer {
             let camD = UserDefaults.standard.string(forKey: "cam") ?? ""
             let frameD: Float = camD == "super8" ? 5.79 : (camD == "16mm" ? 10.26 : 21.95)
             let pxP = frameD * 1000 / Float(max(pw, ph))
-            let M = dd.m
+            // (15 Dec, rebuild 4) blind test: on one letter the couplers from Kodak's own sharpness curves (kodakDir): each
+            // layer holds back only itself, by the edge gain the curve shows above 100%, over the reach it shows
+            let kd = Self.dirKodakNow ? (Self.kodakDir[splitName.replacingOccurrences(of: "p1", with: "")]) : nil
+            #if DEBUG
+            if now - drLogT > 2000 { drLogT = now; print("Reel8 coupler test: letter \(UserDefaults.standard.integer(forKey: "dirAB") == 0 ? "A" : "B") is \(kd != nil ? "KODAK" : "OLD") (\(splitName))") }
+            #endif
+            let M: [[Float]] = kd.map { k in [[k.m.x, 0, 0], [0, k.m.y, 0], [0, 0, k.m.z]] } ?? dd.m
             let DC = gpu.target("DIRc", pw, ph, true), DT = gpu.target("DIRt", pw, ph, true), DG = gpu.target("DIRg", pw, ph, true)
             gpu.bind(0, PB.tex); gpu.bind(1, d0T)
             _ = gpu.use("dirc", ["uTex": .tex(0), "uD0": .tex(1), "uG": .v([gk * wbv[0], gk * wbv[1], gk * wbv[2], hdrIn && !Self.chartClean ? 1 : 0]),
                                  "uK": .v([ltTop, (l12.count > 2 ? l12[2] : 0) * 0.18, splitNow.y, dd.positive ? 1 : 0]),
                                  "uM0": .v([M[0][0], M[1][0], M[2][0], dd.dmaxC[0]]), "uM1": .v([M[0][1], M[1][1], M[2][1], dd.dmaxC[1]]), "uM2": .v([M[0][2], M[1][2], M[2][2], dd.dmaxC[2]])])
             gpu.draw(DC)
+            if let k = kd {
+                // the inhibitor's reach (40-100 micrometres: 5 to 12 dots of the live picture) is spread at a quarter of the
+                // size, in steps no wider than the picture is already smooth; no long tail
+                let w2 = max(8, pw / 2), h2 = max(8, ph / 2), w4 = max(8, pw / 4), h4 = max(8, ph / 4)
+                let D2 = gpu.target("DIR2", w2, h2, true), D4 = gpu.target("DIR4", w4, h4, true), A4 = gpu.target("DIRa4", w4, h4, true), G4 = gpu.target("DIRg4", w4, h4, true)
+                blur(DC, D2, [0, 0]); blur(D2, D4, [0, 0])
+                let want = k.reach / (pxP * Float(pw) / Float(w4)); var cur: Float = 1.0, src = D4
+                while cur < want * 0.97 {
+                    let step = min((want * want - cur * cur).squareRoot() / 1.69, max(0.7, cur * 0.9)), sp = step * 1.69
+                    blur(src, A4, [step / Float(w4), 0]); blur(A4, G4, [0, step / Float(h4)]); cur = (cur * cur + sp * sp).squareRoot(); src = G4
+                }
+                let DX = gpu.target("DIRx", pw, ph, true)
+                gpu.bind(0, DC.tex); gpu.bind(1, src.tex); gpu.bind(2, src.tex); gpu.bind(3, src.tex)
+                _ = gpu.use("dirx", ["uC": .tex(0), "uG": .tex(1), "uT1": .tex(2), "uT2": .tex(3), "uW": .f(0)])
+                gpu.draw(DX)
+                gpu.bind(13, DX.tex); gpu.bind(14, slT)
+                dirOn = 1; dirK = dd.ss / splitNow.y * (dd.positive ? -1 : 1)
+                gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
+            } else {
             let st1 = dd.sigma / pxP / 1.69                                   // the blur pass's 9 taps spread 1.69 steps
             blur(DC, DT, [st1 / Float(pw), 0]); blur(DT, DG, [0, st1 / Float(ph)])
             // the tail at an eighth of the size: halved three times, then its two Gaussians (0.94 and 2.52 decay lengths)
@@ -1873,6 +1912,7 @@ final class FilmRenderer {
             dirOn = 1; dirK = dd.ss / splitNow.y * (dd.positive ? -1 : 1)   // (14 Dec) a slide film's density falls as light rises
             // the film step's own pictures back in their places
             gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
+            }
         } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
         U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, splitGrainSize(s), 0])
         #if DEBUG
