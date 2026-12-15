@@ -1315,9 +1315,23 @@ final class FilmRenderer {
         let starAmt = clamp01(s.lens.star)
         var starTex: MTLTexture? = nil
         if starAmt > 0, gpu.has("star") {
-            let ST = gpu.target("ST", gw, gh, true)
-            gpu.bind(0, Pg.tex); _ = gpu.use("star", ["uTex": .tex(0), "uRay": .v([0, 0.25 / 16]), "uAspect": .f(Float(gpw) / Float(max(1, gph))), "uAng": .f(0.42)])
-            gpu.draw(ST); starTex = ST.tex
+            // (15 Dec, Pulkit: "the steps are visible") each of the four lines in two passes (web_star.msl): bright points one
+            // pixel apart, then eight apart over that, added into the running total; no gaps anywhere along a ray
+            let T1 = gpu.target("ST1", gw, gh, true), SA = gpu.target("STA", gw, gh, true), SB = gpu.target("STB", gw, gh, true)
+            let L = 0.25 * fgh
+            var accT: WebGPU.Target? = nil
+            for k in 0..<4 {
+                let ang = Float(0.42) + Float(k) * .pi / 4
+                gpu.bind(0, Pg.tex); gpu.bind(1, noiseTex)
+                _ = gpu.use("star", ["uTex": .tex(0), "uAcc": .tex(1), "uRay": .v([0, 1]), "uAspect": .f(L), "uAng": .f(ang)])
+                gpu.draw(T1)
+                let out = (k % 2 == 0) ? SA : SB
+                gpu.bind(0, T1.tex); gpu.bind(1, accT?.tex ?? noiseTex)
+                _ = gpu.use("star", ["uTex": .tex(0), "uAcc": .tex(1), "uRay": .v([accT == nil ? 2 : 1, 8]), "uAspect": .f(L), "uAng": .f(ang)])
+                gpu.draw(out)
+                accT = out
+            }
+            starTex = accT?.tex
         }
         // pass 3b: halation, as spektrafilm models it
         let H0 = WebData.halo

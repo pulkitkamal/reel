@@ -5,14 +5,17 @@
 
 using namespace metal;
 
-// (8 Dec, Pulkit's reference clips: sun on water turns into stars) a star filter: each bright point of the camera picture
-// throws thin rays in four directions, fading with distance. Read from the half-size picture, drawn at quarter size; the
-// film pass adds it on. Only the very brightest parts (near the camera's ceiling) make rays, as on a real star filter.
+// (8 Dec) the star filter's rays. (15 Dec, Pulkit: "the steps are visible") the rays were 16 copies of each light, spaced
+// a few pixels apart, and turned up you could see the copies. A real star filter (fine lines cut in glass) spreads each
+// light into one continuous thin line whose brightness falls off smoothly. Now each line is drawn in two passes: the
+// first adds the picture's bright points at every pixel along the line (taps one pixel apart), the second does the same
+// with taps eight pixels apart over the first's result, so together every pixel along the line counts, out to the tail,
+// with no gaps. Four lines through each light (two crossings, 45 degrees apart), as before; same length and falloff.
 struct UB
 {
-    float2 uRay;      // one step along a ray, in picture coordinates, for a ray pointing straight right
-    float uAspect;    // width over height
-    float uAng;       // the rays' tilt, radians
+    float2 uRay;      // x: 0 the first pass (bright points of the picture), 1 a second pass added to uAcc, 2 a second pass alone; y: tap spacing in pixels
+    float uAspect;    // the ray's length in pixels: brightness falls to e^-5 there (the name kept for the layout)
+    float uAng;       // this line's angle, radians
 };
 
 struct fs_star_out
@@ -34,21 +37,24 @@ float3 bright(float2 q, texture2d<float> uTex, sampler s)
     return pow(fast::clamp(c, float3(0.0), float3(1.0)), float3(2.2)) * h * h;
 }
 
-fragment fs_star_out fs_star(fs_star_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
+fragment fs_star_out fs_star(fs_star_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], texture2d<float> uAcc [[texture(2)]], sampler uTexSmplr [[sampler(1)]], sampler uAccSmplr [[sampler(2)]])
 {
     fs_star_out out = {};
+    // one pixel of the picture being drawn, in picture coordinates: equal steps in pixels across and down
+    float2 px = float2(abs(dfdx(in.vUv.x)), abs(dfdy(in.vUv.y)));
+    float2 d = float2(cos(u.uAng), sin(u.uAng)) * px * u.uRay.y;
+    float L = fast::max(u.uAspect, 1.0);
     float3 acc = float3(0.0);
-    for (int k = 0; k < 4; k++)
+    for (int i = -7; i <= 7; i++)
     {
-        float a = u.uAng + 0.78539816 * 2.0 * float(k) * 0.5;      // four rays, 45 degrees apart: two crossing lines
-        float2 d = float2(cos(a) / u.uAspect, sin(a)) * u.uRay.y;
-        for (int i = 1; i <= 16; i++)
-        {
-            float w = exp(-5.0 * float(i) / 16.0);
-            float2 o = d * float(i);
-            acc += (bright(in.vUv + o, uTex, uTexSmplr) + bright(in.vUv - o, uTex, uTexSmplr)) * w;
-        }
+        float w = exp(-5.0 * abs(float(i)) * u.uRay.y / L);
+        float2 q = in.vUv + d * float(i);
+        acc += (u.uRay.x < 0.5 ? bright(q, uTex, uTexSmplr) : uTex.sample(uTexSmplr, q).xyz) * w;
     }
-    out.oColor = float4(acc * 0.16, 1.0);
+    if (u.uRay.x < 0.5) { out.oColor = float4(acc, 1.0); return out; }
+    // the old rays summed 16 taps L/16 pixels apart at 0.16: the same light per length of ray, now spread over every pixel
+    acc *= 0.16 * 16.0 / L;
+    if (u.uRay.x < 1.5) acc += uAcc.sample(uAccSmplr, in.vUv).xyz;
+    out.oColor = float4(acc, 1.0);
     return out;
 }
