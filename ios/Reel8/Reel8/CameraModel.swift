@@ -938,6 +938,16 @@ final class CameraModel: NSObject, ObservableObject,
             } else {
                 st = AVCapturePhotoSettings(rawPixelFormatType: raw); Self.lastPhotoKind = "raw"
             }
+        } else if Self.bracketOn, photoOut.maxBracketedCapturePhotoCount >= 2, let dev = device {
+            // (15 Dec, his paper lamp: the photo came as "still", no raw on this setup, so no darker twin was taken) the same
+            // two pictures as the phone's finished photos. Taking them as a bracket turns off the phone's own merging of
+            // pictures, so each keeps its own exposure, and the darker one still measures the bright parts
+            let now = dev.exposureTargetBias, dark = max(dev.minExposureTargetBias, now - Self.bracketStops)
+            let set = [AVCaptureAutoExposureBracketedStillImageSettings.autoExposureSettings(exposureTargetBias: now),
+                       AVCaptureAutoExposureBracketedStillImageSettings.autoExposureSettings(exposureTargetBias: dark)]
+            st = AVCapturePhotoBracketSettings(rawPixelFormatType: 0, processedFormat: [AVVideoCodecKey: photoOut.availablePhotoCodecTypes.contains(.jpeg) ? AVVideoCodecType.jpeg : AVVideoCodecType.hevc], bracketedSettings: set)
+            st.photoQualityPrioritization = .speed
+            bracketWant = 2; Self.lastPhotoKind = "still, bracketed"
         } else {
             st = AVCapturePhotoSettings(); st.photoQualityPrioritization = .speed; Self.lastPhotoKind = "still"
         }
