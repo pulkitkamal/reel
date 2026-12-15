@@ -1150,6 +1150,17 @@ final class FilmRenderer {
                 }
             }
         }
+        // (15 Dec, Pulkit: "do these four") Velvia 50's grain from Fuji's own figure (rms 9; its shape across density from
+        // Kodak's Ektachrome 100D sheet, tools/mtf/mk_vgrain.py). A slide film has no print: its grain works on the slide's
+        // density, which is the picture itself (web_film.msl), in place of the old hand-fitted slide grain
+        if Self.splitGrain, ref16On, !lutAlone, splitNow.x < 0.5, Self.r16Name(Films.pairB[s.stock] ?? s.stock) == "VELVIA",
+           let gv = table("s16gk_VELVIA") {
+            grainVTex = gv
+            let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
+            let frameMM: Float = camNow == "super8" ? 5.79 : (camNow == "16mm" ? 10.26 : 21.95)
+            let pxUm = frameMM * 1000 / Float(max(W, H))
+            splitNow = SIMD4<Float>(0, 3.5, max(0, s.grainAmt), 2.299 / pxUm)
+        }
         Self.lastSplit = splitName.isEmpty ? "" : splitName + "@" + bTag
         let fpw = Float(pw), fph = Float(ph)
         func blur(_ src: WebGPU.Target, _ dst: WebGPU.Target, _ dir: [Float], _ thr: Float = 0) {
