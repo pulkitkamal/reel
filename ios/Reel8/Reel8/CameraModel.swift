@@ -574,8 +574,24 @@ final class CameraModel: NSObject, ObservableObject,
     /// (11 Dec) the light chosen, done by the app: the camera balanced the picture for the light it found (its auto
     /// gains); the gains it would use for the chosen light, over the ones it used, put back the colour that light gives
     /// (a lamp room on "Sun" turns orange, as on daylight film). Read every twelfth camera picture and eased.
+    /// (15 Dec 06:51, Pulkit's dawn-sky clip: "colors smearing from warm to cool", a steady swing every 0.75 s) on a film
+    /// that holds its own light, the phone's auto colour keeps running and each picture is shifted back by it. That shift was
+    /// worked out every 12th picture only; in between, the phone's colour drifted with the dawn light and the picture drifted
+    /// with it, then snapped back at the next check. Now the shift follows the phone's colour on every picture. The slow
+    /// things (which light the film holds, the 3-second rule for a real change of light) keep their own pace below.
+    private var wbWant: AVCaptureDevice.WhiteBalanceGains? = nil
+    private func wbEveryPicture() {
+        guard wbSoft, !Self.labColourOn, developWas == nil, let dev = device, let want = wbWant else { return }
+        let top = dev.maxWhiteBalanceGain
+        var now = dev.deviceWhiteBalanceGains
+        guard top >= 1, now.redGain.isFinite, now.greenGain > 0, now.blueGain.isFinite else { return }
+        now.redGain = min(max(1, now.redGain), top); now.greenGain = min(max(1, now.greenGain), top); now.blueGain = min(max(1, now.blueGain), top)
+        var m = SIMD3<Float>((want.redGain / want.greenGain) / (now.redGain / now.greenGain), 1, (want.blueGain / want.greenGain) / (now.blueGain / now.greenGain))
+        m = m.clamped(lowerBound: SIMD3<Float>(repeating: 0.25), upperBound: SIMD3<Float>(repeating: 4))
+        renderer?.wbMul = m
+    }
     private func wbFollow() {
-        wbN += 1; if wbN % 12 != 1 { return }
+        wbN += 1; if wbN % 12 != 1 { wbEveryPicture(); return }
         // (13 Dec 00:00, Pulkit: "the editor turns every image warm as soon as I load it") a photo brought in to develop was
         // given the light of the room the phone was in (a bulb-lit room at night: red x1.15, blue x0.70), and the lab and
         // night lift on saving. That photo was taken somewhere else and is already balanced: it gets none of them.
@@ -594,6 +610,7 @@ final class CameraModel: NSObject, ObservableObject,
         var want = dev.deviceWhiteBalanceGains(for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(temperature: kelvin, tint: 0))
         guard want.redGain.isFinite, want.greenGain > 0, want.blueGain.isFinite else { return }
         want.redGain = min(max(1, want.redGain), top); want.greenGain = min(max(1, want.greenGain), top); want.blueGain = min(max(1, want.blueGain), top)
+        wbWant = want                                       // (15 Dec) for the shift on every picture in between
         var m = SIMD3<Float>((want.redGain / want.greenGain) / (now.redGain / now.greenGain), 1, (want.blueGain / want.greenGain) / (now.blueGain / now.greenGain))
         m = m.clamped(lowerBound: SIMD3<Float>(repeating: 0.25), upperBound: SIMD3<Float>(repeating: 4))
         // (12 Dec, Pulkit: "yes" to the lab-scan version) a light you choose gives its full colour; a film holding its own
@@ -646,7 +663,7 @@ final class CameraModel: NSObject, ObservableObject,
             m.x *= expf(d * 0.507); m.z *= expf(-d * 0.862)
         }
         let was = renderer?.wbMul ?? SIMD3<Float>(1, 1, 1)
-        renderer?.wbMul = was + (m - was) * 0.5
+        renderer?.wbMul = Self.labColourOn ? was + (m - was) * 0.5 : m      // (15 Dec) followed on every picture now: no easing needed (it lagged)
         Self.lastWB = String(format: "wb soft: x %.2f %.2f %.2f", m.x, m.y, m.z)
         wbLogN += 1
         if wbLogN % 4 == 1 {     // (12 Dec, diagnosis: Portra on Auto still deep orange indoors) what the light step is doing
