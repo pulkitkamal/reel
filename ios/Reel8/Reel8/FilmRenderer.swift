@@ -554,8 +554,6 @@ final class FilmRenderer {
         "P400": (reach: 54, m: SIMD3(0.227, 0.260, 0.235)),
         "X400": (reach: 54, m: SIMD3(0.203, 0.219, 0.173)),
     ]
-    static var dirKodakNow: Bool { let ud = UserDefaults.standard; return ud.integer(forKey: "dirAB") == ud.integer(forKey: "dirABmap") }
-    private var drLogT: Double = 0
     /// (14 Dec, task #44) DIR couplers across the picture (tools/sf/mk_dir.py; each film's numbers in sf_split.json)
     static let splitDir = true
     /// (14 Dec, Pulkit: "yes", the speed pass) TEST: every 10 seconds one part is held off and the chip's load is logged with
@@ -1860,13 +1858,10 @@ final class FilmRenderer {
             let camD = UserDefaults.standard.string(forKey: "cam") ?? ""
             let frameD: Float = camD == "super8" ? 5.79 : (camD == "16mm" ? 10.26 : 21.95)
             let pxP = frameD * 1000 / Float(max(pw, ph))
-            // (15 Dec, rebuild 4) blind test: on one letter the couplers from Kodak's own sharpness curves (kodakDir): each
-            // layer holds back only itself, by the edge gain the curve shows above 100%, over the reach it shows
-            let kd = Self.dirKodakNow ? (Self.kodakDir[splitName.replacingOccurrences(of: "p1", with: "")]) : nil
-            #if DEBUG
-            if now - drLogT > 2000 { drLogT = now; print("Reel8 coupler test: letter \(UserDefaults.standard.integer(forKey: "dirAB") == 0 ? "A" : "B") is \(kd != nil ? "KODAK" : "OLD") (\(splitName))") }
-            #endif
-            let M: [[Float]] = kd.map { k in [[k.m.x, 0, 0], [0, k.m.y, 0], [0, 0, k.m.z]] } ?? dd.m
+            // (15 Dec, rebuild 4; Pulkit's blind test: "they both look the same") the couplers from Kodak's own sharpness
+            // curves (kodakDir): each layer holds back only itself, by the edge gain the curve shows above 100%, over its reach
+            let kd = Self.kodakDir[splitName.replacingOccurrences(of: "p1", with: "")]
+            let M: [[Float]] = kd.map { k in [[k.m.x, 0, 0], [0, k.m.y, 0], [0, 0, k.m.z]] } ?? [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
             let DC = gpu.target("DIRc", pw, ph, true), DT = gpu.target("DIRt", pw, ph, true), DG = gpu.target("DIRg", pw, ph, true)
             gpu.bind(0, PB.tex); gpu.bind(1, d0T)
             _ = gpu.use("dirc", ["uTex": .tex(0), "uD0": .tex(1), "uG": .v([gk * wbv[0], gk * wbv[1], gk * wbv[2], hdrIn && !Self.chartClean ? 1 : 0]),
@@ -1891,28 +1886,7 @@ final class FilmRenderer {
                 gpu.bind(13, DX.tex); gpu.bind(14, slT)
                 dirOn = 1; dirK = dd.ss / splitNow.y * (dd.positive ? -1 : 1)
                 gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
-            } else {
-            let st1 = dd.sigma / pxP / 1.69                                   // the blur pass's 9 taps spread 1.69 steps
-            blur(DC, DT, [st1 / Float(pw), 0]); blur(DT, DG, [0, st1 / Float(ph)])
-            // the tail at an eighth of the size: halved three times, then its two Gaussians (0.94 and 2.52 decay lengths)
-            let w2 = max(8, pw / 2), h2 = max(8, ph / 2), w4 = max(8, pw / 4), h4 = max(8, ph / 4), w8 = max(8, pw / 8), h8 = max(8, ph / 8)
-            let D2 = gpu.target("DIR2", w2, h2, true), D4 = gpu.target("DIR4", w4, h4, true), D8 = gpu.target("DIR8", w8, h8, true)
-            blur(DC, D2, [0, 0]); blur(D2, D4, [0, 0]); blur(D4, D8, [0, 0])
-            let lam8 = dd.tail / (pxP * Float(pw) / Float(w8))                // the decay length in eighth-size pixels
-            let A1 = gpu.target("DIRa", w8, h8, true), T1 = gpu.target("DIRt1", w8, h8, true), T2 = gpu.target("DIRt2", w8, h8, true), A2 = gpu.target("DIRb", w8, h8, true)
-            let s1 = 0.9401 * lam8 / 1.69
-            blur(D8, A1, [s1 / Float(w8), 0]); blur(A1, T1, [0, s1 / Float(h8)])
-            let s2 = 2.5177 * lam8 / Float(2).squareRoot() / 1.69                 // two passes, each a share of the width
-            blur(D8, A1, [s2 / Float(w8), 0]); blur(A1, A2, [0, s2 / Float(h8)]); blur(A2, A1, [s2 / Float(w8), 0]); blur(A1, T2, [0, s2 / Float(h8)])
-            let DX = gpu.target("DIRx", pw, ph, true)
-            gpu.bind(0, DC.tex); gpu.bind(1, DG.tex); gpu.bind(2, T1.tex); gpu.bind(3, T2.tex)
-            _ = gpu.use("dirx", ["uC": .tex(0), "uG": .tex(1), "uT1": .tex(2), "uT2": .tex(3), "uW": .f(dd.tw)])
-            gpu.draw(DX)
-            gpu.bind(13, DX.tex); gpu.bind(14, slT)
-            dirOn = 1; dirK = dd.ss / splitNow.y * (dd.positive ? -1 : 1)   // (14 Dec) a slide film's density falls as light rises
-            // the film step's own pictures back in their places
-            gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
-            }
+            } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
         } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
         U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, splitGrainSize(s), 0])
         #if DEBUG
