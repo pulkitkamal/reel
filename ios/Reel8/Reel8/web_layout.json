@@ -1509,5 +1509,30 @@
    "uC",
    "uD"
   ]
+ },
+ "fspread": {
+  "fn": "fs_fspread",
+  "size": 32,
+  "uniforms": [
+   {
+    "name": "uW1",
+    "type": "vec4",
+    "offset": 0,
+    "array": 0,
+    "stride": 0
+   },
+   {
+    "name": "uW2",
+    "type": "vec4",
+    "offset": 16,
+    "array": 0,
+    "stride": 0
+   }
+  ],
+  "samplers": [
+   "uA",
+   "uB",
+   "uC"
+  ]
  }
 }

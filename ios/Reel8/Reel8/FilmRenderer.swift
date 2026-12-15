@@ -560,8 +560,22 @@ final class FilmRenderer {
         if b > a { tot += b - a }
         return tot / max(el, 1e-3) * 100
     }
-    /// (14 Dec, task #51) light scattering inside a split film's layers (web_scat.msl), spektrafilm's model
+    /// (14 Dec, task #51) light scattering inside a split film's layers
     static let splitScatter = true
+    /// (15 Dec, rebuild 2) each film's own spread of light, fitted to Kodak's measured sharpness curves (data sheets
+    /// H-1-5219, H-1-5213, H-1-5207, H-1-5203, E-4050; tools mtf/fit.py): two widths in micrometres on the film, and per
+    /// colour the share spread by each (the rest stays sharp). Fit within 4-7% of the sheets from 4 to 75 lines a mm.
+    /// Velvia and Superia have no Kodak-style curve here: they borrow Portra 400's, an estimate until their own is read.
+    static let filmSpread: [String: (s1: Float, s2: Float, w1: SIMD3<Float>, w2: SIMD3<Float>)] = [
+        "500T": (s1: 3.83, s2: 7.30, w1: SIMD3(0.802, 0.911, 0.278), w2: SIMD3(0.000, 0.000, 0.591)),
+        "200T": (s1: 2.98, s2: 4.92, w1: SIMD3(0.000, 0.869, 0.957), w2: SIMD3(0.907, 0.131, 0.000)),
+        "250D": (s1: 4.00, s2: 6.49, w1: SIMD3(0.000, 0.599, 0.765), w2: SIMD3(0.804, 0.170, 0.000)),
+        "V50D": (s1: 4.57, s2: 7.21, w1: SIMD3(0.612, 0.912, 0.863), w2: SIMD3(0.314, 0.000, 0.000)),
+        "P400": (s1: 3.53, s2: 5.48, w1: SIMD3(0.000, 0.883, 0.827), w2: SIMD3(0.817, 0.000, 0.000)),
+    ]
+    /// (15 Dec, Pulkit's way of testing: "quick switches on the viewfinder (a/b) dont tell me which one is which") which of
+    /// A and B is the spread from Kodak's curves: drawn once per phone ("spreadABmap"), never shown
+    static var spreadKodakNow: Bool { let ud = UserDefaults.standard; return ud.integer(forKey: "spreadAB") == ud.integer(forKey: "spreadABmap") }
     /// (14 Dec, test only) log every older effect's setting every 3 s (task #53)
     static let fxAudit = false
     /// (15 Dec) the real films that have halation from their own optics (web_hring.msl)
@@ -591,6 +605,7 @@ final class FilmRenderer {
     }
     private var sfHalNow = SIMD4<Float>(0, 0, 0, 0)
     private var sfLogT: Double = 0
+    private var spLogT: Double = 0
     private var fxLogT: Double = 0
     private var liveLab = SIMD3<Float>(1, 1, 1), liveEv: Float = 0      // (14 Dec) the lab as the live picture shows it, eased
     var labOK = false                                  // set by CameraModel.wbFollow: light on Auto, a real film on 16mm
@@ -1250,6 +1265,24 @@ final class FilmRenderer {
             let frameS: Float = camS == "super8" ? 5.79 : (camS == "16mm" ? 10.26 : 21.95)
             let lamPx = 9.37 / (frameS * 1000 / Float(max(hw, hh)))
             let hdrS = hdrIn && !Self.chartClean
+            let spread = Self.spreadKodakNow && gpu.has("fspread") ? Self.filmSpread[Self.r16Name(Films.pairB[s.stock] ?? s.stock)] ?? Self.filmSpread["P400"] : nil
+            #if DEBUG
+            if now - spLogT > 2000 { spLogT = now; print("Reel8 spread test: letter \(UserDefaults.standard.integer(forKey: "spreadAB") == 0 ? "A" : "B") is \(spread != nil ? "KODAK" : "OLD")") }
+            #endif
+            if let sp = spread {
+                // (15 Dec, rebuild 2) the film's own spread from Kodak's curves: under a dot wide on the live picture, so it is
+                // made at full size (a half-size copy would itself be softer than the film)
+                let umPx = frameS * 1000 / Float(max(pw, ph))
+                let LA = gpu.target("FSa", pw, ph, true), LT = gpu.target("FSt", pw, ph, true)
+                let LB = gpu.target("FSb", pw, ph, true), LC = gpu.target("FSc", pw, ph, true)
+                gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(hdrS ? -1 : 0)]); gpu.draw(LA)
+                let d1 = sp.s1 / umPx / 1.69, d2 = sp.s2 / umPx / 1.69
+                blur(LA, LT, [d1 / Float(pw), 0]); blur(LT, LB, [0, d1 / Float(ph)])
+                blur(LA, LT, [d2 / Float(pw), 0]); blur(LT, LC, [0, d2 / Float(ph)])
+                gpu.bind(0, Ps.tex); gpu.bind(1, LB.tex); gpu.bind(2, LC.tex)
+                _ = gpu.use("fspread", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uW1": .v([sp.w1.x, sp.w1.y, sp.w1.z, hdrS ? 1 : 0]), "uW2": .v([sp.w2.x, sp.w2.y, sp.w2.z, 0])]); gpu.draw(SC)
+                Ps = SC
+            } else {
             gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(hdrS ? -1 : 0)]); gpu.draw(SA)
             let s1 = 0.9401 * lamPx / 1.69, s2 = 2.5177 * lamPx / 1.69
             blur(SA, SB, [s1 / Float(hw), 0]); blur(SB, TA, [0, s1 / Float(hh)])
@@ -1257,6 +1290,7 @@ final class FilmRenderer {
             gpu.bind(0, Ps.tex); gpu.bind(1, TA.tex); gpu.bind(2, TB.tex)
             _ = gpu.use("scat", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uW": .v([0.78, 0.65, 0.67, hdrS ? 1 : 0])]); gpu.draw(SC)
             Ps = SC
+            }
         } else if ref16On, !Self.testOff.contains("s"), gpu.has("s16lin"), gpu.has("s16mix") {
             // (10 Dec, speed read on the phone: this pass took the chip from 70% to 91% busy at 24 pictures a second) the
             // light and its spreading are now made at half size; only the last step, laying them on the picture, is full size
