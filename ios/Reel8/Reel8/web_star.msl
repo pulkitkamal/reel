@@ -28,6 +28,10 @@ struct fs_star_in
     float2 vUv [[user(locn0)]];
 };
 
+// the error function, closely enough for colour (largest error 0.0003): Abramowitz and Stegun 7.1.26's tanh form
+static inline __attribute__((always_inline))
+float3 erfA(float3 x) { return tanh(1.128379 * x + 0.100977 * x * x * x); }
+
 static inline __attribute__((always_inline))
 float3 bright(float2 q, texture2d<float> uTex, sampler s)
 {
@@ -58,15 +62,24 @@ fragment fs_star_out fs_star(fs_star_in in [[stage_in]], constant UB& u [[buffer
         float3 w = float3(exp(-5.0 * t / L));
         if (rainbow)
         {
+            // (15 Dec, Pulkit: "it has come out green") each tap here stands for a stretch of the ray as long as the tap
+            // spacing (8 pixels), and a colour band is about 15 pixels long: reading the colour at one point of the stretch
+            // landed mostly on green. The colour is now the average over the whole stretch, so every colour gets its share. And the three colour curves are scaled to the same area (blue's is narrower), so all the
+            // colours of a ray together add up to white, as the light that went in was.
+            // the average over the stretch, worked out exactly (the area under each colour curve between the stretch's two
+            // ends, by the error function), so it costs a few sums, not 48 samples
             float3 sp = float3(0.0);
+            float3 c = float3(0.600, 0.540, 0.455), sg = float3(0.045, 0.045, 0.035);
+            float t0 = fast::max(t - 0.5 * u.uRay.y, 0.0), t1 = t + 0.5 * u.uRay.y;
             for (int m = 1; m <= 3; m++)
             {
-                float l = t / (float(m) * K);                                   // the wavelength landing here, micrometres
-                float3 q = (float3(l) - float3(0.600, 0.540, 0.455)) / float3(0.045, 0.045, 0.035);
-                float inBand = step(0.40, l) * step(l, 0.70);
-                sp += exp(-(q * q)) * inBand * (m == 1 ? 1.0 : (m == 2 ? 0.55 : 0.3));
+                float mk = float(m) * K;
+                float l0 = clamp(t0 / mk, 0.40, 0.70), l1 = clamp(t1 / mk, 0.40, 0.70);   // the visible part of this stretch
+                float3 e0 = erfA((float3(l0) - c) / sg), e1 = erfA((float3(l1) - c) / sg);
+                float3 area = 0.886227 * sg * (e1 - e0);                                 // the area under exp(-q*q) from l0 to l1
+                sp += area * (mk / fast::max(t1 - t0, 0.001)) * (float3(1.0) / (sg * 1.772454)) * (m == 1 ? 1.0 : (m == 2 ? 0.55 : 0.3)) * 0.0798;
             }
-            w = sp * exp(-2.5 * t / L) * 2.2;          // spectra fade more slowly than a white ray; the light per ray kept about the same
+            w = sp * exp(-2.5 * t / L) * 2.2;  // spectra fade more slowly than a white ray; the light per ray kept about the same
         }
         float2 q = in.vUv + d * float(i);
         acc += (u.uRay.x < 0.5 ? bright(q, uTex, uTexSmplr) : uTex.sample(uTexSmplr, q).xyz) * w;
