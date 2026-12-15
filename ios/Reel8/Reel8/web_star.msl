@@ -83,6 +83,10 @@ fragment fs_star_out fs_star(fs_star_in in [[stage_in]], constant UB& u [[buffer
                 sp += area * (mk / fast::max(t1 - t0, 0.001)) * (float3(1.0) / (sg * 1.772454)) * (m == 1 ? 1.0 : (m == 2 ? 0.3 : 0.12)) * 0.0798;
             }
             w = sp * exp(-2.5 * t / L) * 2.2;  // spectra fade more slowly than a white ray; the light per ray kept about the same
+            // (15 Dec, Pulkit's test: the rainbow rays looked like petals, a dark gap between the light and its colours) a
+            // real rainbow star filter's lines also scatter light without splitting it, so each ray starts as a white streak
+            // at the light and runs into its colours (as in his reference). That white part fades by where the colours begin.
+            w += float3(0.7 * exp(-5.0 * t / (0.45 * L)));
         }
         float2 q = in.vUv + d * float(i);
         acc += (u.uRay.x < 0.5 ? bright(q, uTex, uTexSmplr) : uTex.sample(uTexSmplr, q).xyz) * w;
