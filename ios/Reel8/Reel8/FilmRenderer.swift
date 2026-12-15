@@ -211,6 +211,16 @@ final class FilmRenderer {
     /// (6 Dec) burn: the frame sticks and melts, then the film runs on
     func burn() { fxLock.lock(); if burnAt == nil { burnAt = CACurrentMediaTime(); burnFresh = true }; fxLock.unlock() }
     var stillIn = false                               // (13 Dec) a full-detail still is being worked (CameraModel.filmStill)
+    /// (15 Dec, Pulkit: "go with your reco") a photo's light above white, measured from a second, much darker picture taken
+    /// in the same press (CameraModel bracket), in the picture's own light units: read by the halation (web_hlin.msl)
+    var stillOver: MTLTexture? = nil
+    func setStillOver(_ px: [Float16], w: Int, h: Int) {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: w, height: h, mipmapped: false)
+        d.usage = .shaderRead
+        guard let t = device.makeTexture(descriptor: d) else { stillOver = nil; return }
+        px.withUnsafeBytes { t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: w * 8) }
+        stillOver = t
+    }
     var scaleTo: (Int, Int)?                          // Safari scales a bigger camera mode down to this size
 
     private struct ScreenP { var shot: SIMD4<Float>; var fill: SIMD4<Float>; var frame: SIMD4<Float> }
@@ -1405,7 +1415,9 @@ final class FilmRenderer {
             // slider, the picture 1.4%); with no boost it moves 0.3%. So no boost, as spektrafilm's own default (boost_ev 0): the
             // glow is made from the light the camera actually recorded, nothing guessed
             let boostEv: Float = 0
-            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([0, hdrIn && !Self.chartClean ? 1 : 0, 1, 0]), "uPx": .v([1 / Float(hw), 1 / Float(hh2)])]); gpu.draw(L0)
+            let over = stillIn ? stillOver : nil
+            gpu.bind(0, Pg.tex); gpu.bind(1, over ?? Pg.tex)
+            _ = gpu.use("hlin", ["uTex": .tex(0), "uOver": .tex(1), "uOverOn": .f(over != nil ? 1 : 0), "uBoost": .v([0, hdrIn && !Self.chartClean ? 1 : 0, 1, 0]), "uPx": .v([1 / Float(hw), 1 / Float(hh2)])]); gpu.draw(L0)
             func g1(_ a: WebGPU.Target, _ b: WebGPU.Target) { blur(a, Lt, [d / Float(hw), 0]); blur(Lt, b, [0, d / Float(hh2)]) }
             let physics = Self.halPhysicsNow && gpu.has("hring")
             if physics {
@@ -1466,6 +1478,9 @@ final class FilmRenderer {
             }
             #if DEBUG
             if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, backing worn %.2f, hdr %ld, strength %.3f/%.3f/%.3f, split %.0f (film table format %ld)", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, s.halAmt, hdrIn ? 1 : 0, strength.x, strength.y, strength.z, splitNow.x, Int(filmTex?.pixelFormat.rawValue ?? 0))) }
+            #endif
+            #if DEBUG
+            if now - sfLogT < 1 { print("Reel8 halation test: letter \(UserDefaults.standard.integer(forKey: "halAB") == 0 ? "A" : "B") is \(physics ? "PHYSICS" : "OLD")") }
             #endif
             if camGain > 0 && Self.realDay {                     // the film's eased exposure, as the other branches keep it
                 let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now

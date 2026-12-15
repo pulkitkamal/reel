@@ -12,6 +12,7 @@ struct UB
 {
     float4 uBoost;   // x: k, z: x0 (where the boost starts), w: on (14 Dec: always off, it made the glow flicker); y: 1 for the HDR picture
     float2 uPx;      // one pixel of this picture
+    float uOverOn;   // (15 Dec) 1: a photo, with the light its brighter parts really had above white (uOver)
 };
 static inline float3 lin(float3 c) { c = fast::max(c, float3(0.0)); return mix(c / 12.92, pow((c + float3(0.055)) / 1.055, float3(2.4)), step(float3(0.04045), c)); }
 // (14 Dec, Pulkit's tube light with HDR on: no difference at halation 100) the HDR picture packed for real film holds the light
@@ -30,7 +31,7 @@ struct fs_hlin_in
     float2 vUv [[user(locn0)]];
 };
 
-fragment fs_hlin_out fs_hlin(fs_hlin_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
+fragment fs_hlin_out fs_hlin(fs_hlin_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], texture2d<float> uOver [[texture(2)]], sampler uTexSmplr [[sampler(1)]], sampler uOverSmplr [[sampler(2)]])
 {
     fs_hlin_out out = {};
     // (14 Dec, Pulkit: "the halation flickers/jumps") the camera's frame-to-frame noise, near white, was blown up by the
@@ -46,6 +47,10 @@ fragment fs_hlin_out fs_hlin(fs_hlin_in in [[stage_in]], constant UB& u [[buffer
         float yb = y + u.uBoost.x * (exp(u.uBoost.y * dx) - u.uBoost.y * dx - 1.0f);
         c *= yb / fast::max(y, 1e-4f);
     }
+    // (15 Dec, Pulkit: bulbs came out as plain white, so no halation) a photo is taken twice in one press, the second far
+    // darker (CameraModel, bracket): there the bulb is not burnt out, and its light above the photo's white is measured,
+    // not guessed. That light, which the film received and the photo could not hold, is added back here
+    if (u.uOverOn > 0.5f) c += uOver.sample(uOverSmplr, in.vUv).xyz;
     out.oColor = float4(c, 1.0);
     return out;
 }
