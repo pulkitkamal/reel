@@ -54,7 +54,10 @@ fragment fs_star_out fs_star(fs_star_in in [[stage_in]], constant UB& u [[buffer
     // repeat outward, blue nearer the light and red farther, as on a real rainbow star filter. Nothing white is left on the
     // ray itself: the light's own point stays in the picture.
     bool rainbow = u.uRay.x > 2.5;
-    float K = 0.5 * L;
+    // (15 Dec, Pulkit: yes to "clearer colours") the first spectrum now sits farther out and wider (0.36 to 0.63 of the
+    // ray, was 0.2 to 0.35, where the light's own bright middle drowned it), and the later spectra are fainter, as a
+    // grating's higher orders are (they overlapped the first and mixed its colours back toward white)
+    float K = 0.9 * L;
     float3 acc = float3(0.0);
     for (int i = -7; i <= 7; i++)
     {
@@ -77,7 +80,7 @@ fragment fs_star_out fs_star(fs_star_in in [[stage_in]], constant UB& u [[buffer
                 float l0 = clamp(t0 / mk, 0.40, 0.70), l1 = clamp(t1 / mk, 0.40, 0.70);   // the visible part of this stretch
                 float3 e0 = erfA((float3(l0) - c) / sg), e1 = erfA((float3(l1) - c) / sg);
                 float3 area = 0.886227 * sg * (e1 - e0);                                 // the area under exp(-q*q) from l0 to l1
-                sp += area * (mk / fast::max(t1 - t0, 0.001)) * (float3(1.0) / (sg * 1.772454)) * (m == 1 ? 1.0 : (m == 2 ? 0.55 : 0.3)) * 0.0798;
+                sp += area * (mk / fast::max(t1 - t0, 0.001)) * (float3(1.0) / (sg * 1.772454)) * (m == 1 ? 1.0 : (m == 2 ? 0.3 : 0.12)) * 0.0798;
             }
             w = sp * exp(-2.5 * t / L) * 2.2;  // spectra fade more slowly than a white ray; the light per ray kept about the same
         }
