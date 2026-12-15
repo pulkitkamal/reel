@@ -324,7 +324,7 @@ struct MoreSheet: View {
         guard !presetKey.isEmpty, let f = freshLook?() else { return false }
         if (Self.effects[t] ?? []).contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 }) { return true }
         switch t {
-        case .lens: return look.lens.kind != f.lens.kind || look.lab.mistKind != f.lab.mistKind || look.lens.starKind != f.lens.starKind
+        case .lens: return look.lens.kind != f.lens.kind || look.lab.mistKind != f.lab.mistKind || look.lens.starKind != f.lens.starKind || look.lens.starGrid != f.lens.starGrid
         case .lab: return look.lab.print != f.lab.print || look.lab.grainKind != f.lab.grainKind
             || Self.printEffects.contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 })
         default: return false
@@ -461,6 +461,10 @@ struct MoreSheet: View {
             pillRow("Star type", ["Cross", "Rainbow"], selected: min(look.lens.starKind, 1)) { i in
                 guard !recording else { return }
                 look.lens.starKind = i; tick()
+            }
+            pillRow("Grid", ["Fine", "Medium", "Coarse"], selected: min(max(look.lens.starGrid, 0), 2)) { i in
+                guard !recording else { return }
+                look.lens.starGrid = i; tick()
             }
         }
     }

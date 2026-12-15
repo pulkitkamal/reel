@@ -1318,7 +1318,10 @@ final class FilmRenderer {
             // (15 Dec, Pulkit: "the steps are visible") each of the four lines in two passes (web_star.msl): bright points one
             // pixel apart, then eight apart over that, added into the running total; no gaps anywhere along a ray
             let T1 = gpu.target("ST1", gw, gh, true), SA = gpu.target("STA", gw, gh, true), SB = gpu.target("STB", gw, gh, true)
-            let L = 0.25 * fgh
+            // (15 Dec) the grid: fine lines throw the light farther (longer rays, wider colours), coarse ones less; medium as before.
+            // The second pass's taps spread with it, so the longest rays are still drawn to their tails
+            let gridScale: Float = [1.5, 1.0, 0.65][min(max(s.lens.starGrid, 0), 2)]
+            let L = 0.25 * fgh * gridScale, step2: Float = (8 * gridScale).rounded()
             var accT: WebGPU.Target? = nil
             for k in 0..<4 {
                 let ang = Float(0.42) + Float(k) * .pi / 4
@@ -1328,7 +1331,7 @@ final class FilmRenderer {
                 let out = (k % 2 == 0) ? SA : SB
                 gpu.bind(0, T1.tex); gpu.bind(1, accT?.tex ?? noiseTex)
                 let rainbow = s.lens.starKind == 1      // (15 Dec) a diffraction grating: the second pass gives each distance its colours
-                _ = gpu.use("star", ["uTex": .tex(0), "uAcc": .tex(1), "uRay": .v([(accT == nil ? 2 : 1) + (rainbow ? 2 : 0), 8]), "uAspect": .f(L), "uAng": .f(ang)])
+                _ = gpu.use("star", ["uTex": .tex(0), "uAcc": .tex(1), "uRay": .v([(accT == nil ? 2 : 1) + (rainbow ? 2 : 0), step2]), "uAspect": .f(L), "uAng": .f(ang)])
                 gpu.draw(out)
                 accT = out
             }

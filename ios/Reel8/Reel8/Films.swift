@@ -182,6 +182,11 @@ struct Lens: Equatable, Codable {
     /// An optional, so saved looks still load
     var starKindOpt: Int? = nil
     var starKind: Int { get { starKindOpt ?? 0 } set { starKindOpt = newValue } }
+    /// (15 Dec, Pulkit) the star filter's grid, as real ones are sold (lines about 2, 4 or 6 mm apart): 0 fine, 1 medium
+    /// (what the star filter was before), 2 coarse. Finer lines bend light farther, so the rays reach farther and a
+    /// rainbow ray's colours spread wider. An optional, so saved looks still load
+    var starGridOpt: Int? = nil
+    var starGrid: Int { get { starGridOpt ?? 1 } set { starGridOpt = newValue } }
     /// (10 Dec, Pulkit: "old glass - not needed on 8mm, can have it in 35mm") old, dirty, aged glass, 0...1 (web_glass.msl).
     /// Never set: the camera's own amount, which is half on 35mm and none on the others.
     var glassOpt: Float? = nil
