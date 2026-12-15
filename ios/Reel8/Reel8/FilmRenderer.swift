@@ -528,6 +528,12 @@ final class FilmRenderer {
         guard s.lens.kind > 0, s.lens.kind < Lens.kinds.count, !chartClean, let li = lensInfo(Lens.kinds[s.lens.kind].table) else { return 1 }
         return li.zoom
     }
+    /// (15 Dec, rebuild 3) Kodak's own measured grain: the scale of each film's table (tools/mtf/mk_kgrain.py, from the
+    /// data sheets' rms granularity curves, Selwyn's law). 250D, Portra and Superia not yet read
+    static let kodakGrainScale: [String: Float] = ["500T": 1.39, "200T": 1.371]
+    /// which of the viewfinder's A and B is Kodak's grain: drawn once per phone ("grainKABmap"), never shown
+    static var grainKodakNow: Bool { let ud = UserDefaults.standard; return ud.integer(forKey: "grainKAB") == ud.integer(forKey: "grainKABmap") }
+    private var grLogT: Double = 0
     /// (14 Dec, task #49) the negative's grain, spektrafilm's model; the scale of each film's grain table (mk_grain.py)
     static let splitGrain = true
     /// (14 Dec, Pulkit: "keep it as real as possible"; picked a pro camera for 16mm) what the camera itself gives at the Wobble
@@ -1119,12 +1125,18 @@ final class FilmRenderer {
                 }
                 // (14 Dec, task #49) the negative's own grain (tools/sf/mk_grain.py), its size fixed on the film: one pixel of the
                 // picture is the camera's frame width over the picture's long side. The slider's middle is the film as made.
-                if Self.splitGrain, let gv = table("s16g_\(key)") {
+                // (15 Dec, rebuild 3) blind test: Kodak's own measured grain (sf_s16gk_, tools/mtf/mk_kgrain.py) on one letter
+                let kBase = key.replacingOccurrences(of: "p1", with: "")
+                let kodak = Self.grainKodakNow ? Self.kodakGrainScale[kBase].flatMap { sc in table("s16gk_\(kBase)").map { ($0, sc) } } : nil
+                #if DEBUG
+                if now - grLogT > 2000 { grLogT = now; print("Reel8 grain test: letter \(UserDefaults.standard.integer(forKey: "grainKAB") == 0 ? "A" : "B") is \(kodak != nil ? "KODAK" : "OLD") (\(kBase))") }
+                #endif
+                if Self.splitGrain, let gv = kodak?.0 ?? table("s16g_\(key)") {
                     grainVTex = gv
                     let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
                     let frameMM: Float = camNow == "super8" ? 5.79 : (camNow == "16mm" ? 10.26 : 21.95)
                     let pxUm = frameMM * 1000 / Float(max(W, H))
-                    splitNow.z = max(0, s.grainAmt); splitNow.w = info.grainScale / pxUm
+                    splitNow.z = max(0, s.grainAmt); splitNow.w = (kodak?.1 ?? info.grainScale) / pxUm
                 }
             }
         }

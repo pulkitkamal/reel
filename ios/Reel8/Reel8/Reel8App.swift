@@ -7,6 +7,7 @@ struct Reel8App: App {
         // (10 Dec, Pulkit's blind grain test) which letter is which kind of grain is drawn once and kept
         let ud = UserDefaults.standard
         if ud.object(forKey: "grainABmap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainABmap") }
+        if ud.object(forKey: "grainKABmap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainKABmap") }   // (15 Dec) the Kodak grain test's letters, drawn once, never shown
         // (10 Dec, Pulkit, after the blind test: "i have come to like b grain") the test is over: B's kind of grain is kept
         // for good. B was the second letter (1), so the grain is "inside the film" where the drawn letter was 1.
         if ud.object(forKey: "grainInside") == nil { ud.set(true, forKey: "grainInside") }     // B turned out to be "inside the film" (read from his phone's log), so that is how every phone starts
