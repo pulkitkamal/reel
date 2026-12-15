@@ -529,8 +529,11 @@ final class FilmRenderer {
         return li.zoom
     }
     /// (15 Dec, rebuild 3) Kodak's own measured grain: the scale of each film's table (tools/mtf/mk_kgrain.py, from the
-    /// data sheets' rms granularity curves, Selwyn's law). 250D, Portra and Superia not yet read
-    static let kodakGrainScale: [String: Float] = ["500T": 1.39, "200T": 1.371]
+    /// data sheets' rms granularity curves, Selwyn's law). 250D from its 2009 sheet's curves. Superia 400 (X400): Fuji's one
+    /// published figure (rms 4, data sheet AF3-151E), its shape across density borrowed from the three Kodak curves.
+    /// Portra 400 (P400): Kodak publishes no rms figure for it, so it is an ESTIMATE, Vision3 500T's measured grain
+    /// (tools/mtf/mk_kgrain2.py)
+    static let kodakGrainScale: [String: Float] = ["500T": 1.39, "200T": 1.371, "250D": 0.712, "X400": 0.624, "P400": 1.39]
     /// (14 Dec, task #49) the negative's grain, spektrafilm's model; the scale of each film's grain table (mk_grain.py)
     static let splitGrain = true
     /// (14 Dec, Pulkit: "keep it as real as possible"; picked a pro camera for 16mm) what the camera itself gives at the Wobble
