@@ -177,6 +177,11 @@ struct Lens: Equatable, Codable {
     var star: Float { get { starOpt ?? 0 } set { starOpt = newValue } }
     var prismOpt: Float? = nil
     var prism: Float { get { prismOpt ?? 0 } set { prismOpt = newValue } }
+    /// (15 Dec, Pulkit's reference of a rainbow-rayed star filter: "can the stars have these effects?") which star filter:
+    /// 0 a cross screen (fine lines scratched in glass: white rays), 1 a diffraction grating (each ray split into its colours).
+    /// An optional, so saved looks still load
+    var starKindOpt: Int? = nil
+    var starKind: Int { get { starKindOpt ?? 0 } set { starKindOpt = newValue } }
     /// (10 Dec, Pulkit: "old glass - not needed on 8mm, can have it in 35mm") old, dirty, aged glass, 0...1 (web_glass.msl).
     /// Never set: the camera's own amount, which is half on 35mm and none on the others.
     var glassOpt: Float? = nil

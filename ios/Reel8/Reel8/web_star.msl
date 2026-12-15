@@ -13,7 +13,7 @@ using namespace metal;
 // with no gaps. Four lines through each light (two crossings, 45 degrees apart), as before; same length and falloff.
 struct UB
 {
-    float2 uRay;      // x: 0 the first pass (bright points of the picture), 1 a second pass added to uAcc, 2 a second pass alone; y: tap spacing in pixels
+    float2 uRay;      // x: 0 the first pass (bright points of the picture), 1 a second pass added to uAcc, 2 a second pass alone, 3 and 4 the same in colour (diffraction); y: tap spacing in pixels
     float uAspect;    // the ray's length in pixels: brightness falls to e^-5 there (the name kept for the layout)
     float uAng;       // this line's angle, radians
 };
@@ -44,17 +44,37 @@ fragment fs_star_out fs_star(fs_star_in in [[stage_in]], constant UB& u [[buffer
     float2 px = float2(abs(dfdx(in.vUv.x)), abs(dfdy(in.vUv.y)));
     float2 d = float2(cos(u.uAng), sin(u.uAng)) * px * u.uRay.y;
     float L = fast::max(u.uAspect, 1.0);
+    // (15 Dec) a diffraction grating sends each colour off at its own angle: the grating law puts light of wavelength l in
+    // order m at a distance m * l * K from the light (K set so the first order's red ends at 0.35 of the ray). Along a ray
+    // the light comes out as spectra, the first order brightest and the next two fainter and overlapping, so the colours
+    // repeat outward, blue nearer the light and red farther, as on a real rainbow star filter. Nothing white is left on the
+    // ray itself: the light's own point stays in the picture.
+    bool rainbow = u.uRay.x > 2.5;
+    float K = 0.5 * L;
     float3 acc = float3(0.0);
     for (int i = -7; i <= 7; i++)
     {
-        float w = exp(-5.0 * abs(float(i)) * u.uRay.y / L);
+        float t = abs(float(i)) * u.uRay.y;
+        float3 w = float3(exp(-5.0 * t / L));
+        if (rainbow)
+        {
+            float3 sp = float3(0.0);
+            for (int m = 1; m <= 3; m++)
+            {
+                float l = t / (float(m) * K);                                   // the wavelength landing here, micrometres
+                float3 q = (float3(l) - float3(0.600, 0.540, 0.455)) / float3(0.045, 0.045, 0.035);
+                float inBand = step(0.40, l) * step(l, 0.70);
+                sp += exp(-(q * q)) * inBand * (m == 1 ? 1.0 : (m == 2 ? 0.55 : 0.3));
+            }
+            w = sp * exp(-2.5 * t / L) * 2.2;          // spectra fade more slowly than a white ray; the light per ray kept about the same
+        }
         float2 q = in.vUv + d * float(i);
         acc += (u.uRay.x < 0.5 ? bright(q, uTex, uTexSmplr) : uTex.sample(uTexSmplr, q).xyz) * w;
     }
     if (u.uRay.x < 0.5) { out.oColor = float4(acc, 1.0); return out; }
     // the old rays summed 16 taps L/16 pixels apart at 0.16: the same light per length of ray, now spread over every pixel
     acc *= 0.16 * 16.0 / L;
-    if (u.uRay.x < 1.5) acc += uAcc.sample(uAccSmplr, in.vUv).xyz;
+    if (u.uRay.x < 1.5 || (u.uRay.x > 2.5 && u.uRay.x < 3.5)) acc += uAcc.sample(uAccSmplr, in.vUv).xyz;
     out.oColor = float4(acc, 1.0);
     return out;
 }

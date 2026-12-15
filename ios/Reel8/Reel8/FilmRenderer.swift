@@ -1327,7 +1327,8 @@ final class FilmRenderer {
                 gpu.draw(T1)
                 let out = (k % 2 == 0) ? SA : SB
                 gpu.bind(0, T1.tex); gpu.bind(1, accT?.tex ?? noiseTex)
-                _ = gpu.use("star", ["uTex": .tex(0), "uAcc": .tex(1), "uRay": .v([accT == nil ? 2 : 1, 8]), "uAspect": .f(L), "uAng": .f(ang)])
+                let rainbow = s.lens.starKind == 1      // (15 Dec) a diffraction grating: the second pass gives each distance its colours
+                _ = gpu.use("star", ["uTex": .tex(0), "uAcc": .tex(1), "uRay": .v([(accT == nil ? 2 : 1) + (rainbow ? 2 : 0), 8]), "uAspect": .f(L), "uAng": .f(ang)])
                 gpu.draw(out)
                 accT = out
             }

@@ -324,7 +324,7 @@ struct MoreSheet: View {
         guard !presetKey.isEmpty, let f = freshLook?() else { return false }
         if (Self.effects[t] ?? []).contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 }) { return true }
         switch t {
-        case .lens: return look.lens.kind != f.lens.kind || look.lab.mistKind != f.lab.mistKind
+        case .lens: return look.lens.kind != f.lens.kind || look.lab.mistKind != f.lab.mistKind || look.lens.starKind != f.lens.starKind
         case .lab: return look.lab.print != f.lab.print || look.lab.grainKind != f.lab.grainKind
             || Self.printEffects.contains(where: { abs(look[keyPath: $0.key] - f[keyPath: $0.key]) > 0.004 })
         default: return false
@@ -348,7 +348,7 @@ struct MoreSheet: View {
                 group("Lens") { if Lens.kinds.count > 1 { lensKindPick }; picturePick; desqueezePick }   // (14 Dec) one lens left: no row to pick from
                 group("Filters") {
                     if FilmRenderer.tungsten.contains(Films.pairB[film.id] ?? film.id) { filter85Pick }
-                    rows(.lens, ["Mist"]); mistPick; rows(.lens, ["Bloom", "Star filter"])
+                    rows(.lens, ["Mist"]); mistPick; rows(.lens, ["Bloom", "Star filter"]); starKindPick
                 }
                 group("Flaws") { rows(.lens, ["Colour fringing", "Purple fringing", "Old glass", "Soft edges", "Lens smudge", "Lens bend", "Dark corners"]) }
             }
@@ -455,6 +455,15 @@ struct MoreSheet: View {
     }
 
     /// (14 Dec, Pulkit: "do it") the mist filter's type, as Grain type: its name, what it is, the pills. Mist above is its strength
+    /// (15 Dec) the star filter's kind, shown once the star filter is on
+    @ViewBuilder private var starKindPick: some View {
+        if look.lens.star > 0.004 {
+            pillRow("Star type", ["Cross", "Rainbow"], selected: min(look.lens.starKind, 1)) { i in
+                guard !recording else { return }
+                look.lens.starKind = i; tick()
+            }
+        }
+    }
     private var mistPick: some View {
         let k = Lab.mists.indices.contains(look.lab.mistKind) ? look.lab.mistKind : 1
         return VStack(alignment: .leading, spacing: 10) {
