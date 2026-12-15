@@ -465,10 +465,9 @@ final class FilmRenderer {
     /// cinema lab once for each shot. So the lab's colour is set when a photo is taken, or when a clip starts and kept for
     /// the whole clip. The viewfinder is never moved by it (that was the sliding colour wash). Settings > Lab scan.
     static var labScanOn: Bool { UserDefaults.standard.object(forKey: "labScan") as? Bool ?? true }
-    /// (14 Dec) halation as spektrafilm models it, for the real films (false: the old hot-light glow, as before)
+    /// (15 Dec) halation from the film's own optics for the real films (false: the old hot-light glow, as before)
     static let sfHalation = true
     /// (14 Dec, test only) shows the halation's glow map instead of the picture, to see what light reaches it
-    static let halShow = false
     /// (14 Dec) films made as two tables, film and print (tools/sf/mk_split.py): the negative's density at the top of the tables
     static let splitFilms = true
     /// (14 Dec, task #54) every split film's numbers, made with its tables (tools/sf/mk_rollout.py, sf_split.json): keyed by
@@ -565,14 +564,8 @@ final class FilmRenderer {
     static let splitScatter = true
     /// (14 Dec, test only) log every older effect's setting every 3 s (task #53)
     static let fxAudit = false
-    /// each real film's halation, from spektrafilm's presets by use and anti-halation layer (runtime/params_builder.py):
-    /// the first bounce's spread on the film (cine base 50 micrometres, still 65) and the strength per colour
-    static let sfHalInfo: [String: (sigma: Float, strength: SIMD3<Float>)] = [
-        "500T": (50, SIMD3(0.015, 0.005, 0)), "200T": (50, SIMD3(0.015, 0.005, 0)), "250D": (50, SIMD3(0.015, 0.005, 0)),
-        "V50D": (50, SIMD3(0.015, 0.005, 0)),
-        "P400": (65, SIMD3(0.015, 0.005, 0)), "VELVIA": (65, SIMD3(0.015, 0.005, 0)),
-        "X400": (65, SIMD3(0.08, 0.02, 0)),                 // Superia: a weak anti-halation layer
-    ]
+    /// (15 Dec) the real films that have halation from their own optics (web_hring.msl)
+    static let ringFilms: Set<String> = ["500T", "200T", "250D", "V50D", "P400", "VELVIA", "X400"]
     /// (15 Dec, Pulkit: "rebuild this from research papers"; "add these experiments as quick switches on the viewfinder (a/b)
     /// dont tell me which one is which") halation from the film's own optics (web_hring.msl): the 64 radii and softenings of
     /// the reflected ring, in base thicknesses (hal/radii.py: Lambertian light, Fresnel and total reflection at n 1.48)
@@ -588,8 +581,6 @@ final class FilmRenderer {
     /// base thickness in micrometres: cine stocks about 0.135 mm of acetate (Super 8 films measure about 0.150 mm with
     /// their layers, super8wiki); 35mm still films 0.130 mm
     static func ringBase(_ name: String) -> Float { ["P400", "VELVIA", "X400"].contains(name) ? 130 : 135 }
-    /// which of the viewfinder's A and B is the physics: drawn once per phone and kept ("halABmap"); the screen never says
-    static var halPhysicsNow: Bool { let ud = UserDefaults.standard; return ud.integer(forKey: "halAB") == ud.integer(forKey: "halABmap") }
     /// (14 Dec, Pulkit: "keep it", the Grain size slider on the real films) a coarser or finer emulsion of the same film: the
     /// silver grains' size times this. Bigger grains are fewer for the same density, so each dot's grain swings more (its
     /// spread grows with the grains' width, the square root of their area) and the clumps grow as wide. Half as big ...
@@ -1368,7 +1359,7 @@ final class FilmRenderer {
             }
             starTex = accT?.tex
         }
-        // pass 3b: halation, as spektrafilm models it
+        // pass 3b: halation, from the film's own optics
         let H0 = WebData.halo
         let halReach: Float = s.halAmt <= 1 ? 1 : 1 + (s.halAmt - 1) * 0.7
         let halAmt: Float = s.halAmt <= 1 ? s.halAmt : 1 + (s.halAmt - 1) * 0.55
@@ -1376,111 +1367,77 @@ final class FilmRenderer {
         // uHal) and the highlight shoulder (uShoulder). With both at 0 (every real film on 16mm with Halation at 0, the default)
         // the map was worked out every frame (about 30 blur steps, a third of the chip's work) and multiplied by nothing.
         // It is now skipped then, and the map is left clear; the picture is the same.
-        // (14 Dec, Pulkit: "we need to execute these today") real films: halation as spektrafilm models it (below), and the
-        // old hot-light glow is off for them
-        let sfHal = Self.sfHalation && ref16On && !lutAlone, sfInfo = Self.sfHalInfo[Self.r16Name(Films.pairB[s.stock] ?? s.stock)]
+        // (15 Dec, Pulkit's blind test: "B is 2% better"; "yes to both") real films: halation from the film's own optics
+        // (web_hring.msl), in place of the copied model; the old hot-light glow stays off for them
+        let ringName = Self.r16Name(Films.pairB[s.stock] ?? s.stock)
+        let sfHal = Self.sfHalation && ref16On && !lutAlone && Self.ringFilms.contains(ringName)
         #if DEBUG
-        if !sfHal || sfInfo == nil, now - sfLogT > 2000 { sfLogT = now; print("Reel8 halation (spektrafilm) OFF: stock \(s.stock) real \(ref16On) lutAlone \(lutAlone) info \(sfInfo != nil)") }
+        if !sfHal, now - sfLogT > 2000 { sfLogT = now; print("Reel8 halation OFF: stock \(s.stock) real \(ref16On) lutAlone \(lutAlone)") }
         #endif
         let uHalNow: Float = sfHal || (ref16On && (ref8On || ref35On)) ? 0 : st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1)
         let uShoulderNow: Float = ref16On ? 0 : WebData.lookShoulder
         let HU2 = gpu.target("HU2", gpw, gph, true)
-        var sfHalTex: MTLTexture? = nil                  // (14 Dec, speed) the spektrafilm halation's own, half-size glow map
+        var sfHalTex: MTLTexture? = nil                  // (14 Dec, speed) the halation's own, half-size glow map
         sfHalNow = SIMD4<Float>(0, 0, 0, 0)
-        if sfHal, gpu.has("hlin"), let info = sfInfo {
-            // spektrafilm (model/diffusion.py, apply_halation_um; strengths from runtime/params_builder.py by the film's use
-            // and anti-halation layer): E2 = (E + a * sum_k w_k G(sigma*sqrt k) E) / (1 + a), 3 bounces, w = 4/7, 2/7, 1/7.
-            // The blur's width is fixed on the film itself (micrometres), so it is worked out from the camera's frame width:
-            // the same light glows wider on Super 8 than on 35mm. G(sigma sqrt 2) is G(sigma) twice, G(sigma sqrt 3) three times.
+        if sfHal, gpu.has("hlin"), gpu.has("hring") {
+            // The ring's width is fixed on the film itself (the base's thickness), so it is worked out from the camera's
+            // frame width: the same light glows wider on Super 8 than on 35mm
             haloClear = false
             let frameMM: Float = ref8On ? 5.79 : ref35On ? 21.95 : 10.26
-            // (14 Dec, speed) worked at half the glow map's size: on his tube picture with the backing fully worn this moved the
-            // light by under 2% anywhere (99% of the picture), a twentieth of that at the film's own backing; a fifth of the work
+            // (14 Dec, speed) worked at half the glow map's size
             let hw = max(16, gpw >> 1), hh2 = max(16, gph >> 1)
             let umPerPx = frameMM * 1000 / Float(max(hw, hh2))
-            let d = info.sigma / umPerPx / 1.69                 // the blur pass's 9 taps give a spread of 1.69 steps
-            let L0 = gpu.target("HL0", hw, hh2, true), Lt = gpu.target("HLt", hw, hh2, true)
-            let B1 = gpu.target("HB1", hw, hh2, true), B2 = gpu.target("HB2", hw, hh2, true), B3 = gpu.target("HB3", hw, hh2, true)
+            let L0 = gpu.target("HL0", hw, hh2, true)
+            let B1 = gpu.target("HB1", hw, hh2, true), B2 = gpu.target("HB2", hw, hh2, true)
             let HU2 = gpu.target("HU2h", hw, hh2, true)
-            // (14 Dec, Pulkit: "couldn't see any halation"; "sure" to the boost) spektrafilm's highlight boost on the light that
-            // makes the glow: white is read as having been boost stops brighter (the phone clipped it). The slider sets how
-            // many: 0 is 5 stops (a lamp in a room), the top 8. Range 0.3 as spektrafilm's; it starts just below white (x0
-            // 0.9 in light), so a lit wall is left as it is and only what the phone clipped gets back its brightness.
-            // (14 Dec, "flickers/jumps") it started at 0.9, so 5% of brightness changed the glow up to 5 times and the camera's
-            // noise showed: it now starts at 0.55 (about 1.5 stops under white) and climbs gently
-            // (14 Dec, Pulkit: "films should act the way they were built. people can add their effect on top") the boost only
-            // gives back what the phone clipped, the same 5 stops for every film (a lamp in a room); it is no longer the slider
-            // (14 Dec, Pulkit: "no bouncy or flickering halation. we fix at the root level") measured on 12 noisy frames of his lamp
-            // picture: the boost swelled the camera's noise near white 37 times (the glow moved 52% frame to frame at the top of the
-            // slider, the picture 1.4%); with no boost it moves 0.3%. So no boost, as spektrafilm's own default (boost_ev 0): the
-            // glow is made from the light the camera actually recorded, nothing guessed
-            let boostEv: Float = 0
+            // the glow is made from the light the camera actually recorded, nothing guessed (14 Dec: no highlight boost); a
+            // photo adds the light above white that its darker twin measured (stillOver)
             let over = stillIn ? stillOver : nil
             gpu.bind(0, Pg.tex); gpu.bind(1, over ?? Pg.tex)
-            _ = gpu.use("hlin", ["uTex": .tex(0), "uOver": .tex(1), "uOverOn": .f(over != nil ? 1 : 0), "uBoost": .v([0, hdrIn && !Self.chartClean ? 1 : 0, 1, 0]), "uPx": .v([1 / Float(hw), 1 / Float(hh2)])]); gpu.draw(L0)
-            func g1(_ a: WebGPU.Target, _ b: WebGPU.Target) { blur(a, Lt, [d / Float(hw), 0]); blur(Lt, b, [0, d / Float(hh2)]) }
-            let physics = Self.halPhysicsNow && gpu.has("hring")
-            if physics {
-                // (15 Dec) the ring from the film's optics: four softened copies of the light (each from the last, so every step
-                // reads a picture already smooth at its own spacing), then 64 taps round the ring
-                // (15 Dec, his phone: the glow map is 520 x 722 on Super 8, so the base is 8 dots thick and the ring's far taps
-                // want light softened by up to 100 dots) the four copies are spaced evenly in softness from 1.2 dots to what the
-                // farthest tap needs, the wider two made at half and quarter size; each is softened in steps no wider than it is
-                // already smooth, so no step skips over a lamp
-                let t = Self.ringBase(Self.r16Name(Films.pairB[s.stock] ?? s.stock)) / umPerPx      // base thickness in dots
-                let top = max(8, (Self.ringS.max() ?? 1) * t * 2), q = pow(top / 1.2, 1 / 3)
-                let L: [Float] = [1.2, 1.2 * q, 1.2 * q * q, top]
-                let w3 = max(8, hw / 2), h3 = max(8, hh2 / 2), w4 = max(8, hw / 4), h4 = max(8, hh2 / 4)
-                let B3h = gpu.target("HB3h", w3, h3, true), B4 = gpu.target("HB4", w4, h4, true)
-                func soften(_ a: WebGPU.Target, _ b: WebGPU.Target, from s0: Float, to s1: Float, w: Int, h: Int, scale: Float) {
-                    // s0, s1 in full-map dots; this map is `scale` of the full map
-                    var cur = s0 * scale, src = a
-                    let want = s1 * scale, tmp = gpu.target("HLt\(w)", w, h, true)
-                    while cur < want * 0.97 {
-                        let step = min((want * want - cur * cur).squareRoot() / 1.69, max(0.7, cur * 0.9)), sp = step * 1.69
-                        blur(src, tmp, [step / Float(w), 0]); blur(tmp, b, [0, step / Float(h)])
-                        cur = (cur * cur + sp * sp).squareRoot(); src = b
-                    }
+            _ = gpu.use("hlin", ["uTex": .tex(0), "uOver": .tex(1), "uOverOn": .f(over != nil ? 1 : 0), "uBoost": .v([0, hdrIn && !Self.chartClean ? 1 : 0, 0, 0]), "uPx": .v([1 / Float(hw), 1 / Float(hh2)])]); gpu.draw(L0)
+            // (15 Dec) the ring from the film's optics: four softened copies of the light (each from the last, so every step
+            // reads a picture already smooth at its own spacing), then 64 taps round the ring
+            // (15 Dec, his phone: the glow map is 520 x 722 on Super 8, so the base is 8 dots thick and the ring's far taps
+            // want light softened by up to 100 dots) the four copies are spaced evenly in softness from 1.2 dots to what the
+            // farthest tap needs, the wider two made at half and quarter size; each is softened in steps no wider than it is
+            // already smooth, so no step skips over a lamp
+            let t = Self.ringBase(Self.r16Name(Films.pairB[s.stock] ?? s.stock)) / umPerPx      // base thickness in dots
+            let top = max(8, (Self.ringS.max() ?? 1) * t * 2), q = pow(top / 1.2, 1 / 3)
+            let L: [Float] = [1.2, 1.2 * q, 1.2 * q * q, top]
+            let w3 = max(8, hw / 2), h3 = max(8, hh2 / 2), w4 = max(8, hw / 4), h4 = max(8, hh2 / 4)
+            let B3h = gpu.target("HB3h", w3, h3, true), B4 = gpu.target("HB4", w4, h4, true)
+            func soften(_ a: WebGPU.Target, _ b: WebGPU.Target, from s0: Float, to s1: Float, w: Int, h: Int, scale: Float) {
+                // s0, s1 in full-map dots; this map is `scale` of the full map
+                var cur = s0 * scale, src = a
+                let want = s1 * scale, tmp = gpu.target("HLt\(w)", w, h, true)
+                while cur < want * 0.97 {
+                    let step = min((want * want - cur * cur).squareRoot() / 1.69, max(0.7, cur * 0.9)), sp = step * 1.69
+                    blur(src, tmp, [step / Float(w), 0]); blur(tmp, b, [0, step / Float(h)])
+                    cur = (cur * cur + sp * sp).squareRoot(); src = b
                 }
-                soften(L0, B1, from: 0, to: L[0], w: hw, h: hh2, scale: 1)
-                soften(B1, B2, from: L[0], to: L[1], w: hw, h: hh2, scale: 1)
-                soften(B2, B3h, from: L[1], to: L[2], w: w3, h: h3, scale: Float(w3) / Float(hw))
-                soften(B3h, B4, from: L[2], to: L[3], w: w4, h: h4, scale: Float(w4) / Float(hw))
-                let rr = Self.ringR.map { $0 * t }
-                let ll: [Float] = Self.ringS.map { sv in
-                    let x = sv * t * 2      // twice the half-patch: at half it left a bumpy ring round a small bulb (hal/gpusim.py)
-                    if x <= L[0] { return 0 }
-                    for k in 0..<3 where x <= L[k + 1] { return Float(k) + log(x / L[k]) / log(L[k + 1] / L[k]) }
-                    return 3
-                }
-                gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); gpu.bind(2, B3h.tex); gpu.bind(3, B4.tex)
-                _ = gpu.use("hring", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uPx": .v([1 / Float(hw), 1 / Float(hh2)]), "uR": .v(rr), "uL": .v(ll)]); gpu.draw(HU2)
-            } else {
-                g1(L0, B1); g1(B1, B2); g1(B2, B3)
-                gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); gpu.bind(2, B3.tex); _ = gpu.use("hmix3", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2)]); gpu.draw(HU2)
             }
+            soften(L0, B1, from: 0, to: L[0], w: hw, h: hh2, scale: 1)
+            soften(B1, B2, from: L[0], to: L[1], w: hw, h: hh2, scale: 1)
+            soften(B2, B3h, from: L[1], to: L[2], w: w3, h: h3, scale: Float(w3) / Float(hw))
+            soften(B3h, B4, from: L[2], to: L[3], w: w4, h: h4, scale: Float(w4) / Float(hw))
+            let rr = Self.ringR.map { $0 * t }
+            let ll: [Float] = Self.ringS.map { sv in
+                let x = sv * t * 2      // twice the half-patch: at half it left a bumpy ring round a small bulb (hal/gpusim.py)
+                if x <= L[0] { return 0 }
+                for k in 0..<3 where x <= L[k + 1] { return Float(k) + log(x / L[k]) / log(L[k + 1] / L[k]) }
+                return 3
+            }
+            gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); gpu.bind(2, B3h.tex); gpu.bind(3, B4.tex)
+            _ = gpu.use("hring", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uPx": .v([1 / Float(hw), 1 / Float(hh2)]), "uR": .v(rr), "uL": .v(ll)]); gpu.draw(HU2)
             sfHalTex = HU2.tex
-            // the glow's strength is the film's own (its anti-halation layer); the slider sets the boost above
-            // (14 Dec) the slider is the anti-halation backing worn away: at 0 the film as Kodak or Fuji made it, at the top the
-            // backing gone (as CineStill washes off Vision3's rem-jet). It walks spektrafilm's three backing classes
-            // (runtime/params_builder.py: strong, weak, no), so every step is a real film's backing, not a glow laid on top
-            let ladder: [SIMD3<Float>] = [SIMD3(0.015, 0.005, 0), SIMD3(0.08, 0.02, 0), SIMD3(0.30, 0.10, 0.015)]
-            let p0: Float = info.strength.x > 0.05 ? 1 : 0, p = p0 + max(0, min(1, s.halAmt)) * (2 - p0)
-            let i0 = min(1, Int(p)), f = p - Float(i0), strength = ladder[i0] + (ladder[i0 + 1] - ladder[i0]) * f
-            sfHalNow = SIMD4<Float>(Self.halShow ? 2 : 1, strength.x, strength.y, strength.z)
-            if physics {
-                // (15 Dec) the share that comes back: the backing slider wears the black backing away, from the film as made
-                // to none at all; each layer then takes its share (ringColour). Added to the exposure: the light that came
-                // back is extra light, nothing is taken from where it first landed
-                let worn = max(0, min(1, s.halAmt)), back = Self.ringBack.black + (Self.ringBack.none - Self.ringBack.black) * worn
-                let k = Self.ringColour * back
-                sfHalNow = SIMD4<Float>(3, k.x, k.y, k.z)
-            }
+            // the share that comes back: the Halation slider wears the black backing away, from the film as made to none
+            // at all (as CineStill washes off Vision3's rem-jet); each layer then takes its share (ringColour). Added to the
+            // exposure: the light that came back is extra light, nothing is taken from where it first landed
+            let worn = max(0, min(1, s.halAmt)), back = Self.ringBack.black + (Self.ringBack.none - Self.ringBack.black) * worn
+            let k = Self.ringColour * back
+            sfHalNow = SIMD4<Float>(3, k.x, k.y, k.z)
             #if DEBUG
-            if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, backing worn %.2f, hdr %ld, strength %.3f/%.3f/%.3f, split %.0f (film table format %ld)", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, s.halAmt, hdrIn ? 1 : 0, strength.x, strength.y, strength.z, splitNow.x, Int(filmTex?.pixelFormat.rawValue ?? 0))) }
-            #endif
-            #if DEBUG
-            if now - sfLogT < 1 { print("Reel8 halation test: letter \(UserDefaults.standard.integer(forKey: "halAB") == 0 ? "A" : "B") is \(physics ? "PHYSICS" : "OLD")") }
+            if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation: %@ frame %.2f mm, glow map %dx%d, base %.1f dots, backing worn %.2f, returned %.3f/%.3f/%.3f, photo light above white %@", s.stock, frameMM, hw, hh2, t, s.halAmt, k.x, k.y, k.z, over != nil ? "yes" : "no")) }
             #endif
             if camGain > 0 && Self.realDay {                     // the film's eased exposure, as the other branches keep it
                 let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
@@ -1811,7 +1768,7 @@ final class FilmRenderer {
         U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : (is16 || ref8On || ref35On) ? 0.30 : camGrain == "reel" ? 0.85 : GM.rho)
         U["uGs"] = .f(GM.gs * gpx * camGs * gSize)
         U["uLab11"] = .v([s.lab.hi, s.lab.sh, s.lab.wh, s.lab.bl]); U["uLab12"] = .v([s.lab.sat, s.lab.vib, s.lab.flash, 0])
-        U["uLab13"] = .v([sfHalNow.x, sfHalNow.y, sfHalNow.z, sfHalNow.w])   // (14 Dec) spektrafilm halation (pass 3b)   // (13 Dec) the scan's tone and colour
+        U["uLab13"] = .v([sfHalNow.x, sfHalNow.y, sfHalNow.z, sfHalNow.w])   // (15 Dec) halation (pass 3b)   // (13 Dec) the scan's tone and colour
         U["uLab9"] = .v([s.lab.shHue, s.lab.shAmt, s.lab.liHue, s.lab.liAmt])     // (11 Dec) shadow colour, light colour
         // (11 Dec) Kodak VISION3 (50D, 250D, 200T, 500T): less grain in the shadows, as Kodak's data sheets say
         U["uLab10"] = .v([["V50D", "50D", "200T", "500T"].contains(Films.pairB[s.stock] ?? s.stock) ? 1 : 0, 0, 0, 0])

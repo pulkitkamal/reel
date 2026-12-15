@@ -1338,16 +1338,6 @@
    "uT2"
   ]
  },
- "hmix3": {
-  "fn": "fs_hmix3",
-  "size": 0,
-  "uniforms": [],
-  "samplers": [
-   "uA",
-   "uB",
-   "uC"
-  ]
- },
  "scat": {
   "fn": "fs_scat",
   "size": 16,
