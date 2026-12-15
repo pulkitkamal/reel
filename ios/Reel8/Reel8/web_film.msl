@@ -480,7 +480,11 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     // things, 3 bounces each wider (sqrt 2, sqrt 3) and half as strong; red most, green a little, blue none; then
     // renormalised. uHalo holds that blurred light (FilmRenderer, pass 3b); the strength is the film's own, from its
     // anti-halation layer. Real films only; the old hot-light glow (uHal) is off for them.
-    if (v_179.uLab13.x > 0.5)
+    if (v_179.uLab13.x > 2.5)
+    {
+        c += v_179.uLab13.yzw * hh;   // (15 Dec) the film's own optics (web_hring.msl): the light that came back is added
+    }
+    else if (v_179.uLab13.x > 0.5)
     {
         float3 a = v_179.uLab13.yzw;
         c = (c + a * hh) / (float3(1.0) + a);

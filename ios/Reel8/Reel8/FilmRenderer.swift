@@ -563,6 +563,23 @@ final class FilmRenderer {
         "P400": (65, SIMD3(0.015, 0.005, 0)), "VELVIA": (65, SIMD3(0.015, 0.005, 0)),
         "X400": (65, SIMD3(0.08, 0.02, 0)),                 // Superia: a weak anti-halation layer
     ]
+    /// (15 Dec, Pulkit: "rebuild this from research papers"; "add these experiments as quick switches on the viewfinder (a/b)
+    /// dont tell me which one is which") halation from the film's own optics (web_hring.msl): the 64 radii and softenings of
+    /// the reflected ring, in base thicknesses (hal/radii.py: Lambertian light, Fresnel and total reflection at n 1.48)
+    static let ringR: [Float] = [0.7259, 1.3187, 1.6161, 1.7596, 1.8293, 1.8627, 1.8961, 1.9299, 1.9644, 1.9994, 2.0350, 2.0714, 2.1084, 2.1461, 2.1846, 2.2239, 2.2641, 2.3052, 2.3473, 2.3903, 2.4345, 2.4798, 2.5263, 2.5740, 2.6232, 2.6738, 2.7259, 2.7797, 2.8352, 2.8926, 2.9521, 3.0137, 3.0776, 3.1440, 3.2131, 3.2851, 3.3603, 3.4389, 3.5213, 3.6078, 3.6987, 3.7946, 3.8960, 4.0034, 4.1176, 4.2393, 4.3694, 4.5092, 4.6600, 4.8233, 5.0011, 5.1959, 5.4108, 5.6494, 5.9170, 6.2201, 6.5677, 6.9723, 7.4519, 8.0340, 8.7621, 9.7116, 11.0265, 13.0306]
+    static let ringS: [Float] = [0.8671, 0.9602, 0.7481, 0.5429, 0.3850, 0.3125, 0.3164, 0.3218, 0.3273, 0.3331, 0.3392, 0.3454, 0.3518, 0.3585, 0.3654, 0.3726, 0.3802, 0.3880, 0.3961, 0.4046, 0.4136, 0.4228, 0.4325, 0.4426, 0.4533, 0.4644, 0.4762, 0.4886, 0.5016, 0.5152, 0.5297, 0.5451, 0.5612, 0.5785, 0.5968, 0.6163, 0.6371, 0.6594, 0.6834, 0.7091, 0.7367, 0.7667, 0.7992, 0.8347, 0.8734, 0.9157, 0.9625, 1.0144, 1.0721, 1.1369, 1.2098, 1.2929, 1.3883, 1.4988, 1.6285, 1.7829, 1.9697, 2.2004, 2.4928, 2.8752, 3.3977, 4.1560, 5.3613, 6.4047]
+    /// share of the light reaching the base that comes back: an air gap behind the base (backing gone) 0.584; a black
+    /// backing whose binder matches the base's index (no total reflection, the rest absorbed) 0.004 (hal/psf.py)
+    static let ringBack: (none: Float, black: Float) = (0.584, 0.004)
+    /// ESTIMATE, to be settled by a real Super 8 roll (Pulkit's gold-standard test): of that returning light, the share
+    /// each layer takes. Blue none (the yellow filter layer stops blue before the base: Kodak's layer diagram); red most,
+    /// its layer lying on the base; green a third of red.
+    static let ringColour = SIMD3<Float>(0.25, 0.08, 0)
+    /// base thickness in micrometres: cine stocks about 0.135 mm of acetate (Super 8 films measure about 0.150 mm with
+    /// their layers, super8wiki); 35mm still films 0.130 mm
+    static func ringBase(_ name: String) -> Float { ["P400", "VELVIA", "X400"].contains(name) ? 130 : 135 }
+    /// which of the viewfinder's A and B is the physics: drawn once per phone and kept ("halABmap"); the screen never says
+    static var halPhysicsNow: Bool { let ud = UserDefaults.standard; return ud.integer(forKey: "halAB") == ud.integer(forKey: "halABmap") }
     /// (14 Dec, Pulkit: "keep it", the Grain size slider on the real films) a coarser or finer emulsion of the same film: the
     /// silver grains' size times this. Bigger grains are fewer for the same density, so each dot's grain swings more (its
     /// spread grows with the grains' width, the square root of their area) and the clumps grow as wide. Half as big ...
@@ -1390,8 +1407,46 @@ final class FilmRenderer {
             let boostEv: Float = 0
             gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([0, hdrIn && !Self.chartClean ? 1 : 0, 1, 0]), "uPx": .v([1 / Float(hw), 1 / Float(hh2)])]); gpu.draw(L0)
             func g1(_ a: WebGPU.Target, _ b: WebGPU.Target) { blur(a, Lt, [d / Float(hw), 0]); blur(Lt, b, [0, d / Float(hh2)]) }
-            g1(L0, B1); g1(B1, B2); g1(B2, B3)
-            gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); gpu.bind(2, B3.tex); _ = gpu.use("hmix3", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2)]); gpu.draw(HU2)
+            let physics = Self.halPhysicsNow && gpu.has("hring")
+            if physics {
+                // (15 Dec) the ring from the film's optics: four softened copies of the light (each from the last, so every step
+                // reads a picture already smooth at its own spacing), then 64 taps round the ring
+                // (15 Dec, his phone: the glow map is 520 x 722 on Super 8, so the base is 8 dots thick and the ring's far taps
+                // want light softened by up to 100 dots) the four copies are spaced evenly in softness from 1.2 dots to what the
+                // farthest tap needs, the wider two made at half and quarter size; each is softened in steps no wider than it is
+                // already smooth, so no step skips over a lamp
+                let t = Self.ringBase(Self.r16Name(Films.pairB[s.stock] ?? s.stock)) / umPerPx      // base thickness in dots
+                let top = max(8, (Self.ringS.max() ?? 1) * t * 2), q = pow(top / 1.2, 1 / 3)
+                let L: [Float] = [1.2, 1.2 * q, 1.2 * q * q, top]
+                let w3 = max(8, hw / 2), h3 = max(8, hh2 / 2), w4 = max(8, hw / 4), h4 = max(8, hh2 / 4)
+                let B3h = gpu.target("HB3h", w3, h3, true), B4 = gpu.target("HB4", w4, h4, true)
+                func soften(_ a: WebGPU.Target, _ b: WebGPU.Target, from s0: Float, to s1: Float, w: Int, h: Int, scale: Float) {
+                    // s0, s1 in full-map dots; this map is `scale` of the full map
+                    var cur = s0 * scale, src = a
+                    let want = s1 * scale, tmp = gpu.target("HLt\(w)", w, h, true)
+                    while cur < want * 0.97 {
+                        let step = min((want * want - cur * cur).squareRoot() / 1.69, max(0.7, cur * 0.9)), sp = step * 1.69
+                        blur(src, tmp, [step / Float(w), 0]); blur(tmp, b, [0, step / Float(h)])
+                        cur = (cur * cur + sp * sp).squareRoot(); src = b
+                    }
+                }
+                soften(L0, B1, from: 0, to: L[0], w: hw, h: hh2, scale: 1)
+                soften(B1, B2, from: L[0], to: L[1], w: hw, h: hh2, scale: 1)
+                soften(B2, B3h, from: L[1], to: L[2], w: w3, h: h3, scale: Float(w3) / Float(hw))
+                soften(B3h, B4, from: L[2], to: L[3], w: w4, h: h4, scale: Float(w4) / Float(hw))
+                let rr = Self.ringR.map { $0 * t }
+                let ll: [Float] = Self.ringS.map { sv in
+                    let x = sv * t * 2      // twice the half-patch: at half it left a bumpy ring round a small bulb (hal/gpusim.py)
+                    if x <= L[0] { return 0 }
+                    for k in 0..<3 where x <= L[k + 1] { return Float(k) + log(x / L[k]) / log(L[k + 1] / L[k]) }
+                    return 3
+                }
+                gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); gpu.bind(2, B3h.tex); gpu.bind(3, B4.tex)
+                _ = gpu.use("hring", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uPx": .v([1 / Float(hw), 1 / Float(hh2)]), "uR": .v(rr), "uL": .v(ll)]); gpu.draw(HU2)
+            } else {
+                g1(L0, B1); g1(B1, B2); g1(B2, B3)
+                gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); gpu.bind(2, B3.tex); _ = gpu.use("hmix3", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2)]); gpu.draw(HU2)
+            }
             sfHalTex = HU2.tex
             // the glow's strength is the film's own (its anti-halation layer); the slider sets the boost above
             // (14 Dec) the slider is the anti-halation backing worn away: at 0 the film as Kodak or Fuji made it, at the top the
@@ -1401,6 +1456,14 @@ final class FilmRenderer {
             let p0: Float = info.strength.x > 0.05 ? 1 : 0, p = p0 + max(0, min(1, s.halAmt)) * (2 - p0)
             let i0 = min(1, Int(p)), f = p - Float(i0), strength = ladder[i0] + (ladder[i0 + 1] - ladder[i0]) * f
             sfHalNow = SIMD4<Float>(Self.halShow ? 2 : 1, strength.x, strength.y, strength.z)
+            if physics {
+                // (15 Dec) the share that comes back: the backing slider wears the black backing away, from the film as made
+                // to none at all; each layer then takes its share (ringColour). Added to the exposure: the light that came
+                // back is extra light, nothing is taken from where it first landed
+                let worn = max(0, min(1, s.halAmt)), back = Self.ringBack.black + (Self.ringBack.none - Self.ringBack.black) * worn
+                let k = Self.ringColour * back
+                sfHalNow = SIMD4<Float>(3, k.x, k.y, k.z)
+            }
             #if DEBUG
             if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, backing worn %.2f, hdr %ld, strength %.3f/%.3f/%.3f, split %.0f (film table format %ld)", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, s.halAmt, hdrIn ? 1 : 0, strength.x, strength.y, strength.z, splitNow.x, Int(filmTex?.pixelFormat.rawValue ?? 0))) }
             #endif

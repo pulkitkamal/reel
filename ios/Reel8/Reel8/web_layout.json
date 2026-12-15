@@ -1478,5 +1478,38 @@
    "uG",
    "uB"
   ]
+ },
+ "hring": {
+  "fn": "fs_hring",
+  "size": 528,
+  "uniforms": [
+   {
+    "name": "uPx",
+    "type": "vec2",
+    "offset": 0,
+    "array": 0,
+    "stride": 0
+   },
+   {
+    "name": "uR",
+    "type": "vec4",
+    "offset": 16,
+    "array": 16,
+    "stride": 16
+   },
+   {
+    "name": "uL",
+    "type": "vec4",
+    "offset": 272,
+    "array": 16,
+    "stride": 16
+   }
+  ],
+  "samplers": [
+   "uA",
+   "uB",
+   "uC",
+   "uD"
+  ]
  }
 }

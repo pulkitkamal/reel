@@ -1,0 +1,52 @@
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+// (15 Dec, Pulkit: "rebuild this from research papers ... realism it is that we want") halation worked out from the film
+// itself. Light that went through the emulsion reaches the base scattered every way (Lambertian). At the base's back it
+// is reflected by Fresnel's law, and wholly beyond the critical angle (asin 1/n), so it comes back to the emulsion at
+// r = 2 t tan(angle): a faint disc, then a bright ring just outside 2 t tan(critical angle), fading outward (the ring
+// measured by Hebert et al., "Halo and subsurface scattering in the transparent coating on top of a diffusing material").
+// The ring is read here as 64 taps, each carrying an equal share of the reflected light, at radii from that law
+// (tools: hal/radii.py), turned by the golden angle. Each tap reads the light softened by about half the patch of ring it
+// stands for (uL: which of the four softened copies, between levels), so a small lamp comes back as a smooth ring, not dots.
+struct UB
+{
+    float2 uPx;
+    float4 uR[16];     // the 64 radii, in dots of this map
+    float4 uL[16];     // the 64 softening levels, 0..3 between uA..uD
+};
+
+struct fs_hring_out { float4 oColor [[color(0)]]; };
+struct fs_hring_in { float2 vUv [[user(locn0)]]; };
+
+static inline float3 lev(float2 p, float l, texture2d<float> a, sampler sa, texture2d<float> b, sampler sb,
+                         texture2d<float> c, sampler sc, texture2d<float> d, sampler sd)
+{
+    float3 x;
+    if (l < 1.0) x = mix(a.sample(sa, p).xyz, b.sample(sb, p).xyz, l);
+    else if (l < 2.0) x = mix(b.sample(sb, p).xyz, c.sample(sc, p).xyz, l - 1.0);
+    else x = mix(c.sample(sc, p).xyz, d.sample(sd, p).xyz, fast::min(1.0, l - 2.0));
+    return x;
+}
+
+fragment fs_hring_out fs_hring(fs_hring_in in [[stage_in]], constant UB& u [[buffer(0)]],
+                               texture2d<float> uA [[texture(1)]], texture2d<float> uB [[texture(2)]],
+                               texture2d<float> uC [[texture(3)]], texture2d<float> uD [[texture(4)]],
+                               sampler uASmplr [[sampler(1)]], sampler uBSmplr [[sampler(2)]],
+                               sampler uCSmplr [[sampler(3)]], sampler uDSmplr [[sampler(4)]])
+{
+    fs_hring_out out = {};
+    float3 acc = float3(0.0);
+    for (int i = 0; i < 64; i++)
+    {
+        float r = u.uR[i >> 2][i & 3], l = u.uL[i >> 2][i & 3];
+        float a = float(i) * 2.39996323;                     // the golden angle: taps spread evenly round every ring
+        float2 p = in.vUv + float2(cos(a), sin(a)) * r * u.uPx;
+        if (any(p < float2(0.0)) || any(p > float2(1.0))) continue;   // outside the frame the film had no light (the gate)
+        acc += lev(p, l, uA, uASmplr, uB, uBSmplr, uC, uCSmplr, uD, uDSmplr);
+    }
+    out.oColor = float4(acc * (0.97 / 64.0), 1.0);           // the taps hold 97% of the reflected light; the rest falls far out, a faint veil
+    return out;
+}

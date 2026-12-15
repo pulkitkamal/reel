@@ -155,6 +155,7 @@ struct ContentView: View {
     @State private var lutImporting = false
     @State private var luts: [UserLut] = ContentView.lutsOn ? LutStore.all() : []
     @AppStorage("lutNow") private var lutNow = ""
+    @AppStorage("halAB") private var halAB = 0                      // (15 Dec) the blind halation test's switch
     @AppStorage("lutAmt") private var lutAmt: Double = 1
     @AppStorage("lutFlat") private var lutFlat = false
     @AppStorage("lutRightsSeen") private var lutRightsSeen = false
@@ -711,6 +712,18 @@ struct ContentView: View {
                     // the film and camera rows under it already say both
                     // (10 Dec) the first blind grain test's A/B switch stood here; he picked B (grain inside the film)
                     // (10 Dec) the second blind test (grain in the dark areas) stood here too: he chose the one without it
+                    // (15 Dec, Pulkit: "add these experiments as quick switches on the viewfinder (a/b) dont tell me which one is
+                    // which. our objective is to the dot realism") the halation test: today's against the film's own optics.
+                    // The app's own glass switch, 44 tall; which letter is which is drawn once per phone (halABmap). Comes out after.
+                    .overlay(alignment: .top) {
+                        if !showMore && !recording && !developing {
+                            GlassChoices(items: ["A", "B"], selected: halAB) { halAB = $0 }
+                                .frame(width: 120)
+                                .accessibilityLabel("Halation test, A or B")
+                                .padding(.top, 12)
+                                .transition(.opacity)
+                        }
+                    }
                     // (7 Dec, Pulkit: "brightness and contrast nos ... on the screen all the time, faded on top left and right. c20, e-1")
                     // contrast on the left (its slide's side), light on the right, quiet white numbers
                     // (12 Dec 09:03, Pulkit) C, the live numbers and E moved off the picture: they sit in their own row above it (numbersRow)
