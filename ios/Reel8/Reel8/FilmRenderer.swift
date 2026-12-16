@@ -562,7 +562,9 @@ final class FilmRenderer {
     /// made it look like phone colour noise. So the layers' grain is pulled toward their shared part, keeping that shared
     /// (light-and-dark) part as it was: 0.3 keeps three tenths of the colour. Measured on real scans, a fit, not from first
     /// principles. Other films unchanged until each is measured the same way.
-    static let grainColourOf: [String: Float] = ["P400": 0.3]
+    /// (16 Dec, Pulkit: "yes") 500T, 200T and 250D the same: his office 500T photo measured 1.5. No Vision3 scans measured
+    /// yet; the films are built from the same three colour layers, so Portra's measured setting is used until they are.
+    static let grainColourOf: [String: Float] = ["P400": 0.3, "500T": 0.3, "200T": 0.3, "250D": 0.3]
     /// (16 Dec, Pulkit quoting Kodak: Portra 400 has "the finest grain of any 400 ISO film") Portra was 1.112, almost twice
     /// Superia 400's 0.624 from Fuji's data sheet (rms 4): an estimate from web scans (sharpened, shrunk, compressed). Kodak
     /// gives no rms for it, so it is anchored on the one 400 film with real data: just under Superia, 0.60
