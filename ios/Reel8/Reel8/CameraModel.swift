@@ -709,6 +709,7 @@ final class CameraModel: NSObject, ObservableObject,
             guard Date().timeIntervalSince(wbFreeAt) > 1.5, !warm.isNaN, (try? dev.lockForConfiguration()) != nil else { return }
             dev.whiteBalanceMode = .locked; dev.unlockForConfiguration()
             wbLocked = true; wbLockWarm = warm; wbAwayN = 0
+            FilmRenderer.sceneBalanceAsked = true     // (16 Dec) a new light: the lab balances the scene again
             print(String(format: "Reel8 WB held: locked at warmth %.2f", warm))
             return
         }
