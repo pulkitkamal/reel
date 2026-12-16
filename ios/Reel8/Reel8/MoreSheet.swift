@@ -1612,6 +1612,7 @@ struct AppSettingsSheet: View {
     var looksOn = false
     var onTestSheet: (() -> Void)? = nil
     var onChartSheet: (() -> Void)? = nil
+    var onLiveTest: (() -> Void)? = nil        // (16 Dec) every film on what the camera sees, measured and printed in Xcode
     var onColourCheck: (() -> Void)? = nil
     var onLookPhotos: (([UIImage]) -> Void)? = nil
     /// (10 Dec, Pulkit: "both can be ways to add luts") your own LUTs: add one here too, and delete the ones you have
@@ -1755,6 +1756,7 @@ struct AppSettingsSheet: View {
                     group("Test tools") {
                         if let onTestSheet { tool("Make a test sheet", "Every film on what the camera sees now", "square.grid.3x3") { onTestSheet() }; line }
                         if let onChartSheet { tool("Colour chart sheet", "Every film on a known colour chart", "swatchpalette") { onChartSheet() }; line }
+                        if let onLiveTest { tool("Live colour test", "Hold still on the sky or a grey wall, about 1.5 minutes", "scope") { onLiveTest() }; line }
                         if let onColourCheck { tool("Colour check", "Every film on every camera, one sheet each", "checkmark.seal") { onColourCheck() }; line }
                         if let onLookPhotos {
                             PhotosPicker(selection: $lookPicks, maxSelectionCount: 6, matching: .images) {

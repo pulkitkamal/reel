@@ -416,6 +416,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showAppSettings) {
             AppSettingsSheet(cam: cam, recording: recording, looksOn: Self.looksOn, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() },
+                             onLiveTest: { showAppSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { runLiveTest() } },
                              onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
                              luts: luts,
                              onAddLut: { showAppSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { lutImporting = true } },
@@ -1499,6 +1500,61 @@ struct ContentView: View {
     /// and no audit saw it) Every camera control is switched on the phone and what it should change is measured: the
     /// finished picture (brightness, spread, colour, fine detail, a small thumbnail to compare) and what the camera itself
     /// reports. Each prints PASS or FAIL with its numbers; everything is put back as it was.
+    /// (16 Dec, Pulkit: "build a test for you so that I can point my camera at the sky ... and you can do the testing by
+    /// yourself") one tap, then hold the phone still on a grey sky or wall: every film in turn, the look reset to plain, the
+    /// finished picture's colour measured in its dark, middle and bright parts, and for 8 seconds how much its warmth and
+    /// green swing (the viewfinder drift). The lines are printed in Xcode, then again every 5 seconds for 2 minutes.
+    /// Film and look come back as they were. Nothing is saved.
+    private func runLiveTest() {
+        guard !recording, !developing, !testing, cam.renderer != nil else { return }
+        testing = true
+        let wasLook = look, wasFilm = filmIndex
+        Task { @MainActor in
+            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            struct B { var r = 0.0, g = 0.0, b = 0.0, n = 0.0 }
+            func bands() async -> [B]? {
+                guard let im = await cam.renderer?.grab(), let p = ChartMeter.pixels(im) else { return nil }
+                var out = [B](repeating: B(), count: 3)
+                for y in stride(from: 0, to: 1536, by: 4) { for x in stride(from: 0, to: 1152, by: 4) {
+                    let o = (y * 1152 + x) * 4
+                    let r = Double(p[o]), g = Double(p[o + 1]), b = Double(p[o + 2]), l = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    let k = l < 8 ? -1 : l < 60 ? 0 : l < 150 ? 1 : l < 245 ? 2 : -1
+                    if k >= 0 { out[k].r += r; out[k].g += g; out[k].b += b; out[k].n += 1 }
+                } }
+                return out
+            }
+            func m(_ b: B) -> String { b.n < 50 ? "-" : String(format: "%.0f %.0f %.0f", b.r / b.n, b.g / b.n, b.b / b.n) }
+            say("Colour test: hold still on the sky or a grey wall")
+            await wait(3)
+            look = Look(); await wait(1)
+            var lines: [String] = []
+            for id in ["P400", "VELVIA", "50D", "500T", "200T", "X400"] {
+                guard let i = Films.index(of: id) else { continue }
+                filmIndex = i; await wait(4.5)
+                var acc = [B](repeating: B(), count: 3)
+                var wLo = 1e9, wHi = -1e9, gLo = 1e9, gHi = -1e9
+                for _ in 0..<16 {
+                    if let b = await bands() {
+                        for j in 0..<3 { acc[j].r += b[j].r; acc[j].g += b[j].g; acc[j].b += b[j].b; acc[j].n += b[j].n }
+                        let n = b[1].n + b[2].n
+                        if n > 50 {
+                            let r = (b[1].r + b[2].r) / n, g = (b[1].g + b[2].g) / n, bl = (b[1].b + b[2].b) / n
+                            let w = r - bl, gr = g - (r + bl) / 2
+                            wLo = min(wLo, w); wHi = max(wHi, w); gLo = min(gLo, gr); gHi = max(gHi, gr)
+                        }
+                    }
+                    await wait(0.5)
+                }
+                let l = String(format: "LIVE %@: dark %@ | mid %@ | bright %@ | swing warm %.1f green %.1f | %@", id, m(acc[0]), m(acc[1]), m(acc[2]),
+                               wHi - wLo, gHi - gLo, CameraModel.lastDiag)
+                lines.append(l); print(l)
+            }
+            filmIndex = wasFilm; await wait(1); look = wasLook
+            testing = false
+            say("Colour test done")
+            for _ in 0..<24 { for l in lines { print(l) }; await wait(5) }
+        }
+    }
     private func runButtonCheck() {
         guard !recording, !developing, !testing, cam.renderer != nil else { return }
         // (14 Dec, Pulkit: "repair 8mm ... check everything") the camera this build's button check runs on
