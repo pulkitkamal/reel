@@ -417,6 +417,7 @@ struct ContentView: View {
         .sheet(isPresented: $showAppSettings) {
             AppSettingsSheet(cam: cam, recording: recording, looksOn: Self.looksOn, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() },
                              onLiveTest: { showAppSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { runLiveTest() } },
+                             onCompareTest: { showAppSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { runCompareTest() } },
                              onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
                              luts: luts,
                              onAddLut: { showAppSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { lutImporting = true } },
@@ -1561,6 +1562,69 @@ struct ContentView: View {
             UserDefaults.standard.set(lines, forKey: "liveTestLines")   // printed again at every launch, so they can be read in Xcode
             withAnimation { toast = "Colour test done. You can move the phone" }
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { withAnimation { if toast?.hasPrefix("Colour test done") == true { toast = nil } } }
+            for _ in 0..<120 { for l in lines { print(l) }; await wait(5) }
+        }
+    }
+    /// (16 Dec, Pulkit: "build a testing system that you can run that compares yesterday's result vs today's") one tap, hold
+    /// still: every film, your own look as it is, shown with yesterday's colour handling and today's in turn (twice each,
+    /// alternating, so a change in the light falls on both), each measured over 3 seconds: colour strength, contrast, the
+    /// darkest and brightest tones, and the colour of the middle tones. Printed in Xcode and kept for the next launch.
+    private func runCompareTest() {
+        guard !recording, !developing, !testing, cam.renderer != nil else { return }
+        testing = true
+        let wasFilm = filmIndex
+        Task { @MainActor in
+            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            struct M { var sat = 0.0, con = 0.0, lo = 0.0, hi = 0.0, r = 0.0, g = 0.0, b = 0.0, n = 0.0 }
+            func measure() async -> M? {
+                guard let im = await cam.renderer?.grab(), let p = ChartMeter.pixels(im) else { return nil }
+                var m = M(); var ls: [Double] = []; ls.reserveCapacity(30000); var sq = 0.0, mid = 0.0
+                for y in stride(from: 40, to: 1496, by: 5) { for x in stride(from: 30, to: 1122, by: 5) {
+                    let o = (y * 1152 + x) * 4
+                    let r = Double(p[o]), g = Double(p[o + 1]), b = Double(p[o + 2]), l = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    ls.append(l); sq += l * l
+                    if l > 40 && l < 215 { m.sat += max(r, g, b) - min(r, g, b); mid += 1; m.r += r; m.g += g; m.b += b }
+                } }
+                ls.sort(); let n = Double(ls.count), mean = ls.reduce(0, +) / n
+                m.con = (sq / n - mean * mean).squareRoot(); m.lo = ls[Int(n * 0.02)]; m.hi = ls[Int(n * 0.98)]
+                if mid > 0 { m.sat /= mid; m.r /= mid; m.g /= mid; m.b /= mid }
+                m.n = 1; return m
+            }
+            func avg(_ k: Int) async -> M {
+                var t = M()
+                for _ in 0..<k { if let m = await measure() { t.sat += m.sat; t.con += m.con; t.lo += m.lo; t.hi += m.hi; t.r += m.r; t.g += m.g; t.b += m.b; t.n += 1 }; await wait(0.4) }
+                let n = max(1, t.n); return M(sat: t.sat / n, con: t.con / n, lo: t.lo / n, hi: t.hi / n, r: t.r / n, g: t.g / n, b: t.b / n, n: n)
+            }
+            func f(_ m: M) -> String { String(format: "colour %.1f contrast %.1f dark %.0f bright %.0f mid %.0f %.0f %.0f", m.sat, m.con, m.lo, m.hi, m.r, m.g, m.b) }
+            withAnimation { toast = "Yesterday vs today: hold still on any scene" }
+            await wait(3)
+            let ids = ["P400", "VELVIA", "50D", "500T", "200T", "X400"]
+            var lines: [String] = []
+            for (n, id) in ids.enumerated() {
+                guard let i = Films.index(of: id) else { continue }
+                filmIndex = i
+                var ys: [M] = [], ts: [M] = []
+                for rep in 0..<2 {
+                    for yesterday in [true, false] {
+                        withAnimation { toast = "Yesterday vs today \(n + 1) of \(ids.count): \(FilmRenderer.r16Name(id)), \(rep * 2 + (yesterday ? 1 : 2)) of 4. Hold still" }
+                        FilmRenderer.yesterdayColour = yesterday
+                        await wait(3)
+                        let m = await avg(6)
+                        if yesterday { ys.append(m) } else { ts.append(m) }
+                    }
+                }
+                func mean(_ a: [M]) -> M { let k = Double(a.count); return M(sat: a.map(\.sat).reduce(0, +) / k, con: a.map(\.con).reduce(0, +) / k, lo: a.map(\.lo).reduce(0, +) / k, hi: a.map(\.hi).reduce(0, +) / k, r: a.map(\.r).reduce(0, +) / k, g: a.map(\.g).reduce(0, +) / k, b: a.map(\.b).reduce(0, +) / k, n: k) }
+                let y = mean(ys), t = mean(ts)
+                let l = String(format: "CMP %@: yesterday %@ | today %@ | change colour %+.1f%% contrast %+.1f%%", id, f(y), f(t),
+                               (t.sat / max(y.sat, 0.1) - 1) * 100, (t.con / max(y.con, 0.1) - 1) * 100)
+                lines.append(l); print(l)
+            }
+            FilmRenderer.yesterdayColour = false
+            filmIndex = wasFilm
+            testing = false
+            UserDefaults.standard.set(lines, forKey: "liveTestLines")
+            withAnimation { toast = "Yesterday vs today done. You can move the phone" }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { withAnimation { if toast?.hasPrefix("Yesterday vs today done") == true { toast = nil } } }
             for _ in 0..<120 { for l in lines { print(l) }; await wait(5) }
         }
     }

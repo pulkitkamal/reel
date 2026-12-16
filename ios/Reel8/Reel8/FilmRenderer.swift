@@ -650,9 +650,13 @@ final class FilmRenderer {
     // 1.33/0.62 and 1.0 as "enough grey in the frame" flipped on and off from one reading to the next, and the eased picture
     // chased each flip) a lab sets its balance and keeps it: when a reading finds too little grey, the last balance stays.
     private var labLastGood = SIMD3<Float>(1, 1, 1)
+    /// (16 Dec, Pulkit: "build a testing system ... compares yesterday's result vs today's") the comparison test's switch:
+    /// true puts back yesterday's colour handling (the phone's auto colour left running, the lab dropping out when it finds
+    /// too little grey). Only the test sets it, and it always puts it back.
+    static var yesterdayColour = false
     func labGains() -> SIMD3<Float> {
         guard labOK, Self.labScanOn, !Self.camWarm.isNaN else { return SIMD3<Float>(1, 1, 1) }
-        guard Self.camGreyFound else { return labLastGood }
+        guard Self.camGreyFound else { return Self.yesterdayColour ? SIMD3<Float>(1, 1, 1) : labLastGood }
         let w = wbMul
         let u = Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862
         // (12 Dec 23:32, his crates under white LEDs went orange: the camera's picture was cool, -0.23, and the fit, made on

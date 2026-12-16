@@ -698,6 +698,12 @@ final class CameraModel: NSObject, ObservableObject,
         guard dev.isWhiteBalanceModeSupported(.locked), dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) else {
             wbLockNote = "cannot lock (\(dev.deviceType.rawValue.replacingOccurrences(of: "AVCaptureDeviceType", with: "")))"; return }
         defer { wbLockNote = (wbLocked ? "held" : "free") + String(format: " warmth %.2f/%.2f, mode %ld", FilmRenderer.camWarm, wbLockWarm, dev.whiteBalanceMode.rawValue) }
+        if FilmRenderer.yesterdayColour {        // (16 Dec) the comparison test: yesterday's way, the phone's auto colour running
+            if wbLocked, (try? dev.lockForConfiguration()) != nil {
+                dev.whiteBalanceMode = .continuousAutoWhiteBalance; dev.unlockForConfiguration(); wbLocked = false; wbFreeAt = Date()
+            }
+            return
+        }
         let warm = FilmRenderer.camWarm
         if !wbLocked {
             guard Date().timeIntervalSince(wbFreeAt) > 1.5, !warm.isNaN, (try? dev.lockForConfiguration()) != nil else { return }
