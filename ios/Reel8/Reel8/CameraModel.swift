@@ -589,6 +589,7 @@ final class CameraModel: NSObject, ObservableObject,
     /// with it, then snapped back at the next check. Now the shift follows the phone's colour on every picture. The slow
     /// things (which light the film holds, the 3-second rule for a real change of light) keep their own pace below.
     private var wbWant: AVCaptureDevice.WhiteBalanceGains? = nil
+    private var wbFilm = ""
     private func wbEveryPicture() {
         guard wbSoft, !Self.labColourOn, developWas == nil, let dev = device, let want = wbWant else { return }
         let top = dev.maxWhiteBalanceGain
@@ -600,7 +601,11 @@ final class CameraModel: NSObject, ObservableObject,
         renderer?.wbMul = m
     }
     private func wbFollow() {
-        wbN += 1; if wbN % 12 != 1 { wbEveryPicture(); return }
+        // (16 Dec, Pulkit: the screen flashes when switching films) the film's light was only re-read every 12th picture, so a
+        // new film was shown for up to half a second with the old film's light shift. A film switch is read on the next picture.
+        let filmNow = renderer?.film.id ?? ""
+        wbN += 1; if wbN % 12 != 1 && filmNow == wbFilm { wbEveryPicture(); return }
+        wbFilm = filmNow
         // (13 Dec 00:00, Pulkit: "the editor turns every image warm as soon as I load it") a photo brought in to develop was
         // given the light of the room the phone was in (a bulb-lit room at night: red x1.15, blue x0.70), and the lab and
         // night lift on saving. That photo was taken somewhere else and is already balanced: it gets none of them.

@@ -103,6 +103,27 @@ final class FilmRenderer {
     /// (11 Dec) the camera is held to a light (one chosen, or a real-film stock's own: CameraModel.filmLight); the 85 filter's
     /// daylight-on-lamp-film colour is then already in the picture and is not laid on again
     static var filmLightOn = false
+    /// (16 Dec, Pulkit: "still flickers, what is going on") diagnosis only, changes nothing: for 5 seconds at a time, the
+    /// lowest and highest of every number that sets the picture's colour, printed as one line ("Reel8 SWING"), so the one
+    /// that moves is found by measuring, not guessing
+    static var frameRB: (Float, Float) = (1, 1)
+    private var labFilmT = 0.0
+    private var labFilm = ""      // (16 Dec) the film the live lab correction was last eased for
+    private var swT = 0.0, swN = 0, swGrey = 0
+    private var swLo = [Float](repeating: 9, count: 10), swHi = [Float](repeating: -9, count: 10)
+    private func swingNote(_ wbm: SIMD3<Float>, _ lab: SIMD3<Float>) {
+        let v: [Float] = [wbMul.x, wbMul.z, lab.x, lab.z, scanGain.x, scanGain.z, Float(Self.sceneK), Float(Self.camWarm.isNaN ? 0 : Self.camWarm), Self.frameRB.0, Self.frameRB.1]
+        for i in 0..<10 { swLo[i] = min(swLo[i], v[i]); swHi[i] = max(swHi[i], v[i]) }
+        swN += 1; if Self.camGreyFound { swGrey += 1 }
+        let now = CACurrentMediaTime()
+        if swT == 0 { swT = now }
+        guard now - swT >= 5 else { return }
+        let n = ["camera red", "camera blue", "lab red", "lab blue", "scan red", "scan blue", "light K", "warmth", "frame red", "frame blue"]
+        let parts = (0..<10).map { i in i == 6 ? String(format: "%@ %.0f-%.0f", n[i], swLo[i], swHi[i]) : String(format: "%@ %.3f-%.3f", n[i], swLo[i], swHi[i]) }
+        print("Reel8 SWING \(film.id) | " + parts.joined(separator: " | ") + String(format: " | grey found %d%% of %d frames", swGrey * 100 / max(swN, 1), swN))
+        swT = now; swN = 0; swGrey = 0
+        swLo = [Float](repeating: 9, count: 10); swHi = [Float](repeating: -9, count: 10)
+    }
     static var tungstenFilm = false   // (16 Dec) the film is made for 3200 K bulb light (500T, 200T): set with the film's light
     static var testNoDarkSmooth = false
     static var testNight = false
@@ -888,7 +909,15 @@ final class FilmRenderer {
             // picture now shows them too, eased (about half a second, so it never jumps), and a photo or clip takes exactly what
             // the screen shows at that moment: what you see is what you get.
             if !recNow {
-                let g = labGains(), k: Float = 0.08
+                // (16 Dec, Pulkit: "when i move through filters, the screen flashes") the film's own colour changes at once when
+                // the film is switched, but the lab eased to the new film's correction over half a second: a blue flash on
+                // 500T/200T. The easing is for a change of light; a change of film takes the new correction in the same frame.
+                // The film's light shift itself arrives a picture or two later (CameraModel.wbFollow), so the lab follows at once for
+                // the first 0.4 s after a switch, then eases again.
+                let filmNow = film.id, tNow = CACurrentMediaTime()
+                if filmNow != labFilm { labFilm = filmNow; labFilmT = tNow }
+                let k: Float = tNow - labFilmT < 0.4 ? 1 : 0.08
+                let g = labGains()
                 liveLab = SIMD3<Float>(expf(logf(liveLab.x) + (logf(g.x) - logf(liveLab.x)) * k), expf(logf(liveLab.y) + (logf(g.y) - logf(liveLab.y)) * k), expf(logf(liveLab.z) + (logf(g.z) - logf(liveLab.z)) * k))
             }
             if recNow { if clipLab == nil { clipLab = liveLab } } else { clipLab = nil }
@@ -904,6 +933,7 @@ final class FilmRenderer {
             if photoDue || recNow { Self.lastLabEv = labEvFrame }
             var wbm = wbMul * scanGain * labMul      // (12 Dec) the lab scanner's balance (see scanAim)
             if look.lab.no85, !Self.filmLightOn, Self.tungsten.contains(Films.pairB[film.id] ?? film.id) { wbm *= Self.daylightOnTungsten }   // (11 Dec, Pulkit: blown highlights on Lamp) only while the camera is not already held to a light: else it was done twice   // (11 Dec) no 85 filter
+            swingNote(wbm, labMul)       // (16 Dec, flicker hunt) what moves the colour, over each 5 seconds
             enc.setFragmentBytes(&wbm, length: MemoryLayout<SIMD3<Float>>.stride, index: 2)
             var lift = liftNow; enc.setFragmentBytes(&lift, length: 4, index: 3)     // (12 Dec) the camera's darker picture brought back up (headroom)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); enc.endEncoding()
@@ -1638,6 +1668,11 @@ final class FilmRenderer {
                     ym += (pow(Double(px[i]) / 255, 2.2) * 0.2126 + pow(Double(px[i + 1]) / 255, 2.2) * 0.7152 + pow(Double(px[i + 2]) / 255, 2.2) * 0.0722)
                 }
                 Self.frameMean = ym / 256
+                do {   // (16 Dec, flicker hunt) the whole frame's colour as it enters the film, red and blue over green
+                    var r = 0.0, g = 0.0, b = 0.0
+                    for i in stride(from: 0, to: 1024, by: 4) { r += Double(px[i]); g += Double(px[i + 1]); b += Double(px[i + 2]) }
+                    Self.frameRB = (Float(r / max(g, 1)), Float(b / max(g, 1)))
+                }
                 // (12 Dec 20:41, his store shot went blue: the lab took out bulb warmth the camera had already taken out) how warm
                 // the camera's own picture is, along the warm-cool line, from its middle tones (lamps and black left out), with the
                 // colour step this picture already got taken back off. Eased over about two seconds and only moved by a clear
