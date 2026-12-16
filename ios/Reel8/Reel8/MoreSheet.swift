@@ -502,7 +502,7 @@ struct MoreSheet: View {
                         Text(Lab.prints[min(pr, Lab.prints.count - 1)].about).font(.caption).foregroundStyle(R8.accent).lineLimit(1)
                     }
                     let hide = Lab.samePrint[FilmRenderer.r16Name(film.id)] ?? []
-                    let shown = Lab.prints.indices.filter { !hide.contains($0) }
+                    let shown = Lab.prints.indices.filter { !hide.contains($0) && (Lab.prints[$0].tag != "sc" || Lab.scanFilms.contains(FilmRenderer.r16Name(film.id))) }
                     GlassChoices(items: shown.map { Lab.prints[$0].short }, selected: shown.firstIndex(of: pr) ?? 0) { i in look.lab.print = shown[i] }
                 }
                 .padding(.top, 14).padding(.bottom, 6)
