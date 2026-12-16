@@ -1631,6 +1631,7 @@ struct AppSettingsSheet: View {
     @AppStorage("zebraOn") private var zebraOn = false
     @AppStorage("hdrPicture") private var hdrPicture = false
     @AppStorage("trueFilmColour") private var trueFilmColour = true     // (12 Dec) every film held to its own light
+    @AppStorage("labNeutral") private var labNeutral = false   // (16 Dec, Pulkit: "yes") grey to grey is a choice, off by default
     @AppStorage("labScan") private var labScan = true     // (12 Dec, Pulkit: "yes") the lab sets the colour once per photo or clip
     @AppStorage("stressTest") private var stressTest = false
     @AppStorage("realismCheck") private var realismCheck = false
@@ -1746,6 +1747,7 @@ struct AppSettingsSheet: View {
                         // (12 Dec, Pulkit: "yes") as a real lab scans each frame once: set when the photo is taken, or when a
                         // clip starts and kept for the whole clip. Never while framing. Off: the raw negative's colour.
                         row("Lab scan", "The lab sets each photo's colour once, as real labs do. Off: raw negative colour", $labScan)
+                        row("Neutral lab", "The lab turns greys to plain grey in daylight. Off: each film keeps its own colour", $labNeutral)
                         line
                         row("New features (test)", "Album, graph, roll counter and screen flash", $qolOn)
                         line

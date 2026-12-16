@@ -465,6 +465,9 @@ final class FilmRenderer {
     /// cinema lab once for each shot. So the lab's colour is set when a photo is taken, or when a clip starts and kept for
     /// the whole clip. The viewfinder is never moved by it (that was the sliding colour wash). Settings > Lab scan.
     static var labScanOn: Bool { UserDefaults.standard.object(forKey: "labScan") as? Bool ?? true }
+    /// (16 Dec, Pulkit: films "look like the iPhone camera" - "yes, please") grey-to-grey in daylight made every film close to
+    /// the phone's own picture and took their character away. Off by default now: each film keeps its own colour; on, as a choice.
+    static var labNeutralOn: Bool { UserDefaults.standard.bool(forKey: "labNeutral") }
     /// (15 Dec) halation from the film's own optics for the real films (false: the old hot-light glow, as before)
     static let sfHalation = true
     /// (14 Dec, test only) shows the halation's glow map instead of the picture, to see what light reaches it
@@ -702,7 +705,8 @@ final class FilmRenderer {
     /// one step of the scene balance from the meter's 16 x 16 picture (px, as read in the AE block)
     private func balanceStep(_ px: [UInt8], now: Double) {
         let split = Self.lastSplit
-        guard labOK, Self.labScanOn, !split.isEmpty, !(recorder?.isRecording ?? false) else { return }
+        if !Self.labNeutralOn { sceneKey = ""; sceneLab = SIMD3<Float>(1, 1, 1) }   // turned on later: measured afresh
+        guard labOK, Self.labScanOn, Self.labNeutralOn, !split.isEmpty, !(recorder?.isRecording ?? false) else { return }
         let parts = split.split(separator: "@", omittingEmptySubsequences: false); let key = String(parts[0]), tag = parts.count > 1 ? String(parts[1]) : ""
         let want = split
         if want != sceneKey || Self.sceneBalanceAsked { sceneKey = want; Self.sceneBalanceAsked = false; sceneSteps = 1; sceneNextT = now + 1500 }
@@ -787,7 +791,7 @@ final class FilmRenderer {
         let d = Float((aim - u) * (1 - day))
         // (16 Dec, Pulkit: "yes" to a neutral lab balance) in daylight the lab sets grey to grey in the finished picture, as a
         // scanner does with each scene (sceneLab, see balanceStep): measured once when the light settles, then held
-        let dy = Float(day)
+        let dy = Self.labNeutralOn ? Float(day) : 0
         labLastGood = SIMD3<Float>(expf(d * 0.507) * powf(sceneLab.x, dy), 1, expf(-d * 0.862) * powf(sceneLab.z, dy))
         return labLastGood
     }
