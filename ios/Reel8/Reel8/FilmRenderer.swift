@@ -677,28 +677,23 @@ final class FilmRenderer {
     /// the lab's colour for this frame: fitted on nine of his comparison pairs so each lands near real Portra (orange
     /// 0.28): the total warmth given = 0.3 - 1.15 x the camera picture's own warmth (camWarm). Green/magenta untouched,
     /// so tubes stay as Kodak's sheet says film sees them.
+    /// (16 Dec, Pulkit: "your reco" - the simple lab) the lab is timed from the scene's light only, as a lab times a roll by
+    /// the light it was shot in: heldK, the light the camera measured, which moves only on a real change of light (35 mired
+    /// for 3 seconds, CameraModel.wbFollow). It no longer looks for grey things in each picture (camWarm, camGreyFound): that
+    /// re-guessed the light several times a second from what was in the frame and made the colour jump and the casts wander.
+    /// The film's own light shift (wbMul, which follows the phone's colour) is taken back out whole along the warm-cool line,
+    /// and the lab gives back a set warmth: full under bulbs, none in daylight. So along warm-cool the picture is the same
+    /// whatever the phone's auto colour does; the film's own colours come from its tables, untouched.
+    /// Warmth kept under bulbs 0.15 (the most the earlier fit ever gave); it fades to none from 4,000 to 5,000 K (6 daylight
+    /// Portra scans: casts of 0.02 to 0.19, none warm); tungsten films from 3,200 to 4,000 K (Kodak: tungsten film in
+    /// daylight is printed close to neutral grey).
+    static var heldK: Double = 0
     func labGains() -> SIMD3<Float> {
-        // (16 Dec, Pulkit: 200T and 500T flicker; measured this morning) when a reading found too little grey the lab dropped
-        // to no correction at all, then back on at the next reading, several times a second: on tungsten film in daylight that
-        // swung blue / yellow. The light is now taken as the last one read (camWarm is only moved by readings that found
-        // grey), as a lab times a roll by its light, not frame by frame: one steady correction, never switched off.
-        guard labOK, Self.labScanOn, !Self.camWarm.isNaN else { return SIMD3<Float>(1, 1, 1) }
+        guard labOK, Self.labScanOn else { return SIMD3<Float>(1, 1, 1) }
         let w = wbMul
         let u = Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862
-        // (12 Dec 23:32, his crates under white LEDs went orange: the camera's picture was cool, -0.23, and the fit, made on
-        // pictures from 0.15 up, gave it +0.4 of warmth) a lab balances a cool frame toward neutral, never on to orange:
-        // the warmth given is held at most 0.15, where the fit's coolest pictures sat.
-        // (13 Dec 07:41, Pulkit: "yes") the fit above was made on bulb-lit rooms and night streets, where real Portra keeps an
-        // orange cast (0.28 indoors). In daylight a lab balances the frame close to neutral: six unedited Portra 400 lab scans
-        // of daylight (A. Gibson, Berlin and Stockholm) measured casts of 0.02 to 0.19, none warm, while his sunny morning
-        // came out orange 0.20 to 0.34. So from 4,000 K (bulbs, dusk) to 5,000 K (daylight) the warmth aim goes to 0: the
-        // film's own colour and the scene's own light, nothing added.
-        var aim = min(0.15, max(-1.2, 0.3 - 1.15 * Self.camWarm))
-        let k = Self.sceneK
-        // (16 Dec, Pulkit: "yes") tungsten film (500T, 200T) under office LEDs (his office read 4,000 to 4,500 K) still got the
-        // bulb-room warmth, so it came out yellow. Kodak's guidance: tungsten film shot in daylight without the 85 filter is
-        // printed close to neutral grey. For tungsten film the warmth goes from full at 3,200 K (its own bulb light) to none at
-        // 4,000 K; daylight films are unchanged (4,000 to 5,000 K, from the Portra scans above)
+        let k = Self.heldK > 0 ? Self.heldK : Self.sceneK
+        var aim = 0.15
         let lo: Double = Self.tungstenFilm ? 3200 : 4000, span: Double = Self.tungstenFilm ? 800 : 1000
         if k > 0 { let t = min(1, max(0, (k - lo) / span)); aim *= 1 - t * t * (3 - 2 * t) }
         let d = Float(aim - u)

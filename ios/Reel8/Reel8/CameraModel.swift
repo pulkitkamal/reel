@@ -643,6 +643,7 @@ final class CameraModel: NSObject, ObservableObject,
         // follows it all the way (to within 5 mired), not just to the edge of the 35: that left a room under-corrected.
         if abs(sceneM - heldM) > 35 { heldAway += 1 } else if abs(sceneM - heldM) < 5 { heldAway = 0 }
         if heldAway > 4 { heldM += (sceneM - heldM) * 0.3 }
+        FilmRenderer.heldK = 1e6 / heldM      // (16 Dec) the scene's light, held (moves only on a real change of light): the lab's timing
         // (12 Dec 20:50, Pulkit: "No lab correction") the live lab balance made a colour wash slide over the picture as the
         // light changed. Off: the film's own colour only. Kept here, switched off, in case it is wanted on the saved photo later.
         renderer?.labOK = wbMode == 0 && FilmRenderer.labScanned.contains(renderer?.film.id ?? "")   // (12 Dec) the lab, once per photo or clip (FilmRenderer.labGains)
