@@ -669,8 +669,14 @@ final class FilmRenderer {
         // film's own colour and the scene's own light, nothing added.
         var aim = min(0.15, max(-1.2, 0.3 - 1.15 * Self.camWarm))
         let k = Self.sceneK
-        if k > 0 { let t = min(1, max(0, (k - 4000) / 1000)); aim *= 1 - t * t * (3 - 2 * t) }
-        let d = Float(aim - u)
+        var day = 0.0
+        if k > 0 { let t = min(1, max(0, (k - 4000) / 1000)); day = t * t * (3 - 2 * t); aim *= 1 - day }
+        // (16 Dec, Pulkit: "yes" - 500T and 200T went yellow in daylight: the lab took the camera's whole colour step back
+        // out, as if the film had been shot under its own lamp light) in daylight the lab adds nothing: the film's own colour in
+        // the scene's own light, as the note above says. So from 4,000 K to 5,000 K the lab's whole correction fades to none,
+        // not only its warmth aim. Daylight films were already near none; tungsten films no longer get a yellow push. Bulb
+        // and dusk light keep the fitted balance as before.
+        let d = Float((aim - u) * (1 - day))
         labLastGood = SIMD3<Float>(expf(d * 0.507), 1, expf(-d * 0.862))
         return labLastGood
     }

@@ -535,6 +535,20 @@ struct ContentView: View {
             zoomGoal = nil
         }
         .onAppear {
+            // (16 Dec, Pulkit: "can we run it without having to click on the phone?") a test asked for from the Mac: a file
+            // autotest.txt put in the app ("compare ..." or "live ...", with a time) starts that test 5 seconds after launch,
+            // once per request. Pressing Run in Xcode is then enough; the phone only has to be held still.
+            if let u = Bundle.main.url(forResource: "autotest", withExtension: "txt"), let req = try? String(contentsOf: u, encoding: .utf8)
+                .trimmingCharacters(in: .whitespacesAndNewlines), !req.isEmpty, UserDefaults.standard.string(forKey: "autotestDone") != req {
+                // waits for the camera and the film to be up (up to 30 seconds), then starts the test once
+                Task { @MainActor in
+                    for _ in 0..<60 { try? await Task.sleep(nanoseconds: 500_000_000); if cam.renderer != nil && !testing && !recording && !developing { break } }
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    UserDefaults.standard.set(req, forKey: "autotestDone")
+                    print("Reel8 autotest: starting \(req) (camera \(cam.renderer != nil ? "ready" : "not ready"), testing \(testing))")
+                    if req.hasPrefix("compare") { runCompareTest() } else if req.hasPrefix("live") { runLiveTest() }
+                }
+            } else { print("Reel8 autotest: none asked (\(Bundle.main.url(forResource: "autotest", withExtension: "txt") == nil ? "no file in the app" : "already done"))") }
             // (16 Dec) the last live colour test's lines, printed in Xcode for 3 minutes after launch
             if let lines = UserDefaults.standard.stringArray(forKey: "liveTestLines"), !lines.isEmpty {
                 Task { for _ in 0..<36 { for l in lines { print(l) }; try? await Task.sleep(nanoseconds: 5_000_000_000) } }
@@ -1513,6 +1527,9 @@ struct ContentView: View {
     private func runLiveTest() {
         guard !recording, !developing, !testing, cam.renderer != nil else { return }
         testing = true
+        // (16 Dec, the first unattended run: the phone's screen locked part-way and the camera stopped, so the last films measured
+        // one frozen picture twice) the screen is kept awake while a test runs
+        UIApplication.shared.isIdleTimerDisabled = true
         let wasLook = look, wasFilm = filmIndex
         Task { @MainActor in
             func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
@@ -1559,6 +1576,7 @@ struct ContentView: View {
             }
             filmIndex = wasFilm; await wait(1); look = wasLook
             testing = false
+            UIApplication.shared.isIdleTimerDisabled = false
             UserDefaults.standard.set(lines, forKey: "liveTestLines")   // printed again at every launch, so they can be read in Xcode
             withAnimation { toast = "Colour test done. You can move the phone" }
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { withAnimation { if toast?.hasPrefix("Colour test done") == true { toast = nil } } }
@@ -1572,6 +1590,9 @@ struct ContentView: View {
     private func runCompareTest() {
         guard !recording, !developing, !testing, cam.renderer != nil else { return }
         testing = true
+        // (16 Dec, the first unattended run: the phone's screen locked part-way and the camera stopped, so the last films measured
+        // one frozen picture twice) the screen is kept awake while a test runs
+        UIApplication.shared.isIdleTimerDisabled = true
         let wasFilm = filmIndex
         Task { @MainActor in
             func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
@@ -1622,6 +1643,7 @@ struct ContentView: View {
             FilmRenderer.yesterdayColour = false
             filmIndex = wasFilm
             testing = false
+            UIApplication.shared.isIdleTimerDisabled = false
             UserDefaults.standard.set(lines, forKey: "liveTestLines")
             withAnimation { toast = "Yesterday vs today done. You can move the phone" }
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { withAnimation { if toast?.hasPrefix("Yesterday vs today done") == true { toast = nil } } }
