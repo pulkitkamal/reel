@@ -4,6 +4,10 @@ import SwiftUI
 struct Reel8App: App {
     @UIApplicationDelegateAdaptor(R8AppDelegate.self) private var appDelegate     // (8 Dec) the icon's quick actions
     init() {
+        // (16 Dec, A/B on 16mm: B much darker and flatter than A) the screen starts on 16mm (@AppStorage "cam" = "16mm") but that
+        // default is never written until the camera is changed, and the film engine reads the stored value: on a fresh install
+        // it read no camera at all and drew 16mm without its real-film path. The default is now registered for both.
+        UserDefaults.standard.register(defaults: ["cam": "16mm"])
         // (10 Dec, Pulkit's blind grain test) which letter is which kind of grain is drawn once and kept
         let ud = UserDefaults.standard
         if ud.object(forKey: "grainABmap") == nil { ud.set(Int.random(in: 0...1), forKey: "grainABmap") }

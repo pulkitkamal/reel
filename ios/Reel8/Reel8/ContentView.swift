@@ -199,6 +199,63 @@ struct ContentView: View {
     /// autotest.txt in the app says "filmswitch ..." (new text each time), the app switches films by itself every 2.6 s, ten
     /// times, the same way a swipe does, and measures each switch (HitchWatch: how long the screen froze, how long the
     /// picture stopped), printed in Xcode. Progress on screen, "done" at the end. Nothing happens without the file.
+    /// (16 Dec, Pulkit: B "looks flatter", A "punchier"; measured B 25% less colour, greyer blacks) started from the Mac when
+    /// autotest.txt says "parts ...": on Portra, the finished picture is measured with everything on, then with one part off
+    /// at a time (couplers, grain, light spread, halation, lab), then everything on again, so the part that takes the colour
+    /// away is found by measuring. Progress on screen, "done" at the end, results repeated in Xcode for 3 minutes.
+    private func partsAutotest() {
+        guard let u = Bundle.main.url(forResource: "autotest", withExtension: "txt"),
+              let text = try? String(contentsOf: u, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
+              text.hasPrefix("parts"), UserDefaults.standard.string(forKey: "autotestDone") != text else { return }
+        guard UIApplication.shared.applicationState == .active, cam.renderer != nil else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { partsAutotest() }; return
+        }
+        UserDefaults.standard.set(text, forKey: "autotestDone")
+        UIApplication.shared.isIdleTimerDisabled = true
+        // (16 Dec) the film and camera are left as he set them (picking "P400" here chose the app's own Portra look, not the
+        // real-film Portra, so the first two runs measured the wrong film); both are written into the results
+        let setup = "camera \(UserDefaults.standard.string(forKey: "cam") ?? "-"), film \(film.id)"
+        let parts = ["all on", "no couplers", "no grain", "no scatter", "no halation", "no lab", "all on"]
+        Task { @MainActor in
+            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            func lab(_ r: Double, _ g: Double, _ b: Double) -> (Double, Double, Double) {
+                func lin(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+                let R = lin(r), G = lin(g), B = lin(b)
+                let x = (0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047, y = 0.2126 * R + 0.7152 * G + 0.0722 * B, z = (0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883
+                func f(_ t: Double) -> Double { t > 0.008856 ? cbrt(t) : 7.787 * t + 16.0 / 116 }
+                return (116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z)))
+            }
+            var lines: [String] = []
+            say("Parts test starting: leave the phone still"); await wait(4)
+            for (n, part) in parts.enumerated() {
+                FilmRenderer.testPart = part == "all on" ? "" : part
+                say("Parts test \(n + 1) of \(parts.count): \(part)")
+                await wait(3)
+                var Ls: [Double] = [], Cs: [Double] = []
+                for _ in 0..<3 {
+                    guard let im = await cam.renderer?.grab(), let px = ChartMeter.pixels(im) else { continue }
+                    let W = 1152, H = 1536
+                    for y in stride(from: H / 10, to: H * 9 / 10, by: 8) { for x in stride(from: W / 10, to: W * 9 / 10, by: 8) {
+                        let o = (y * W + x) * 4
+                        let l = lab(Double(px[o]) / 255, Double(px[o + 1]) / 255, Double(px[o + 2]) / 255)
+                        Ls.append(l.0); if l.0 > 25 && l.0 < 85 { let c = (l.1 * l.1 + l.2 * l.2).squareRoot(); if c > 8 { Cs.append(c) } }
+                    } }
+                    await wait(0.4)
+                }
+                guard !Ls.isEmpty else { lines.append("\(part): no picture"); continue }
+                Ls.sort(); Cs.sort()
+                func pc(_ a: [Double], _ q: Double) -> Double { a.isEmpty ? .nan : a[min(a.count - 1, Int(Double(a.count) * q))] }
+                let line = String(format: "%@: colour %.1f, blacks %.1f, middle %.1f, whites %.1f, contrast %.1f", part,
+                                  pc(Cs, 0.5), pc(Ls, 0.02), pc(Ls, 0.5), pc(Ls, 0.98), pc(Ls, 0.9) - pc(Ls, 0.1))
+                lines.append(line); print("Reel8 PARTS " + line)
+            }
+            FilmRenderer.testPart = ""
+            UIApplication.shared.isIdleTimerDisabled = false
+            say("Parts test done")
+            let res = setup + " ## " + lines.joined(separator: " || ")
+            for k in 0..<45 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(k) * 4) { print("Reel8 PARTS RESULT: " + res) } }
+        }
+    }
     private func filmSwitchAutotest() {
         guard let u = Bundle.main.url(forResource: "autotest", withExtension: "txt"),
               let text = try? String(contentsOf: u, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
@@ -573,7 +630,7 @@ struct ContentView: View {
         }
         .onAppear {
             HitchWatch.shared.start(); HitchWatch.show = { line in withAnimation { toast = line }; DispatchQueue.main.asyncAfter(deadline: .now() + 6) { withAnimation { if toast == line { toast = nil } } } }
-            filmSwitchAutotest()
+            filmSwitchAutotest(); partsAutotest()
             if camID == "super8" { sharpPicture = false }       // (9 Dec, Pulkit) Super 8 opens on Film, not Sharp
             // (5 Dec, audit 2) space nearly gone mid-clip: stop while the clip can still be kept
             cam.recorder.onLowSpace = { if recording { stopIfRecording(); Haptics.recStop(); say("Storage nearly full. Clip saved.") } }

@@ -486,7 +486,8 @@ final class FilmRenderer {
     /// (12 Dec 23:07, Pulkit: "yes" to the lab scanning once) a real lab sets the colour once for each frame it scans; a
     /// cinema lab once for each shot. So the lab's colour is set when a photo is taken, or when a clip starts and kept for
     /// the whole clip. The viewfinder is never moved by it (that was the sliding colour wash). Settings > Lab scan.
-    static var labScanOn: Bool { UserDefaults.standard.object(forKey: "labScan") as? Bool ?? true }
+    static var labScanOn: Bool { testPart != "no lab" && (UserDefaults.standard.object(forKey: "labScan") as? Bool ?? true) }
+    static var testPart = ""      // (16 Dec, flatness hunt) set only by the self-test (ContentView.partsAutotest)
     /// (15 Dec) halation from the film's own optics for the real films (false: the old hot-light glow, as before)
     static let sfHalation = true
     /// (14 Dec, test only) shows the halation's glow map instead of the picture, to see what light reaches it
@@ -1102,6 +1103,14 @@ final class FilmRenderer {
         // and the sliders still work.
         var s = s0
         var abDir = true, abScat = true; var abFilm: Float = 0
+        // (16 Dec, flatness hunt) the self-test turns one part off at a time
+        switch Self.testPart {
+        case "no grain": s.grainAmt = 0
+        case "no couplers": abDir = false
+        case "no scatter": abScat = false
+        case "no halation": s.halAmt = 0
+        default: break
+        }
         if Self.speedAB {
             let part = Self.abParts[Int(CACurrentMediaTime() / 10) % Self.abParts.count]; Self.abNow = part
             switch part {
