@@ -345,13 +345,12 @@ struct MoreSheet: View {
         case .lens:
             // Lens: the glass, the filters screwed on it (85, mist, star) and its flaws. Mist type sits under the Mist slider
             VStack(spacing: 0) {
+                group("Lens") { if Lens.kinds.count > 1 { lensKindPick }; picturePick; desqueezePick }   // (14 Dec) one lens left: no row to pick from
                 group("Filters") {
                     if FilmRenderer.tungsten.contains(Films.pairB[film.id] ?? film.id) { filter85Pick }
                     rows(.lens, ["Mist"]); mistPick; rows(.lens, ["Bloom", "Star filter"]); starKindPick
                 }
                 group("Flaws") { rows(.lens, ["Colour fringing", "Purple fringing", "Old glass", "Soft edges", "Lens smudge", "Lens bend", "Dark corners"]) }
-                // (16 Dec, Pulkit: "Lens can be way down as it's not used that frequently") the lens rows go last in the tab
-                group("Lens") { if Lens.kinds.count > 1 { lensKindPick }; picturePick; desqueezePick }   // (14 Dec) one lens left: no row to pick from
             }
         default:
             VStack(spacing: 0) {
@@ -502,7 +501,7 @@ struct MoreSheet: View {
                         Text(Lab.prints[min(pr, Lab.prints.count - 1)].about).font(.caption).foregroundStyle(R8.accent).lineLimit(1)
                     }
                     let hide = Lab.samePrint[FilmRenderer.r16Name(film.id)] ?? []
-                    let shown = Lab.prints.indices.filter { !hide.contains($0) && (Lab.prints[$0].tag != "sc" || Lab.scanFilms.contains(FilmRenderer.r16Name(film.id))) }
+                    let shown = Lab.prints.indices.filter { !hide.contains($0) }
                     GlassChoices(items: shown.map { Lab.prints[$0].short }, selected: shown.firstIndex(of: pr) ?? 0) { i in look.lab.print = shown[i] }
                 }
                 .padding(.top, 14).padding(.bottom, 6)
@@ -1612,8 +1611,6 @@ struct AppSettingsSheet: View {
     var looksOn = false
     var onTestSheet: (() -> Void)? = nil
     var onChartSheet: (() -> Void)? = nil
-    var onLiveTest: (() -> Void)? = nil        // (16 Dec) every film on what the camera sees, measured and printed in Xcode
-    var onCompareTest: (() -> Void)? = nil     // (16 Dec) yesterday's colour handling vs today's, every film, printed in Xcode
     var onColourCheck: (() -> Void)? = nil
     var onLookPhotos: (([UIImage]) -> Void)? = nil
     /// (10 Dec, Pulkit: "both can be ways to add luts") your own LUTs: add one here too, and delete the ones you have
@@ -1631,7 +1628,6 @@ struct AppSettingsSheet: View {
     @AppStorage("zebraOn") private var zebraOn = false
     @AppStorage("hdrPicture") private var hdrPicture = false
     @AppStorage("trueFilmColour") private var trueFilmColour = true     // (12 Dec) every film held to its own light
-    @AppStorage("labNeutral") private var labNeutral = false   // (16 Dec, Pulkit: "yes") grey to grey is a choice, off by default
     @AppStorage("labScan") private var labScan = true     // (12 Dec, Pulkit: "yes") the lab sets the colour once per photo or clip
     @AppStorage("stressTest") private var stressTest = false
     @AppStorage("realismCheck") private var realismCheck = false
@@ -1747,7 +1743,6 @@ struct AppSettingsSheet: View {
                         // (12 Dec, Pulkit: "yes") as a real lab scans each frame once: set when the photo is taken, or when a
                         // clip starts and kept for the whole clip. Never while framing. Off: the raw negative's colour.
                         row("Lab scan", "The lab sets each photo's colour once, as real labs do. Off: raw negative colour", $labScan)
-                        row("Neutral lab", "The lab turns greys to plain grey in daylight. Off: each film keeps its own colour", $labNeutral)
                         line
                         row("New features (test)", "Album, graph, roll counter and screen flash", $qolOn)
                         line
@@ -1759,8 +1754,6 @@ struct AppSettingsSheet: View {
                     group("Test tools") {
                         if let onTestSheet { tool("Make a test sheet", "Every film on what the camera sees now", "square.grid.3x3") { onTestSheet() }; line }
                         if let onChartSheet { tool("Colour chart sheet", "Every film on a known colour chart", "swatchpalette") { onChartSheet() }; line }
-                        if let onLiveTest { tool("Live colour test", "Hold still on the sky or a grey wall, about 1.5 minutes", "scope") { onLiveTest() }; line }
-                        if let onCompareTest { tool("Yesterday vs today", "Hold still on any scene, about 3 minutes", "arrow.left.arrow.right") { onCompareTest() }; line }
                         if let onColourCheck { tool("Colour check", "Every film on every camera, one sheet each", "checkmark.seal") { onColourCheck() }; line }
                         if let onLookPhotos {
                             PhotosPicker(selection: $lookPicks, maxSelectionCount: 6, matching: .images) {

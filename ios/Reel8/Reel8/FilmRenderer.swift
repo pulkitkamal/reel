@@ -465,9 +465,6 @@ final class FilmRenderer {
     /// cinema lab once for each shot. So the lab's colour is set when a photo is taken, or when a clip starts and kept for
     /// the whole clip. The viewfinder is never moved by it (that was the sliding colour wash). Settings > Lab scan.
     static var labScanOn: Bool { UserDefaults.standard.object(forKey: "labScan") as? Bool ?? true }
-    /// (16 Dec, Pulkit: films "look like the iPhone camera" - "yes, please") grey-to-grey in daylight made every film close to
-    /// the phone's own picture and took their character away. Off by default now: each film keeps its own colour; on, as a choice.
-    static var labNeutralOn: Bool { UserDefaults.standard.bool(forKey: "labNeutral") }
     /// (15 Dec) halation from the film's own optics for the real films (false: the old hot-light glow, as before)
     static let sfHalation = true
     /// (14 Dec, test only) shows the halation's glow map instead of the picture, to see what light reaches it
@@ -534,10 +531,9 @@ final class FilmRenderer {
     /// (15 Dec, rebuild 3) Kodak's own measured grain: the scale of each film's table (tools/mtf/mk_kgrain.py, from the
     /// data sheets' rms granularity curves, Selwyn's law). 250D from its 2009 sheet's curves. Superia 400 (X400): Fuji's one
     /// published figure (rms 4, data sheet AF3-151E), its shape across density borrowed from the three Kodak curves.
-    /// Portra 400 (P400): Kodak publishes no rms figure for it, so its shape is Vision3 500T's measured grain
-    /// (tools/mtf/mk_kgrain2.py), its amount set from 13 real Portra 400 lab scans (16 Dec, tools/mtf/pg/meas.py:
-    /// flattest patch at a 48 um film aperture, scans 4 to 8, the app 7 to 10, so 0.8 of 500T; lab scanners may smooth a little)
-    static let kodakGrainScale: [String: Float] = ["500T": 1.39, "200T": 1.371, "250D": 0.712, "X400": 0.624, "P400": 1.112]
+    /// Portra 400 (P400): Kodak publishes no rms figure for it, so it is an ESTIMATE, Vision3 500T's measured grain
+    /// (tools/mtf/mk_kgrain2.py)
+    static let kodakGrainScale: [String: Float] = ["500T": 1.39, "200T": 1.371, "250D": 0.712, "X400": 0.624, "P400": 1.39]
     /// (14 Dec, task #49) the negative's grain, spektrafilm's model; the scale of each film's grain table (mk_grain.py)
     static let splitGrain = true
     /// (14 Dec, Pulkit: "keep it as real as possible"; picked a pro camera for 16mm) what the camera itself gives at the Wobble
@@ -627,9 +623,6 @@ final class FilmRenderer {
     static let grainClumpUm: [String: Float] = ["VELVIA": 6, "50D": 6, "V50D": 6, "200T": 8, "250D": 8, "P400": 10, "X400": 10, "500T": 10]
     private func grainClump(_ film: String, _ scale: Float, _ pxUm: Float, _ s: S) -> (g: Float, w: Float) {
         let L = Self.grainClumpUm[film] ?? 8, u = splitGrainSize(s), g = u * L / pxUm
-        // (16 Dec, Pulkit: "the app feels slower") clumps up to 1.6 dots wide (the live picture, 8 um dots) are laid one a dot:
-        // the same swing a dot, a third of the work (the wider clumps read four noise cells for every dot). Photos keep them.
-        if g < 1.6 { return (1, scale / L) }
         return (g, scale / L / max(g, 1))
     }
     private func splitGrainSize(_ s: S) -> Float {
@@ -651,124 +644,8 @@ final class FilmRenderer {
     /// the lab's colour for this frame: fitted on nine of his comparison pairs so each lands near real Portra (orange
     /// 0.28): the total warmth given = 0.3 - 1.15 x the camera picture's own warmth (camWarm). Green/magenta untouched,
     /// so tubes stay as Kodak's sheet says film sees them.
-    // (16 Dec, his 200T clip: warmth rising and snapping back about once a second; logged: the lab's colour swung between
-    // 1.33/0.62 and 1.0 as "enough grey in the frame" flipped on and off from one reading to the next, and the eased picture
-    // chased each flip) a lab sets its balance and keeps it: when a reading finds too little grey, the last balance stays.
-    private var labLastGood = SIMD3<Float>(1, 1, 1)
-    /// (16 Dec, Pulkit: "yes", the neutral lab balance) a lab scanner looks at the scanned frame and sets its grey to grey. Here:
-    /// the camera's own picture (the 16 x 16 meter read, which already carries the current balance) is put through this film's
-    /// own tables on the phone's processor, the colour of its near-grey parts in the finished picture is read, and the balance
-    /// is moved to take it out: three steps a second apart, then held. It is done again only when the colour lock lets go and
-    /// locks on a new light, or the film or print changes. Your own look's colour sliders are not in it, so they stay yours.
-    private var sceneLab = SIMD3<Float>(1, 1, 1)
-    private var sceneKey = "", sceneSteps = 0, sceneNextT = 0.0
-    static var sceneBalanceAsked = false
-    private var balT: (key: String, f: [UInt16], p: [UInt8], dmax: Float)?
-    private func loadRGB16(_ name: String) -> [UInt16]? {
-        guard let u = Bundle.main.url(forResource: name, withExtension: "png"), let src = CGImageSourceCreateWithURL(u as CFURL, nil),
-              let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
-        let w = cg.width, h = cg.height; var px = [UInt16](repeating: 0, count: w * h * 4)
-        let ok: Bool = px.withUnsafeMutableBytes { b in
-            guard let c = CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 16, bytesPerRow: w * 8,
-                                    space: cg.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
-                                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue) else { return false }
-            c.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h)); return true
-        }
-        return ok ? px : nil
-    }
-    private func loadRGB8(_ name: String) -> [UInt8]? {
-        guard let u = Bundle.main.url(forResource: name, withExtension: "png"), let src = CGImageSourceCreateWithURL(u as CFURL, nil),
-              let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
-        let w = cg.width, h = cg.height; var px = [UInt8](repeating: 0, count: w * h * 4)
-        let ok: Bool = px.withUnsafeMutableBytes { b in
-            guard let c = CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                    space: cg.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
-            c.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h)); return true
-        }
-        return ok ? px : nil
-    }
-    /// a 33 x 33 x 33 table (x = r + 33 b, y = g, 4 values a cell), read between cells; q 0...1
-    private func lutCPU(_ t: UnsafeBufferPointer<Float>, _ q: SIMD3<Float>) -> SIMD3<Float> {
-        let n = 33, m = Float(n - 1)
-        let r = min(max(q.x, 0), 1) * m, g = min(max(q.y, 0), 1) * m, b = min(max(q.z, 0), 1) * m
-        let r0 = min(Int(r), n - 2), g0 = min(Int(g), n - 2), b0 = min(Int(b), n - 2)
-        let fr = r - Float(r0), fg = g - Float(g0), fb = b - Float(b0)
-        var out = SIMD3<Float>(0, 0, 0)
-        for db in 0...1 { for dg in 0...1 { for dr in 0...1 {
-            let w = (dr == 1 ? fr : 1 - fr) * (dg == 1 ? fg : 1 - fg) * (db == 1 ? fb : 1 - fb)
-            let o = ((g0 + dg) * n * n + (b0 + db) * n + r0 + dr) * 4
-            out += w * SIMD3<Float>(t[o], t[o + 1], t[o + 2])
-        } } }
-        return out
-    }
-    private var balF: [Float] = [], balP: [Float] = []
-    /// one step of the scene balance from the meter's 16 x 16 picture (px, as read in the AE block)
-    private func balanceStep(_ px: [UInt8], now: Double) {
-        let split = Self.lastSplit
-        if !Self.labNeutralOn { sceneKey = ""; sceneLab = SIMD3<Float>(1, 1, 1) }   // turned on later: measured afresh
-        guard labOK, Self.labScanOn, Self.labNeutralOn, !split.isEmpty, !(recorder?.isRecording ?? false) else { return }
-        let parts = split.split(separator: "@", omittingEmptySubsequences: false); let key = String(parts[0]), tag = parts.count > 1 ? String(parts[1]) : ""
-        let want = split
-        if want != sceneKey || Self.sceneBalanceAsked { sceneKey = want; Self.sceneBalanceAsked = false; sceneSteps = 1; sceneNextT = now + 1500 }
-        guard sceneSteps > 0, now >= sceneNextT else { return }
-        if balT?.key != want {
-            guard let f = loadRGB16("sf_s16f_\(key)"), let p = loadRGB8(tag.isEmpty ? "sf_s16p_\(key)" : "sf_s16p\(tag)_\(key)") ?? loadRGB8("sf_s16p_\(key)"),
-                  let info = Self.splitInfo[key] else { sceneSteps = 0; return }
-            balT = (want, f, p, info.dmax); balF = f.map { Float($0) / 65535 }; balP = p.map { Float($0) / 255 }
-        }
-        // the camera's picture as the film sees it: light from the meter's pixels, the frame's middle placed at a grey card
-        var lins: [SIMD3<Float>] = []
-        for i in stride(from: 0, to: px.count, by: 4) { lins.append(SIMD3<Float>(powf(Float(px[i]) / 255, 2.2), powf(Float(px[i + 1]) / 255, 2.2), powf(Float(px[i + 2]) / 255, 2.2))) }
-        let ys = lins.map { $0.x * 0.2126 + $0.y * 0.7152 + $0.z * 0.0722 }.sorted()
-        let k = 0.18 / max(ys[ys.count / 2], 1e-4)
-        // the whole balance found here at once, on the processor: the picture is tried with a balance, its finished grey read,
-        // the balance moved, five rounds; then set once, so the screen eases to it a single time instead of stepping
-        func cast(_ mul: SIMD3<Float>) -> (Float, Float)? {
-            var xs: [Float] = [], zs: [Float] = []
-            balF.withUnsafeBufferPointer { fb in balP.withUnsafeBufferPointer { pb in
-                for l0 in lins {
-                    let l = l0 * mul
-                    let y = (l.x * 0.2126 + l.y * 0.7152 + l.z * 0.0722) * k
-                    guard y > 0.03, y < 1.2 else { continue }
-                    var lt = l * k * 1.41421356
-                    lt = SIMD3<Float>(min(lt.x, 2), min(lt.y, 2), min(lt.z, 2))
-                    let u = SIMD3<Float>(0.875 * powf(lt.x * 0.5, 1.0 / 3), 0.875 * powf(lt.y * 0.5, 1.0 / 3), 0.875 * powf(lt.z * 0.5, 1.0 / 3))
-                    let o = lutCPU(pb, lutCPU(fb, u))
-                    let lin = SIMD3<Float>(powf(max(o.x, 1e-3), 2.2), powf(max(o.y, 1e-3), 2.2), powf(max(o.z, 1e-3), 2.2))
-                    xs.append(logf(lin.x / lin.y)); zs.append(logf(lin.z / lin.y))
-                }
-            } }
-            guard xs.count > 20 else { return nil }
-            // the near-grey parts only, as the meter's own grey reading does: four rounds around the current estimate
-            var cx: Float = 0, cz: Float = 0
-            for _ in 0..<4 {
-                var sx: Float = 0, sz: Float = 0, n: Float = 0
-                for j in 0..<xs.count where (xs[j] - cx) * (xs[j] - cx) + (zs[j] - cz) * (zs[j] - cz) < 0.09 { sx += xs[j]; sz += zs[j]; n += 1 }
-                if n < max(20, 0.15 * Float(xs.count)) { return nil }
-                cx = sx / n; cz = sz / n
-            }
-            return (cx, cz)
-        }
-        sceneSteps = 0
-        var mul = SIMD3<Float>(1, 1, 1), first: (Float, Float)? = nil, last: (Float, Float)? = nil
-        for _ in 0..<6 {
-            guard let c = cast(mul) else { break }
-            if first == nil { first = c }; last = c
-            mul.x *= expf(-c.0); mul.z *= expf(-c.1)
-        }
-        guard let c0 = first, let c1 = last else { print("Reel8 scene balance: too little grey, kept"); return }
-        let cx = c0.0, cz = c0.1
-        sceneLab = SIMD3<Float>(min(max(sceneLab.x * mul.x, 0.5), 2), 1, min(max(sceneLab.z * mul.z, 0.5), 2))
-        _ = c1
-        print(String(format: "Reel8 scene balance: %@ grey in the picture read %.3f/%.3f, balance now %.3f/%.3f", want, cx, cz, sceneLab.x, sceneLab.z))
-    }
-    /// (16 Dec, Pulkit: "build a testing system ... compares yesterday's result vs today's") the comparison test's switch:
-    /// true puts back yesterday's colour handling (the phone's auto colour left running, the lab dropping out when it finds
-    /// too little grey). Only the test sets it, and it always puts it back.
-    static var yesterdayColour = false
     func labGains() -> SIMD3<Float> {
-        guard labOK, Self.labScanOn, !Self.camWarm.isNaN else { return SIMD3<Float>(1, 1, 1) }
-        guard Self.camGreyFound else { return Self.yesterdayColour ? SIMD3<Float>(1, 1, 1) : labLastGood }
+        guard labOK, Self.labScanOn, !Self.camWarm.isNaN, Self.camGreyFound else { return SIMD3<Float>(1, 1, 1) }
         let w = wbMul
         let u = Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862
         // (12 Dec 23:32, his crates under white LEDs went orange: the camera's picture was cool, -0.23, and the fit, made on
@@ -781,19 +658,9 @@ final class FilmRenderer {
         // film's own colour and the scene's own light, nothing added.
         var aim = min(0.15, max(-1.2, 0.3 - 1.15 * Self.camWarm))
         let k = Self.sceneK
-        var day = 0.0
-        if k > 0 { let t = min(1, max(0, (k - 4000) / 1000)); day = t * t * (3 - 2 * t); aim *= 1 - day }
-        // (16 Dec, Pulkit: "yes" - 500T and 200T went yellow in daylight: the lab took the camera's whole colour step back
-        // out, as if the film had been shot under its own lamp light) in daylight the lab adds nothing: the film's own colour in
-        // the scene's own light, as the note above says. So from 4,000 K to 5,000 K the lab's whole correction fades to none,
-        // not only its warmth aim. Daylight films were already near none; tungsten films no longer get a yellow push. Bulb
-        // and dusk light keep the fitted balance as before.
-        let d = Float((aim - u) * (1 - day))
-        // (16 Dec, Pulkit: "yes" to a neutral lab balance) in daylight the lab sets grey to grey in the finished picture, as a
-        // scanner does with each scene (sceneLab, see balanceStep): measured once when the light settles, then held
-        let dy = Self.labNeutralOn ? Float(day) : 0
-        labLastGood = SIMD3<Float>(expf(d * 0.507) * powf(sceneLab.x, dy), 1, expf(-d * 0.862) * powf(sceneLab.z, dy))
-        return labLastGood
+        if k > 0 { let t = min(1, max(0, (k - 4000) / 1000)); aim *= 1 - t * t * (3 - 2 * t) }
+        let d = Float(aim - u)
+        return SIMD3<Float>(expf(d * 0.507), 1, expf(-d * 0.862))
     }
     static var camGreyFound = true        // (13 Dec) the last frame had enough near-grey to balance by (see the AE read)
     static var camWarm: Double = .nan     // (12 Dec 20:41) how warm the camera's own picture is (see the AE read)
@@ -1005,7 +872,6 @@ final class FilmRenderer {
             }
             if recNow { if clipLab == nil { clipLab = liveLab } } else { clipLab = nil }
             let labMul = recNow ? (clipLab ?? SIMD3<Float>(1, 1, 1)) : liveLab   // (12 Dec) the lab, once: photo or clip
-
             if photoDue || recNow { Self.lastLab = labMul }
             // (12 Dec 23:15, Pulkit: "1", night exposure like real Portra) the lab's scanner also sets each frame's brightness
             // once: a thin night negative is printed up. Fitted on five of his night pairs (real Portra night scans sit at a
@@ -1750,7 +1616,6 @@ final class FilmRenderer {
                     ym += (pow(Double(px[i]) / 255, 2.2) * 0.2126 + pow(Double(px[i + 1]) / 255, 2.2) * 0.7152 + pow(Double(px[i + 2]) / 255, 2.2) * 0.0722)
                 }
                 Self.frameMean = ym / 256
-                balanceStep(px, now: now)          // (16 Dec) the scene's neutral balance, a step a second when asked
                 // (12 Dec 20:41, his store shot went blue: the lab took out bulb warmth the camera had already taken out) how warm
                 // the camera's own picture is, along the warm-cool line, from its middle tones (lamps and black left out), with the
                 // colour step this picture already got taken back off. Eased over about two seconds and only moved by a clear
@@ -2383,8 +2248,8 @@ final class FilmRenderer {
                         let line = FilmRenderer.abParts.compactMap { k in FilmRenderer.abSum[k].map { String(format: "%@ %.0f%%", k, $0.0 / Double(max($0.1, 1))) } }.joined(separator: " | ")
                         print("Reel8 AB SUMMARY " + line)
                     }
-                    print(String(format: "Reel8 speed: camera %.0f/s, film %.1f/s | chip busy %.0f%% | per film frame: extra camera pictures %.1f ms (%ld), develop %.1f ms, film pass + screen %.1f ms | %ldx%ld | video thread %.1f ms per camera picture | heat %@ | last photo %@",
-                                 Double(self.perfCam) / el, Double(self.perfN) / el, busy, self.perfIn / Double(max(1, self.perfN)), self.perfInN, self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h, self.perfCpu / Double(max(1, self.perfCam)), ["normal", "warm", "hot (slowed)", "very hot (slowed a lot)"][ProcessInfo.processInfo.thermalState.rawValue] as NSString, CameraModel.lastPhotoTiming as NSString)) }
+                    print(String(format: "Reel8 speed: camera %.0f/s, film %.1f/s | chip busy %.0f%% | per film frame: extra camera pictures %.1f ms (%ld), develop %.1f ms, film pass + screen %.1f ms | %ldx%ld | video thread %.1f ms per camera picture | heat %@",
+                                 Double(self.perfCam) / el, Double(self.perfN) / el, busy, self.perfIn / Double(max(1, self.perfN)), self.perfInN, self.perfPre / Double(max(1, self.perfN)), self.perfGpu / Double(max(1, self.perfN)), w, h, self.perfCpu / Double(max(1, self.perfCam)), ["normal", "warm", "hot (slowed)", "very hot (slowed a lot)"][ProcessInfo.processInfo.thermalState.rawValue] as NSString)) }
                     if self.perfT > 0 { let el2 = t0 - self.perfT, n2 = Double(max(1, self.perfN))      // (10 Dec) kept for the self-test to read
                         FilmRenderer.lastSpeed = String(format: "film %.1f/s busy %.0f%% develop %.1f pass %.1f", Double(self.perfN) / el2, (self.perfIn + self.perfPre + self.perfGpu) / (el2 * 10), self.perfPre / n2, self.perfGpu / n2) }
                     self.perfT = t0; self.perfGpu = 0; self.perfPre = 0; self.perfN = 0; self.perfIn = 0; self.perfInN = 0; self.perfCam = 0; self.perfCpu = 0

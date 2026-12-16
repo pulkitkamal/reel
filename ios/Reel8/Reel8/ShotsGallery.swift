@@ -728,7 +728,6 @@ struct ShotPage: View {
     }
     /// the photo at about the screen's size, read straight from the file (ImageIO), turned the right way up
     nonisolated static func screenSized(_ url: URL) -> UIImage? {
-        Shots.waitForFile(url)
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 2400,
                                   kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true]

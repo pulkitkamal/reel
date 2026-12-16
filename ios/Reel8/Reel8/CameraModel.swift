@@ -541,11 +541,6 @@ final class CameraModel: NSObject, ObservableObject,
         return o
     }
     private var wbSoft = false, wbN = 0, wbLogN = 0, heldM = 0.0, heldAway = 0
-    /// (16 Dec, Pulkit: "yes", the live colour test: 500T and 200T swung 13 to 16 in warmth while held still, the others under 1)
-    /// the phone's auto colour is no longer left running under a film. Once the light has been steady it is locked, as a film
-    /// camera's balance is: nothing moves, so nothing has to be undone late. It is let go only when the light really changes
-    /// (the camera picture's own warmth moved more than 0.15 for about 3 seconds), never during a clip, and locked again 1.5 s on.
-    private var wbLocked = false, wbLockWarm = Double.nan, wbAwayN = 0, wbFreeAt = Date.distantPast
     /// (13 Dec, Pulkit: "let's try") a slide film's colour is fixed in the factory and gets no lab correction, so on a slide
     /// film the camera is locked to daylight, as the film is, instead of running on the phone's auto colour and being
     /// shifted back by the phone's guess of the light (beige walls fooled it: the same 1 pm sun read 4,760 to 5,230 K).
@@ -603,10 +598,7 @@ final class CameraModel: NSObject, ObservableObject,
         var m = SIMD3<Float>((want.redGain / want.greenGain) / (now.redGain / now.greenGain), 1, (want.blueGain / want.greenGain) / (now.blueGain / now.greenGain))
         m = m.clamped(lowerBound: SIMD3<Float>(repeating: 0.25), upperBound: SIMD3<Float>(repeating: 4))
         renderer?.wbMul = m
-        Self.lastGains = String(format: "gains %.3f/%.3f/%.3f mode %ld", now.redGain, now.greenGain, now.blueGain, dev.whiteBalanceMode.rawValue)
     }
-    static var lastGains = ""
-    static var lastPhotoTiming = "-"     // (16 Dec) the last photo's time, shown in the speed line
     private func wbFollow() {
         wbN += 1; if wbN % 12 != 1 { wbEveryPicture(); return }
         // (13 Dec 00:00, Pulkit: "the editor turns every image warm as soon as I load it") a photo brought in to develop was
@@ -618,7 +610,6 @@ final class CameraModel: NSObject, ObservableObject,
         if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
         if wantsLock() != physical { relens(); return }     // (13 Dec) changed to or from a slide film: the camera is set up again
         guard wbSoft, let dev = device else { return }
-        wbLockStep(dev)
         let top = dev.maxWhiteBalanceGain
         var now = dev.deviceWhiteBalanceGains
         guard top >= 1, now.redGain.isFinite, now.greenGain > 0, now.blueGain.isFinite else { return }
@@ -690,39 +681,7 @@ final class CameraModel: NSObject, ObservableObject,
                                    Double(dev.temperatureAndTintValues(for: now).temperature), mRaw.x, mRaw.z, m.x, m.z, 1e6 / max(heldM, 1))
             print(String(format: "Reel8 WBDIAG film=%@ wbMode=%ld filmMode=%ld soft=%ld sceneK=%.0f raw=%.2f/%.2f kept=%.2f/%.2f mul=%.2f/%.2f/%.2f",
                          renderer?.film.id ?? "-", wbMode, filmMode, wbSoft ? 1 : 0,
-                         Double(dev.temperatureAndTintValues(for: now).temperature), mRaw.x, mRaw.z, m.x, m.z, w.x, w.y, w.z) + String(format: " | held %.0f K, frame %.3f", 1e6 / max(heldM, 1), FilmRenderer.frameMean) + " | lock " + wbLockNote)
-        }
-    }
-    /// (16 Dec) see wbLocked: lock the phone's colour once settled, let it go only for a real change of light
-    private var wbLockNote = "-"
-    private func wbLockStep(_ dev: AVCaptureDevice) {
-        guard dev.isWhiteBalanceModeSupported(.locked), dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) else {
-            wbLockNote = "cannot lock (\(dev.deviceType.rawValue.replacingOccurrences(of: "AVCaptureDeviceType", with: "")))"; return }
-        defer { wbLockNote = (wbLocked ? "held" : "free") + String(format: " warmth %.2f/%.2f, mode %ld", FilmRenderer.camWarm, wbLockWarm, dev.whiteBalanceMode.rawValue) }
-        if FilmRenderer.yesterdayColour {        // (16 Dec) the comparison test: yesterday's way, the phone's auto colour running
-            if wbLocked, (try? dev.lockForConfiguration()) != nil {
-                dev.whiteBalanceMode = .continuousAutoWhiteBalance; dev.unlockForConfiguration(); wbLocked = false; wbFreeAt = Date()
-            }
-            return
-        }
-        let warm = FilmRenderer.camWarm
-        if !wbLocked {
-            // (16 Dec, his log: "lock free, warmth nan": in a scene with too little grey the warmth is never read, and the lock
-            // waited for it for ever, leaving the phone's colour running) the lock no longer waits for the warmth reading
-            guard Date().timeIntervalSince(wbFreeAt) > 1.5, (try? dev.lockForConfiguration()) != nil else { return }
-            dev.whiteBalanceMode = .locked; dev.unlockForConfiguration()
-            wbLocked = true; wbLockWarm = warm; wbAwayN = 0
-            FilmRenderer.sceneBalanceAsked = true     // (16 Dec) a new light: the lab balances the scene again
-            print(String(format: "Reel8 WB held: locked at warmth %.2f", warm))
-            return
-        }
-        if wbLockWarm.isNaN { wbLockWarm = warm }        // the light it was locked in, once it can be read
-        if warm.isNaN || wbLockWarm.isNaN || recorder.isRecording { wbAwayN = 0; return }
-        wbAwayN = abs(warm - wbLockWarm) > 0.15 ? wbAwayN + 1 : 0
-        if wbAwayN > 4, (try? dev.lockForConfiguration()) != nil {
-            dev.whiteBalanceMode = .continuousAutoWhiteBalance; dev.unlockForConfiguration()
-            wbLocked = false; wbAwayN = 0; wbFreeAt = Date()
-            print(String(format: "Reel8 WB held: light changed (warmth %.2f to %.2f), letting the phone settle", wbLockWarm, warm))
+                         Double(dev.temperatureAndTintValues(for: now).temperature), mRaw.x, mRaw.z, m.x, m.z, w.x, w.y, w.z) + String(format: " | held %.0f K, frame %.3f", 1e6 / max(heldM, 1), FilmRenderer.frameMean))
         }
     }
     static let labColourOn = false
@@ -737,13 +696,7 @@ final class CameraModel: NSObject, ObservableObject,
         FilmRenderer.filmLightOn = mode != 0
         wbSoft = mode != 0 && !(physical && wantsLock()) && (wbMode == 0 || !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported)   // a film's own light is always done softly, so only part of its cast is kept
         if mode == 0 || wbSoft {
-            // (16 Dec, Pulkit: "for 500T the screen goes from blue to normal, this wasn't happening yesterday") changing the film
-            // let go of the camera's colour lock, so the phone's colour and its light reading moved for a second or two and the
-            // lab's correction faded out and back in: blue, then normal. Changing film does not change the light, so a held
-            // lock stays held; it is let go only when the light itself changes (wbLockStep).
-            if wbLocked && wbSoft && !FilmRenderer.yesterdayColour { return }   // (wbSoft: the lock step keeps watching the light)
             if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
-            wbLocked = false; wbAwayN = 0; wbFreeAt = Date()      // (16 Dec) locked again by wbLockStep once settled
             if mode == 0 { renderer?.wbMul = SIMD3<Float>(1, 1, 1) }
             return
         }
@@ -753,7 +706,6 @@ final class CameraModel: NSObject, ObservableObject,
         let top = dev.maxWhiteBalanceGain
         g.redGain = min(max(1, g.redGain), top); g.greenGain = min(max(1, g.greenGain), top); g.blueGain = min(max(1, g.blueGain), top)
         dev.setWhiteBalanceModeLocked(with: g, completionHandler: nil)
-        wbLocked = false     // held to a chosen light, not the scene's: a later return to auto must let go and settle afresh
         if physical {
             renderer?.labOK = false      // a slide: no lab balance
             Self.lastDiag = String(format: "camera locked to %.0f K on the %@ lens · gains %.2f/%.2f/%.2f", kelvin, physUltra ? "0.5x" : "1x", g.redGain, g.greenGain, g.blueGain)
@@ -926,7 +878,7 @@ final class CameraModel: NSObject, ObservableObject,
     static let fullPhotoOn = true
     static let fullPhotoW = 2304
     /// (15 Dec) the second, darker picture of each photo: how many stops under, and whether it is taken
-    static let bracketOn = false   // (16 Dec, Pulkit: "all") off: its darker picture measured nothing (brightest 0) and cost every photo time; back on once fixed and checked on a lamp
+    static let bracketOn = true
     static let bracketStops: Float = 6
     private var bracketWant = 0
     private var bracketPhotos: [AVCapturePhoto] = []
@@ -941,20 +893,13 @@ final class CameraModel: NSObject, ObservableObject,
     /// the light above the photo's white, from the darker picture brought up to the photo's brightness (its exposure
     /// over the photo's, read from both pictures' notes, and the same brightness match the photo had), a quarter of the
     /// photo's size: only what the photo could not hold (above 1) is kept
-    private static let darkQueue = DispatchQueue(label: "reel8.dark", qos: .userInitiated)
-    /// linear: the picture's own light, not yet less white (the photo's exposure is put on after)
-    private func developDark(_ data: Data, raw: Bool, ev: Double, linear: Bool = false) -> (px: [Float16], w: Int, h: Int, top: Float)? {
+    private func developDark(_ data: Data, raw: Bool, ev: Double) -> (px: [Float16], w: Int, h: Int, top: Float)? {
         guard let ci0 = developStill(data, raw: raw, fixedEV: ev) else { return nil }
         let w = max(8, Int(ci0.extent.width / 4)), h = max(8, Int(ci0.extent.height / 4))
         var ci = ci0.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: CGFloat(w) / ci0.extent.width, kCIInputAspectRatioKey: 1.0])
         ci = ci.transformed(by: CGAffineTransform(translationX: -ci.extent.minX, y: -ci.extent.minY))
         var f = [Float](repeating: 0, count: w * h * 4)
         Self.stillCI.render(ci, toBitmap: &f, rowBytes: w * 16, bounds: CGRect(x: 0, y: 0, width: w, height: h), format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
-        do {    // (16 Dec) the darker picture read as 0 everywhere: what it really holds
-            var mx: Float = 0, sum: Float = 0; for i in stride(from: 0, to: f.count, by: 4) { mx = max(mx, f[i + 1]); sum += f[i + 1] }
-            print(String(format: "Reel8 bracket dark: %d bytes, %@, picture %.0f x %.0f -> %d x %d, green mean %.5f max %.4f",
-                         data.count, raw ? "raw" : "processed", ci0.extent.width, ci0.extent.height, w, h, sum / Float(w * h), mx))
-        }
         var out = [Float16](repeating: 0, count: w * h * 4), top: Float = 0
         // Core Image's rows run bottom to top; the film's top to bottom
         for y in 0..<h {
@@ -962,7 +907,7 @@ final class CameraModel: NSObject, ObservableObject,
             for x in 0..<w {
                 for c in 0..<3 {
                     let v = f[src + x * 4 + c]
-                    let o = v.isFinite ? (linear ? max(0, v) : max(0, v - 1)) : 0
+                    let o = v.isFinite ? max(0, v - 1) : 0
                     out[dst + x * 4 + c] = Float16(o); top = max(top, v.isFinite ? v : 0)
                 }
                 out[dst + x * 4 + 3] = 1
@@ -1006,13 +951,7 @@ final class CameraModel: NSObject, ObservableObject,
         } else {
             st = AVCapturePhotoSettings(); st.photoQualityPrioritization = .speed; Self.lastPhotoKind = "still"
         }
-        // (16 Dec, Pulkit: "the app feels slower"; the camera picture stopped 170-210 ms at each photo) the photo is asked for at
-        // the smallest size that still covers the finished photo (2304 wide), not the sensor's largest (24 or 48 MP): the
-        // finished photo is the same, the camera pauses for less and there is less to develop
-        let need = Int32(Self.fullPhotoW)
-        let dims = (device?.activeFormat.supportedMaxPhotoDimensions ?? []).filter { min($0.width, $0.height) >= need
-            && Int($0.width) * Int($0.height) <= Int(photoOut.maxPhotoDimensions.width) * Int(photoOut.maxPhotoDimensions.height) }
-        st.maxPhotoDimensions = dims.min(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) ?? photoOut.maxPhotoDimensions
+        st.maxPhotoDimensions = photoOut.maxPhotoDimensions
         photoDone = done; photoT0 = ProcessInfo.processInfo.systemUptime
         let out = photoOut
         camQueue.async { out.capturePhoto(with: st, delegate: self) }     // (14 Dec) asking for the still can take a while: off the screen's thread
@@ -1327,39 +1266,24 @@ extension CameraModel: AVCapturePhotoCaptureDelegate {
         photoDone = nil
         let t0 = photoT0, tGot = ProcessInfo.processInfo.systemUptime
         let done: (UIImage?, UIImage?) -> Void = { a, b in
-            let line = String(format: "Reel8 photo timing: still arrived after %.2f s, photo ready after %.2f s (%@)",
-                              tGot - t0, ProcessInfo.processInfo.systemUptime - t0, CameraModel.lastPhotoKind)
-            print(line); CameraModel.lastPhotoTiming = String(format: "%.2f s", ProcessInfo.processInfo.systemUptime - t0)
-            // (16 Dec) said again 3 and 6 seconds later, so it can be read in Xcode under the shutter summary
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { print(line) }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { print(line) }
+            print(String(format: "Reel8 photo timing: still arrived after %.2f s, photo ready after %.2f s (%@)",
+                         tGot - t0, ProcessInfo.processInfo.systemUptime - t0, CameraModel.lastPhotoKind))
             first(a, b)
         }
         // (14 Dec, Pulkit: "clicking the photo lags the screen"; the press watch: screen froze 320 ms with the saving already
         // moved off) developing the full-detail still (raw decode, cut, brightness match) is done on its own line, never on
         // the screen's, whichever thread the camera calls back on
         let raw = photo.isRawPhoto
-        // (16 Dec, Pulkit: "the app feels slower"; a photo took 1.5 s, 0.5 s before the second, darker picture) the darker
-        // picture is now developed at the same time as the photo, on its own line, and only scaled to the photo's exposure after
-        final class DarkBox: @unchecked Sendable { var v: (px: [Float16], w: Int, h: Int, top: Float)? = nil }
-        let darkGroup = DispatchGroup(), darkLin = DarkBox()
-        if let d = dark, let dd = d.fileDataRepresentation() {
-            darkGroup.enter()
-            Self.darkQueue.async { [self] in darkLin.v = developDark(dd, raw: d.isRawPhoto, ev: 0, linear: true); darkGroup.leave() }
-        }
         Self.stillQueue.async { [self] in
             guard error == nil, let data = photo.fileDataRepresentation(), let ci = developStill(data, raw: raw) else {
                 print("Reel8 still photo failed: \(String(describing: error)); the live picture is used")
                 oldPhoto(done); return
             }
             var over: (px: [Float16], w: Int, h: Int, top: Float)? = nil
-            darkGroup.wait()
-            if let d = dark, let lin = darkLin.v, let eM = Self.exposureOf(photo), let eD = Self.exposureOf(d), eD > 0 {
-                let k = Float(pow(2, lastStillEV + log2(eM / eD)))
-                var px = lin.px; var top: Float = 0
-                for i in stride(from: 0, to: px.count, by: 4) { for c in 0..<3 { let v = Float(px[i + c]) * k; top = max(top, v); px[i + c] = Float16(max(0, v - 1)) } }
-                over = (px, lin.w, lin.h, top)
-                print(String(format: "Reel8 bracket: darker picture %.1f stops under; brightest spot %.0f times the photo's white", log2(eM / eD), top))
+            if let d = dark, let dd = d.fileDataRepresentation(), let eM = Self.exposureOf(photo), let eD = Self.exposureOf(d), eD > 0 {
+                let ev = lastStillEV + log2(eM / eD)
+                over = developDark(dd, raw: d.isRawPhoto, ev: ev)
+                if let o = over { print(String(format: "Reel8 bracket: darker picture %.1f stops under; brightest spot %.0f times the photo's white", log2(eM / eD), o.top)) }
             }
             filmStill(ci, over: over, done)
         }

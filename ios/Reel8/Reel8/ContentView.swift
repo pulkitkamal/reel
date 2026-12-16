@@ -416,8 +416,6 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showAppSettings) {
             AppSettingsSheet(cam: cam, recording: recording, looksOn: Self.looksOn, onTestSheet: testSheetAction, onChartSheet: { makeChartSheet() },
-                             onLiveTest: { showAppSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { runLiveTest() } },
-                             onCompareTest: { showAppSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { runCompareTest() } },
                              onColourCheck: { makeColourCheck() }, onLookPhotos: Self.looksOn ? { makeLookPhotos($0) } : nil,
                              luts: luts,
                              onAddLut: { showAppSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { lutImporting = true } },
@@ -535,24 +533,6 @@ struct ContentView: View {
             zoomGoal = nil
         }
         .onAppear {
-            // (16 Dec, Pulkit: "can we run it without having to click on the phone?") a test asked for from the Mac: a file
-            // autotest.txt put in the app ("compare ..." or "live ...", with a time) starts that test 5 seconds after launch,
-            // once per request. Pressing Run in Xcode is then enough; the phone only has to be held still.
-            if let u = Bundle.main.url(forResource: "autotest", withExtension: "txt"), let req = try? String(contentsOf: u, encoding: .utf8)
-                .trimmingCharacters(in: .whitespacesAndNewlines), !req.isEmpty, UserDefaults.standard.string(forKey: "autotestDone") != req {
-                // waits for the camera and the film to be up (up to 30 seconds), then starts the test once
-                Task { @MainActor in
-                    for _ in 0..<60 { try? await Task.sleep(nanoseconds: 500_000_000); if cam.renderer != nil && !testing && !recording && !developing { break } }
-                    try? await Task.sleep(nanoseconds: 3_000_000_000)
-                    UserDefaults.standard.set(req, forKey: "autotestDone")
-                    print("Reel8 autotest: starting \(req) (camera \(cam.renderer != nil ? "ready" : "not ready"), testing \(testing))")
-                    if req.hasPrefix("compare") { runCompareTest() } else if req.hasPrefix("live") { runLiveTest() }
-                }
-            } else { print("Reel8 autotest: none asked (\(Bundle.main.url(forResource: "autotest", withExtension: "txt") == nil ? "no file in the app" : "already done"))") }
-            // (16 Dec) the last live colour test's lines, printed in Xcode for 3 minutes after launch
-            if let lines = UserDefaults.standard.stringArray(forKey: "liveTestLines"), !lines.isEmpty {
-                Task { for _ in 0..<36 { for l in lines { print(l) }; try? await Task.sleep(nanoseconds: 5_000_000_000) } }
-            }
             HitchWatch.shared.start(); HitchWatch.show = { line in withAnimation { toast = line }; DispatchQueue.main.asyncAfter(deadline: .now() + 6) { withAnimation { if toast == line { toast = nil } } } }
             if camID == "super8" { sharpPicture = false }       // (9 Dec, Pulkit) Super 8 opens on Film, not Sharp
             // (5 Dec, audit 2) space nearly gone mid-clip: stop while the clip can still be kept
@@ -1519,137 +1499,6 @@ struct ContentView: View {
     /// and no audit saw it) Every camera control is switched on the phone and what it should change is measured: the
     /// finished picture (brightness, spread, colour, fine detail, a small thumbnail to compare) and what the camera itself
     /// reports. Each prints PASS or FAIL with its numbers; everything is put back as it was.
-    /// (16 Dec, Pulkit: "build a test for you so that I can point my camera at the sky ... and you can do the testing by
-    /// yourself") one tap, then hold the phone still on a grey sky or wall: every film in turn, the look reset to plain, the
-    /// finished picture's colour measured in its dark, middle and bright parts, and for 8 seconds how much its warmth and
-    /// green swing (the viewfinder drift). The lines are printed in Xcode, then again every 5 seconds for 2 minutes.
-    /// Film and look come back as they were. Nothing is saved.
-    private func runLiveTest() {
-        guard !recording, !developing, !testing, cam.renderer != nil else { return }
-        testing = true
-        // (16 Dec, the first unattended run: the phone's screen locked part-way and the camera stopped, so the last films measured
-        // one frozen picture twice) the screen is kept awake while a test runs
-        UIApplication.shared.isIdleTimerDisabled = true
-        let wasLook = look, wasFilm = filmIndex
-        Task { @MainActor in
-            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
-            struct B { var r = 0.0, g = 0.0, b = 0.0, n = 0.0 }
-            func bands() async -> [B]? {
-                guard let im = await cam.renderer?.grab(), let p = ChartMeter.pixels(im) else { return nil }
-                var out = [B](repeating: B(), count: 3)
-                for y in stride(from: 0, to: 1536, by: 4) { for x in stride(from: 0, to: 1152, by: 4) {
-                    let o = (y * 1152 + x) * 4
-                    let r = Double(p[o]), g = Double(p[o + 1]), b = Double(p[o + 2]), l = 0.2126 * r + 0.7152 * g + 0.0722 * b
-                    let k = l < 8 ? -1 : l < 60 ? 0 : l < 150 ? 1 : l < 245 ? 2 : -1
-                    if k >= 0 { out[k].r += r; out[k].g += g; out[k].b += b; out[k].n += 1 }
-                } }
-                return out
-            }
-            func m(_ b: B) -> String { b.n < 50 ? "-" : String(format: "%.0f %.0f %.0f", b.r / b.n, b.g / b.n, b.b / b.n) }
-            // (16 Dec, Pulkit: "it did not show me a progress screen") the progress stays on screen the whole time
-            withAnimation { toast = "Colour test: hold still on the sky or a grey wall" }
-            await wait(3)
-            look = Look(); await wait(1)
-            var lines: [String] = []
-            let ids = ["P400", "VELVIA", "50D", "500T", "200T", "X400"]
-            for (n, id) in ids.enumerated() {
-                guard let i = Films.index(of: id) else { continue }
-                withAnimation { toast = "Colour test \(n + 1) of \(ids.count): \(FilmRenderer.r16Name(id)). Hold still" }
-                filmIndex = i; await wait(4.5)
-                var acc = [B](repeating: B(), count: 3)
-                var wLo = 1e9, wHi = -1e9, gLo = 1e9, gHi = -1e9
-                for _ in 0..<16 {
-                    if let b = await bands() {
-                        for j in 0..<3 { acc[j].r += b[j].r; acc[j].g += b[j].g; acc[j].b += b[j].b; acc[j].n += b[j].n }
-                        let n = b[1].n + b[2].n
-                        if n > 50 {
-                            let r = (b[1].r + b[2].r) / n, g = (b[1].g + b[2].g) / n, bl = (b[1].b + b[2].b) / n
-                            let w = r - bl, gr = g - (r + bl) / 2
-                            wLo = min(wLo, w); wHi = max(wHi, w); gLo = min(gLo, gr); gHi = max(gHi, gr)
-                        }
-                    }
-                    await wait(0.5)
-                }
-                let l = String(format: "LIVE %@: dark %@ | mid %@ | bright %@ | swing warm %.1f green %.1f | %@", id, m(acc[0]), m(acc[1]), m(acc[2]),
-                               wHi - wLo, gHi - gLo, CameraModel.lastDiag)
-                lines.append(l); print(l)
-            }
-            filmIndex = wasFilm; await wait(1); look = wasLook
-            testing = false
-            UIApplication.shared.isIdleTimerDisabled = false
-            UserDefaults.standard.set(lines, forKey: "liveTestLines")   // printed again at every launch, so they can be read in Xcode
-            withAnimation { toast = "Colour test done. You can move the phone" }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { withAnimation { if toast?.hasPrefix("Colour test done") == true { toast = nil } } }
-            for _ in 0..<120 { for l in lines { print(l) }; await wait(5) }
-        }
-    }
-    /// (16 Dec, Pulkit: "build a testing system that you can run that compares yesterday's result vs today's") one tap, hold
-    /// still: every film, your own look as it is, shown with yesterday's colour handling and today's in turn (twice each,
-    /// alternating, so a change in the light falls on both), each measured over 3 seconds: colour strength, contrast, the
-    /// darkest and brightest tones, and the colour of the middle tones. Printed in Xcode and kept for the next launch.
-    private func runCompareTest() {
-        guard !recording, !developing, !testing, cam.renderer != nil else { return }
-        testing = true
-        // (16 Dec, the first unattended run: the phone's screen locked part-way and the camera stopped, so the last films measured
-        // one frozen picture twice) the screen is kept awake while a test runs
-        UIApplication.shared.isIdleTimerDisabled = true
-        let wasFilm = filmIndex
-        Task { @MainActor in
-            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
-            struct M { var sat = 0.0, con = 0.0, lo = 0.0, hi = 0.0, r = 0.0, g = 0.0, b = 0.0, n = 0.0 }
-            func measure() async -> M? {
-                guard let im = await cam.renderer?.grab(), let p = ChartMeter.pixels(im) else { return nil }
-                var m = M(); var ls: [Double] = []; ls.reserveCapacity(30000); var sq = 0.0, mid = 0.0
-                for y in stride(from: 40, to: 1496, by: 5) { for x in stride(from: 30, to: 1122, by: 5) {
-                    let o = (y * 1152 + x) * 4
-                    let r = Double(p[o]), g = Double(p[o + 1]), b = Double(p[o + 2]), l = 0.2126 * r + 0.7152 * g + 0.0722 * b
-                    ls.append(l); sq += l * l
-                    if l > 40 && l < 215 { m.sat += max(r, g, b) - min(r, g, b); mid += 1; m.r += r; m.g += g; m.b += b }
-                } }
-                ls.sort(); let n = Double(ls.count), mean = ls.reduce(0, +) / n
-                m.con = (sq / n - mean * mean).squareRoot(); m.lo = ls[Int(n * 0.02)]; m.hi = ls[Int(n * 0.98)]
-                if mid > 0 { m.sat /= mid; m.r /= mid; m.g /= mid; m.b /= mid }
-                m.n = 1; return m
-            }
-            func avg(_ k: Int) async -> M {
-                var t = M()
-                for _ in 0..<k { if let m = await measure() { t.sat += m.sat; t.con += m.con; t.lo += m.lo; t.hi += m.hi; t.r += m.r; t.g += m.g; t.b += m.b; t.n += 1 }; await wait(0.4) }
-                let n = max(1, t.n); return M(sat: t.sat / n, con: t.con / n, lo: t.lo / n, hi: t.hi / n, r: t.r / n, g: t.g / n, b: t.b / n, n: n)
-            }
-            func f(_ m: M) -> String { String(format: "colour %.1f contrast %.1f dark %.0f bright %.0f mid %.0f %.0f %.0f", m.sat, m.con, m.lo, m.hi, m.r, m.g, m.b) }
-            withAnimation { toast = "Yesterday vs today: hold still on any scene" }
-            await wait(3)
-            let ids = ["P400", "VELVIA", "50D", "500T", "200T", "X400"]
-            var lines: [String] = []
-            for (n, id) in ids.enumerated() {
-                guard let i = Films.index(of: id) else { continue }
-                filmIndex = i
-                var ys: [M] = [], ts: [M] = []
-                for rep in 0..<2 {
-                    for yesterday in [true, false] {
-                        withAnimation { toast = "Yesterday vs today \(n + 1) of \(ids.count): \(FilmRenderer.r16Name(id)), \(rep * 2 + (yesterday ? 1 : 2)) of 4. Hold still" }
-                        FilmRenderer.yesterdayColour = yesterday
-                        await wait(3)
-                        let m = await avg(6)
-                        if yesterday { ys.append(m) } else { ts.append(m) }
-                    }
-                }
-                func mean(_ a: [M]) -> M { let k = Double(a.count); return M(sat: a.map(\.sat).reduce(0, +) / k, con: a.map(\.con).reduce(0, +) / k, lo: a.map(\.lo).reduce(0, +) / k, hi: a.map(\.hi).reduce(0, +) / k, r: a.map(\.r).reduce(0, +) / k, g: a.map(\.g).reduce(0, +) / k, b: a.map(\.b).reduce(0, +) / k, n: k) }
-                let y = mean(ys), t = mean(ts)
-                let l = String(format: "CMP %@: yesterday %@ | today %@ | change colour %+.1f%% contrast %+.1f%%", id, f(y), f(t),
-                               (t.sat / max(y.sat, 0.1) - 1) * 100, (t.con / max(y.con, 0.1) - 1) * 100)
-                lines.append(l); print(l)
-            }
-            FilmRenderer.yesterdayColour = false
-            filmIndex = wasFilm
-            testing = false
-            UIApplication.shared.isIdleTimerDisabled = false
-            UserDefaults.standard.set(lines, forKey: "liveTestLines")
-            withAnimation { toast = "Yesterday vs today done. You can move the phone" }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { withAnimation { if toast?.hasPrefix("Yesterday vs today done") == true { toast = nil } } }
-            for _ in 0..<120 { for l in lines { print(l) }; await wait(5) }
-        }
-    }
     private func runButtonCheck() {
         guard !recording, !developing, !testing, cam.renderer != nil else { return }
         // (14 Dec, Pulkit: "repair 8mm ... check everything") the camera this build's button check runs on

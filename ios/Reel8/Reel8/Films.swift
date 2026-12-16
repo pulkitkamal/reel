@@ -332,11 +332,7 @@ struct Lab: Equatable, Codable {
         ("Soft", "Soft paper, kind to skin", "sp"),
         ("Bright", "Bright, clean paper", "bp"),
         ("Deep", "Deep reds, dark and moody", "ue"),       // (10 Dec, Pulkit picked "d" of four new papers)
-        // (16 Dec, Pulkit: "yes") not a print: the negative read by a lab scanner, as most Portra is seen today. Its blacks
-        // sit where real unedited Portra 400 lab scans sit (tools/scan/mk_scan.py). Only films with their own scan table.
-        ("Scan", "Read by a lab scanner: softer, lifted blacks", "sc"),
     ]
-    static let scanFilms: Set<String> = ["P400"]     // keyed by the 16mm table's name
     /// (13 Dec, Pulkit: "yeah" to hiding Soft on Portra) prints that would show the very same picture as Original, left out
     /// of the list: Portra is made on Portra Endura (Soft), Vision3 on the 2383 (Cinema). Keyed by the 16mm table's name.
     static let samePrint: [String: Set<Int>] = ["P400": [3], "250D": [1], "500T": [1], "200T": [1], "X400": [4]]   // (13 Dec) Superia is made on Crystal Archive (Bright)
