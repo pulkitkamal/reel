@@ -554,10 +554,19 @@ final class CameraModel: NSObject, ObservableObject,
     private func relens() {
         guard !lensSwitching, !recorder.isRecording else { return }
         lensSwitching = true
+        // (16 Dec, Pulkit: "a") switching to or from Velvia rebuilds the camera on a single lens (only a single lens can be
+        // locked to daylight); while it rebuilds and settles its brightness and colour, the picture blinked. The last picture
+        // is held on screen through the rebuild and 0.6 s of settling, then the new camera takes over, as the iPhone camera
+        // does when it changes lens.
+        holdLock.lock(); lensHeld = lastPB; lensHold = lensHeld != nil; holdLock.unlock()
         videoQueue.async {
             self.configure()
             if !self.session.isRunning { self.session.startRunning() }
             self.lensSwitching = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                guard let self else { return }
+                self.holdLock.lock(); self.lensHold = false; self.lensHeld = nil; self.holdLock.unlock()
+            }
         }
     }
     /// (11 Dec, Pulkit picked "B") a real-film (B) stock sees the light as that film would: the camera is held to the light
@@ -753,6 +762,7 @@ final class CameraModel: NSObject, ObservableObject,
     private let holdLock = NSLock()
     private var holding = false
     private var held: CVPixelBuffer?
+    private var lensHold = false, lensHeld: CVPixelBuffer?   // (16 Dec) the picture held while the camera is rebuilt (relens)
     private var lastPB: CVPixelBuffer?                    // (7 Dec) the camera's latest picture, untouched, for "Change look" later
     /// (7 Dec, quality of life: "change the look afterwards") the camera's own picture, before any film: upright, cut to
     /// the picture's shape, mirrored as the shot was. Kept beside the photo so another look can be put on it later.
@@ -1112,7 +1122,7 @@ final class CameraModel: NSObject, ObservableObject,
         if output === videoOut {
             guard var pb = CMSampleBufferGetImageBuffer(sb) else { return }
             holdLock.lock()
-            if holding { if held == nil { held = pb }; if let h = held { pb = h } } else { lastPB = pb }
+            if holding { if held == nil { held = pb }; if let h = held { pb = h } } else if lensHold, let h = lensHeld { pb = h } else { lastPB = pb }
             holdLock.unlock()
             // the camera's real exposure for this picture (shutter time x boost), from the picture's own notes; else the camera's settings
             var gain: Double? = nil
