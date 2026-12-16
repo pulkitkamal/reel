@@ -554,19 +554,10 @@ final class CameraModel: NSObject, ObservableObject,
     private func relens() {
         guard !lensSwitching, !recorder.isRecording else { return }
         lensSwitching = true
-        // (16 Dec, Pulkit: "a") switching to or from Velvia rebuilds the camera on a single lens (only a single lens can be
-        // locked to daylight); while it rebuilds and settles its brightness and colour, the picture blinked. The last picture
-        // is held on screen through the rebuild and 0.6 s of settling, then the new camera takes over, as the iPhone camera
-        // does when it changes lens.
-        holdLock.lock(); lensHeld = lastPB; lensHold = lensHeld != nil; holdLock.unlock()
         videoQueue.async {
             self.configure()
             if !self.session.isRunning { self.session.startRunning() }
             self.lensSwitching = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-                guard let self else { return }
-                self.holdLock.lock(); self.lensHold = false; self.lensHeld = nil; self.holdLock.unlock()
-            }
         }
     }
     /// (11 Dec, Pulkit picked "B") a real-film (B) stock sees the light as that film would: the camera is held to the light
@@ -598,7 +589,6 @@ final class CameraModel: NSObject, ObservableObject,
     /// with it, then snapped back at the next check. Now the shift follows the phone's colour on every picture. The slow
     /// things (which light the film holds, the 3-second rule for a real change of light) keep their own pace below.
     private var wbWant: AVCaptureDevice.WhiteBalanceGains? = nil
-    private var wbFilm = ""
     private func wbEveryPicture() {
         guard wbSoft, !Self.labColourOn, developWas == nil, let dev = device, let want = wbWant else { return }
         let top = dev.maxWhiteBalanceGain
@@ -610,18 +600,14 @@ final class CameraModel: NSObject, ObservableObject,
         renderer?.wbMul = m
     }
     private func wbFollow() {
-        // (16 Dec, Pulkit: the screen flashes when switching films) the film's light was only re-read every 12th picture, so a
-        // new film was shown for up to half a second with the old film's light shift. A film switch is read on the next picture.
-        let filmNow = renderer?.film.id ?? ""
-        wbN += 1; if wbN % 12 != 1 && filmNow == wbFilm { wbEveryPicture(); return }
-        wbFilm = filmNow
+        wbN += 1; if wbN % 12 != 1 { wbEveryPicture(); return }
         // (13 Dec 00:00, Pulkit: "the editor turns every image warm as soon as I load it") a photo brought in to develop was
         // given the light of the room the phone was in (a bulb-lit room at night: red x1.15, blue x0.70), and the lab and
         // night lift on saving. That photo was taken somewhere else and is already balanced: it gets none of them.
         if developWas != nil { renderer?.wbMul = SIMD3<Float>(1, 1, 1); renderer?.labOK = false; return }
         if ((renderer?.step ?? 0) > 0) != stepWas { let f = fps; DispatchQueue.main.async { self.setFPS(f) } }   // step printing turned on or off: the camera's rate follows
         let fm = Self.filmHold ? filmLight() : 0
-        if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; FilmRenderer.tungstenFilm = fm == 3; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
+        if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
         if wantsLock() != physical { relens(); return }     // (13 Dec) changed to or from a slide film: the camera is set up again
         guard wbSoft, let dev = device else { return }
         let top = dev.maxWhiteBalanceGain
@@ -652,7 +638,6 @@ final class CameraModel: NSObject, ObservableObject,
         // follows it all the way (to within 5 mired), not just to the edge of the 35: that left a room under-corrected.
         if abs(sceneM - heldM) > 35 { heldAway += 1 } else if abs(sceneM - heldM) < 5 { heldAway = 0 }
         if heldAway > 4 { heldM += (sceneM - heldM) * 0.3 }
-        FilmRenderer.heldK = 1e6 / heldM      // (16 Dec) the scene's light, held (moves only on a real change of light): the lab's timing
         // (12 Dec 20:50, Pulkit: "No lab correction") the live lab balance made a colour wash slide over the picture as the
         // light changed. Off: the film's own colour only. Kept here, switched off, in case it is wanted on the saved photo later.
         renderer?.labOK = wbMode == 0 && FilmRenderer.labScanned.contains(renderer?.film.id ?? "")   // (12 Dec) the lab, once per photo or clip (FilmRenderer.labGains)
@@ -762,7 +747,6 @@ final class CameraModel: NSObject, ObservableObject,
     private let holdLock = NSLock()
     private var holding = false
     private var held: CVPixelBuffer?
-    private var lensHold = false, lensHeld: CVPixelBuffer?   // (16 Dec) the picture held while the camera is rebuilt (relens)
     private var lastPB: CVPixelBuffer?                    // (7 Dec) the camera's latest picture, untouched, for "Change look" later
     /// (7 Dec, quality of life: "change the look afterwards") the camera's own picture, before any film: upright, cut to
     /// the picture's shape, mirrored as the shot was. Kept beside the photo so another look can be put on it later.
@@ -893,44 +877,6 @@ final class CameraModel: NSObject, ObservableObject,
     private let photoOut = AVCapturePhotoOutput()
     static let fullPhotoOn = true
     static let fullPhotoW = 2304
-    /// (15 Dec) the second, darker picture of each photo: how many stops under, and whether it is taken
-    static let bracketOn = true
-    static let bracketStops: Float = 6
-    private var bracketWant = 0
-    private var bracketPhotos: [AVCapturePhoto] = []
-    private var bracketGot = 0
-    /// the camera's exposure for a picture (shutter time x boost), from its own notes
-    private static func exposureOf(_ p: AVCapturePhoto) -> Double? {
-        guard let exif = p.metadata[kCGImagePropertyExifDictionary as String] as? [String: Any],
-              let t = exif[kCGImagePropertyExifExposureTime as String] as? Double,
-              let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue, t > 0, iso > 0 else { return nil }
-        return t * iso
-    }
-    /// the light above the photo's white, from the darker picture brought up to the photo's brightness (its exposure
-    /// over the photo's, read from both pictures' notes, and the same brightness match the photo had), a quarter of the
-    /// photo's size: only what the photo could not hold (above 1) is kept
-    private func developDark(_ data: Data, raw: Bool, ev: Double) -> (px: [Float16], w: Int, h: Int, top: Float)? {
-        guard let ci0 = developStill(data, raw: raw, fixedEV: ev) else { return nil }
-        let w = max(8, Int(ci0.extent.width / 4)), h = max(8, Int(ci0.extent.height / 4))
-        var ci = ci0.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: CGFloat(w) / ci0.extent.width, kCIInputAspectRatioKey: 1.0])
-        ci = ci.transformed(by: CGAffineTransform(translationX: -ci.extent.minX, y: -ci.extent.minY))
-        var f = [Float](repeating: 0, count: w * h * 4)
-        Self.stillCI.render(ci, toBitmap: &f, rowBytes: w * 16, bounds: CGRect(x: 0, y: 0, width: w, height: h), format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
-        var out = [Float16](repeating: 0, count: w * h * 4), top: Float = 0
-        // Core Image's rows run bottom to top; the film's top to bottom
-        for y in 0..<h {
-            let src = (h - 1 - y) * w * 4, dst = y * w * 4
-            for x in 0..<w {
-                for c in 0..<3 {
-                    let v = f[src + x * 4 + c]
-                    let o = v.isFinite ? max(0, v - 1) : 0
-                    out[dst + x * 4 + c] = Float16(o); top = max(top, v.isFinite ? v : 0)
-                }
-                out[dst + x * 4 + 3] = 1
-            }
-        }
-        return (out, w, h, top)
-    }
     static var lastPhotoKind = "live"
     private var photoDone: ((UIImage?, UIImage?) -> Void)?
     private var photoT0: TimeInterval = 0           // (13 Dec) when the shutter was pressed, to time the full-detail photo
@@ -941,29 +887,8 @@ final class CameraModel: NSObject, ObservableObject,
         guard Self.fullPhotoOn, !facingFront, !busy, session.outputs.contains(photoOut), renderer != nil, developWas == nil,
               !recorder.isRecording, photoDone == nil else { return false }
         let st: AVCapturePhotoSettings
-        bracketWant = 0; bracketPhotos = []; bracketGot = 0
         if let raw = photoOut.availableRawPhotoPixelFormatTypes.first(where: { !AVCapturePhotoOutput.isAppleProRAWPixelFormat($0) }) {
-            // (15 Dec, Pulkit: "go with your reco") two pictures in one press: the photo, and one far darker in which a bulb is
-            // not burnt out, so its real brightness can be measured (developDark) and given to the film's halation
-            if Self.bracketOn, photoOut.maxBracketedCapturePhotoCount >= 2, let dev = device {
-                let now = dev.exposureTargetBias, dark = max(dev.minExposureTargetBias, now - Self.bracketStops)
-                let set = [AVCaptureAutoExposureBracketedStillImageSettings.autoExposureSettings(exposureTargetBias: now),
-                           AVCaptureAutoExposureBracketedStillImageSettings.autoExposureSettings(exposureTargetBias: dark)]
-                st = AVCapturePhotoBracketSettings(rawPixelFormatType: raw, processedFormat: nil, bracketedSettings: set)
-                bracketWant = 2; Self.lastPhotoKind = "raw, bracketed"
-            } else {
-                st = AVCapturePhotoSettings(rawPixelFormatType: raw); Self.lastPhotoKind = "raw"
-            }
-        } else if Self.bracketOn, photoOut.maxBracketedCapturePhotoCount >= 2, let dev = device {
-            // (15 Dec, his paper lamp: the photo came as "still", no raw on this setup, so no darker twin was taken) the same
-            // two pictures as the phone's finished photos. Taking them as a bracket turns off the phone's own merging of
-            // pictures, so each keeps its own exposure, and the darker one still measures the bright parts
-            let now = dev.exposureTargetBias, dark = max(dev.minExposureTargetBias, now - Self.bracketStops)
-            let set = [AVCaptureAutoExposureBracketedStillImageSettings.autoExposureSettings(exposureTargetBias: now),
-                       AVCaptureAutoExposureBracketedStillImageSettings.autoExposureSettings(exposureTargetBias: dark)]
-            st = AVCapturePhotoBracketSettings(rawPixelFormatType: 0, processedFormat: [AVVideoCodecKey: photoOut.availablePhotoCodecTypes.contains(.jpeg) ? AVVideoCodecType.jpeg : AVVideoCodecType.hevc], bracketedSettings: set)
-            st.photoQualityPrioritization = .speed
-            bracketWant = 2; Self.lastPhotoKind = "still, bracketed"
+            st = AVCapturePhotoSettings(rawPixelFormatType: raw); Self.lastPhotoKind = "raw"
         } else {
             st = AVCapturePhotoSettings(); st.photoQualityPrioritization = .speed; Self.lastPhotoKind = "still"
         }
@@ -980,8 +905,7 @@ final class CameraModel: NSObject, ObservableObject,
         r.takePhoto { img in done(img, img == nil ? nil : self.original()) }
     }
     /// the still, developed: upright, cut to the picture's shape, at the live picture's brightness
-    private var lastStillEV: Double = 0                 // (15 Dec) the brightness match the last photo had, for its darker twin
-    private func developStill(_ data: Data, raw: Bool, fixedEV: Double? = nil) -> CIImage? {
+    private func developStill(_ data: Data, raw: Bool) -> CIImage? {
         var img: CIImage?
         if raw, let f = CIRAWFilter(imageData: data, identifierHint: nil) {
             f.luminanceNoiseReductionAmount = 0       // the sensor's own grain stays: no smoothing
@@ -1012,14 +936,11 @@ final class CameraModel: NSObject, ObservableObject,
         // web_ingest) lifts it onto the plain picture's own curve (5 times in the middle, 20-40 in the shade). The still was
         // matched to the HLG picture's raw light, so it kept the 2 stops under and missed the lift. Its target is now the
         // live picture as the film gets it: the same conversion, read on a sparse grid (hdrLiveMean).
-        if let ev = fixedEV { return abs(ev) > 0.02 ? ci.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) : ci }
-        lastStillEV = 0
         let liveHDR = live.map { CVPixelBufferGetPixelFormatType($0) == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange } ?? false
         let liveA: Double? = liveHDR ? live.flatMap { Self.hdrLiveMean($0) } : uprightCI().flatMap { linMean($0) }
         if let a = liveA, let b = linMean(ci), b > 1e-5 {
             let ev = max(-4, min(4, log2(a / b)))
             print(String(format: "Reel8 still exposure: live %.4f, still %.4f, %+.2f stops%@", a, b, ev, liveHDR ? " (HDR)" : ""))
-            lastStillEV = ev
             if abs(ev) > 0.02 { ci = ci.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) }
         }
         return ci
@@ -1065,7 +986,7 @@ final class CameraModel: NSObject, ObservableObject,
         return y.isFinite ? y : nil
     }
     /// the film run on the still, at its full size, for one picture; then back to the live picture at its own size
-    private func filmStill(_ ci: CIImage, over: (px: [Float16], w: Int, h: Int, top: Float)? = nil, _ done: @escaping (UIImage?, UIImage?) -> Void) {
+    private func filmStill(_ ci: CIImage, _ done: @escaping (UIImage?, UIImage?) -> Void) {
         guard let r = renderer else { done(nil, nil); return }
         let w = Self.fullPhotoW, h = max(2, Int((ci.extent.height / 2).rounded()) * 2)
         var out: CVPixelBuffer?
@@ -1080,7 +1001,6 @@ final class CameraModel: NSObject, ObservableObject,
         CIContext().render(CIImage(cgImage: cg), to: pb)
         let orig = UIImage(cgImage: cg)
         let was = r.fullSize
-        if let o = over { r.setStillOver(o.px, w: o.w, h: o.h) } else { r.stillOver = nil }
         r.stillIn = true
         r.setShape(width: w, height: h)
         holdLock.lock(); holding = true; held = pb; holdLock.unlock()
@@ -1089,7 +1009,7 @@ final class CameraModel: NSObject, ObservableObject,
                 let full = r.fullSize == (w, h)
                 r.takePhoto { img in
                     self.holdPicture(false)
-                    r.stillIn = false; r.stillOver = nil
+                    r.stillIn = false
                     r.setShape(width: was.0, height: was.1)
                     if !full { Self.lastPhotoKind += " (not full size)" }
                     done(img, orig)
@@ -1122,7 +1042,7 @@ final class CameraModel: NSObject, ObservableObject,
         if output === videoOut {
             guard var pb = CMSampleBufferGetImageBuffer(sb) else { return }
             holdLock.lock()
-            if holding { if held == nil { held = pb }; if let h = held { pb = h } } else if lensHold, let h = lensHeld { pb = h } else { lastPB = pb }
+            if holding { if held == nil { held = pb }; if let h = held { pb = h } } else { lastPB = pb }
             holdLock.unlock()
             // the camera's real exposure for this picture (shutter time x boost), from the picture's own notes; else the camera's settings
             var gain: Double? = nil
@@ -1254,30 +1174,6 @@ extension UIImage {
 // (13 Dec) the full-detail still (see takeFullPhoto)
 extension CameraModel: AVCapturePhotoCaptureDelegate {
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
-        guard photoDone != nil else { return }
-        // (15 Dec) a bracketed press: wait for both pictures, then the brighter is the photo and the darker measures the light
-        var darkTwin: AVCapturePhoto? = nil
-        var main = photo
-        let bracketed = bracketWant > 1
-        if bracketed {
-            if error == nil { bracketPhotos.append(photo) }
-            bracketGot += 1
-            if bracketGot < bracketWant { return }
-            let got = bracketPhotos; bracketWant = 0; bracketGot = 0; bracketPhotos = []
-            let byLight = got.sorted { (Self.exposureOf($0) ?? 0) > (Self.exposureOf($1) ?? 0) }
-            guard let m = byLight.first else { photoBroke(); return }
-            main = m
-            if byLight.count > 1 { darkTwin = byLight.last }
-        }
-        handlePhoto(main, dark: darkTwin, error: bracketed ? nil : error)   // a bracket's pictures were kept only if they came out
-    }
-    private func photoBroke() {
-        guard let first = photoDone else { return }
-        photoDone = nil
-        print("Reel8 still photo failed (bracket gave nothing); the live picture is used")
-        Self.stillQueue.async { [self] in oldPhoto(first) }
-    }
-    private func handlePhoto(_ photo: AVCapturePhoto, dark: AVCapturePhoto?, error: Error?) {
         guard let first = photoDone else { return }
         photoDone = nil
         let t0 = photoT0, tGot = ProcessInfo.processInfo.systemUptime
@@ -1295,13 +1191,7 @@ extension CameraModel: AVCapturePhotoCaptureDelegate {
                 print("Reel8 still photo failed: \(String(describing: error)); the live picture is used")
                 oldPhoto(done); return
             }
-            var over: (px: [Float16], w: Int, h: Int, top: Float)? = nil
-            if let d = dark, let dd = d.fileDataRepresentation(), let eM = Self.exposureOf(photo), let eD = Self.exposureOf(d), eD > 0 {
-                let ev = lastStillEV + log2(eM / eD)
-                over = developDark(dd, raw: d.isRawPhoto, ev: ev)
-                if let o = over { print(String(format: "Reel8 bracket: darker picture %.1f stops under; brightest spot %.0f times the photo's white", log2(eM / eD), o.top)) }
-            }
-            filmStill(ci, over: over, done)
+            filmStill(ci, done)
         }
     }
 }

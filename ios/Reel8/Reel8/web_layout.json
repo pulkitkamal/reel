@@ -1245,7 +1245,7 @@
  },
  "hlin": {
   "fn": "fs_hlin",
-  "size": 28,
+  "size": 24,
   "uniforms": [
    {
     "name": "uBoost",
@@ -1260,18 +1260,10 @@
     "offset": 16,
     "array": 0,
     "stride": 0
-   },
-   {
-    "name": "uOverOn",
-    "type": "float",
-    "offset": 24,
-    "array": 0,
-    "stride": 0
    }
   ],
   "samplers": [
-   "uTex",
-   "uOver"
+   "uTex"
   ]
  },
  "dirc": {
@@ -1336,6 +1328,34 @@
    "uG",
    "uT1",
    "uT2"
+  ]
+ },
+ "hmix3": {
+  "fn": "fs_hmix3",
+  "size": 0,
+  "uniforms": [],
+  "samplers": [
+   "uA",
+   "uB",
+   "uC"
+  ]
+ },
+ "scat": {
+  "fn": "fs_scat",
+  "size": 16,
+  "uniforms": [
+   {
+    "name": "uW",
+    "type": "vec4",
+    "offset": 0,
+    "array": 0,
+    "stride": 0
+   }
+  ],
+  "samplers": [
+   "uA",
+   "uB",
+   "uC"
   ]
  },
  "dmix": {
@@ -1457,64 +1477,6 @@
    "uR",
    "uG",
    "uB"
-  ]
- },
- "hring": {
-  "fn": "fs_hring",
-  "size": 528,
-  "uniforms": [
-   {
-    "name": "uPx",
-    "type": "vec2",
-    "offset": 0,
-    "array": 0,
-    "stride": 0
-   },
-   {
-    "name": "uR",
-    "type": "vec4",
-    "offset": 16,
-    "array": 16,
-    "stride": 16
-   },
-   {
-    "name": "uL",
-    "type": "vec4",
-    "offset": 272,
-    "array": 16,
-    "stride": 16
-   }
-  ],
-  "samplers": [
-   "uA",
-   "uB",
-   "uC",
-   "uD"
-  ]
- },
- "fspread": {
-  "fn": "fs_fspread",
-  "size": 32,
-  "uniforms": [
-   {
-    "name": "uW1",
-    "type": "vec4",
-    "offset": 0,
-    "array": 0,
-    "stride": 0
-   },
-   {
-    "name": "uW2",
-    "type": "vec4",
-    "offset": 16,
-    "array": 0,
-    "stride": 0
-   }
-  ],
-  "samplers": [
-   "uA",
-   "uB",
-   "uC"
   ]
  }
 }

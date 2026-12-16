@@ -3,13 +3,12 @@
 
 using namespace metal;
 
-// (15 Dec, rebuild 4) the DIR couplers' spread, minus what the film table already holds: the inhibitor spread round each
-// spot (uG: a Gaussian of the reach read from Kodak's sharpness curves, FilmRenderer kodakDir) less the inhibitor released
-// on the spot itself. Where the picture is even this is 0; at an edge it is what makes the edge (web_film.msl uses it).
-// uW, uT1, uT2: no longer used (the earlier long tail), kept so the layout stays as it was.
+// (14 Dec, task #44) the DIR couplers' spread, minus what the film table already holds: the inhibitor spread round each spot
+// (spektrafilm: Gaussian 20 um, plus 6% of an exponential 200 um tail, made of two Gaussians) less the inhibitor released on
+// the spot itself. Where the picture is even this is 0; at an edge it is what makes the edge (web_film.msl uses it).
 struct UB
 {
-    float uW;      // unused
+    float uW;      // the tail's weight (0.06)
 };
 
 struct fs_dirx_out { float4 oColor [[color(0)]]; };
@@ -19,7 +18,8 @@ fragment fs_dirx_out fs_dirx(fs_dirx_in in [[stage_in]], constant UB& u [[buffer
 {
     fs_dirx_out out = {};
     float3 c = uC.sample(uCSmplr, in.vUv).xyz;
-    float3 cb = uG.sample(uGSmplr, in.vUv).xyz;
+    float3 tail = 0.6235 * uT1.sample(uT1Smplr, in.vUv).xyz + 0.3765 * uT2.sample(uT2Smplr, in.vUv).xyz;
+    float3 cb = (1.0 - u.uW) * uG.sample(uGSmplr, in.vUv).xyz + u.uW * tail;
     out.oColor = float4(cb - c, 1.0);
     return out;
 }

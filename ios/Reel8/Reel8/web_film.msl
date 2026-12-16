@@ -92,7 +92,7 @@ struct UB
     float4 uLab10;   // (11 Dec) x: 1 a Kodak VISION3 film (less grain in the shadows, Kodak's Dye Layering Technology); unused x3
     float4 uLab11;   // (13 Dec) the scan: highlights, shadows, whites, blacks (-1...1)
     float4 uLab12;   // (13 Dec) the scan: saturation, vibrance (-1...1); unused x2
-    float4 uLab13;   // (15 Dec) halation: x 3 on, yzw the share of light coming back per colour (red, green, blue)
+    float4 uLab13;   // (14 Dec) spektrafilm halation: x on, yzw its strength per colour (red, green, blue), already times the amount
     float4 uLab14;   // (14 Dec) split film: x on, y the negative's density at the top of the tables (mk_split.py dmax); z grain on x amount; w grain scale / pixel size (um)
     float4 uLab15;   // (14 Dec) DIR couplers across the picture: x on, y the slope table's scale over dmax; z the grain size
     float4 uLab16;   // (14 Dec) print timing: the printer lights as negative density / dmax, per layer (FilmRenderer printShift)
@@ -475,12 +475,15 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
     float gl1 = dot(gw, float3(0.300000011920928955078125, 0.5, 0.20000000298023223876953125));
     float3 hh = uHalo.sample(uHaloSmplr, uv).xyz;
     float hm = 1.0 - ((1.0 - mix(v_179.uHalCore, 1.0, smoothstep(0.1500000059604644775390625, 0.5, hh.z))) * smoothstep(0.3499999940395355224609375, 1.0, dot(c, float3(0.300000011920928955078125, 0.5, 0.20000000298023223876953125))));
-    // (15 Dec) halation from the film's own optics (web_hring.msl, FilmRenderer pass 3b): the light that went through the
-    // film, bounced off the back of its base and came back is added to the exposure; red most, green a little, blue none.
-    // Real films only; the old hot-light glow (uHal) is off for them.
-    if (v_179.uLab13.x > 2.5)
+    // (14 Dec, Pulkit: "we need to execute these today") halation as spektrafilm models it (model/diffusion.py,
+    // apply_halation_um): light that went through the film bounces back off its base and exposes it again round bright
+    // things, 3 bounces each wider (sqrt 2, sqrt 3) and half as strong; red most, green a little, blue none; then
+    // renormalised. uHalo holds that blurred light (FilmRenderer, pass 3b); the strength is the film's own, from its
+    // anti-halation layer. Real films only; the old hot-light glow (uHal) is off for them.
+    if (v_179.uLab13.x > 0.5)
     {
-        c += v_179.uLab13.yzw * hh;
+        float3 a = v_179.uLab13.yzw;
+        c = (c + a * hh) / (float3(1.0) + a);
     }
     float hv = hh.x * v_179.uHalE;
     c += ((((mix(float3(0.016, 0.004, 0.0) * hv /* (3 Dec, Pulkit picked E) deep red, as on cinema film. (5 Dec) a quarter as much green, as light bouncing back through film has: close to the light the glow turns orange, further out it stays red. It was pure red all the way */, float3(0.00850000046193599700927734375) * hv, float3(v_179.uBw)) * v_179.uHal) * hm) * 0.3499999940395355224609375) + (gw * v_179.uBloom));
@@ -604,31 +607,12 @@ fragment fs_film_out fs_film(fs_film_in in [[stage_in]], constant UB& v_179 [[bu
                 float3 sv = float3(uGrainV.sample(uGrainVSmplr, float2(neg.x * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).x,
                                    uGrainV.sample(uGrainVSmplr, float2(neg.y * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).y,
                                    uGrainV.sample(uGrainVSmplr, float2(neg.z * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).z);
-                float3 gn = grainSized(P, uint(v_179.uSeed * 7919.0) + 17u, fast::max(v_179.uLab15.z, 0.25));
-                // (16 Dec) uLab15.w above 0: the three layers' grain pulled toward their shared part (FilmRenderer.grainColourOf)
-                if (v_179.uLab15.w > 0.0) { float gm = (gn.x + gn.y + gn.z) * (1.0 / 3.0); gn = gm + (gn - gm) * v_179.uLab15.w; }
-                neg += gn * sv * (v_179.uLab14.w * v_179.uLab14.z / v_179.uLab14.y);
+                neg += grainSized(P, uint(v_179.uSeed * 7919.0) + 17u, fast::max(v_179.uLab15.z, 0.25)) * sv * (v_179.uLab14.w * v_179.uLab14.z / v_179.uLab14.y);
             }
             neg += v_179.uLab16.xyz;      // (14 Dec, Pulkit picked "b") the lab's printer lights, before the print
             _1131 = lut3(neg, uLut, uLutSmplr);
         }
-        else
-        {
-            _1131 = lut3(param_11, uLut, uLutSmplr);
-            // (15 Dec) a slide film's grain (uLab14.z, with x off): the picture is the slide itself, so its density above
-            // the base is the light it lets through, -log10 of the picture's light. The grain swings that density by the
-            // film's measured amount there (table over 0..uLab14.y), and the light through it changes by 10^-swing.
-            if (v_179.uLab14.z > 0.0)
-            {
-                float3 T = pow(fast::clamp(_1131, float3(1.0e-4), float3(1.0)), float3(2.2));
-                float3 dn = fast::clamp(-log10(T) / v_179.uLab14.y, float3(0.0), float3(1.0));
-                float3 sv = float3(uGrainV.sample(uGrainVSmplr, float2(dn.x * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).x,
-                                   uGrainV.sample(uGrainVSmplr, float2(dn.y * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).y,
-                                   uGrainV.sample(uGrainVSmplr, float2(dn.z * (255.0 / 256.0) + 0.5 / 256.0, 0.5)).z);
-                float3 dD = grainSized(P, uint(v_179.uSeed * 7919.0) + 17u, fast::max(v_179.uLab15.z, 0.25)) * sv * (v_179.uLab14.w * v_179.uLab14.z);
-                _1131 *= exp2(-dD * (3.3219281 / 2.2));
-            }
-        }
+        else { _1131 = lut3(param_11, uLut, uLutSmplr); }
         // (3 Dec) the tables stop near 80% grey: let the brightest parts reach close to white. (7 Dec) on brightness, all colours
         // together: done colour by colour it pushed red past white first and turned bright skies and lamps orange
         float ty = dot(_1131, float3(0.299, 0.587, 0.114));

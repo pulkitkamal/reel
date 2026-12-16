@@ -3,13 +3,15 @@
 
 using namespace metal;
 
-// (14 Dec) the picture as light: the screen standard's curve taken off, so the halation (web_hring.msl) is worked out on
-// light as it reached the film.
+// (14 Dec, spektrafilm's halation) the picture as light: the screen standard's curve taken off, so the glow is worked
+// out on light as it reached the film, as spektrafilm does (apply_halation_um works on the film's exposure, linear).
+// (14 Dec, Pulkit: "couldn't see any halation in 500t"; his slider at 99) the phone records every lamp as plain white,
+// a few stops above the wall, where the real lamp is many more: spektrafilm's highlight boost (utils/numba_boost_hightlights)
+// gives back what was clipped, y = x + k (exp(a dx) - a dx - 1) above x0, so white reads uBoost.w stops brighter.
 struct UB
 {
-    float4 uBoost;   // y: 1 for the HDR picture (the rest unused: the guessed highlight boost was taken out, 14-15 Dec)
+    float4 uBoost;   // x: k, z: x0 (where the boost starts), w: on (14 Dec: always off, it made the glow flicker); y: 1 for the HDR picture
     float2 uPx;      // one pixel of this picture
-    float uOverOn;   // (15 Dec) 1: a photo, with the light its brighter parts really had above white (uOver)
 };
 static inline float3 lin(float3 c) { c = fast::max(c, float3(0.0)); return mix(c / 12.92, pow((c + float3(0.055)) / 1.055, float3(2.4)), step(float3(0.04045), c)); }
 // (14 Dec, Pulkit's tube light with HDR on: no difference at halation 100) the HDR picture packed for real film holds the light
@@ -28,18 +30,22 @@ struct fs_hlin_in
     float2 vUv [[user(locn0)]];
 };
 
-fragment fs_hlin_out fs_hlin(fs_hlin_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], texture2d<float> uOver [[texture(2)]], sampler uTexSmplr [[sampler(1)]], sampler uOverSmplr [[sampler(2)]])
+fragment fs_hlin_out fs_hlin(fs_hlin_in in [[stage_in]], constant UB& u [[buffer(0)]], texture2d<float> uTex [[texture(1)]], sampler uTexSmplr [[sampler(1)]])
 {
     fs_hlin_out out = {};
-    // (14 Dec, Pulkit: "the halation flickers/jumps") the light is averaged over the pixel and its four neighbours, so the
-    // camera's frame-to-frame noise does not reach the glow (the glow is far wider than this)
+    // (14 Dec, Pulkit: "the halation flickers/jumps") the camera's frame-to-frame noise, near white, was blown up by the
+    // steep boost: the light is first averaged over the pixel and its four neighbours (camera noise, not film detail: the
+    // glow is wider than this by far), and the boost is worked out on the spot's brightness and given to its colour as is
     float3 c = lit(uTex.sample(uTexSmplr, in.vUv).xyz, u.uBoost.y) * 0.4f;
     c += (lit(uTex.sample(uTexSmplr, in.vUv + float2(u.uPx.x, 0.0f)).xyz, u.uBoost.y) + lit(uTex.sample(uTexSmplr, in.vUv - float2(u.uPx.x, 0.0f)).xyz, u.uBoost.y)
         + lit(uTex.sample(uTexSmplr, in.vUv + float2(0.0f, u.uPx.y)).xyz, u.uBoost.y) + lit(uTex.sample(uTexSmplr, in.vUv - float2(0.0f, u.uPx.y)).xyz, u.uBoost.y)) * 0.15f;
-    // (15 Dec, Pulkit: bulbs came out as plain white, so no halation) a photo is taken twice in one press, the second far
-    // darker (CameraModel, bracket): there the bulb is not burnt out, and its light above the photo's white is measured,
-    // not guessed. That light, which the film received and the photo could not hold, is added back here
-    if (u.uOverOn > 0.5f) c += uOver.sample(uOverSmplr, in.vUv).xyz;
+    if (u.uBoost.w > 0.5f)
+    {
+        float y = dot(c, float3(0.2126, 0.7152, 0.0722));
+        float dx = fast::max(fast::min(y, 1.0f) - u.uBoost.z, 0.0f);
+        float yb = y + u.uBoost.x * (exp(u.uBoost.y * dx) - u.uBoost.y * dx - 1.0f);
+        c *= yb / fast::max(y, 1e-4f);
+    }
     out.oColor = float4(c, 1.0);
     return out;
 }

@@ -103,28 +103,6 @@ final class FilmRenderer {
     /// (11 Dec) the camera is held to a light (one chosen, or a real-film stock's own: CameraModel.filmLight); the 85 filter's
     /// daylight-on-lamp-film colour is then already in the picture and is not laid on again
     static var filmLightOn = false
-    /// (16 Dec, Pulkit: "still flickers, what is going on") diagnosis only, changes nothing: for 5 seconds at a time, the
-    /// lowest and highest of every number that sets the picture's colour, printed as one line ("Reel8 SWING"), so the one
-    /// that moves is found by measuring, not guessing
-    static var frameRB: (Float, Float) = (1, 1)
-    private var labFilmT = 0.0
-    private var labFilm = ""      // (16 Dec) the film the live lab correction was last eased for
-    private var swT = 0.0, swN = 0, swGrey = 0
-    private var swLo = [Float](repeating: 9, count: 10), swHi = [Float](repeating: -9, count: 10)
-    private func swingNote(_ wbm: SIMD3<Float>, _ lab: SIMD3<Float>) {
-        let v: [Float] = [wbMul.x, wbMul.z, lab.x, lab.z, scanGain.x, scanGain.z, Float(Self.sceneK), Float(Self.camWarm.isNaN ? 0 : Self.camWarm), Self.frameRB.0, Self.frameRB.1]
-        for i in 0..<10 { swLo[i] = min(swLo[i], v[i]); swHi[i] = max(swHi[i], v[i]) }
-        swN += 1; if Self.camGreyFound { swGrey += 1 }
-        let now = CACurrentMediaTime()
-        if swT == 0 { swT = now }
-        guard now - swT >= 5 else { return }
-        let n = ["camera red", "camera blue", "lab red", "lab blue", "scan red", "scan blue", "light K", "warmth", "frame red", "frame blue"]
-        let parts = (0..<10).map { i in i == 6 ? String(format: "%@ %.0f-%.0f", n[i], swLo[i], swHi[i]) : String(format: "%@ %.3f-%.3f", n[i], swLo[i], swHi[i]) }
-        print("Reel8 SWING \(film.id) | " + parts.joined(separator: " | ") + String(format: " | grey found %d%% of %d frames", swGrey * 100 / max(swN, 1), swN))
-        swT = now; swN = 0; swGrey = 0
-        swLo = [Float](repeating: 9, count: 10); swHi = [Float](repeating: -9, count: 10)
-    }
-    static var tungstenFilm = false   // (16 Dec) the film is made for 3200 K bulb light (500T, 200T): set with the film's light
     static var testNoDarkSmooth = false
     static var testNight = false
     static var lampMax: Float = 4             // (11 Dec) how much brighter than white a lamp in a dark room is taken to be: now only for its warm halation, the picture itself is not brightened (16 made the white blob)
@@ -233,16 +211,6 @@ final class FilmRenderer {
     /// (6 Dec) burn: the frame sticks and melts, then the film runs on
     func burn() { fxLock.lock(); if burnAt == nil { burnAt = CACurrentMediaTime(); burnFresh = true }; fxLock.unlock() }
     var stillIn = false                               // (13 Dec) a full-detail still is being worked (CameraModel.filmStill)
-    /// (15 Dec, Pulkit: "go with your reco") a photo's light above white, measured from a second, much darker picture taken
-    /// in the same press (CameraModel bracket), in the picture's own light units: read by the halation (web_hlin.msl)
-    var stillOver: MTLTexture? = nil
-    func setStillOver(_ px: [Float16], w: Int, h: Int) {
-        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: w, height: h, mipmapped: false)
-        d.usage = .shaderRead
-        guard let t = device.makeTexture(descriptor: d) else { stillOver = nil; return }
-        px.withUnsafeBytes { t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: w * 8) }
-        stillOver = t
-    }
     var scaleTo: (Int, Int)?                          // Safari scales a bigger camera mode down to this size
 
     private struct ScreenP { var shot: SIMD4<Float>; var fill: SIMD4<Float>; var frame: SIMD4<Float> }
@@ -487,9 +455,10 @@ final class FilmRenderer {
     /// cinema lab once for each shot. So the lab's colour is set when a photo is taken, or when a clip starts and kept for
     /// the whole clip. The viewfinder is never moved by it (that was the sliding colour wash). Settings > Lab scan.
     static var labScanOn: Bool { UserDefaults.standard.object(forKey: "labScan") as? Bool ?? true }
-    /// (15 Dec) halation from the film's own optics for the real films (false: the old hot-light glow, as before)
+    /// (14 Dec) halation as spektrafilm models it, for the real films (false: the old hot-light glow, as before)
     static let sfHalation = true
     /// (14 Dec, test only) shows the halation's glow map instead of the picture, to see what light reaches it
+    static let halShow = false
     /// (14 Dec) films made as two tables, film and print (tools/sf/mk_split.py): the negative's density at the top of the tables
     static let splitFilms = true
     /// (14 Dec, task #54) every split film's numbers, made with its tables (tools/sf/mk_rollout.py, sf_split.json): keyed by
@@ -550,25 +519,6 @@ final class FilmRenderer {
         guard s.lens.kind > 0, s.lens.kind < Lens.kinds.count, !chartClean, let li = lensInfo(Lens.kinds[s.lens.kind].table) else { return 1 }
         return li.zoom
     }
-    /// (15 Dec, rebuild 3) Kodak's own measured grain: the scale of each film's table (tools/mtf/mk_kgrain.py, from the
-    /// data sheets' rms granularity curves, Selwyn's law). 250D from its 2009 sheet's curves. Superia 400 (X400): Fuji's one
-    /// published figure (rms 4, data sheet AF3-151E), its shape across density borrowed from the three Kodak curves.
-    /// Portra 400 (P400): Kodak publishes no rms figure for it, so its shape is Vision3 500T's measured grain
-    /// (tools/mtf/mk_kgrain2.py), its amount set from 13 real Portra 400 lab scans (16 Dec, tools/mtf/pg/meas.py:
-    /// flattest patch at a 48 um film aperture, scans 4 to 8, the app 7 to 10, so 0.8 of 500T; lab scanners may smooth a little)
-    /// (16 Dec, Pulkit: Portra's grain "just doesn't feel right") how much colour the grain keeps, measured, not guessed. On 14
-    /// real Portra 400 lab scans (flat patches, tools/realism/scan/grain_colour.py) the grain's colour speckle is about half its
-    /// light-and-dark speckle (median 0.5); our Portra photo of his office read 1.7: the three layers' grain fully separate
-    /// made it look like phone colour noise. So the layers' grain is pulled toward their shared part, keeping that shared
-    /// (light-and-dark) part as it was: 0.3 keeps three tenths of the colour. Measured on real scans, a fit, not from first
-    /// principles. Other films unchanged until each is measured the same way.
-    /// (16 Dec, Pulkit: "yes") 500T, 200T and 250D the same: his office 500T photo measured 1.5. No Vision3 scans measured
-    /// yet; the films are built from the same three colour layers, so Portra's measured setting is used until they are.
-    static let grainColourOf: [String: Float] = ["P400": 0.3, "500T": 0.3, "200T": 0.3, "250D": 0.3]
-    /// (16 Dec, Pulkit quoting Kodak: Portra 400 has "the finest grain of any 400 ISO film") Portra was 1.112, almost twice
-    /// Superia 400's 0.624 from Fuji's data sheet (rms 4): an estimate from web scans (sharpened, shrunk, compressed). Kodak
-    /// gives no rms for it, so it is anchored on the one 400 film with real data: just under Superia, 0.60
-    static let kodakGrainScale: [String: Float] = ["500T": 1.39, "200T": 1.371, "250D": 0.712, "X400": 0.624, "P400": 0.60]
     /// (14 Dec, task #49) the negative's grain, spektrafilm's model; the scale of each film's grain table (mk_grain.py)
     static let splitGrain = true
     /// (14 Dec, Pulkit: "keep it as real as possible"; picked a pro camera for 16mm) what the camera itself gives at the Wobble
@@ -580,18 +530,6 @@ final class FilmRenderer {
     static func camSteady() -> (weave: Float, flicker: Float) {
         UserDefaults.standard.string(forKey: "cam") == "16mm" ? (0.3, 0.1) : (1, 1)
     }
-    /// (15 Dec, rebuild 4) DIR couplers across the picture from Kodak's own sharpness curves (tools/mtf/fitdir.py): the
-    /// curve's rise above 100% at low detail is the developer's edge effect. Per film the inhibitor's reach (a Gaussian, in
-    /// micrometres) and per layer its pull on itself (the edge gain over the film's slope). Kodak gives no cross-layer
-    /// figure, so each layer holds back only itself; the films' colour crossing stays in their colour tables.
-    /// 50D shows no rise, so none. Superia borrows Portra 400's reach (an estimate).
-    static let kodakDir: [String: (reach: Float, m: SIMD3<Float>)] = [
-        "500T": (reach: 75, m: SIMD3(0.170, 0.194, 0.139)),
-        "200T": (reach: 42, m: SIMD3(0.220, 0.230, 0.195)),
-        "250D": (reach: 96, m: SIMD3(0.097, 0.145, 0.117)),
-        "P400": (reach: 54, m: SIMD3(0.227, 0.260, 0.235)),
-        "X400": (reach: 54, m: SIMD3(0.203, 0.219, 0.173)),
-    ]
     /// (14 Dec, task #44) DIR couplers across the picture (tools/sf/mk_dir.py; each film's numbers in sf_split.json)
     static let splitDir = true
     /// (14 Dec, Pulkit: "yes", the speed pass) TEST: every 10 seconds one part is held off and the chip's load is logged with
@@ -613,60 +551,28 @@ final class FilmRenderer {
         if b > a { tot += b - a }
         return tot / max(el, 1e-3) * 100
     }
-    /// (15 Dec) light spreading inside a split film (filmSpread, web_fspread.msl)
+    /// (14 Dec, task #51) light scattering inside a split film's layers (web_scat.msl), spektrafilm's model
     static let splitScatter = true
-    /// (15 Dec, rebuild 2) each film's own spread of light, fitted to Kodak's measured sharpness curves (data sheets
-    /// H-1-5219, H-1-5213, H-1-5207, H-1-5203, E-4050; tools mtf/fit.py): two widths in micrometres on the film, and per
-    /// colour the share spread by each (the rest stays sharp). Fit within 4-7% of the sheets from 4 to 75 lines a mm.
-    /// Velvia and Superia have no Kodak-style curve here: they borrow Portra 400's, an estimate until their own is read.
-    static let filmSpread: [String: (s1: Float, s2: Float, w1: SIMD3<Float>, w2: SIMD3<Float>)] = [
-        "500T": (s1: 3.83, s2: 7.30, w1: SIMD3(0.802, 0.911, 0.278), w2: SIMD3(0.000, 0.000, 0.591)),
-        "200T": (s1: 2.98, s2: 4.92, w1: SIMD3(0.000, 0.869, 0.957), w2: SIMD3(0.907, 0.131, 0.000)),
-        "250D": (s1: 4.00, s2: 6.49, w1: SIMD3(0.000, 0.599, 0.765), w2: SIMD3(0.804, 0.170, 0.000)),
-        "V50D": (s1: 4.57, s2: 7.21, w1: SIMD3(0.612, 0.912, 0.863), w2: SIMD3(0.314, 0.000, 0.000)),
-        "P400": (s1: 3.53, s2: 5.48, w1: SIMD3(0.000, 0.883, 0.827), w2: SIMD3(0.817, 0.000, 0.000)),
-    ]
     /// (14 Dec, test only) log every older effect's setting every 3 s (task #53)
     static let fxAudit = false
-    /// (15 Dec) the real films that have halation from their own optics (web_hring.msl)
-    static let ringFilms: Set<String> = ["500T", "200T", "250D", "V50D", "P400", "VELVIA", "X400"]
-    /// (15 Dec, Pulkit: "rebuild this from research papers"; "add these experiments as quick switches on the viewfinder (a/b)
-    /// dont tell me which one is which") halation from the film's own optics (web_hring.msl): the 64 radii and softenings of
-    /// the reflected ring, in base thicknesses (hal/radii.py: Lambertian light, Fresnel and total reflection at n 1.48)
-    static let ringR: [Float] = [0.7259, 1.3187, 1.6161, 1.7596, 1.8293, 1.8627, 1.8961, 1.9299, 1.9644, 1.9994, 2.0350, 2.0714, 2.1084, 2.1461, 2.1846, 2.2239, 2.2641, 2.3052, 2.3473, 2.3903, 2.4345, 2.4798, 2.5263, 2.5740, 2.6232, 2.6738, 2.7259, 2.7797, 2.8352, 2.8926, 2.9521, 3.0137, 3.0776, 3.1440, 3.2131, 3.2851, 3.3603, 3.4389, 3.5213, 3.6078, 3.6987, 3.7946, 3.8960, 4.0034, 4.1176, 4.2393, 4.3694, 4.5092, 4.6600, 4.8233, 5.0011, 5.1959, 5.4108, 5.6494, 5.9170, 6.2201, 6.5677, 6.9723, 7.4519, 8.0340, 8.7621, 9.7116, 11.0265, 13.0306]
-    static let ringS: [Float] = [0.8671, 0.9602, 0.7481, 0.5429, 0.3850, 0.3125, 0.3164, 0.3218, 0.3273, 0.3331, 0.3392, 0.3454, 0.3518, 0.3585, 0.3654, 0.3726, 0.3802, 0.3880, 0.3961, 0.4046, 0.4136, 0.4228, 0.4325, 0.4426, 0.4533, 0.4644, 0.4762, 0.4886, 0.5016, 0.5152, 0.5297, 0.5451, 0.5612, 0.5785, 0.5968, 0.6163, 0.6371, 0.6594, 0.6834, 0.7091, 0.7367, 0.7667, 0.7992, 0.8347, 0.8734, 0.9157, 0.9625, 1.0144, 1.0721, 1.1369, 1.2098, 1.2929, 1.3883, 1.4988, 1.6285, 1.7829, 1.9697, 2.2004, 2.4928, 2.8752, 3.3977, 4.1560, 5.3613, 6.4047]
-    /// share of the light reaching the base that comes back: an air gap behind the base (backing gone) 0.584; a black
-    /// backing whose binder matches the base's index (no total reflection, the rest absorbed) 0.004 (hal/psf.py)
-    static let ringBack: (none: Float, black: Float) = (0.584, 0.004)
-    /// ESTIMATE, to be settled by a real Super 8 roll (Pulkit's gold-standard test): of that returning light, the share
-    /// each layer takes. Blue none (the yellow filter layer stops blue before the base: Kodak's layer diagram); red most,
-    /// its layer lying on the base; green a third of red.
-    static let ringColour = SIMD3<Float>(0.25, 0.08, 0)
-    /// base thickness in micrometres: cine stocks about 0.135 mm of acetate (Super 8 films measure about 0.150 mm with
-    /// their layers, super8wiki); 35mm still films 0.130 mm
-    static func ringBase(_ name: String) -> Float { ["P400", "VELVIA", "X400"].contains(name) ? 130 : 135 }
+    /// each real film's halation, from spektrafilm's presets by use and anti-halation layer (runtime/params_builder.py):
+    /// the first bounce's spread on the film (cine base 50 micrometres, still 65) and the strength per colour
+    static let sfHalInfo: [String: (sigma: Float, strength: SIMD3<Float>)] = [
+        "500T": (50, SIMD3(0.015, 0.005, 0)), "200T": (50, SIMD3(0.015, 0.005, 0)), "250D": (50, SIMD3(0.015, 0.005, 0)),
+        "V50D": (50, SIMD3(0.015, 0.005, 0)),
+        "P400": (65, SIMD3(0.015, 0.005, 0)), "VELVIA": (65, SIMD3(0.015, 0.005, 0)),
+        "X400": (65, SIMD3(0.08, 0.02, 0)),                 // Superia: a weak anti-halation layer
+    ]
     /// (14 Dec, Pulkit: "keep it", the Grain size slider on the real films) a coarser or finer emulsion of the same film: the
     /// silver grains' size times this. Bigger grains are fewer for the same density, so each dot's grain swings more (its
     /// spread grows with the grains' width, the square root of their area) and the clumps grow as wide. Half as big ...
     /// twice as big; the grain type's fine and chunky are the same idea.
-    /// (15 Dec, Pulkit: "yes"; his Velvia photo had coloured speckle on a plain wall) film grain is clumps of dye clouds with
-    /// a real size on the film, not one speck per picture dot. Dye clouds are about 1 to 10 um, and grain clumps are usually
-    /// taken as 8 to 12 um (Vitale, "Film grain, resolution and fundamental film particles"); slow films finer, fast films
-    /// coarser (ESTIMATE per speed, no maker publishes it). The noise is laid in clumps that wide, and its swing set so a
-    /// 48 um reading still gives the data sheet's rms (Selwyn): clumps bigger than a dot swing by the table's value over the
-    /// clump width; clumps smaller than a dot average inside it, as before. Grain size slider: coarser emulsion, as before.
-    static let grainClumpUm: [String: Float] = ["VELVIA": 6, "50D": 6, "V50D": 6, "200T": 8, "250D": 8, "P400": 10, "X400": 10, "500T": 10]
-    private func grainClump(_ film: String, _ scale: Float, _ pxUm: Float, _ s: S) -> (g: Float, w: Float) {
-        let L = Self.grainClumpUm[film] ?? 8, u = splitGrainSize(s), g = u * L / pxUm
-        return (g, scale / L / max(g, 1))
-    }
     private func splitGrainSize(_ s: S) -> Float {
         let k = Lab.grains.indices.contains(s.lab.grainKind) ? s.lab.grainKind : 0
         return exp2(max(-1, min(1, s.lab.grainSize))) * (k == 1 ? 0.65 : k == 2 ? 1.6 : 1)
     }
     private var sfHalNow = SIMD4<Float>(0, 0, 0, 0)
     private var sfLogT: Double = 0
-    private var spLogT: Double = 0
     private var fxLogT: Double = 0
     private var liveLab = SIMD3<Float>(1, 1, 1), liveEv: Float = 0      // (14 Dec) the lab as the live picture shows it, eased
     var labOK = false                                  // set by CameraModel.wbFollow: light on Auto, a real film on 16mm
@@ -679,17 +585,8 @@ final class FilmRenderer {
     /// the lab's colour for this frame: fitted on nine of his comparison pairs so each lands near real Portra (orange
     /// 0.28): the total warmth given = 0.3 - 1.15 x the camera picture's own warmth (camWarm). Green/magenta untouched,
     /// so tubes stay as Kodak's sheet says film sees them.
-    /// (16 Dec 13:00, Pulkit: "all of our films have started leaning into warm tones") the "simple lab" (timed from the held
-    /// light only) is taken back out: whites in his office photos went from about +2 to +7 warm with it. Back to the lab
-    /// that reads near-grey things in the picture, kept steady (the 12:03 version). The flicker it was meant to fix turned out
-    /// to be the film-switch flash, fixed on its own.
-    static var heldK: Double = 0
     func labGains() -> SIMD3<Float> {
-        // (16 Dec, Pulkit: 200T and 500T flicker; measured this morning) when a reading found too little grey the lab dropped
-        // to no correction at all, then back on at the next reading, several times a second: on tungsten film in daylight that
-        // swung blue / yellow. The light is now taken as the last one read (camWarm is only moved by readings that found
-        // grey), as a lab times a roll by its light, not frame by frame: one steady correction, never switched off.
-        guard labOK, Self.labScanOn, !Self.camWarm.isNaN else { return SIMD3<Float>(1, 1, 1) }
+        guard labOK, Self.labScanOn, !Self.camWarm.isNaN, Self.camGreyFound else { return SIMD3<Float>(1, 1, 1) }
         let w = wbMul
         let u = Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862
         // (12 Dec 23:32, his crates under white LEDs went orange: the camera's picture was cool, -0.23, and the fit, made on
@@ -702,20 +599,9 @@ final class FilmRenderer {
         // film's own colour and the scene's own light, nothing added.
         var aim = min(0.15, max(-1.2, 0.3 - 1.15 * Self.camWarm))
         let k = Self.sceneK
-        // (16 Dec, Pulkit: "yes") tungsten film (500T, 200T) under office LEDs (his office read 4,000 to 4,500 K) still got the
-        // bulb-room warmth, so it came out yellow. Kodak's guidance: tungsten film shot in daylight without the 85 filter is
-        // printed close to neutral grey. For tungsten film the warmth goes from full at 3,200 K (its own bulb light) to none at
-        // 4,000 K; daylight films are unchanged (4,000 to 5,000 K, from the Portra scans above)
-        let lo: Double = Self.tungstenFilm ? 3200 : 4000, span: Double = Self.tungstenFilm ? 800 : 1000
-        if k > 0 { let t = min(1, max(0, (k - lo) / span)); aim *= 1 - t * t * (3 - 2 * t) }
+        if k > 0 { let t = min(1, max(0, (k - 4000) / 1000)); aim *= 1 - t * t * (3 - 2 * t) }
         let d = Float(aim - u)
-        // (16 Dec, Pulkit: "yes"; his Super 8 500T office clip beside Dehancer's: ours green all through, shadows a* -6.8,
-        // mids -4.7, where Dehancer and his iPhone read the same room slightly magenta) the lab also takes out the film's
-        // green-magenta step, the line at right angles to warm-cool: a printer has three colour lights, not two, and a lab
-        // prints a grey card grey on both lines. Held the same way (the step follows the phone's colour on every picture, so
-        // the two cancel and the picture stays put). The films' own colours, from their tables, are untouched.
-        let v = Float(Double(logf(w.x)) * 0.862 + Double(logf(w.z)) * 0.507)
-        return SIMD3<Float>(expf(d * 0.507 - v * 0.862), 1, expf(-d * 0.862 - v * 0.507))
+        return SIMD3<Float>(expf(d * 0.507), 1, expf(-d * 0.862))
     }
     static var camGreyFound = true        // (13 Dec) the last frame had enough near-grey to balance by (see the AE read)
     static var camWarm: Double = .nan     // (12 Dec 20:41) how warm the camera's own picture is (see the AE read)
@@ -922,15 +808,7 @@ final class FilmRenderer {
             // picture now shows them too, eased (about half a second, so it never jumps), and a photo or clip takes exactly what
             // the screen shows at that moment: what you see is what you get.
             if !recNow {
-                // (16 Dec, Pulkit: "when i move through filters, the screen flashes") the film's own colour changes at once when
-                // the film is switched, but the lab eased to the new film's correction over half a second: a blue flash on
-                // 500T/200T. The easing is for a change of light; a change of film takes the new correction in the same frame.
-                // The film's light shift itself arrives a picture or two later (CameraModel.wbFollow), so the lab follows at once for
-                // the first 0.4 s after a switch, then eases again.
-                let filmNow = film.id, tNow = CACurrentMediaTime()
-                if filmNow != labFilm { labFilm = filmNow; labFilmT = tNow }
-                let k: Float = tNow - labFilmT < 0.4 ? 1 : 0.08
-                let g = labGains()
+                let g = labGains(), k: Float = 0.08
                 liveLab = SIMD3<Float>(expf(logf(liveLab.x) + (logf(g.x) - logf(liveLab.x)) * k), expf(logf(liveLab.y) + (logf(g.y) - logf(liveLab.y)) * k), expf(logf(liveLab.z) + (logf(g.z) - logf(liveLab.z)) * k))
             }
             if recNow { if clipLab == nil { clipLab = liveLab } } else { clipLab = nil }
@@ -946,7 +824,6 @@ final class FilmRenderer {
             if photoDue || recNow { Self.lastLabEv = labEvFrame }
             var wbm = wbMul * scanGain * labMul      // (12 Dec) the lab scanner's balance (see scanAim)
             if look.lab.no85, !Self.filmLightOn, Self.tungsten.contains(Films.pairB[film.id] ?? film.id) { wbm *= Self.daylightOnTungsten }   // (11 Dec, Pulkit: blown highlights on Lamp) only while the camera is not already held to a light: else it was done twice   // (11 Dec) no 85 filter
-            swingNote(wbm, labMul)       // (16 Dec, flicker hunt) what moves the colour, over each 5 seconds
             enc.setFragmentBytes(&wbm, length: MemoryLayout<SIMD3<Float>>.stride, index: 2)
             var lift = liftNow; enc.setFragmentBytes(&lift, length: 4, index: 3)     // (12 Dec) the camera's darker picture brought back up (headroom)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4); enc.endEncoding()
@@ -1195,8 +1072,6 @@ final class FilmRenderer {
         // the 2383 it is made on).
         var splitNow = SIMD4<Float>(0, 0, 0, 0), filmTex: MTLTexture? = nil, grainVTex: MTLTexture? = nil, splitName = ""
         var printShift: [Float] = [0, 0, 0, 0]          // (14 Dec) the print timing, as negative density / dmax
-        var grainG = splitGrainSize(s)                  // (15 Dec) the grain clump's width in picture dots (grainClump)
-        var grainColour: Float = 0                      // (16 Dec) 0 = the film's own; else how much colour the grain keeps (grainColourOf)
         if Self.splitFilms, ref16On, !lutAlone {
             let nm = Self.r16Name(Films.pairB[s.stock] ?? s.stock), key = nm + (realPush ? "p1" : "")
             if let info = Self.splitInfo[key], let ft = table("s16f_\(key)"),
@@ -1214,31 +1089,14 @@ final class FilmRenderer {
                 }
                 // (14 Dec, task #49) the negative's own grain (tools/sf/mk_grain.py), its size fixed on the film: one pixel of the
                 // picture is the camera's frame width over the picture's long side. The slider's middle is the film as made.
-                // (15 Dec, rebuild 3; Pulkit's blind test: "both look same") Kodak's own measured grain (sf_s16gk_,
-                // tools/mtf/mk_kgrain.py) wherever its data sheet gives it; the other films keep their earlier table for now
-                let kBase = key.replacingOccurrences(of: "p1", with: "")
-                let kodak = Self.kodakGrainScale[kBase].flatMap { sc in table("s16gk_\(kBase)").map { ($0, sc) } }
-                if Self.splitGrain, let gv = kodak?.0 ?? table("s16g_\(key)") {
+                if Self.splitGrain, let gv = table("s16g_\(key)") {
                     grainVTex = gv
                     let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
                     let frameMM: Float = camNow == "super8" ? 5.79 : (camNow == "16mm" ? 10.26 : 21.95)
                     let pxUm = frameMM * 1000 / Float(max(W, H))
-                    let gs = grainClump(kBase, kodak?.1 ?? info.grainScale, pxUm, s); grainG = gs.g; grainColour = Self.grainColourOf[kBase] ?? 0
-                    splitNow.z = max(0, s.grainAmt); splitNow.w = gs.w
+                    splitNow.z = max(0, s.grainAmt); splitNow.w = info.grainScale / pxUm
                 }
             }
-        }
-        // (15 Dec, Pulkit: "do these four") Velvia 50's grain from Fuji's own figure (rms 9; its shape across density from
-        // Kodak's Ektachrome 100D sheet, tools/mtf/mk_vgrain.py). A slide film has no print: its grain works on the slide's
-        // density, which is the picture itself (web_film.msl), in place of the old hand-fitted slide grain
-        if Self.splitGrain, ref16On, !lutAlone, splitNow.x < 0.5, Self.r16Name(Films.pairB[s.stock] ?? s.stock) == "VELVIA",
-           let gv = table("s16gk_VELVIA") {
-            grainVTex = gv
-            let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
-            let frameMM: Float = camNow == "super8" ? 5.79 : (camNow == "16mm" ? 10.26 : 21.95)
-            let pxUm = frameMM * 1000 / Float(max(W, H))
-            let gs = grainClump("VELVIA", 2.299, pxUm, s); grainG = gs.g
-            splitNow = SIMD4<Float>(0, 3.5, max(0, s.grainAmt), gs.w)
         }
         Self.lastSplit = splitName.isEmpty ? "" : splitName + "@" + bTag
         let fpw = Float(pw), fph = Float(ph)
@@ -1361,33 +1219,26 @@ final class FilmRenderer {
         // (10 Dec, glow round lights) the same pass now carries the glow. A spot at the very top of the camera's range is
         // taken as a light brighter than white (4 times by day, 16 in a dark room), and the light is spread a little
         // further in two faint warm tails. On the chart the lights are left at white unless the self-test asks (chartGlow).
-        if splitNow.x > 0.5, Self.splitScatter, abScat, gpu.has("s16lin"), gpu.has("fspread") {
-            // (15 Dec, rebuild 2; Pulkit's blind test: "they the same to me", "yes") a split film: light spreading inside the
-            // film, from Kodak's own measured sharpness curves (web_fspread.msl, filmSpread), in place of the copied model and
-            // of the hand-tuned softness and guessed lamp glow below. Both widths are fixed on the film, in micrometres.
-            // When even the wider spread is under one dot of this picture (the live picture: a dot of Super 8 or 16mm is
-            // 8-9 micrometres, the spread 5-7), the dot already gathers that light (the shrink step averages all the light
-            // under each dot), so nothing is done: no work, no heat. Full-size photos (a dot of 2.5-4.5 micrometres) get it.
+        if splitNow.x > 0.5, Self.splitScatter, abScat, gpu.has("s16lin"), gpu.has("scat") {
+            // (14 Dec, Pulkit: "yes please", task #51) a split film: light scattering inside its layers, as spektrafilm models
+            // it (web_scat.msl), in place of the hand-tuned softness and the guessed lamp glow below (the real halation is
+            // spektrafilm's, pass 3b). The tail's decay length is fixed on the film (9.4 micrometres, the three colours' mean
+            // of 9.3, 9.7, 9.1), worked at half size like the pass below. The core (1.6 to 2.2 micrometres) is under half a
+            // pixel on the live picture and about 0.8 on a 12 MP photo: left as it is.
+            let hw = max(16, pw / 2), hh = max(16, ph / 2)
+            let SA = gpu.target("S16ha", hw, hh, true), SB = gpu.target("S16hb", hw, hh, true), SC = gpu.target("S16o", pw, ph)
+            let TA = gpu.target("S16ta", hw, hh, true), TB = gpu.target("S16tb", hw, hh, true)
             let camS = UserDefaults.standard.string(forKey: "cam") ?? ""
             let frameS: Float = camS == "super8" ? 5.79 : (camS == "16mm" ? 10.26 : 21.95)
+            let lamPx = 9.37 / (frameS * 1000 / Float(max(hw, hh)))
             let hdrS = hdrIn && !Self.chartClean
-            let sp = Self.filmSpread[Self.r16Name(Films.pairB[s.stock] ?? s.stock)] ?? Self.filmSpread["P400"]!
-            let umPx = frameS * 1000 / Float(max(pw, ph))
-            if sp.s2 / umPx >= 1 {
-                let SC = gpu.target("S16o", pw, ph)
-                let LA = gpu.target("FSa", pw, ph, true), LT = gpu.target("FSt", pw, ph, true)
-                let LB = gpu.target("FSb", pw, ph, true), LC = gpu.target("FSc", pw, ph, true)
-                gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(hdrS ? -1 : 0)]); gpu.draw(LA)
-                let d1 = sp.s1 / umPx / 1.69, d2 = sp.s2 / umPx / 1.69
-                blur(LA, LT, [d1 / Float(pw), 0]); blur(LT, LB, [0, d1 / Float(ph)])
-                blur(LA, LT, [d2 / Float(pw), 0]); blur(LT, LC, [0, d2 / Float(ph)])
-                gpu.bind(0, Ps.tex); gpu.bind(1, LB.tex); gpu.bind(2, LC.tex)
-                _ = gpu.use("fspread", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uW1": .v([sp.w1.x, sp.w1.y, sp.w1.z, hdrS ? 1 : 0]), "uW2": .v([sp.w2.x, sp.w2.y, sp.w2.z, 0])]); gpu.draw(SC)
-                Ps = SC
-            }
-            #if DEBUG
-            if now - spLogT > 2000 { spLogT = now; print(String(format: "Reel8 film spread: %@ %.1f um a dot, wide spread %.2f dots: %@", s.stock, umPx, sp.s2 / umPx, sp.s2 / umPx >= 1 ? "applied" : "within the dot, skipped")) }
-            #endif
+            gpu.bind(0, Ps.tex); _ = gpu.use("s16lin", ["uTex": .tex(0), "uK": .f(hdrS ? -1 : 0)]); gpu.draw(SA)
+            let s1 = 0.9401 * lamPx / 1.69, s2 = 2.5177 * lamPx / 1.69
+            blur(SA, SB, [s1 / Float(hw), 0]); blur(SB, TA, [0, s1 / Float(hh)])
+            blur(SA, SB, [s2 / Float(hw), 0]); blur(SB, TB, [0, s2 / Float(hh)])
+            gpu.bind(0, Ps.tex); gpu.bind(1, TA.tex); gpu.bind(2, TB.tex)
+            _ = gpu.use("scat", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uW": .v([0.78, 0.65, 0.67, hdrS ? 1 : 0])]); gpu.draw(SC)
+            Ps = SC
         } else if ref16On, !Self.testOff.contains("s"), gpu.has("s16lin"), gpu.has("s16mix") {
             // (10 Dec, speed read on the phone: this pass took the chip from 70% to 91% busy at 24 pictures a second) the
             // light and its spreading are now made at half size; only the last step, laying them on the picture, is full size
@@ -1490,7 +1341,7 @@ final class FilmRenderer {
             }
             starTex = accT?.tex
         }
-        // pass 3b: halation, from the film's own optics
+        // pass 3b: halation, as spektrafilm models it
         let H0 = WebData.halo
         let halReach: Float = s.halAmt <= 1 ? 1 : 1 + (s.halAmt - 1) * 0.7
         let halAmt: Float = s.halAmt <= 1 ? s.halAmt : 1 + (s.halAmt - 1) * 0.55
@@ -1498,77 +1349,60 @@ final class FilmRenderer {
         // uHal) and the highlight shoulder (uShoulder). With both at 0 (every real film on 16mm with Halation at 0, the default)
         // the map was worked out every frame (about 30 blur steps, a third of the chip's work) and multiplied by nothing.
         // It is now skipped then, and the map is left clear; the picture is the same.
-        // (15 Dec, Pulkit's blind test: "B is 2% better"; "yes to both") real films: halation from the film's own optics
-        // (web_hring.msl), in place of the copied model; the old hot-light glow stays off for them
-        let ringName = Self.r16Name(Films.pairB[s.stock] ?? s.stock)
-        let sfHal = Self.sfHalation && ref16On && !lutAlone && Self.ringFilms.contains(ringName)
+        // (14 Dec, Pulkit: "we need to execute these today") real films: halation as spektrafilm models it (below), and the
+        // old hot-light glow is off for them
+        let sfHal = Self.sfHalation && ref16On && !lutAlone, sfInfo = Self.sfHalInfo[Self.r16Name(Films.pairB[s.stock] ?? s.stock)]
         #if DEBUG
-        if !sfHal, now - sfLogT > 2000 { sfLogT = now; print("Reel8 halation OFF: stock \(s.stock) real \(ref16On) lutAlone \(lutAlone)") }
+        if !sfHal || sfInfo == nil, now - sfLogT > 2000 { sfLogT = now; print("Reel8 halation (spektrafilm) OFF: stock \(s.stock) real \(ref16On) lutAlone \(lutAlone) info \(sfInfo != nil)") }
         #endif
         let uHalNow: Float = sfHal || (ref16On && (ref8On || ref35On)) ? 0 : st.hal / 3 * halAmt * (WebData.halfit[s.stock] ?? PhoneFilms.halfit[s.stock] ?? 1)
         let uShoulderNow: Float = ref16On ? 0 : WebData.lookShoulder
         let HU2 = gpu.target("HU2", gpw, gph, true)
-        var sfHalTex: MTLTexture? = nil                  // (14 Dec, speed) the halation's own, half-size glow map
+        var sfHalTex: MTLTexture? = nil                  // (14 Dec, speed) the spektrafilm halation's own, half-size glow map
         sfHalNow = SIMD4<Float>(0, 0, 0, 0)
-        if sfHal, gpu.has("hlin"), gpu.has("hring") {
-            // The ring's width is fixed on the film itself (the base's thickness), so it is worked out from the camera's
-            // frame width: the same light glows wider on Super 8 than on 35mm
+        if sfHal, gpu.has("hlin"), let info = sfInfo {
+            // spektrafilm (model/diffusion.py, apply_halation_um; strengths from runtime/params_builder.py by the film's use
+            // and anti-halation layer): E2 = (E + a * sum_k w_k G(sigma*sqrt k) E) / (1 + a), 3 bounces, w = 4/7, 2/7, 1/7.
+            // The blur's width is fixed on the film itself (micrometres), so it is worked out from the camera's frame width:
+            // the same light glows wider on Super 8 than on 35mm. G(sigma sqrt 2) is G(sigma) twice, G(sigma sqrt 3) three times.
             haloClear = false
             let frameMM: Float = ref8On ? 5.79 : ref35On ? 21.95 : 10.26
-            // (14 Dec, speed) worked at half the glow map's size
+            // (14 Dec, speed) worked at half the glow map's size: on his tube picture with the backing fully worn this moved the
+            // light by under 2% anywhere (99% of the picture), a twentieth of that at the film's own backing; a fifth of the work
             let hw = max(16, gpw >> 1), hh2 = max(16, gph >> 1)
             let umPerPx = frameMM * 1000 / Float(max(hw, hh2))
-            let L0 = gpu.target("HL0", hw, hh2, true)
-            let B1 = gpu.target("HB1", hw, hh2, true), B2 = gpu.target("HB2", hw, hh2, true)
+            let d = info.sigma / umPerPx / 1.69                 // the blur pass's 9 taps give a spread of 1.69 steps
+            let L0 = gpu.target("HL0", hw, hh2, true), Lt = gpu.target("HLt", hw, hh2, true)
+            let B1 = gpu.target("HB1", hw, hh2, true), B2 = gpu.target("HB2", hw, hh2, true), B3 = gpu.target("HB3", hw, hh2, true)
             let HU2 = gpu.target("HU2h", hw, hh2, true)
-            // the glow is made from the light the camera actually recorded, nothing guessed (14 Dec: no highlight boost); a
-            // photo adds the light above white that its darker twin measured (stillOver)
-            let over = stillIn ? stillOver : nil
-            gpu.bind(0, Pg.tex); gpu.bind(1, over ?? Pg.tex)
-            _ = gpu.use("hlin", ["uTex": .tex(0), "uOver": .tex(1), "uOverOn": .f(over != nil ? 1 : 0), "uBoost": .v([0, hdrIn && !Self.chartClean ? 1 : 0, 0, 0]), "uPx": .v([1 / Float(hw), 1 / Float(hh2)])]); gpu.draw(L0)
-            // (15 Dec) the ring from the film's optics: four softened copies of the light (each from the last, so every step
-            // reads a picture already smooth at its own spacing), then 64 taps round the ring
-            // (15 Dec, his phone: the glow map is 520 x 722 on Super 8, so the base is 8 dots thick and the ring's far taps
-            // want light softened by up to 100 dots) the four copies are spaced evenly in softness from 1.2 dots to what the
-            // farthest tap needs, the wider two made at half and quarter size; each is softened in steps no wider than it is
-            // already smooth, so no step skips over a lamp
-            let t = Self.ringBase(Self.r16Name(Films.pairB[s.stock] ?? s.stock)) / umPerPx      // base thickness in dots
-            let top = max(8, (Self.ringS.max() ?? 1) * t * 2), q = pow(top / 1.2, 1 / 3)
-            let L: [Float] = [1.2, 1.2 * q, 1.2 * q * q, top]
-            let w3 = max(8, hw / 2), h3 = max(8, hh2 / 2), w4 = max(8, hw / 4), h4 = max(8, hh2 / 4)
-            let B3h = gpu.target("HB3h", w3, h3, true), B4 = gpu.target("HB4", w4, h4, true)
-            func soften(_ a: WebGPU.Target, _ b: WebGPU.Target, from s0: Float, to s1: Float, w: Int, h: Int, scale: Float) {
-                // s0, s1 in full-map dots; this map is `scale` of the full map
-                var cur = s0 * scale, src = a
-                let want = s1 * scale, tmp = gpu.target("HLt\(w)", w, h, true)
-                while cur < want * 0.97 {
-                    let step = min((want * want - cur * cur).squareRoot() / 1.69, max(0.7, cur * 0.9)), sp = step * 1.69
-                    blur(src, tmp, [step / Float(w), 0]); blur(tmp, b, [0, step / Float(h)])
-                    cur = (cur * cur + sp * sp).squareRoot(); src = b
-                }
-            }
-            soften(L0, B1, from: 0, to: L[0], w: hw, h: hh2, scale: 1)
-            soften(B1, B2, from: L[0], to: L[1], w: hw, h: hh2, scale: 1)
-            soften(B2, B3h, from: L[1], to: L[2], w: w3, h: h3, scale: Float(w3) / Float(hw))
-            soften(B3h, B4, from: L[2], to: L[3], w: w4, h: h4, scale: Float(w4) / Float(hw))
-            let rr = Self.ringR.map { $0 * t }
-            let ll: [Float] = Self.ringS.map { sv in
-                let x = sv * t * 2      // twice the half-patch: at half it left a bumpy ring round a small bulb (hal/gpusim.py)
-                if x <= L[0] { return 0 }
-                for k in 0..<3 where x <= L[k + 1] { return Float(k) + log(x / L[k]) / log(L[k + 1] / L[k]) }
-                return 3
-            }
-            gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); gpu.bind(2, B3h.tex); gpu.bind(3, B4.tex)
-            _ = gpu.use("hring", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2), "uD": .tex(3), "uPx": .v([1 / Float(hw), 1 / Float(hh2)]), "uR": .v(rr), "uL": .v(ll)]); gpu.draw(HU2)
+            // (14 Dec, Pulkit: "couldn't see any halation"; "sure" to the boost) spektrafilm's highlight boost on the light that
+            // makes the glow: white is read as having been boost stops brighter (the phone clipped it). The slider sets how
+            // many: 0 is 5 stops (a lamp in a room), the top 8. Range 0.3 as spektrafilm's; it starts just below white (x0
+            // 0.9 in light), so a lit wall is left as it is and only what the phone clipped gets back its brightness.
+            // (14 Dec, "flickers/jumps") it started at 0.9, so 5% of brightness changed the glow up to 5 times and the camera's
+            // noise showed: it now starts at 0.55 (about 1.5 stops under white) and climbs gently
+            // (14 Dec, Pulkit: "films should act the way they were built. people can add their effect on top") the boost only
+            // gives back what the phone clipped, the same 5 stops for every film (a lamp in a room); it is no longer the slider
+            // (14 Dec, Pulkit: "no bouncy or flickering halation. we fix at the root level") measured on 12 noisy frames of his lamp
+            // picture: the boost swelled the camera's noise near white 37 times (the glow moved 52% frame to frame at the top of the
+            // slider, the picture 1.4%); with no boost it moves 0.3%. So no boost, as spektrafilm's own default (boost_ev 0): the
+            // glow is made from the light the camera actually recorded, nothing guessed
+            let boostEv: Float = 0
+            gpu.bind(0, Pg.tex); _ = gpu.use("hlin", ["uTex": .tex(0), "uBoost": .v([0, hdrIn && !Self.chartClean ? 1 : 0, 1, 0]), "uPx": .v([1 / Float(hw), 1 / Float(hh2)])]); gpu.draw(L0)
+            func g1(_ a: WebGPU.Target, _ b: WebGPU.Target) { blur(a, Lt, [d / Float(hw), 0]); blur(Lt, b, [0, d / Float(hh2)]) }
+            g1(L0, B1); g1(B1, B2); g1(B2, B3)
+            gpu.bind(0, B1.tex); gpu.bind(1, B2.tex); gpu.bind(2, B3.tex); _ = gpu.use("hmix3", ["uA": .tex(0), "uB": .tex(1), "uC": .tex(2)]); gpu.draw(HU2)
             sfHalTex = HU2.tex
-            // the share that comes back: the Halation slider wears the black backing away, from the film as made to none
-            // at all (as CineStill washes off Vision3's rem-jet); each layer then takes its share (ringColour). Added to the
-            // exposure: the light that came back is extra light, nothing is taken from where it first landed
-            let worn = max(0, min(1, s.halAmt)), back = Self.ringBack.black + (Self.ringBack.none - Self.ringBack.black) * worn
-            let k = Self.ringColour * back
-            sfHalNow = SIMD4<Float>(3, k.x, k.y, k.z)
+            // the glow's strength is the film's own (its anti-halation layer); the slider sets the boost above
+            // (14 Dec) the slider is the anti-halation backing worn away: at 0 the film as Kodak or Fuji made it, at the top the
+            // backing gone (as CineStill washes off Vision3's rem-jet). It walks spektrafilm's three backing classes
+            // (runtime/params_builder.py: strong, weak, no), so every step is a real film's backing, not a glow laid on top
+            let ladder: [SIMD3<Float>] = [SIMD3(0.015, 0.005, 0), SIMD3(0.08, 0.02, 0), SIMD3(0.30, 0.10, 0.015)]
+            let p0: Float = info.strength.x > 0.05 ? 1 : 0, p = p0 + max(0, min(1, s.halAmt)) * (2 - p0)
+            let i0 = min(1, Int(p)), f = p - Float(i0), strength = ladder[i0] + (ladder[i0 + 1] - ladder[i0]) * f
+            sfHalNow = SIMD4<Float>(Self.halShow ? 2 : 1, strength.x, strength.y, strength.z)
             #if DEBUG
-            if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation: %@ frame %.2f mm, glow map %dx%d, base %.1f dots, backing worn %.2f, returned %.3f/%.3f/%.3f, photo light above white %@", s.stock, frameMM, hw, hh2, t, s.halAmt, k.x, k.y, k.z, over != nil ? "yes" : "no")) }
+            if now - sfLogT > 2000 { sfLogT = now; print(String(format: "Reel8 halation (spektrafilm): %@ frame %.2f mm, glow map %dx%d, spread %.2f px (step %.2f), boost %.1f stops, backing worn %.2f, hdr %ld, strength %.3f/%.3f/%.3f, split %.0f (film table format %ld)", s.stock, frameMM, gpw, gph, info.sigma / umPerPx, d, boostEv, s.halAmt, hdrIn ? 1 : 0, strength.x, strength.y, strength.z, splitNow.x, Int(filmTex?.pixelFormat.rawValue ?? 0))) }
             #endif
             if camGain > 0 && Self.realDay {                     // the film's eased exposure, as the other branches keep it
                 let lc = log2(camGain), dtf = filmT > 0 ? min(1, (now - filmT) / 1000) : 1; filmT = now
@@ -1681,11 +1515,6 @@ final class FilmRenderer {
                     ym += (pow(Double(px[i]) / 255, 2.2) * 0.2126 + pow(Double(px[i + 1]) / 255, 2.2) * 0.7152 + pow(Double(px[i + 2]) / 255, 2.2) * 0.0722)
                 }
                 Self.frameMean = ym / 256
-                do {   // (16 Dec, flicker hunt) the whole frame's colour as it enters the film, red and blue over green
-                    var r = 0.0, g = 0.0, b = 0.0
-                    for i in stride(from: 0, to: 1024, by: 4) { r += Double(px[i]); g += Double(px[i + 1]); b += Double(px[i + 2]) }
-                    Self.frameRB = (Float(r / max(g, 1)), Float(b / max(g, 1)))
-                }
                 // (12 Dec 20:41, his store shot went blue: the lab took out bulb warmth the camera had already taken out) how warm
                 // the camera's own picture is, along the warm-cool line, from its middle tones (lamps and black left out), with the
                 // colour step this picture already got taken back off. Eased over about two seconds and only moved by a clear
@@ -1787,10 +1616,7 @@ final class FilmRenderer {
         // (4 Dec) the grain nudges where the picture is read, so edges are a hair ragged, as on film. It did so at full
         // strength even with the grain slider right down (Pulkit: "when i take the grain out, i get weird distorted edges"),
         // and on the Sharp frame the raggedness shows plainly. Now it follows the grain slider, and Sharp gets half of it.
-        // (16 Dec, Pulkit: "yes", his office photos: torn edges on the man, laptop and desk) on the real films the grain is the
-        // measured one (grainVTex); this sideways nudge belonged to the old grain and kept running on top of it. Real grain makes
-        // the film lighter or darker in tiny spots; it never moves an edge sideways. So on the real films there is no nudge.
-        let jitK = grainVTex != nil ? 0 : min(1, s.grainAmt) * sharpK2
+        let jitK = min(1, s.grainAmt) * sharpK2
         U["uJit"] = .v([GM.jit * stG * 10.64 * gpx / Float(W) * jitK, GM.jit * stG * 10.64 * gpx / Float(H) * jitK])
         U["uDp"] = .v(D.dp)
         U["uDq"] = .v(D.dq)
@@ -1907,7 +1733,7 @@ final class FilmRenderer {
         U["uGrho"] = .f(gKind == 1 ? 0.85 : gKind == 2 ? GM.rho * 0.6 : (is16 || ref8On || ref35On) ? 0.30 : camGrain == "reel" ? 0.85 : GM.rho)
         U["uGs"] = .f(GM.gs * gpx * camGs * gSize)
         U["uLab11"] = .v([s.lab.hi, s.lab.sh, s.lab.wh, s.lab.bl]); U["uLab12"] = .v([s.lab.sat, s.lab.vib, s.lab.flash, 0])
-        U["uLab13"] = .v([sfHalNow.x, sfHalNow.y, sfHalNow.z, sfHalNow.w])   // (15 Dec) halation (pass 3b)   // (13 Dec) the scan's tone and colour
+        U["uLab13"] = .v([sfHalNow.x, sfHalNow.y, sfHalNow.z, sfHalNow.w])   // (14 Dec) spektrafilm halation (pass 3b)   // (13 Dec) the scan's tone and colour
         U["uLab9"] = .v([s.lab.shHue, s.lab.shAmt, s.lab.liHue, s.lab.liAmt])     // (11 Dec) shadow colour, light colour
         // (11 Dec) Kodak VISION3 (50D, 250D, 200T, 500T): less grain in the shadows, as Kodak's data sheets say
         U["uLab10"] = .v([["V50D", "50D", "200T", "500T"].contains(Films.pairB[s.stock] ?? s.stock) ? 1 : 0, 0, 0, 0])
@@ -1959,37 +1785,35 @@ final class FilmRenderer {
             let camD = UserDefaults.standard.string(forKey: "cam") ?? ""
             let frameD: Float = camD == "super8" ? 5.79 : (camD == "16mm" ? 10.26 : 21.95)
             let pxP = frameD * 1000 / Float(max(pw, ph))
-            // (15 Dec, rebuild 4; Pulkit's blind test: "they both look the same") the couplers from Kodak's own sharpness
-            // curves (kodakDir): each layer holds back only itself, by the edge gain the curve shows above 100%, over its reach
-            let kd = Self.kodakDir[splitName.replacingOccurrences(of: "p1", with: "")]
-            let M: [[Float]] = kd.map { k in [[k.m.x, 0, 0], [0, k.m.y, 0], [0, 0, k.m.z]] } ?? [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+            let M = dd.m
             let DC = gpu.target("DIRc", pw, ph, true), DT = gpu.target("DIRt", pw, ph, true), DG = gpu.target("DIRg", pw, ph, true)
             gpu.bind(0, PB.tex); gpu.bind(1, d0T)
             _ = gpu.use("dirc", ["uTex": .tex(0), "uD0": .tex(1), "uG": .v([gk * wbv[0], gk * wbv[1], gk * wbv[2], hdrIn && !Self.chartClean ? 1 : 0]),
                                  "uK": .v([ltTop, (l12.count > 2 ? l12[2] : 0) * 0.18, splitNow.y, dd.positive ? 1 : 0]),
                                  "uM0": .v([M[0][0], M[1][0], M[2][0], dd.dmaxC[0]]), "uM1": .v([M[0][1], M[1][1], M[2][1], dd.dmaxC[1]]), "uM2": .v([M[0][2], M[1][2], M[2][2], dd.dmaxC[2]])])
             gpu.draw(DC)
-            if let k = kd {
-                // the inhibitor's reach (40-100 micrometres: 5 to 12 dots of the live picture) is spread at a quarter of the
-                // size, in steps no wider than the picture is already smooth; no long tail
-                let w2 = max(8, pw / 2), h2 = max(8, ph / 2), w4 = max(8, pw / 4), h4 = max(8, ph / 4)
-                let D2 = gpu.target("DIR2", w2, h2, true), D4 = gpu.target("DIR4", w4, h4, true), A4 = gpu.target("DIRa4", w4, h4, true), G4 = gpu.target("DIRg4", w4, h4, true)
-                blur(DC, D2, [0, 0]); blur(D2, D4, [0, 0])
-                let want = k.reach / (pxP * Float(pw) / Float(w4)); var cur: Float = 1.0, src = D4
-                while cur < want * 0.97 {
-                    let step = min((want * want - cur * cur).squareRoot() / 1.69, max(0.7, cur * 0.9)), sp = step * 1.69
-                    blur(src, A4, [step / Float(w4), 0]); blur(A4, G4, [0, step / Float(h4)]); cur = (cur * cur + sp * sp).squareRoot(); src = G4
-                }
-                let DX = gpu.target("DIRx", pw, ph, true)
-                gpu.bind(0, DC.tex); gpu.bind(1, src.tex); gpu.bind(2, src.tex); gpu.bind(3, src.tex)
-                _ = gpu.use("dirx", ["uC": .tex(0), "uG": .tex(1), "uT1": .tex(2), "uT2": .tex(3), "uW": .f(0)])
-                gpu.draw(DX)
-                gpu.bind(13, DX.tex); gpu.bind(14, slT)
-                dirOn = 1; dirK = dd.ss / splitNow.y * (dd.positive ? -1 : 1)
-                gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
-            } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
+            let st1 = dd.sigma / pxP / 1.69                                   // the blur pass's 9 taps spread 1.69 steps
+            blur(DC, DT, [st1 / Float(pw), 0]); blur(DT, DG, [0, st1 / Float(ph)])
+            // the tail at an eighth of the size: halved three times, then its two Gaussians (0.94 and 2.52 decay lengths)
+            let w2 = max(8, pw / 2), h2 = max(8, ph / 2), w4 = max(8, pw / 4), h4 = max(8, ph / 4), w8 = max(8, pw / 8), h8 = max(8, ph / 8)
+            let D2 = gpu.target("DIR2", w2, h2, true), D4 = gpu.target("DIR4", w4, h4, true), D8 = gpu.target("DIR8", w8, h8, true)
+            blur(DC, D2, [0, 0]); blur(D2, D4, [0, 0]); blur(D4, D8, [0, 0])
+            let lam8 = dd.tail / (pxP * Float(pw) / Float(w8))                // the decay length in eighth-size pixels
+            let A1 = gpu.target("DIRa", w8, h8, true), T1 = gpu.target("DIRt1", w8, h8, true), T2 = gpu.target("DIRt2", w8, h8, true), A2 = gpu.target("DIRb", w8, h8, true)
+            let s1 = 0.9401 * lam8 / 1.69
+            blur(D8, A1, [s1 / Float(w8), 0]); blur(A1, T1, [0, s1 / Float(h8)])
+            let s2 = 2.5177 * lam8 / Float(2).squareRoot() / 1.69                 // two passes, each a share of the width
+            blur(D8, A1, [s2 / Float(w8), 0]); blur(A1, A2, [0, s2 / Float(h8)]); blur(A2, A1, [s2 / Float(w8), 0]); blur(A1, T2, [0, s2 / Float(h8)])
+            let DX = gpu.target("DIRx", pw, ph, true)
+            gpu.bind(0, DC.tex); gpu.bind(1, DG.tex); gpu.bind(2, T1.tex); gpu.bind(3, T2.tex)
+            _ = gpu.use("dirx", ["uC": .tex(0), "uG": .tex(1), "uT1": .tex(2), "uT2": .tex(3), "uW": .f(dd.tw)])
+            gpu.draw(DX)
+            gpu.bind(13, DX.tex); gpu.bind(14, slT)
+            dirOn = 1; dirK = dd.ss / splitNow.y * (dd.positive ? -1 : 1)   // (14 Dec) a slide film's density falls as light rises
+            // the film step's own pictures back in their places
+            gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
         } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
-        U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, grainG, grainColour])
+        U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, splitGrainSize(s), 0])
         #if DEBUG
         // (14 Dec, task #53, test) what each older effect is set to on this film now, to list them for Pulkit
         if Self.fxAudit, now - fxLogT > 3000 {
