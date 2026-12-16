@@ -541,6 +541,11 @@ final class CameraModel: NSObject, ObservableObject,
         return o
     }
     private var wbSoft = false, wbN = 0, wbLogN = 0, heldM = 0.0, heldAway = 0
+    /// (16 Dec, Pulkit: "yes", the live colour test: 500T and 200T swung 13 to 16 in warmth while held still, the others under 1)
+    /// the phone's auto colour is no longer left running under a film. Once the light has been steady it is locked, as a film
+    /// camera's balance is: nothing moves, so nothing has to be undone late. It is let go only when the light really changes
+    /// (the camera picture's own warmth moved more than 0.15 for about 3 seconds), never during a clip, and locked again 1.5 s on.
+    private var wbLocked = false, wbLockWarm = Double.nan, wbAwayN = 0, wbFreeAt = Date.distantPast
     /// (13 Dec, Pulkit: "let's try") a slide film's colour is fixed in the factory and gets no lab correction, so on a slide
     /// film the camera is locked to daylight, as the film is, instead of running on the phone's auto colour and being
     /// shifted back by the phone's guess of the light (beige walls fooled it: the same 1 pm sun read 4,760 to 5,230 K).
@@ -610,6 +615,7 @@ final class CameraModel: NSObject, ObservableObject,
         if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
         if wantsLock() != physical { relens(); return }     // (13 Dec) changed to or from a slide film: the camera is set up again
         guard wbSoft, let dev = device else { return }
+        wbLockStep(dev)
         let top = dev.maxWhiteBalanceGain
         var now = dev.deviceWhiteBalanceGains
         guard top >= 1, now.redGain.isFinite, now.greenGain > 0, now.blueGain.isFinite else { return }
@@ -684,6 +690,25 @@ final class CameraModel: NSObject, ObservableObject,
                          Double(dev.temperatureAndTintValues(for: now).temperature), mRaw.x, mRaw.z, m.x, m.z, w.x, w.y, w.z) + String(format: " | held %.0f K, frame %.3f", 1e6 / max(heldM, 1), FilmRenderer.frameMean))
         }
     }
+    /// (16 Dec) see wbLocked: lock the phone's colour once settled, let it go only for a real change of light
+    private func wbLockStep(_ dev: AVCaptureDevice) {
+        guard dev.isWhiteBalanceModeSupported(.locked), dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) else { return }
+        let warm = FilmRenderer.camWarm
+        if !wbLocked {
+            guard Date().timeIntervalSince(wbFreeAt) > 1.5, !warm.isNaN, (try? dev.lockForConfiguration()) != nil else { return }
+            dev.whiteBalanceMode = .locked; dev.unlockForConfiguration()
+            wbLocked = true; wbLockWarm = warm; wbAwayN = 0
+            print(String(format: "Reel8 WB held: locked at warmth %.2f", warm))
+            return
+        }
+        if warm.isNaN || recorder.isRecording { wbAwayN = 0; return }
+        wbAwayN = abs(warm - wbLockWarm) > 0.15 ? wbAwayN + 1 : 0
+        if wbAwayN > 4, (try? dev.lockForConfiguration()) != nil {
+            dev.whiteBalanceMode = .continuousAutoWhiteBalance; dev.unlockForConfiguration()
+            wbLocked = false; wbAwayN = 0; wbFreeAt = Date()
+            print(String(format: "Reel8 WB held: light changed (warmth %.2f to %.2f), letting the phone settle", wbLockWarm, warm))
+        }
+    }
     static let labColourOn = false
     static var lastWB = ""
     static var lastDiag = ""      // (12 Dec) the light step's last reading, for the development pairs (DevPair)
@@ -697,6 +722,7 @@ final class CameraModel: NSObject, ObservableObject,
         wbSoft = mode != 0 && !(physical && wantsLock()) && (wbMode == 0 || !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported)   // a film's own light is always done softly, so only part of its cast is kept
         if mode == 0 || wbSoft {
             if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
+            wbLocked = false; wbAwayN = 0; wbFreeAt = Date()      // (16 Dec) locked again by wbLockStep once settled
             if mode == 0 { renderer?.wbMul = SIMD3<Float>(1, 1, 1) }
             return
         }
