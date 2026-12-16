@@ -606,6 +606,7 @@ final class CameraModel: NSObject, ObservableObject,
         Self.lastGains = String(format: "gains %.3f/%.3f/%.3f mode %ld", now.redGain, now.greenGain, now.blueGain, dev.whiteBalanceMode.rawValue)
     }
     static var lastGains = ""
+    static var lastPhotoTiming = "-"     // (16 Dec) the last photo's time, shown in the speed line
     private func wbFollow() {
         wbN += 1; if wbN % 12 != 1 { wbEveryPicture(); return }
         // (13 Dec 00:00, Pulkit: "the editor turns every image warm as soon as I load it") a photo brought in to develop was
@@ -706,14 +707,17 @@ final class CameraModel: NSObject, ObservableObject,
         }
         let warm = FilmRenderer.camWarm
         if !wbLocked {
-            guard Date().timeIntervalSince(wbFreeAt) > 1.5, !warm.isNaN, (try? dev.lockForConfiguration()) != nil else { return }
+            // (16 Dec, his log: "lock free, warmth nan": in a scene with too little grey the warmth is never read, and the lock
+            // waited for it for ever, leaving the phone's colour running) the lock no longer waits for the warmth reading
+            guard Date().timeIntervalSince(wbFreeAt) > 1.5, (try? dev.lockForConfiguration()) != nil else { return }
             dev.whiteBalanceMode = .locked; dev.unlockForConfiguration()
             wbLocked = true; wbLockWarm = warm; wbAwayN = 0
             FilmRenderer.sceneBalanceAsked = true     // (16 Dec) a new light: the lab balances the scene again
             print(String(format: "Reel8 WB held: locked at warmth %.2f", warm))
             return
         }
-        if warm.isNaN || recorder.isRecording { wbAwayN = 0; return }
+        if wbLockWarm.isNaN { wbLockWarm = warm }        // the light it was locked in, once it can be read
+        if warm.isNaN || wbLockWarm.isNaN || recorder.isRecording { wbAwayN = 0; return }
         wbAwayN = abs(warm - wbLockWarm) > 0.15 ? wbAwayN + 1 : 0
         if wbAwayN > 4, (try? dev.lockForConfiguration()) != nil {
             dev.whiteBalanceMode = .continuousAutoWhiteBalance; dev.unlockForConfiguration()
@@ -1319,7 +1323,7 @@ extension CameraModel: AVCapturePhotoCaptureDelegate {
         let done: (UIImage?, UIImage?) -> Void = { a, b in
             let line = String(format: "Reel8 photo timing: still arrived after %.2f s, photo ready after %.2f s (%@)",
                               tGot - t0, ProcessInfo.processInfo.systemUptime - t0, CameraModel.lastPhotoKind)
-            print(line)
+            print(line); CameraModel.lastPhotoTiming = String(format: "%.2f s", ProcessInfo.processInfo.systemUptime - t0)
             // (16 Dec) said again 3 and 6 seconds later, so it can be read in Xcode under the shutter summary
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { print(line) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) { print(line) }
