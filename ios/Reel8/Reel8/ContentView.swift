@@ -534,6 +534,10 @@ struct ContentView: View {
             zoomGoal = nil
         }
         .onAppear {
+            // (16 Dec) the last live colour test's lines, printed in Xcode for 3 minutes after launch
+            if let lines = UserDefaults.standard.stringArray(forKey: "liveTestLines"), !lines.isEmpty {
+                Task { for _ in 0..<36 { for l in lines { print(l) }; try? await Task.sleep(nanoseconds: 5_000_000_000) } }
+            }
             HitchWatch.shared.start(); HitchWatch.show = { line in withAnimation { toast = line }; DispatchQueue.main.asyncAfter(deadline: .now() + 6) { withAnimation { if toast == line { toast = nil } } } }
             if camID == "super8" { sharpPicture = false }       // (9 Dec, Pulkit) Super 8 opens on Film, not Sharp
             // (5 Dec, audit 2) space nearly gone mid-clip: stop while the clip can still be kept
@@ -1524,12 +1528,15 @@ struct ContentView: View {
                 return out
             }
             func m(_ b: B) -> String { b.n < 50 ? "-" : String(format: "%.0f %.0f %.0f", b.r / b.n, b.g / b.n, b.b / b.n) }
-            say("Colour test: hold still on the sky or a grey wall")
+            // (16 Dec, Pulkit: "it did not show me a progress screen") the progress stays on screen the whole time
+            withAnimation { toast = "Colour test: hold still on the sky or a grey wall" }
             await wait(3)
             look = Look(); await wait(1)
             var lines: [String] = []
-            for id in ["P400", "VELVIA", "50D", "500T", "200T", "X400"] {
+            let ids = ["P400", "VELVIA", "50D", "500T", "200T", "X400"]
+            for (n, id) in ids.enumerated() {
                 guard let i = Films.index(of: id) else { continue }
+                withAnimation { toast = "Colour test \(n + 1) of \(ids.count): \(FilmRenderer.r16Name(id)). Hold still" }
                 filmIndex = i; await wait(4.5)
                 var acc = [B](repeating: B(), count: 3)
                 var wLo = 1e9, wHi = -1e9, gLo = 1e9, gHi = -1e9
@@ -1551,8 +1558,10 @@ struct ContentView: View {
             }
             filmIndex = wasFilm; await wait(1); look = wasLook
             testing = false
-            say("Colour test done")
-            for _ in 0..<24 { for l in lines { print(l) }; await wait(5) }
+            UserDefaults.standard.set(lines, forKey: "liveTestLines")   // printed again at every launch, so they can be read in Xcode
+            withAnimation { toast = "Colour test done. You can move the phone" }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { withAnimation { if toast?.hasPrefix("Colour test done") == true { toast = nil } } }
+            for _ in 0..<120 { for l in lines { print(l) }; await wait(5) }
         }
     }
     private func runButtonCheck() {
