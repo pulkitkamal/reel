@@ -737,6 +737,11 @@ final class CameraModel: NSObject, ObservableObject,
         FilmRenderer.filmLightOn = mode != 0
         wbSoft = mode != 0 && !(physical && wantsLock()) && (wbMode == 0 || !dev.isLockingWhiteBalanceWithCustomDeviceGainsSupported)   // a film's own light is always done softly, so only part of its cast is kept
         if mode == 0 || wbSoft {
+            // (16 Dec, Pulkit: "for 500T the screen goes from blue to normal, this wasn't happening yesterday") changing the film
+            // let go of the camera's colour lock, so the phone's colour and its light reading moved for a second or two and the
+            // lab's correction faded out and back in: blue, then normal. Changing film does not change the light, so a held
+            // lock stays held; it is let go only when the light itself changes (wbLockStep).
+            if wbLocked && wbSoft && !FilmRenderer.yesterdayColour { return }   // (wbSoft: the lock step keeps watching the light)
             if dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { dev.whiteBalanceMode = .continuousAutoWhiteBalance }
             wbLocked = false; wbAwayN = 0; wbFreeAt = Date()      // (16 Dec) locked again by wbLockStep once settled
             if mode == 0 { renderer?.wbMul = SIMD3<Float>(1, 1, 1) }
@@ -748,6 +753,7 @@ final class CameraModel: NSObject, ObservableObject,
         let top = dev.maxWhiteBalanceGain
         g.redGain = min(max(1, g.redGain), top); g.greenGain = min(max(1, g.greenGain), top); g.blueGain = min(max(1, g.blueGain), top)
         dev.setWhiteBalanceModeLocked(with: g, completionHandler: nil)
+        wbLocked = false     // held to a chosen light, not the scene's: a later return to auto must let go and settle afresh
         if physical {
             renderer?.labOK = false      // a slide: no lab balance
             Self.lastDiag = String(format: "camera locked to %.0f K on the %@ lens · gains %.2f/%.2f/%.2f", kelvin, physUltra ? "0.5x" : "1x", g.redGain, g.greenGain, g.blueGain)
