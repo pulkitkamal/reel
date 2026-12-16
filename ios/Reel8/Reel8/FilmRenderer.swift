@@ -624,6 +624,9 @@ final class FilmRenderer {
     static let grainClumpUm: [String: Float] = ["VELVIA": 6, "50D": 6, "V50D": 6, "200T": 8, "250D": 8, "P400": 10, "X400": 10, "500T": 10]
     private func grainClump(_ film: String, _ scale: Float, _ pxUm: Float, _ s: S) -> (g: Float, w: Float) {
         let L = Self.grainClumpUm[film] ?? 8, u = splitGrainSize(s), g = u * L / pxUm
+        // (16 Dec, Pulkit: "the app feels slower") clumps up to 1.6 dots wide (the live picture, 8 um dots) are laid one a dot:
+        // the same swing a dot, a third of the work (the wider clumps read four noise cells for every dot). Photos keep them.
+        if g < 1.6 { return (1, scale / L) }
         return (g, scale / L / max(g, 1))
     }
     private func splitGrainSize(_ s: S) -> Float {

@@ -288,6 +288,10 @@ final class Shots: ObservableObject {
         let now = Date()
         var s = Shot(url: u, isPhoto: true, secs: 0, film: film, fps: 0, date: now)
         s.tag = Self.nowTag; s.recipe = Self.nowRecipe
+        // (16 Dec, the "can't open ... fileExists == false" error after each photo) the shot is on the list before its file is
+        // written; the gallery then went to read its small picture from the empty path. It is marked as being made already:
+        // its small picture comes from the photo itself (setThumb below)
+        asked.insert(u)
         list.insert(s, at: 0)
         saveInfo()
         // (audit 9, 13) the file is written off to the side, so a photo no longer hitches the screen, and it carries

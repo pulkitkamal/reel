@@ -931,7 +931,9 @@ final class CameraModel: NSObject, ObservableObject,
     /// the light above the photo's white, from the darker picture brought up to the photo's brightness (its exposure
     /// over the photo's, read from both pictures' notes, and the same brightness match the photo had), a quarter of the
     /// photo's size: only what the photo could not hold (above 1) is kept
-    private func developDark(_ data: Data, raw: Bool, ev: Double) -> (px: [Float16], w: Int, h: Int, top: Float)? {
+    private static let darkQueue = DispatchQueue(label: "reel8.dark", qos: .userInitiated)
+    /// linear: the picture's own light, not yet less white (the photo's exposure is put on after)
+    private func developDark(_ data: Data, raw: Bool, ev: Double, linear: Bool = false) -> (px: [Float16], w: Int, h: Int, top: Float)? {
         guard let ci0 = developStill(data, raw: raw, fixedEV: ev) else { return nil }
         let w = max(8, Int(ci0.extent.width / 4)), h = max(8, Int(ci0.extent.height / 4))
         var ci = ci0.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: CGFloat(w) / ci0.extent.width, kCIInputAspectRatioKey: 1.0])
@@ -945,7 +947,7 @@ final class CameraModel: NSObject, ObservableObject,
             for x in 0..<w {
                 for c in 0..<3 {
                     let v = f[src + x * 4 + c]
-                    let o = v.isFinite ? max(0, v - 1) : 0
+                    let o = v.isFinite ? (linear ? max(0, v) : max(0, v - 1)) : 0
                     out[dst + x * 4 + c] = Float16(o); top = max(top, v.isFinite ? v : 0)
                 }
                 out[dst + x * 4 + 3] = 1
@@ -1312,16 +1314,27 @@ extension CameraModel: AVCapturePhotoCaptureDelegate {
         // moved off) developing the full-detail still (raw decode, cut, brightness match) is done on its own line, never on
         // the screen's, whichever thread the camera calls back on
         let raw = photo.isRawPhoto
+        // (16 Dec, Pulkit: "the app feels slower"; a photo took 1.5 s, 0.5 s before the second, darker picture) the darker
+        // picture is now developed at the same time as the photo, on its own line, and only scaled to the photo's exposure after
+        final class DarkBox: @unchecked Sendable { var v: (px: [Float16], w: Int, h: Int, top: Float)? = nil }
+        let darkGroup = DispatchGroup(), darkLin = DarkBox()
+        if let d = dark, let dd = d.fileDataRepresentation() {
+            darkGroup.enter()
+            Self.darkQueue.async { [self] in darkLin.v = developDark(dd, raw: d.isRawPhoto, ev: 0, linear: true); darkGroup.leave() }
+        }
         Self.stillQueue.async { [self] in
             guard error == nil, let data = photo.fileDataRepresentation(), let ci = developStill(data, raw: raw) else {
                 print("Reel8 still photo failed: \(String(describing: error)); the live picture is used")
                 oldPhoto(done); return
             }
             var over: (px: [Float16], w: Int, h: Int, top: Float)? = nil
-            if let d = dark, let dd = d.fileDataRepresentation(), let eM = Self.exposureOf(photo), let eD = Self.exposureOf(d), eD > 0 {
-                let ev = lastStillEV + log2(eM / eD)
-                over = developDark(dd, raw: d.isRawPhoto, ev: ev)
-                if let o = over { print(String(format: "Reel8 bracket: darker picture %.1f stops under; brightest spot %.0f times the photo's white", log2(eM / eD), o.top)) }
+            darkGroup.wait()
+            if let d = dark, let lin = darkLin.v, let eM = Self.exposureOf(photo), let eD = Self.exposureOf(d), eD > 0 {
+                let k = Float(pow(2, lastStillEV + log2(eM / eD)))
+                var px = lin.px; var top: Float = 0
+                for i in stride(from: 0, to: px.count, by: 4) { for c in 0..<3 { let v = Float(px[i + c]) * k; top = max(top, v); px[i + c] = Float16(max(0, v - 1)) } }
+                over = (px, lin.w, lin.h, top)
+                print(String(format: "Reel8 bracket: darker picture %.1f stops under; brightest spot %.0f times the photo's white", log2(eM / eD), top))
             }
             filmStill(ci, over: over, done)
         }

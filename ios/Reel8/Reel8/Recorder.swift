@@ -113,6 +113,10 @@ final class Recorder {
         let v = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: Self.codecTest ? AVVideoCodecType.h264 : AVVideoCodecType.hevc,
             AVVideoWidthKey: width, AVVideoHeightKey: height,
+            // (16 Dec, agreed 14 Dec "yes") clips say what colour they are: Rec.709, so editors and players show them as made
+            AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                                        AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                                        AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
             AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 40_000_000,    // (8 Dec) 24 Mb/s smoothed the film grain away
                                               AVVideoExpectedSourceFrameRateKey: fps],
         ])
