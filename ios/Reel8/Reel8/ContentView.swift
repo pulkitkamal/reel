@@ -195,6 +195,43 @@ struct ContentView: View {
     @State private var readout: Readout?
     @State private var slideBase: Float = 0
     @State private var toast: String?
+    /// (16 Dec, Pulkit: "it still stutters"; agreed: a test the app runs by itself) started from the Mac: when the file
+    /// autotest.txt in the app says "filmswitch ..." (new text each time), the app switches films by itself every 2.6 s, ten
+    /// times, the same way a swipe does, and measures each switch (HitchWatch: how long the screen froze, how long the
+    /// picture stopped), printed in Xcode. Progress on screen, "done" at the end. Nothing happens without the file.
+    private func filmSwitchAutotest() {
+        guard let u = Bundle.main.url(forResource: "autotest", withExtension: "txt"),
+              let text = try? String(contentsOf: u, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
+              text.hasPrefix("filmswitch"), UserDefaults.standard.string(forKey: "autotestDone") != text else { return }
+        // waits until the app is open on screen (a launch with the phone locked opens it in the background)
+        guard UIApplication.shared.applicationState == .active else {
+            print("Reel8 FILMTEST waiting for the app to be on screen")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { filmSwitchAutotest() }; return
+        }
+        UserDefaults.standard.set(text, forKey: "autotestDone")
+        HitchWatch.shutterLines = []
+        let ids = ["P400", "500T", "200T", "50D", "VELVIA", "P400", "500T", "VELVIA", "200T", "P400"]
+        let steps = ids.compactMap { id in Films.all.firstIndex { $0.id == id }.map { (id, $0) } }
+        UIApplication.shared.isIdleTimerDisabled = true
+        say("Film switch test starting: leave the phone still")
+        print("Reel8 FILMTEST start: \(steps.count) switches")
+        for (n, st) in steps.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6 + Double(n) * 2.6) {
+                FilmTestProbe.begin("\(n + 1) to \(st.0)")
+                HitchWatch.shared.tag = "shutter: film test \(n + 1)/\(steps.count) to \(st.0)"
+                filmIndex = st.1
+                say("Film switch test \(n + 1) of \(steps.count): \(st.0)")
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6 + Double(steps.count) * 2.6 + 0.5) {
+            UIApplication.shared.isIdleTimerDisabled = false
+            print("Reel8 FILMTEST done")
+            say("Film switch test done")
+            // the results said again every 4 s for 3 minutes, as one line, so they can be read at the bottom of Xcode's log
+            let res = HitchWatch.shutterLines.map { $0.replacingOccurrences(of: "film test ", with: "") }.joined(separator: " || ") + "  ##  " + FilmTestProbe.lines.joined(separator: " || ")
+            for k in 0..<45 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(k) * 4) { print("Reel8 FILMTEST RESULT: " + res) } }
+        }
+    }
     @State private var flash = false
     // (4 Dec) developing a photo brought in from the library: it sits where the camera's picture was
     @State private var developing = false
@@ -283,6 +320,7 @@ struct ContentView: View {
 
     var body: some View {
         let _ = ScreenMeter.main += 1
+        let _ = FilmTestProbe.body()
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
             // Pulkit's Figma (3 Dec): 8 around and between; top 54, the picture, then the footer (strip 44, row 44, shutter row 76, 8 apart)
@@ -535,6 +573,7 @@ struct ContentView: View {
         }
         .onAppear {
             HitchWatch.shared.start(); HitchWatch.show = { line in withAnimation { toast = line }; DispatchQueue.main.asyncAfter(deadline: .now() + 6) { withAnimation { if toast == line { toast = nil } } } }
+            filmSwitchAutotest()
             if camID == "super8" { sharpPicture = false }       // (9 Dec, Pulkit) Super 8 opens on Film, not Sharp
             // (5 Dec, audit 2) space nearly gone mid-clip: stop while the clip can still be kept
             cam.recorder.onLowSpace = { if recording { stopIfRecording(); Haptics.recStop(); say("Storage nearly full. Clip saved.") } }
@@ -5637,4 +5676,23 @@ struct PictureFit: ViewModifier {
             .frame(width: room.width, height: room.height)
             .background(Color.black)
     }
+}
+
+
+/// (16 Dec, stutter hunt) during the film switch test only: when the camera screen was worked out again after each switch,
+/// so the number of rebuilds and the time between them (about what each one cost the screen) is printed. Nothing otherwise.
+enum FilmTestProbe {
+    private static var name = "", t0 = 0.0, until = 0.0, marks: [Double] = []
+    static func begin(_ n: String) {
+        if !name.isEmpty { report() }
+        name = n; t0 = CACurrentMediaTime(); until = t0 + 1.5; marks = []
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { if name == n { report() } }
+    }
+    static func body() { let t = CACurrentMediaTime(); if t < until { marks.append((t - t0) * 1000) } }
+    private static func report() {
+        let s = marks.map { String(format: "%.0f", $0) }.joined(separator: ", ")
+        print("Reel8 FILMTEST REBUILDS \(name): \(marks.count) at ms \(s)")
+        lines.append("\(name): \(marks.count) rebuilds at \(s) ms"); name = ""
+    }
+    static var lines: [String] = []
 }
