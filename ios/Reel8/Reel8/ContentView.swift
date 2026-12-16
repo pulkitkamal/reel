@@ -516,7 +516,8 @@ struct ContentView: View {
             developSaved = false
             moveMinaColour()
             push(); UserDefaults.standard.set(i, forKey: "film"); UserDefaults.standard.set(Films.all[i].id, forKey: "filmID"); cam.showFilm(i)
-            filmFade = 0.4; withAnimation(.easeOut(duration: 0.35)) { filmFade = 0 }     // the new film's look fades in
+            // (16 Dec, Pulkit: "it blinks", his screen recording: half brightness for a third of a second on every film change)
+            // the dark dip that once hid a jumpy camera switch is gone: the new film shows at once
         }
         .onChange(of: shape) { _, s in cam.setShape(s); UserDefaults.standard.set(s, forKey: "shape") }
         // another side or phone has other lenses: the zoom comes back inside what this one offers
