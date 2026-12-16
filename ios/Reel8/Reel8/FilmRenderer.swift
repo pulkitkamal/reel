@@ -103,6 +103,7 @@ final class FilmRenderer {
     /// (11 Dec) the camera is held to a light (one chosen, or a real-film stock's own: CameraModel.filmLight); the 85 filter's
     /// daylight-on-lamp-film colour is then already in the picture and is not laid on again
     static var filmLightOn = false
+    static var tungstenFilm = false   // (16 Dec) the film is made for 3200 K bulb light (500T, 200T): set with the film's light
     static var testNoDarkSmooth = false
     static var testNight = false
     static var lampMax: Float = 4             // (11 Dec) how much brighter than white a lamp in a dark room is taken to be: now only for its warm halation, the picture itself is not brightened (16 made the white blob)
@@ -656,7 +657,11 @@ final class FilmRenderer {
     /// 0.28): the total warmth given = 0.3 - 1.15 x the camera picture's own warmth (camWarm). Green/magenta untouched,
     /// so tubes stay as Kodak's sheet says film sees them.
     func labGains() -> SIMD3<Float> {
-        guard labOK, Self.labScanOn, !Self.camWarm.isNaN, Self.camGreyFound else { return SIMD3<Float>(1, 1, 1) }
+        // (16 Dec, Pulkit: 200T and 500T flicker; measured this morning) when a reading found too little grey the lab dropped
+        // to no correction at all, then back on at the next reading, several times a second: on tungsten film in daylight that
+        // swung blue / yellow. The light is now taken as the last one read (camWarm is only moved by readings that found
+        // grey), as a lab times a roll by its light, not frame by frame: one steady correction, never switched off.
+        guard labOK, Self.labScanOn, !Self.camWarm.isNaN else { return SIMD3<Float>(1, 1, 1) }
         let w = wbMul
         let u = Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862
         // (12 Dec 23:32, his crates under white LEDs went orange: the camera's picture was cool, -0.23, and the fit, made on
@@ -669,7 +674,12 @@ final class FilmRenderer {
         // film's own colour and the scene's own light, nothing added.
         var aim = min(0.15, max(-1.2, 0.3 - 1.15 * Self.camWarm))
         let k = Self.sceneK
-        if k > 0 { let t = min(1, max(0, (k - 4000) / 1000)); aim *= 1 - t * t * (3 - 2 * t) }
+        // (16 Dec, Pulkit: "yes") tungsten film (500T, 200T) under office LEDs (his office read 4,000 to 4,500 K) still got the
+        // bulb-room warmth, so it came out yellow. Kodak's guidance: tungsten film shot in daylight without the 85 filter is
+        // printed close to neutral grey. For tungsten film the warmth goes from full at 3,200 K (its own bulb light) to none at
+        // 4,000 K; daylight films are unchanged (4,000 to 5,000 K, from the Portra scans above)
+        let lo: Double = Self.tungstenFilm ? 3200 : 4000, span: Double = Self.tungstenFilm ? 800 : 1000
+        if k > 0 { let t = min(1, max(0, (k - lo) / span)); aim *= 1 - t * t * (3 - 2 * t) }
         let d = Float(aim - u)
         return SIMD3<Float>(expf(d * 0.507), 1, expf(-d * 0.862))
     }

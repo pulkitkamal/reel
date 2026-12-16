@@ -607,7 +607,7 @@ final class CameraModel: NSObject, ObservableObject,
         if developWas != nil { renderer?.wbMul = SIMD3<Float>(1, 1, 1); renderer?.labOK = false; return }
         if ((renderer?.step ?? 0) > 0) != stepWas { let f = fps; DispatchQueue.main.async { self.setFPS(f) } }   // step printing turned on or off: the camera's rate follows
         let fm = Self.filmHold ? filmLight() : 0
-        if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
+        if fm != filmMode { filmMode = fm; FilmRenderer.filmLightOn = mode != 0; FilmRenderer.tungstenFilm = fm == 3; applyWhiteBalance(); print("Reel8 film light: \(renderer?.film.id ?? "-") held to \(fm == 0 ? "auto" : fm == 3 ? "3200 K" : "5500 K")") }
         if wantsLock() != physical { relens(); return }     // (13 Dec) changed to or from a slide film: the camera is set up again
         guard wbSoft, let dev = device else { return }
         let top = dev.maxWhiteBalanceGain
