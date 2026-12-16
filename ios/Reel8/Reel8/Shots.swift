@@ -158,8 +158,15 @@ final class Shots: ObservableObject {
         if let first = list.first { wantThumb(first) }          // the Shots button on the camera screen shows it
     }
 
+    /// (16 Dec, the "can't open ... fileExists == false" error right after a photo) a new photo is shown before its file is
+    /// written (it is written off to the side); whoever reads it waits for it, up to 3 seconds. Called off the screen's thread.
+    static func waitForFile(_ url: URL) {
+        var n = 0
+        while !FileManager.default.fileExists(atPath: url.path) && n < 60 { Thread.sleep(forTimeInterval: 0.05); n += 1 }
+    }
     /// A small picture read from the file without opening the whole photo.
     static func smallFromFile(_ url: URL) -> UIImage? {
+        waitForFile(url)
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let opt: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
                                     kCGImageSourceThumbnailMaxPixelSize: 640]
@@ -303,7 +310,10 @@ final class Shots: ObservableObject {
             let t = Self.small(im)
             DispatchQueue.main.async { self.setThumb(t, s) }
             let orig = original.map { Self.upright($0, turn: turn) }
-            if !Self.writeJPEG(im, to: u, date: now, film: film), let data = im.jpegData(compressionQuality: 0.92) { try? data.write(to: u) }
+            // (16 Dec) written beside it and then moved into place, so a reader never finds half a file
+            let part = u.appendingPathExtension("part")         // ".jpg.part": never taken for a shot at launch
+            if !Self.writeJPEG(im, to: part, date: now, film: film), let data = im.jpegData(compressionQuality: 0.92) { try? data.write(to: part) }
+            try? FileManager.default.moveItem(at: part, to: u)
             if let orig, let d = orig.jpegData(compressionQuality: 0.9) { try? d.write(to: Self.originalURL(u)) }
             DispatchQueue.main.async { self.autoSave(s) }                  // once the file is on disk
         }

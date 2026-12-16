@@ -996,7 +996,13 @@ final class CameraModel: NSObject, ObservableObject,
         } else {
             st = AVCapturePhotoSettings(); st.photoQualityPrioritization = .speed; Self.lastPhotoKind = "still"
         }
-        st.maxPhotoDimensions = photoOut.maxPhotoDimensions
+        // (16 Dec, Pulkit: "the app feels slower"; the camera picture stopped 170-210 ms at each photo) the photo is asked for at
+        // the smallest size that still covers the finished photo (2304 wide), not the sensor's largest (24 or 48 MP): the
+        // finished photo is the same, the camera pauses for less and there is less to develop
+        let need = Int32(Self.fullPhotoW)
+        let dims = (device?.activeFormat.supportedMaxPhotoDimensions ?? []).filter { min($0.width, $0.height) >= need
+            && Int($0.width) * Int($0.height) <= Int(photoOut.maxPhotoDimensions.width) * Int(photoOut.maxPhotoDimensions.height) }
+        st.maxPhotoDimensions = dims.min(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) ?? photoOut.maxPhotoDimensions
         photoDone = done; photoT0 = ProcessInfo.processInfo.systemUptime
         let out = photoOut
         camQueue.async { out.capturePhoto(with: st, delegate: self) }     // (14 Dec) asking for the still can take a while: off the screen's thread
