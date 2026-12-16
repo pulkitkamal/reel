@@ -1,0 +1,20 @@
+import json, numpy as np, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+np.random.seed(1)
+rows=json.load(open('scan/rows.json'))
+sc=[(n,s) for n,s in rows if not n.startswith('Reel8')]; ap=[(n,s) for n,s in rows if n.startswith('Reel8')]
+fig,ax=plt.subplots(1,3,figsize=(15,5.2),dpi=120)
+a=ax[0]; a.scatter(np.random.uniform(-0.15,0.15,len(sc)),[s['black L*'] for _,s in sc],s=70,color='#999',label='real Portra 400 lab scans (16)')
+a.scatter(np.random.uniform(0.85,1.15,len(ap)),[s['black L*'] for _,s in ap],s=110,color='#e8892b',label='Reel 8 Portra 400 (3)')
+a.set_xticks([0,1]); a.set_xticklabels(['real scans','Reel 8'],fontsize=12); a.set_xlim(-0.6,1.6); a.set_ylim(-1,16)
+a.set_title('How deep the blacks go\n(higher = lifted, lab-scan look)',fontsize=13,loc='left'); a.set_ylabel('darkest tone (L*, 0 = pure black)')
+a.legend(loc='upper right',fontsize=10,frameon=False)
+for i,(t,key) in enumerate([('Colour of grey things in the SHADOWS','shadow cast a*,b*'),('Colour of grey things in the HIGHLIGHTS','high cast a*,b*')]):
+  a=ax[i+1]; a.axhline(0,color='#ccc'); a.axvline(0,color='#ccc')
+  p=np.array([s[key] for _,s in sc]); q=np.array([s[key] for _,s in ap])
+  a.scatter(p[:,0],p[:,1],s=70,color='#999'); a.scatter(q[:,0],q[:,1],s=110,color='#e8892b')
+  a.set_xlim(-10,10); a.set_ylim(-10,14); a.set_title(t,fontsize=13,loc='left')
+  a.text(9.5,13,'yellow',ha='right',va='top',color='#b8a000'); a.text(9.5,-9.5,'blue',ha='right',color='#3a6fe0')
+  a.text(-9.5,13,'green',va='top',color='#3aa857'); a.text(9.5,0.5,'magenta',ha='right',color='#c03a9a')
+fig.suptitle('Reel 8 Portra 400 vs real Portra 400 lab scans (grey dots = 16 real scans, orange = your 3 shots today)',fontsize=14,x=0.02,ha='left')
+fig.text(0.02,0.01,'Different scenes, so only things that hold in any scene are compared. Real scans: amandagibson.github.io/35mm (unedited). Frame edges left out.',fontsize=9.5,color='#555')
+plt.tight_layout(rect=(0,0.03,1,0.93)); plt.savefig('/mnt/user-data/outputs/Portra vs real scans.png')
