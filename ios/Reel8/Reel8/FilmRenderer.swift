@@ -1729,7 +1729,10 @@ final class FilmRenderer {
         // (4 Dec) the grain nudges where the picture is read, so edges are a hair ragged, as on film. It did so at full
         // strength even with the grain slider right down (Pulkit: "when i take the grain out, i get weird distorted edges"),
         // and on the Sharp frame the raggedness shows plainly. Now it follows the grain slider, and Sharp gets half of it.
-        let jitK = min(1, s.grainAmt) * sharpK2
+        // (16 Dec, Pulkit: "yes", his office photos: torn edges on the man, laptop and desk) on the real films the grain is the
+        // measured one (grainVTex); this sideways nudge belonged to the old grain and kept running on top of it. Real grain makes
+        // the film lighter or darker in tiny spots; it never moves an edge sideways. So on the real films there is no nudge.
+        let jitK = grainVTex != nil ? 0 : min(1, s.grainAmt) * sharpK2
         U["uJit"] = .v([GM.jit * stG * 10.64 * gpx / Float(W) * jitK, GM.jit * stG * 10.64 * gpx / Float(H) * jitK])
         U["uDp"] = .v(D.dp)
         U["uDq"] = .v(D.dq)
