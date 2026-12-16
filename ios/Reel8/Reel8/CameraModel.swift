@@ -916,7 +916,7 @@ final class CameraModel: NSObject, ObservableObject,
     static let fullPhotoOn = true
     static let fullPhotoW = 2304
     /// (15 Dec) the second, darker picture of each photo: how many stops under, and whether it is taken
-    static let bracketOn = true
+    static let bracketOn = false   // (16 Dec, Pulkit: "all") off: its darker picture measured nothing (brightest 0) and cost every photo time; back on once fixed and checked on a lamp
     static let bracketStops: Float = 6
     private var bracketWant = 0
     private var bracketPhotos: [AVCapturePhoto] = []
@@ -940,6 +940,11 @@ final class CameraModel: NSObject, ObservableObject,
         ci = ci.transformed(by: CGAffineTransform(translationX: -ci.extent.minX, y: -ci.extent.minY))
         var f = [Float](repeating: 0, count: w * h * 4)
         Self.stillCI.render(ci, toBitmap: &f, rowBytes: w * 16, bounds: CGRect(x: 0, y: 0, width: w, height: h), format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB))
+        do {    // (16 Dec) the darker picture read as 0 everywhere: what it really holds
+            var mx: Float = 0, sum: Float = 0; for i in stride(from: 0, to: f.count, by: 4) { mx = max(mx, f[i + 1]); sum += f[i + 1] }
+            print(String(format: "Reel8 bracket dark: %d bytes, %@, picture %.0f x %.0f -> %d x %d, green mean %.5f max %.4f",
+                         data.count, raw ? "raw" : "processed", ci0.extent.width, ci0.extent.height, w, h, sum / Float(w * h), mx))
+        }
         var out = [Float16](repeating: 0, count: w * h * 4), top: Float = 0
         // Core Image's rows run bottom to top; the film's top to bottom
         for y in 0..<h {
@@ -1306,8 +1311,12 @@ extension CameraModel: AVCapturePhotoCaptureDelegate {
         photoDone = nil
         let t0 = photoT0, tGot = ProcessInfo.processInfo.systemUptime
         let done: (UIImage?, UIImage?) -> Void = { a, b in
-            print(String(format: "Reel8 photo timing: still arrived after %.2f s, photo ready after %.2f s (%@)",
-                         tGot - t0, ProcessInfo.processInfo.systemUptime - t0, CameraModel.lastPhotoKind))
+            let line = String(format: "Reel8 photo timing: still arrived after %.2f s, photo ready after %.2f s (%@)",
+                              tGot - t0, ProcessInfo.processInfo.systemUptime - t0, CameraModel.lastPhotoKind)
+            print(line)
+            // (16 Dec) said again 3 and 6 seconds later, so it can be read in Xcode under the shutter summary
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { print(line) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { print(line) }
             first(a, b)
         }
         // (14 Dec, Pulkit: "clicking the photo lags the screen"; the press watch: screen froze 320 ms with the saving already
