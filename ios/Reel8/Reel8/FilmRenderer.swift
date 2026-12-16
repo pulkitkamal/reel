@@ -534,6 +534,13 @@ final class FilmRenderer {
     /// Portra 400 (P400): Kodak publishes no rms figure for it, so its shape is Vision3 500T's measured grain
     /// (tools/mtf/mk_kgrain2.py), its amount set from 13 real Portra 400 lab scans (16 Dec, tools/mtf/pg/meas.py:
     /// flattest patch at a 48 um film aperture, scans 4 to 8, the app 7 to 10, so 0.8 of 500T; lab scanners may smooth a little)
+    /// (16 Dec, Pulkit: Portra's grain "just doesn't feel right") how much colour the grain keeps, measured, not guessed. On 14
+    /// real Portra 400 lab scans (flat patches, tools/realism/scan/grain_colour.py) the grain's colour speckle is about half its
+    /// light-and-dark speckle (median 0.5); our Portra photo of his office read 1.7: the three layers' grain fully separate
+    /// made it look like phone colour noise. So the layers' grain is pulled toward their shared part, keeping that shared
+    /// (light-and-dark) part as it was: 0.3 keeps three tenths of the colour. Measured on real scans, a fit, not from first
+    /// principles. Other films unchanged until each is measured the same way.
+    static let grainColourOf: [String: Float] = ["P400": 0.3]
     static let kodakGrainScale: [String: Float] = ["500T": 1.39, "200T": 1.371, "250D": 0.712, "X400": 0.624, "P400": 1.112]
     /// (14 Dec, task #49) the negative's grain, spektrafilm's model; the scale of each film's grain table (mk_grain.py)
     static let splitGrain = true
@@ -1133,6 +1140,7 @@ final class FilmRenderer {
         var splitNow = SIMD4<Float>(0, 0, 0, 0), filmTex: MTLTexture? = nil, grainVTex: MTLTexture? = nil, splitName = ""
         var printShift: [Float] = [0, 0, 0, 0]          // (14 Dec) the print timing, as negative density / dmax
         var grainG = splitGrainSize(s)                  // (15 Dec) the grain clump's width in picture dots (grainClump)
+        var grainColour: Float = 0                      // (16 Dec) 0 = the film's own; else how much colour the grain keeps (grainColourOf)
         if Self.splitFilms, ref16On, !lutAlone {
             let nm = Self.r16Name(Films.pairB[s.stock] ?? s.stock), key = nm + (realPush ? "p1" : "")
             if let info = Self.splitInfo[key], let ft = table("s16f_\(key)"),
@@ -1159,7 +1167,7 @@ final class FilmRenderer {
                     let camNow = UserDefaults.standard.string(forKey: "cam") ?? ""
                     let frameMM: Float = camNow == "super8" ? 5.79 : (camNow == "16mm" ? 10.26 : 21.95)
                     let pxUm = frameMM * 1000 / Float(max(W, H))
-                    let gs = grainClump(kBase, kodak?.1 ?? info.grainScale, pxUm, s); grainG = gs.g
+                    let gs = grainClump(kBase, kodak?.1 ?? info.grainScale, pxUm, s); grainG = gs.g; grainColour = Self.grainColourOf[kBase] ?? 0
                     splitNow.z = max(0, s.grainAmt); splitNow.w = gs.w
                 }
             }
@@ -1917,7 +1925,7 @@ final class FilmRenderer {
                 gpu.bind(0, PB.tex); gpu.bind(1, B.tex); gpu.bind(2, noiseTex); gpu.bind(3, dustTex)
             } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
         } else { gpu.bind(13, noiseTex); gpu.bind(14, noiseTex) }
-        U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, grainG, 0])
+        U["uDirD"] = .tex(13); U["uSlope"] = .tex(14); U["uLab15"] = .v([dirOn, dirK, grainG, grainColour])
         #if DEBUG
         // (14 Dec, task #53, test) what each older effect is set to on this film now, to list them for Pulkit
         if Self.fxAudit, now - fxLogT > 3000 {
