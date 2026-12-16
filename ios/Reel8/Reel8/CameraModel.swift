@@ -603,7 +603,9 @@ final class CameraModel: NSObject, ObservableObject,
         var m = SIMD3<Float>((want.redGain / want.greenGain) / (now.redGain / now.greenGain), 1, (want.blueGain / want.greenGain) / (now.blueGain / now.greenGain))
         m = m.clamped(lowerBound: SIMD3<Float>(repeating: 0.25), upperBound: SIMD3<Float>(repeating: 4))
         renderer?.wbMul = m
+        Self.lastGains = String(format: "gains %.3f/%.3f/%.3f mode %ld", now.redGain, now.greenGain, now.blueGain, dev.whiteBalanceMode.rawValue)
     }
+    static var lastGains = ""
     private func wbFollow() {
         wbN += 1; if wbN % 12 != 1 { wbEveryPicture(); return }
         // (13 Dec 00:00, Pulkit: "the editor turns every image warm as soon as I load it") a photo brought in to develop was
@@ -687,12 +689,15 @@ final class CameraModel: NSObject, ObservableObject,
                                    Double(dev.temperatureAndTintValues(for: now).temperature), mRaw.x, mRaw.z, m.x, m.z, 1e6 / max(heldM, 1))
             print(String(format: "Reel8 WBDIAG film=%@ wbMode=%ld filmMode=%ld soft=%ld sceneK=%.0f raw=%.2f/%.2f kept=%.2f/%.2f mul=%.2f/%.2f/%.2f",
                          renderer?.film.id ?? "-", wbMode, filmMode, wbSoft ? 1 : 0,
-                         Double(dev.temperatureAndTintValues(for: now).temperature), mRaw.x, mRaw.z, m.x, m.z, w.x, w.y, w.z) + String(format: " | held %.0f K, frame %.3f", 1e6 / max(heldM, 1), FilmRenderer.frameMean))
+                         Double(dev.temperatureAndTintValues(for: now).temperature), mRaw.x, mRaw.z, m.x, m.z, w.x, w.y, w.z) + String(format: " | held %.0f K, frame %.3f", 1e6 / max(heldM, 1), FilmRenderer.frameMean) + " | lock " + wbLockNote)
         }
     }
     /// (16 Dec) see wbLocked: lock the phone's colour once settled, let it go only for a real change of light
+    private var wbLockNote = "-"
     private func wbLockStep(_ dev: AVCaptureDevice) {
-        guard dev.isWhiteBalanceModeSupported(.locked), dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) else { return }
+        guard dev.isWhiteBalanceModeSupported(.locked), dev.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) else {
+            wbLockNote = "cannot lock (\(dev.deviceType.rawValue.replacingOccurrences(of: "AVCaptureDeviceType", with: "")))"; return }
+        defer { wbLockNote = (wbLocked ? "held" : "free") + String(format: " warmth %.2f/%.2f, mode %ld", FilmRenderer.camWarm, wbLockWarm, dev.whiteBalanceMode.rawValue) }
         let warm = FilmRenderer.camWarm
         if !wbLocked {
             guard Date().timeIntervalSince(wbFreeAt) > 1.5, !warm.isNaN, (try? dev.lockForConfiguration()) != nil else { return }

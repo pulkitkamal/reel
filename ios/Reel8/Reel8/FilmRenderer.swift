@@ -100,6 +100,7 @@ final class FilmRenderer {
     private var hdrShareN = 0
     /// (11 Dec) the chosen light's colour when the camera itself cannot be locked to it (CameraModel.wbFollow)
     var wbMul = SIMD3<Float>(1, 1, 1)
+    private var hueLogN = 0
     /// (11 Dec) the camera is held to a light (one chosen, or a real-film stock's own: CameraModel.filmLight); the 85 filter's
     /// daylight-on-lamp-film colour is then already in the picture and is not laid on again
     static var filmLightOn = false
@@ -645,8 +646,13 @@ final class FilmRenderer {
     /// the lab's colour for this frame: fitted on nine of his comparison pairs so each lands near real Portra (orange
     /// 0.28): the total warmth given = 0.3 - 1.15 x the camera picture's own warmth (camWarm). Green/magenta untouched,
     /// so tubes stay as Kodak's sheet says film sees them.
+    // (16 Dec, his 200T clip: warmth rising and snapping back about once a second; logged: the lab's colour swung between
+    // 1.33/0.62 and 1.0 as "enough grey in the frame" flipped on and off from one reading to the next, and the eased picture
+    // chased each flip) a lab sets its balance and keeps it: when a reading finds too little grey, the last balance stays.
+    private var labLastGood = SIMD3<Float>(1, 1, 1)
     func labGains() -> SIMD3<Float> {
-        guard labOK, Self.labScanOn, !Self.camWarm.isNaN, Self.camGreyFound else { return SIMD3<Float>(1, 1, 1) }
+        guard labOK, Self.labScanOn, !Self.camWarm.isNaN else { return SIMD3<Float>(1, 1, 1) }
+        guard Self.camGreyFound else { return labLastGood }
         let w = wbMul
         let u = Double(logf(w.x)) * 0.507 - Double(logf(w.z)) * 0.862
         // (12 Dec 23:32, his crates under white LEDs went orange: the camera's picture was cool, -0.23, and the fit, made on
@@ -661,7 +667,8 @@ final class FilmRenderer {
         let k = Self.sceneK
         if k > 0 { let t = min(1, max(0, (k - 4000) / 1000)); aim *= 1 - t * t * (3 - 2 * t) }
         let d = Float(aim - u)
-        return SIMD3<Float>(expf(d * 0.507), 1, expf(-d * 0.862))
+        labLastGood = SIMD3<Float>(expf(d * 0.507), 1, expf(-d * 0.862))
+        return labLastGood
     }
     static var camGreyFound = true        // (13 Dec) the last frame had enough near-grey to balance by (see the AE read)
     static var camWarm: Double = .nan     // (12 Dec 20:41) how warm the camera's own picture is (see the AE read)
@@ -873,6 +880,9 @@ final class FilmRenderer {
             }
             if recNow { if clipLab == nil { clipLab = liveLab } } else { clipLab = nil }
             let labMul = recNow ? (clipLab ?? SIMD3<Float>(1, 1, 1)) : liveLab   // (12 Dec) the lab, once: photo or clip
+            // (16 Dec, his 200T clip: warmth rising and snapping back about once a second) TEMP: every colour step, 4 times a second
+            hueLogN += 1
+            if hueLogN % 6 == 0 { print(String(format: "Reel8 HUE wb %.3f/%.3f lab %.3f/%.3f scan %.3f/%.3f warm %.3f k %.0f | %@", wbMul.x, wbMul.z, labMul.x, labMul.z, scanGain.x, scanGain.z, Self.camWarm, Self.sceneK, CameraModel.lastGains)) }
             if photoDue || recNow { Self.lastLab = labMul }
             // (12 Dec 23:15, Pulkit: "1", night exposure like real Portra) the lab's scanner also sets each frame's brightness
             // once: a thin night negative is printed up. Fitted on five of his night pairs (real Portra night scans sit at a
